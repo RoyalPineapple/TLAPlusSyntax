@@ -12,6 +12,8 @@ public enum PlusCalSyntaxError: Error, Equatable, Sendable {
   case expectedWithDomain
   case expectedMultipleEitherClauses
   case expectedAssertCondition
+  case expectedGotoTarget
+  case expectedInitializedWithBinding
   case invalidPhysicalComment
 }
 
@@ -149,16 +151,35 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
       throw SyntaxError.reservedIdentifier(label.text)
     }
 
+    return try self.replacingIdentifier(labelToken, with: label, in: algorithm)
+  }
+
+  /// Replace one goto destination spelling and invalidate any retained translation.
+  /// Use the identifier of the statement's `targetToken` in this file revision.
+  public func replacingGotoTarget(_ id: SyntaxIdentifier, with destination: IdentifierSyntax) throws -> Self {
+    let algorithm = try self.requireSingleCompleteAlgorithm()
+    guard let node = self.root.node(at: id) else { throw SyntaxError.staleOccurrence }
+    guard let statement = node.parent?.as(GotoStmtSyntax.self), statement.targetToken.id == id else {
+      throw PlusCalSyntaxError.expectedGotoTarget
+    }
+    guard !WhileStmtSyntax.statementKeywords.contains(destination.text) else {
+      throw SyntaxError.reservedIdentifier(destination.text)
+    }
+    return try self.replacingIdentifier(statement.targetToken, with: destination, in: algorithm)
+  }
+
+  private func replacingIdentifier(_ token: TokenSyntax, with identifier: IdentifierSyntax, in algorithm: AlgorithmSyntax) throws -> Self {
+    guard token.text != identifier.text else { return self }
     let replacement = RawSyntax(
-      RawTokenSyntax(kind: .identifier, spelling: Array(label.text.utf8), leadingTrivia: labelToken.leadingTrivia)
+      RawTokenSyntax(kind: .identifier, spelling: Array(identifier.text.utf8), leadingTrivia: token.leadingTrivia)
     )
-    guard let editedAlgorithm = algorithm._syntaxNode.replacingRawDescendant(Syntax(labelToken), with: replacement) else {
+    guard let editedAlgorithm = algorithm._syntaxNode.replacingRawDescendant(Syntax(token), with: replacement) else {
       throw SyntaxError.staleOccurrence
     }
     return self.replacingAlgorithm(
       with: editedAlgorithm,
-      editedNode: labelToken,
-      byteDelta: label.text.utf8.count - labelToken.spelling.count
+      editedNode: token,
+      byteDelta: identifier.text.utf8.count - token.spelling.count
     )
   }
 
@@ -170,14 +191,15 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
   ) throws -> Self {
     let algorithm = try self.requireSingleCompleteAlgorithm()
     guard let target = self.root.node(at: id) else { throw SyntaxError.staleOccurrence }
-    guard let binding = target.parent?.as(VariableBindingSyntax.self), binding.initialValue.id == id,
+    guard let binding = target.parent?.as(VariableBindingSyntax.self), let value = binding.initialValue, value.id == id,
+      let op = binding.initializerOperator,
       binding.parent?.parent?.kind == .plusCalVariableDecl
     else {
       throw PlusCalSyntaxError.expectedVariableInitializer
     }
     return try self.replacingExpression(
-      binding.initialValue, with: initialValue, in: algorithm,
-      separatingFromWord: binding.initializerOperator.text == #"\in"#,
+      value, with: initialValue, in: algorithm,
+      separatingFromWord: op.text == #"\in"#,
       discardingInternalComments: discardingInternalComments
     )
   }
@@ -265,12 +287,13 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
   ) throws -> Self {
     let algorithm = try self.requireSingleCompleteAlgorithm()
     guard let target = self.root.node(at: id) else { throw SyntaxError.staleOccurrence }
-    guard let binding = target.parent?.as(VariableBindingSyntax.self), binding.initialValue.id == id,
+    guard let binding = target.parent?.as(VariableBindingSyntax.self), let value = binding.initialValue, value.id == id,
+      let op = binding.initializerOperator,
       binding.parent?.parent?.kind == .plusCalWithStmt
     else { throw PlusCalSyntaxError.expectedWithDomain }
     return try self.replacingExpression(
-      binding.initialValue, with: expression, in: algorithm,
-      separatingFromWord: binding.initializerOperator.text == #"\in"#,
+      value, with: expression, in: algorithm,
+      separatingFromWord: op.text == #"\in"#,
       discardingInternalComments: discardingInternalComments
     )
   }

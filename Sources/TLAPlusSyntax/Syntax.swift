@@ -32,7 +32,7 @@ public enum SyntaxKind: Sendable, Equatable {
   case plusCalDefinitionBlock, plusCalDefinitionList
   case plusCalMacroDeclList, plusCalMacroDecl, plusCalMacroParameterList, plusCalMacroArgumentList, plusCalMacroCallStmt
   case plusCalWhileStmt, plusCalStatementList, plusCalAssignmentStmt
-  case plusCalGuardStmt, plusCalAssertStmt, plusCalWithStmt, plusCalSkipStmt, plusCalIfStmt
+  case plusCalGuardStmt, plusCalAssertStmt, plusCalGotoStmt, plusCalWithStmt, plusCalSkipStmt, plusCalIfStmt
   case plusCalEitherStmt, plusCalEitherClauseList, plusCalEitherClause
   case plusCalProcessList, plusCalProcessDecl, plusCalLabeledStmt, plusCalIndexedAssignmentTarget
   case expression(ExprSyntax.Kind)

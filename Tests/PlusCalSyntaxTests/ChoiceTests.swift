@@ -91,7 +91,7 @@ import Testing
   let overlay = try file.requireSingleCompleteAlgorithm()
   let choice = try #require(overlay.loop?.statements[0].as(EitherStmtSyntax.self))
   let original = try #require(choice.clauses[1].statements[0].as(WithStmtSyntax.self))
-  let selected = original.bindings[1].initialValue
+  let selected = try #require(original.bindings[1].initialValue)
   let changed = try file.replacingWithDomain(selected.id, with: .integer(123))
   let updated = try changed.requireSingleCompleteAlgorithm()
   let updatedChoice = try #require(updated.loop?.statements[0].as(EitherStmtSyntax.self))
@@ -101,9 +101,9 @@ import Testing
   expected.replaceSubrange(spelling, with: "123".utf8)
   #expect(changed.syntaxTextBytes == expected)
   #expect(file.syntaxTextBytes == source)
-  #expect(edited.bindings.map(\.initialValue.trimmedDescription) == ["1", "123"])
+  #expect(edited.bindings.map(\.initialValue?.trimmedDescription) == ["1", "123"])
   #expect(edited.bindings.map(\.trailingSeparator?.text) == [";", ","])
-  #expect(edited.bindings[1].initialValue.tokens().first?.leadingTrivia == selected.tokens().first?.leadingTrivia)
+  #expect(edited.bindings[1].initialValue?.tokens().first?.leadingTrivia == selected.tokens().first?.leadingTrivia)
   #expect(updatedChoice.clauses[0].syntaxTextBytes == choice.clauses[0].syntaxTextBytes)
   #expect(changed.algorithmRange == prefix.count..<(algorithmEnd + 2))
   #expect(changed.translationStatus == .stale)
@@ -114,7 +114,8 @@ import Testing
   #expect(throws: SyntaxError.staleOccurrence) {
     try changed.replacingWithDomain(selected.id, with: .integer(4))
   }
+  let global = try #require(overlay.variable.bindings[0].initialValue)
   #expect(throws: PlusCalSyntaxError.expectedWithDomain) {
-    try file.replacingWithDomain(overlay.variable.bindings[0].initialValue.id, with: .integer(4))
+    try file.replacingWithDomain(global.id, with: .integer(4))
   }
 }

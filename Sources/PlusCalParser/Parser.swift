@@ -272,33 +272,35 @@ public struct Parser {
     at("variable", kind: .identifier) || at("variables", kind: .identifier)
   }
 
+  private var atVariableDeclEnd: Bool {
+    at("{") || at("}") || tla.currentToken.tokenKind == .endOfFile
+      || Self.variableDeclarationBoundaries.contains(tla.currentToken.text)
+  }
+
   private mutating func parseVariableDecl() throws(ParseDiagnostic) -> RawSyntax {
     guard atVariableDeclStart else {
-      throw diagnostic("plusCal.unsupportedVariableDeclaration", "Expected an initialized variable declaration.")
+      throw diagnostic("plusCal.unsupportedVariableDeclaration", "Expected a variable declaration.")
     }
     let keyword = consumeKeyword()
     var bindings: [RawSyntax] = []
     repeat {
       bindings.append(try parseVariableBinding())
-    } while !at("{") && !at("}") && tla.currentToken.tokenKind != .endOfFile
-      && !Self.variableDeclarationBoundaries.contains(tla.currentToken.text)
+    } while !atVariableDeclEnd
     return RawSyntax(.plusCalVariableDecl, [keyword, RawSyntax(.plusCalVariableBindingList, bindings)])
   }
 
   private mutating func parseVariableBinding() throws(ParseDiagnostic) -> RawSyntax {
-    let name = try expectIdentifier()
-    guard at("=") || at("\\in") else {
-      throw diagnostic("plusCal.unsupportedVariableDeclaration", "Expected '=' or '\\in' to initialize the variable.")
+    var fields = [try expectIdentifier()]
+    if at("=") || at("\\in") {
+      fields.append(tla.consumeAnyToken())
+      if Self.variableInitializerTerminators.contains(tla.currentToken.text) {
+        fields.append(recoverMissingExpression("Expected a TLA+ expression to initialize the variable."))
+      } else {
+        fields.append(try parseExpression(stoppingBefore: Self.variableInitializerTerminators))
+      }
+    } else if !at(","), !at(";"), !atVariableDeclEnd {
+      throw diagnostic("plusCal.unsupportedVariableDeclaration", "Expected an initializer or the end of the variable binding.")
     }
-    let initializerOperator = tla.consumeAnyToken()
-    let initialValue: RawSyntax
-    if Self.variableInitializerTerminators.contains(tla.currentToken.text) {
-      initialValue = recoverMissingExpression("Expected a TLA+ expression to initialize the variable.")
-    } else {
-      initialValue = try parseExpression(stoppingBefore: Self.variableInitializerTerminators)
-    }
-
-    var fields = [name, initializerOperator, initialValue]
     if at(",") || at(";") {
       fields.append(tla.consumeAnyToken())
     }
@@ -339,7 +341,7 @@ public struct Parser {
     }
     let rightParen = try expect(")", code: code)
     let leftBrace = try expect("{", code: code)
-    let statements = try parseStatementList()
+    let statements = try parseStatementList(allowsGoto: false)
     let rightBrace = try expect("}", code: code)
     var fields = [
       keyword, name, leftParen, RawSyntax(.plusCalMacroParameterList, parameters), rightParen,
@@ -440,7 +442,9 @@ public struct Parser {
     var choice: Choice?
   }
 
-  private mutating func parseStatementList(isProcessBody: Bool = false) throws(ParseDiagnostic) -> RawSyntax {
+  private mutating func parseStatementList(
+    isProcessBody: Bool = false, allowsGoto: Bool = true
+  ) throws(ParseDiagnostic) -> RawSyntax {
     let code = "plusCal.unsupportedStatement"
     var frames: [StatementFrame] = []
     var statements: [RawSyntax] = []
@@ -545,7 +549,7 @@ public struct Parser {
         frames.append(frame)
         statements = []
       } else {
-        let statement = try parseSimpleStatement(canEndBeforeOr: isBareClause)
+        let statement = try parseSimpleStatement(canEndBeforeOr: isBareClause, allowsGoto: allowsGoto)
         statements.append(Self.labeled(statement, with: label))
       }
       guard tla.currentToken.offset > start else {
@@ -603,19 +607,19 @@ public struct Parser {
     if LabeledStmtSyntax.implicitLabels.contains(tla.currentToken.text) {
       throw diagnostic(code, "The implicit labels Done and Error cannot label a statement.")
     }
-    let label = try expectStatementIdentifier(code: code, message: "Expected a statement label.")
-    let colon = try expect(":", code: code)
+    var fields = [try expectStatementIdentifier(code: code, message: "Expected a statement label.")]
+    fields.append(try expect(":", code: code))
     if at("+") || at("-") {
-      throw diagnostic("plusCal.unsupportedFairness", "Fairness annotations on labels are outside the supported grammar.")
+      fields.append(tla.consumeAnyToken())
     }
-    return [label, colon]
+    return fields
   }
 
   private static func labeled(_ statement: RawSyntax, with label: [RawSyntax]) -> RawSyntax {
     label.isEmpty ? statement : RawSyntax(.plusCalLabeledStmt, label + [statement])
   }
 
-  private mutating func parseSimpleStatement(canEndBeforeOr: Bool) throws(ParseDiagnostic) -> RawSyntax {
+  private mutating func parseSimpleStatement(canEndBeforeOr: Bool, allowsGoto: Bool) throws(ParseDiagnostic) -> RawSyntax {
     if at("await", kind: .identifier) || at("when", kind: .identifier) {
       return try parseExpressionStatement(
         .plusCalGuardStmt, canEndBeforeOr: canEndBeforeOr, missingMessage: "Expected a TLA+ expression for the guard."
@@ -626,6 +630,12 @@ public struct Parser {
         .plusCalAssertStmt, canEndBeforeOr: canEndBeforeOr, missingMessage: "Expected a TLA+ expression for the assertion."
       )
     }
+    if at("goto", kind: .identifier) {
+      guard allowsGoto else {
+        throw diagnostic("plusCal.unsupportedStatement", "A goto statement cannot appear in a macro body.")
+      }
+      return try parseGotoStmt(canEndBeforeOr: canEndBeforeOr)
+    }
     if at("skip", kind: .identifier) {
       var fields = [consumeKeyword()]
       try finishStatement(&fields, canEndBeforeOr: canEndBeforeOr)
@@ -635,6 +645,14 @@ public struct Parser {
       return try parseMacroCall(canEndBeforeOr: canEndBeforeOr)
     }
     return try parseAssignmentStmt(canEndBeforeOr: canEndBeforeOr)
+  }
+
+  private mutating func parseGotoStmt(canEndBeforeOr: Bool) throws(ParseDiagnostic) -> RawSyntax {
+    let keyword = consumeKeyword()
+    let target = try expectStatementIdentifier(code: "plusCal.invalidGotoTarget", message: "Expected a goto label.")
+    var fields = [keyword, target]
+    try finishStatement(&fields, canEndBeforeOr: canEndBeforeOr)
+    return RawSyntax(.plusCalGotoStmt, fields)
   }
 
   private mutating func parseAssignmentStmt(canEndBeforeOr: Bool) throws(ParseDiagnostic) -> RawSyntax {

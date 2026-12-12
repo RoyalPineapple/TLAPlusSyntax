@@ -27,6 +27,7 @@ public enum StatementSyntax: SyntaxProtocol {
   case ifStatement(IfStmtSyntax)
   case either(EitherStmtSyntax)
   case assertStatement(AssertStmtSyntax)
+  case gotoStatement(GotoStmtSyntax)
 
   public init?(_ node: some SyntaxProtocol) {
     switch node.kind {
@@ -60,6 +61,9 @@ public enum StatementSyntax: SyntaxProtocol {
     case .plusCalAssertStmt:
       guard let statement = AssertStmtSyntax(node) else { return nil }
       self = .assertStatement(statement)
+    case .plusCalGotoStmt:
+      guard let statement = GotoStmtSyntax(node) else { return nil }
+      self = .gotoStatement(statement)
     default:
       return nil
     }
@@ -77,6 +81,7 @@ public enum StatementSyntax: SyntaxProtocol {
     case .ifStatement(let statement): statement._syntaxNode
     case .either(let statement): statement._syntaxNode
     case .assertStatement(let statement): statement._syntaxNode
+    case .gotoStatement(let statement): statement._syntaxNode
     }
   }
 
@@ -92,6 +97,7 @@ public enum StatementSyntax: SyntaxProtocol {
     case .ifStatement(let statement): statement.trailingSemicolon
     case .either(let statement): statement.trailingSemicolon
     case .assertStatement(let statement): statement.trailingSemicolon
+    case .gotoStatement(let statement): statement.trailingSemicolon
     }
   }
 
@@ -99,14 +105,14 @@ public enum StatementSyntax: SyntaxProtocol {
     switch kind {
     case .plusCalAssignmentStmt, .plusCalMacroCallStmt, .plusCalGuardStmt, .plusCalWithStmt,
       .plusCalLabeledStmt, .plusCalWhileStmt, .plusCalSkipStmt, .plusCalIfStmt, .plusCalEitherStmt,
-      .plusCalAssertStmt: true
+      .plusCalAssertStmt, .plusCalGotoStmt: true
     default: false
     }
   }
 
   static func terminatorOwnerChild(in node: RawSyntax) -> Int? {
     switch node.kind {
-    case .plusCalLabeledStmt: 2
+    case .plusCalLabeledStmt: node.children.indices.last
     case .plusCalIfStmt where node.children.count == 9: 8
     case .plusCalEitherStmt where node.children.count == 2
       && node.children[1].children.last?.children.last?.kind == .plusCalStatementList: 1
@@ -241,6 +247,7 @@ public struct WithStmtSyntax: SyntaxProtocol {
     guard (7...8).contains(children.count), let keyword = TokenSyntax(children[0]),
       keyword.tokenKind == .keyword, keyword.text == "with", punctuation(children[1], "(") != nil,
       let bindings = VariableBindingListSyntax(children[2]), !bindings.isEmpty,
+      bindings.allSatisfy({ $0.initialValue != nil }),
       bindings.dropLast().allSatisfy({ $0.trailingSeparator != nil }), punctuation(children[3], ")") != nil,
       punctuation(children[4], "{") != nil, StatementListSyntax.isNonemptyLayout(children[5]),
       punctuation(children[6], "}") != nil
@@ -266,6 +273,7 @@ public struct WithStmtSyntax: SyntaxProtocol {
   /// Construct a group, supplying commas between bindings that lack a separator.
   public init(bindings: [VariableBindingSyntax], statements: [StatementSyntax], trailingSemicolon: Bool = false) throws {
     guard !bindings.isEmpty, !statements.isEmpty else { throw SyntaxError.emptyList }
+    guard bindings.allSatisfy({ $0.initialValue != nil }) else { throw PlusCalSyntaxError.expectedInitializedWithBinding }
     var children: [RawSyntax] = [
       .leaf("with", .keyword), .leaf("(", space: " "),
       VariableBindingListSyntax.formattedBindings(bindings, firstPrefix: ""), .leaf(")"),
@@ -279,8 +287,8 @@ public struct WithStmtSyntax: SyntaxProtocol {
   public var statements: StatementListSyntax { StatementListSyntax(statementLayout)! }
   public var name: IdentifierSyntax { bindings[0].name }
   public var nameToken: TokenSyntax { bindings[0].nameToken }
-  public var bindingOperator: TokenSyntax { bindings[0].initializerOperator }
-  public var domain: ExprSyntax { bindings[0].initialValue }
+  public var bindingOperator: TokenSyntax { bindings[0].initializerOperator! }
+  public var domain: ExprSyntax { bindings[0].initialValue! }
   public var leftParen: TokenSyntax { TokenSyntax(children(viewMode: .all)[1])! }
   public var rightParen: TokenSyntax { TokenSyntax(children(viewMode: .all)[3])! }
   public var leftBrace: TokenSyntax { TokenSyntax(children(viewMode: .all)[4])! }

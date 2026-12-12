@@ -32,7 +32,7 @@ private let counterComment = """
   #expect(algorithm.tokens().last?.text == "*)")
   #expect(algorithm.name.text == "CounterPCal")
   #expect(algorithm.variable.name.text == "count")
-  #expect(algorithm.variable.initialValue.expressionKind == .integer)
+  #expect(algorithm.variable.initialValue?.expressionKind == .integer)
 
   let loop = try #require(algorithm.loop)
   #expect(loop.label?.text == "Advance")
@@ -88,7 +88,7 @@ private let counterComment = """
   let input = Array(text.utf8)
   let file = PlusCalParser.Parser.parse(source: input)
   let algorithm = try file.requireSingleCompleteAlgorithm()
-  let initial = algorithm.variable.initialValue
+  let initial = try #require(algorithm.variable.initialValue)
   #expect(initial.expressionKind == .tuple)
   #expect(initial.operands.map(\.expressionKind) == [.integer, .parentheses])
   let algorithmLoop = try #require(algorithm.loop)

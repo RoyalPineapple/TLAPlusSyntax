@@ -165,7 +165,7 @@ public struct EitherClauseSyntax: SyntaxProtocol {
     guard !isBraced else { return raw }
     let body = statementLayout.raw
     var statement = body.children[0]
-    while statement.kind == .plusCalLabeledStmt { statement = statement.children[2] }
+    while statement.kind == .plusCalLabeledStmt, let body = statement.children.last { statement = body }
     guard statement.kind == .plusCalEitherStmt else { return raw }
 
     let prefix = raw.children.dropLast()

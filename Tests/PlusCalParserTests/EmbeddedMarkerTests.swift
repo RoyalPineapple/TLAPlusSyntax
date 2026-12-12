@@ -111,9 +111,8 @@ func plusCalStillRejectsTrailingTextOutsideADecorativeLine(_ suffix: String) thr
   #expect(algorithm.syntaxTextBytes == source)
 }
 
-@Test(arguments: [
-  // Reduced from specifications/dijkstra-mutex/DijkstraMutex.tla.
-  (#"""
+@Test func plusCalReadsDecoratedDijkstraMarkerAndUninitializedLocal() throws {
+  let comment = #"""
     (*********
     Here is the PlusCal version of this algorithm.
 
@@ -122,14 +121,16 @@ func plusCalStillRejectsTrailingTextOutsideADecorativeLine(_ suffix: String) thr
        process (P \in Proc) variable temp ; { Li0: while (TRUE) { b[self] := FALSE; } }
      }
     *)
-    """#, "plusCal.unsupportedVariableDeclaration"),
-])
-func plusCalRecognizesDecoratedCorpusMarkersBeforeDiagnosingUnsupportedBodies(_ comment: String, _ code: String) {
+    """#
   let source = Array(comment.utf8)
   let file = PlusCalParser.Parser.parse(source: source)
+  let algorithm = try file.requireSingleCompleteAlgorithm()
+  let local = try #require(algorithm.processes?.first?.localVariables?.bindings.first)
   #expect(file.dialect == .c)
   #expect(file.algorithmRange == 0..<source.count)
-  #expect(file.diagnostics.first?.code == code)
+  #expect(local.name.text == "temp")
+  #expect(local.initializerOperator == nil)
+  #expect(local.initialValue == nil)
   #expect(file.syntaxTextBytes == source)
 }
 

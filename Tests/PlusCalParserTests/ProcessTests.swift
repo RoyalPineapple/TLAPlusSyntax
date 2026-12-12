@@ -23,7 +23,7 @@ func plusCalReadsTeachingConcurrencyProcessShapes(_ regular: Bool) throws {
   let processes = try #require(algorithm.processes)
   try #require(processes.count == 1)
   #expect(algorithm.loop == nil)
-  #expect(algorithm.variable.bindings.first?.initialValue.expressionKind == .functionConstructor)
+  #expect(algorithm.variable.bindings.first?.initialValue?.expressionKind == .functionConstructor)
   let process = processes[0]
   #expect(process.name.text == "proc")
   #expect(process.bindingOperator.text == #"\in"#)
@@ -135,10 +135,10 @@ func plusCalReadsTeachingConcurrencyProcessShapes(_ regular: Bool) throws {
 @Test(arguments: [
   ("{ Outer: with (n = 1) { Inner: x[self] := n } }", "plusCal.unsupportedStatement", "Inner"),
   ("{ Done: x[self] := 1 }", "plusCal.unsupportedStatement", "Done"),
-  ("{ Fair:+ x[self] := 1 }", "plusCal.unsupportedFairness", "+"),
+  ("{ Fair: + - x[self] := 1 }", "plusCal.unsupportedStatement", "-"),
   ("{ First: x[self] := 1 || x[1] := 2 }", "plusCal.unsupportedStatement", "||"),
   ("{ First: x[self, 1] := 1 }", "plusCal.invalidAssignmentTarget", ","),
-  ("variable local; { First: x[self] := 1 }", "plusCal.unsupportedVariableDeclaration", ";"),
+  ("variable local other; { First: x[self] := 1 }", "plusCal.unsupportedVariableDeclaration", "other"),
 ])
 func plusCalRetainsInvalidOrUnsupportedProcessSource(_ body: String, _ code: String, _ offendingToken: String) throws {
   let source = Array("(* --algorithm Boundary { variables x = 0; process (proc \\in 1..2) \(body) } *)".utf8)
