@@ -36,9 +36,10 @@ extension SyntaxVisitor {
 extension SyntaxRewriter {
   /// Visit expressions in postorder, including the bodies of local declarations.
   /// An unchanged subtree keeps its original positioning and raw storage.
-  /// Rebuilt subtrees start at zero. An invalid operator name replacement leaves the name intact.
+  /// Rebuilt subtrees start at zero. Replacements with incompatible roles or
+  /// token boundaries are skipped.
   public func rewrite(_ root: ExprSyntax) -> ExprSyntax {
-    ExprSyntax(rewriteTree(Syntax(root)) { _, _, _ in })!
+    ExprSyntax(rewriteTree(Syntax(root), onUnseparatedTokens: {}) { _, _, _ in })!
   }
 
   /// Apply the expression callbacks throughout a module in postorder.
@@ -50,17 +51,20 @@ extension SyntaxRewriter {
 
   /// A nil placement means the supplied expression cannot occupy that role.
   package func rewriteModule(
-    _ root: ModuleSyntax, checkingGraft: (_ previous: Syntax, _ supplied: Syntax, _ placed: RawSyntax?) throws -> Void
+    _ root: ModuleSyntax, onUnseparatedTokens: () throws -> Void = {},
+    checkingGraft: (_ previous: Syntax, _ supplied: Syntax, _ placed: RawSyntax?) throws -> Void
   ) throws -> ModuleSyntax {
     try root.checkSourceDiagnostics()
-    let rewritten = try rewriteTree(Syntax(root), checkingGraft: checkingGraft)
+    let rewritten = try rewriteTree(
+      Syntax(root), onUnseparatedTokens: onUnseparatedTokens, checkingGraft: checkingGraft
+    )
     guard rewritten.id != root.id else { return root }
     guard let module = ModuleSyntax(rewritten) else { throw SyntaxError.incompleteModule }
     return module
   }
 
   private func rewriteTree(
-    _ root: Syntax, checkingGraft: (Syntax, Syntax, RawSyntax?) throws -> Void
+    _ root: Syntax, onUnseparatedTokens: () throws -> Void, checkingGraft: (Syntax, Syntax, RawSyntax?) throws -> Void
   ) rethrows -> Syntax {
     let rootID = root.id
     var pending: [Step<Syntax>] = [.enter(root)]
@@ -86,6 +90,10 @@ extension SyntaxRewriter {
               continue
             }
             replacement = grouped.node.withExpressionTrivia(children[index].leadingTrivia, below: original)
+            guard original.preservesTokenBoundaries(of: replacement, replacing: index, among: children, within: rootID) else {
+              try onUnseparatedTokens()
+              continue
+            }
             try checkingGraft(previous, result.node, replacement)
           }
           children[index] = replacement
