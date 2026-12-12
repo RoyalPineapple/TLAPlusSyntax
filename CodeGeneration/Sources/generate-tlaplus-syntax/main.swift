@@ -1,3 +1,15 @@
+//===----------------------------------------------------------------------===//
+//
+// This source file is part of the Swift.org open source project
+//
+// Copyright (c) 2014 - 2023 Apple Inc. and the Swift project authors
+// Licensed under Apache License v2.0 with Runtime Library Exception
+//
+// See https://swift.org/LICENSE.txt for license information
+// See https://swift.org/CONTRIBUTORS.txt for the list of Swift project authors
+//
+//===----------------------------------------------------------------------===//
+
 // Run from the repository root with CodeGeneration/generate.sh.
 // The development tool only writes Swift to stdout. Consumers build checked-in sources.
 struct Layout {
@@ -68,7 +80,47 @@ for layout in layouts {
   print("}")
 }
 
-let expressionTypes = layouts.map(\.name) + ["InfixOperatorExprSyntax", "IntegerLiteralExprSyntax"]
+struct ExpressionView {
+  let name: String
+  let kind: String
+  let fields: [(String, String)]
+}
+
+let simpleExpressions = [
+  ExpressionView(name: "DeclReferenceExprSyntax", kind: "reference", fields: [("baseName", "TokenSyntax")]),
+  ExpressionView(name: "StringLiteralExprSyntax", kind: "stringLiteral", fields: [("literal", "TokenSyntax")]),
+  ExpressionView(name: "PrimeExprSyntax", kind: "prime", fields: [("base", "ExprSyntax"), ("prime", "TokenSyntax")]),
+  ExpressionView(name: "ParenthesizedExprSyntax", kind: "parentheses", fields: [
+    ("leftParen", "TokenSyntax"), ("element", "ExprSyntax"), ("rightParen", "TokenSyntax"),
+  ]),
+]
+
+for view in simpleExpressions {
+  let tests = view.fields.enumerated().map { index, field in
+    "children[\(index)].is(\(field.1).self)"
+  }
+  print(
+    """
+
+    public struct \(view.name): SyntaxProtocol {
+      public let expression: ExprSyntax
+      public var _syntaxNode: Syntax { expression._syntaxNode }
+
+      public init?(_ node: some SyntaxProtocol) {
+        guard let expression = ExprSyntax(node), expression.expressionKind == .\(view.kind) else { return nil }
+        let children = node.children(viewMode: .all)
+        guard children.count == \(view.fields.count), \(tests.joined(separator: ", ")) else { return nil }
+        self.expression = expression
+      }
+    """
+  )
+  for (index, field) in view.fields.enumerated() {
+    print("  public var \(field.0): \(field.1) { \(field.1)(children(viewMode: .all)[\(index)])! }")
+  }
+  print("}")
+}
+
+let expressionTypes = simpleExpressions.map(\.name) + layouts.map(\.name) + ["InfixOperatorExprSyntax", "IntegerLiteralExprSyntax"]
 print(
   """
 
@@ -121,3 +173,25 @@ for type in expressionTypes {
   print("        if let typed = \(type)(node) { return visit(typed) }")
 }
 print("        return visit(node)\n    }\n}")
+
+// Adapted from SwiftSyntax SyntaxNodesFile.swift (51d9b4a7), using the
+// local value cursor. See LICENSES/SwiftSyntax.txt.
+let views = [
+  (name: "SourceFileSyntax", kind: "sourceFile"),
+  (name: "UnexpectedNodesSyntax", kind: "unexpectedNodes"),
+]
+for view in views {
+  print(
+    """
+
+    public struct \(view.name): SyntaxProtocol {
+      public let _syntaxNode: Syntax
+
+      public init?(_ node: some SyntaxProtocol) {
+        guard node.kind == .\(view.kind) else { return nil }
+        self._syntaxNode = node._syntaxNode
+      }
+    }
+    """
+  )
+}

@@ -29,3 +29,14 @@ The remaining implementation was written for this package. The generator is curr
 ## Next port
 
 Start with SwiftParser's cursor, lexeme sequence, token consumption and progress checks. Substitute the TLA+ token vocabulary and layout rules where the grammar differs. Keep the community grammar as an independent comparison. Every new typed wrapper should be generated from the schema where practical. Run the existing public Counter client unchanged after each port.
+
+## Reader ports at 51d9b4a7
+
+| Upstream source | Destination and adaptations |
+|---|---|
+| SwiftSyntax/SourceLocation.swift | TLAPlusSyntax/SourceLocation.swift retains binary search, clamping and UTF-8 column semantics. Index CR, LF and CRLF from source bytes. No Swift virtual file directives. |
+| SyntaxNodesFile.swift, generated/syntaxNodes/SyntaxNodesQRS.swift | CodeGeneration emits failable typed views and expression visitor/rewriter dispatch. The existing module owns the single EOF so standalone module edits retain final comments. Diagnostics are stored on the root arena to survive a typed cast. |
+| SwiftParser/Lexer/{Cursor,Lexeme,LexemeSequence,Lexer}.swift, UnicodeScalarExtensions.swift | TLAPlusParser/Lexer uses owned bytes and integer cursors, single-token strings, nested comments and TLA+ spellings. Trivia precedes the following token. The finite sequence emits EOF once. |
+| SwiftParser/{Parser,ParseSourceFile,TokenConsumer,TopLevel,LoopProgressCondition,Recovery,Expressions}.swift | TLAPlusParser consumes lexemes into the existing raw layouts. TLA+ operator ranks in the supported slice are fixed, so the sequence reduces during parsing. Unsupported regions are retained as unexpected nodes. |
+
+The optional comparison programs and checked-out third-party reference sources are separate from the library products.

@@ -38,6 +38,63 @@ public struct IfThenElseExprSyntax: SyntaxProtocol {
   public var elseExpression: ExprSyntax { expression.operands[2] }
 }
 
+public struct DeclReferenceExprSyntax: SyntaxProtocol {
+  public let expression: ExprSyntax
+  public var _syntaxNode: Syntax { expression._syntaxNode }
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard let expression = ExprSyntax(node), expression.expressionKind == .reference else { return nil }
+    let children = node.children(viewMode: .all)
+    guard children.count == 1, children[0].is(TokenSyntax.self) else { return nil }
+    self.expression = expression
+  }
+  public var baseName: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+}
+
+public struct StringLiteralExprSyntax: SyntaxProtocol {
+  public let expression: ExprSyntax
+  public var _syntaxNode: Syntax { expression._syntaxNode }
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard let expression = ExprSyntax(node), expression.expressionKind == .stringLiteral else { return nil }
+    let children = node.children(viewMode: .all)
+    guard children.count == 1, children[0].is(TokenSyntax.self) else { return nil }
+    self.expression = expression
+  }
+  public var literal: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+}
+
+public struct PrimeExprSyntax: SyntaxProtocol {
+  public let expression: ExprSyntax
+  public var _syntaxNode: Syntax { expression._syntaxNode }
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard let expression = ExprSyntax(node), expression.expressionKind == .prime else { return nil }
+    let children = node.children(viewMode: .all)
+    guard children.count == 2, children[0].is(ExprSyntax.self), children[1].is(TokenSyntax.self) else { return nil }
+    self.expression = expression
+  }
+  public var base: ExprSyntax { ExprSyntax(children(viewMode: .all)[0])! }
+  public var prime: TokenSyntax { TokenSyntax(children(viewMode: .all)[1])! }
+}
+
+public struct ParenthesizedExprSyntax: SyntaxProtocol {
+  public let expression: ExprSyntax
+  public var _syntaxNode: Syntax { expression._syntaxNode }
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard let expression = ExprSyntax(node), expression.expressionKind == .parentheses else { return nil }
+    let children = node.children(viewMode: .all)
+    guard children.count == 3, children[0].is(TokenSyntax.self), children[1].is(ExprSyntax.self),
+      children[2].is(TokenSyntax.self)
+    else { return nil }
+    self.expression = expression
+  }
+  public var leftParen: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+  public var element: ExprSyntax { ExprSyntax(children(viewMode: .all)[1])! }
+  public var rightParen: TokenSyntax { TokenSyntax(children(viewMode: .all)[2])! }
+}
+
 open class SyntaxVisitor {
   public let viewMode: SyntaxTreeViewMode
 
@@ -48,6 +105,14 @@ open class SyntaxVisitor {
 
   open func visit(_ node: ExprSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
   open func visitPost(_ node: ExprSyntax) {}
+  open func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
+  open func visitPost(_ node: DeclReferenceExprSyntax) { visitPost(node.expression) }
+  open func visit(_ node: StringLiteralExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
+  open func visitPost(_ node: StringLiteralExprSyntax) { visitPost(node.expression) }
+  open func visit(_ node: PrimeExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
+  open func visitPost(_ node: PrimeExprSyntax) { visitPost(node.expression) }
+  open func visit(_ node: ParenthesizedExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
+  open func visitPost(_ node: ParenthesizedExprSyntax) { visitPost(node.expression) }
   open func visit(_ node: IfThenElseExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
   open func visitPost(_ node: IfThenElseExprSyntax) { visitPost(node.expression) }
   open func visit(_ node: InfixOperatorExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
@@ -56,6 +121,10 @@ open class SyntaxVisitor {
   open func visitPost(_ node: IntegerLiteralExprSyntax) { visitPost(node.expression) }
 
   func enter(_ node: ExprSyntax) -> SyntaxVisitorContinueKind {
+    if let typed = DeclReferenceExprSyntax(node) { return visit(typed) }
+    if let typed = StringLiteralExprSyntax(node) { return visit(typed) }
+    if let typed = PrimeExprSyntax(node) { return visit(typed) }
+    if let typed = ParenthesizedExprSyntax(node) { return visit(typed) }
     if let typed = IfThenElseExprSyntax(node) { return visit(typed) }
     if let typed = InfixOperatorExprSyntax(node) { return visit(typed) }
     if let typed = IntegerLiteralExprSyntax(node) { return visit(typed) }
@@ -63,6 +132,10 @@ open class SyntaxVisitor {
   }
 
   func leave(_ node: ExprSyntax) {
+    if let typed = DeclReferenceExprSyntax(node) { return visitPost(typed) }
+    if let typed = StringLiteralExprSyntax(node) { return visitPost(typed) }
+    if let typed = PrimeExprSyntax(node) { return visitPost(typed) }
+    if let typed = ParenthesizedExprSyntax(node) { return visitPost(typed) }
     if let typed = IfThenElseExprSyntax(node) { return visitPost(typed) }
     if let typed = InfixOperatorExprSyntax(node) { return visitPost(typed) }
     if let typed = IntegerLiteralExprSyntax(node) { return visitPost(typed) }
@@ -75,14 +148,40 @@ open class SyntaxRewriter {
   public init() {}
 
   open func visit(_ node: ExprSyntax) -> ExprSyntax { node }
+  open func visit(_ node: DeclReferenceExprSyntax) -> ExprSyntax { visit(node.expression) }
+  open func visit(_ node: StringLiteralExprSyntax) -> ExprSyntax { visit(node.expression) }
+  open func visit(_ node: PrimeExprSyntax) -> ExprSyntax { visit(node.expression) }
+  open func visit(_ node: ParenthesizedExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: IfThenElseExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: InfixOperatorExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: IntegerLiteralExprSyntax) -> ExprSyntax { visit(node.expression) }
 
   func transform(_ node: ExprSyntax) -> ExprSyntax {
+    if let typed = DeclReferenceExprSyntax(node) { return visit(typed) }
+    if let typed = StringLiteralExprSyntax(node) { return visit(typed) }
+    if let typed = PrimeExprSyntax(node) { return visit(typed) }
+    if let typed = ParenthesizedExprSyntax(node) { return visit(typed) }
     if let typed = IfThenElseExprSyntax(node) { return visit(typed) }
     if let typed = InfixOperatorExprSyntax(node) { return visit(typed) }
     if let typed = IntegerLiteralExprSyntax(node) { return visit(typed) }
     return visit(node)
+  }
+}
+
+public struct SourceFileSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .sourceFile else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+}
+
+public struct UnexpectedNodesSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .unexpectedNodes else { return nil }
+    self._syntaxNode = node._syntaxNode
   }
 }

@@ -19,7 +19,7 @@ final class Revision: Sendable, Hashable {
 }
 
 public enum SyntaxKind: Sendable, Equatable {
-  case module, declarationList, extendsDeclaration, variablesDeclaration, operatorDeclaration
+  case sourceFile, unexpectedNodes, module, declarationList, extendsDeclaration, variablesDeclaration, operatorDeclaration
   case instanceDeclaration, substitution
   case expression(ExprSyntax.Kind)
   case token(TokenKind)
@@ -28,9 +28,13 @@ public enum SyntaxKind: Sendable, Equatable {
 /// A tree owns a single revision. Raw subtrees can be reused in many trees.
 final class SyntaxDataArena: Sendable {
   let root: RawSyntax
+  let diagnostics: [ParseDiagnostic]
   let revision = Revision()
 
-  init(root: RawSyntax) { self.root = root }
+  init(root: RawSyntax, diagnostics: [ParseDiagnostic] = []) {
+    self.root = root
+    self.diagnostics = diagnostics
+  }
 }
 
 struct SyntaxData: Sendable {
@@ -49,9 +53,9 @@ public struct Syntax: SyntaxProtocol {
     self.data = data
   }
 
-  init(root: RawSyntax) {
+  init(root: RawSyntax, diagnostics: [ParseDiagnostic] = []) {
     self.init(
-      arena: SyntaxDataArena(root: root),
+      arena: SyntaxDataArena(root: root, diagnostics: diagnostics),
       data: SyntaxData(raw: root, absoluteInfo: .forRoot(root), parentIndex: nil)
     )
   }

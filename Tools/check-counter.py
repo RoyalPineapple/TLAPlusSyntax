@@ -40,23 +40,39 @@ def main():
     run(evidence, "swift", ["swift", "--version"])
     package = ["swift", "build", "--package-path", str(ROOT / "Examples/Counter"), "-c", "release"]
     run(evidence, "build", package)
-    exe = str(Path(run(evidence, "bin", package + ["--show-bin-path"]).strip()) / "Counter")
+    exe = str(Path(run(evidence, "bin", package + ["--show-bin-path"]).splitlines()[-1]) / "Counter")
     original = run(evidence, "baseline-output", [exe])
     edited = run(evidence, "edited-output", [exe, "--change-guard"])
     require(original.count("count < 3") == 1 and edited == original.replace("count < 3", "count < 4"),
             "The guard must be the sole edit")
+    reader_package = ["swift", "build", "--package-path", str(ROOT / "Examples/Reader"), "-c", "release"]
+    run(evidence, "reader-build", reader_package)
+    reader = Path(run(evidence, "reader-bin", reader_package + ["--show-bin-path"]).splitlines()[-1]) / "Reader"
+    reader_input = evidence / "baseline-output.log"
+    outputs = [evidence / mode / "Counter.tla" for mode in ("reader", "reader-mutation")]
+    for path in outputs:
+        path.parent.mkdir()
+    run(evidence, "reader-output", list(map(str, [reader, reader_input, *outputs])))
     for mode, source, status, message, states in [
         ("baseline", original, 0, "Model checking completed. No error has been found.", 4),
         ("mutation", edited, 12, "Error: Invariant TypeOK is violated.", 5),
         ("deadlock", original, 11, "Error: Deadlock reached.", 4),
+        ("reader", original, 0, "Model checking completed. No error has been found.", 4),
+        ("reader-mutation", edited, 12, "Error: Invariant TypeOK is violated.", 5),
     ]:
         directory = evidence / mode
-        directory.mkdir()
-        (directory / "Counter.tla").write_text(source)
+        model = directory / "Counter.tla"
+        if model in outputs:
+            require(model.read_bytes() == source.encode(), f"Unexpected reader output in {model}")
+        else:
+            directory.mkdir()
+            model.write_text(source)
         cfg = "INIT Init\nNEXT Next\nINVARIANT TypeOK\nCHECK_DEADLOCK "
         cfg += "TRUE\n" if mode == "deadlock" else "FALSE\n"
         (directory / "Counter.cfg").write_text(cfg)
-        files = [jar, directory / "Counter.tla", directory / "Counter.cfg", Path(exe)]
+        files = [jar, model, directory / "Counter.cfg", Path(exe)]
+        if model in outputs:
+            files.extend([reader, reader_input])
         (directory / "inputs.json").write_text(json.dumps({
             str(f): sha256(f.read_bytes()).hexdigest() for f in files
         }, indent=2))

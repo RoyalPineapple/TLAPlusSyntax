@@ -5,6 +5,8 @@ public enum SyntaxError: Error, Equatable, Sendable {
   case misplacedExtends
   case staleOccurrence
   case expectedExpression
+  case incompleteModule
+  case wouldDiscardComments
   case duplicateSubstitution(String)
 }
 
@@ -26,7 +28,7 @@ public struct IdentifierSyntax: Hashable, Sendable {
     self.text = text
   }
 
-  private static let reserved: Set<String> = [
+  package static let reserved: Set<String> = [
     "ACTION", "ASSUME", "ASSUMPTION", "AXIOM", "BY", "CASE", "CHOOSE", "CONSTANT",
     "CONSTANTS", "COROLLARY", "DEF", "DEFINE", "DOMAIN", "ELSE", "ENABLED", "EXCEPT",
     "EXTENDS", "HAVE", "HIDE", "IF", "IN", "INSTANCE", "LAMBDA", "LEMMA", "LET", "LOCAL",
@@ -52,7 +54,7 @@ public struct ExprSyntax: SyntaxProtocol {
     case or = "\\/"
 
     // Only the unambiguous single-rank subset exposed by the construction API.
-    var rank: Int {
+    package var rank: Int {
       switch self {
       case .multiply: 130
       case .subtract: 110
@@ -65,7 +67,7 @@ public struct ExprSyntax: SyntaxProtocol {
   }
 
   public enum Kind: Sendable, Equatable {
-    case reference, integer, prime, parentheses, conditional, tuple, qualifiedReference, alwaysStuttering
+    case reference, integer, missing, stringLiteral, prime, parentheses, conditional, tuple, qualifiedReference, alwaysStuttering
     case infix(Operator)
   }
 

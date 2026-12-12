@@ -119,7 +119,8 @@ public struct ModuleSyntax: SyntaxProtocol {
   public init?(_ node: some SyntaxProtocol) {
     guard node._syntaxNode.kind == .module else { return nil }
     let children = node.children(viewMode: .all)
-    guard children.count == 7, let spelling = TokenSyntax(children[2])?.text,
+    guard children.count == 7, children[4].kind == .declarationList,
+      children[6].kind == .token(.endOfFile), let spelling = TokenSyntax(children[2])?.text,
       let name = try? IdentifierSyntax(validating: spelling)
     else { return nil }
     self.name = name
@@ -155,7 +156,8 @@ public struct ModuleSyntax: SyntaxProtocol {
     nodes.append(RawSyntax(.declarationList, items))
     nodes.append(.leaf("====", .delimiter, space: "\n"))
     nodes.append(.leaf("", .endOfFile, space: "\n"))
-    self = Self(Syntax(root: RawSyntax(.module, nodes)))!
+    guard let module = Self(Syntax(root: RawSyntax(.module, nodes))) else { throw SyntaxError.incompleteModule }
+    self = module
   }
 
   public var operatorDeclarations: [OperatorDeclSyntax] {
@@ -166,10 +168,21 @@ public struct ModuleSyntax: SyntaxProtocol {
   }
 
   /// Rebuild the ancestor path and leave all other raw children shared.
-  public func replacing(_ id: SyntaxIdentifier, with replacement: ExprSyntax) throws -> Self {
+  public func replacing(
+    _ id: SyntaxIdentifier,
+    with replacement: ExprSyntax,
+    discardingInternalComments: Bool = false
+  ) throws -> Self {
     guard id.rootId === _syntaxNode.arena.revision else { throw SyntaxError.staleOccurrence }
     guard let target = node(at: id), case .expression = target.kind else {
       throw SyntaxError.expectedExpression
+    }
+    if !discardingInternalComments,
+      target.tokens().dropFirst().contains(where: { token in
+        token.leadingTrivia.contains(40) || token.leadingTrivia.contains(92)
+      })
+    {
+      throw SyntaxError.wouldDiscardComments
     }
     var ancestors = [(RawSyntax, Int)]()
     var cursor = _syntaxNode
@@ -188,6 +201,7 @@ public struct ModuleSyntax: SyntaxProtocol {
       parent.children[index] = changed
       changed = parent
     }
-    return Self(Syntax(root: changed))!
+    guard let module = Self(Syntax(root: changed)) else { throw SyntaxError.incompleteModule }
+    return module
   }
 }
