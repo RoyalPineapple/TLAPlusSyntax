@@ -117,6 +117,11 @@ public struct ProcedureDeclSyntax: SyntaxProtocol {
     self = Self(Syntax(root: RawSyntax(.plusCalProcedureDecl, children)))!
   }
 
+  /// Set whitespace at the braces and direct statements of the C-style body.
+  public func withBodyTrivia(_ trivia: BracedBodyTrivia) throws -> Self {
+    try trivia.applying(to: self, listKind: .plusCalStatementList) { Self($0) }
+  }
+
   public var statements: StatementListSyntax { StatementListSyntax(body.list)! }
 }
 
