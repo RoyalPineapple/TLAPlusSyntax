@@ -35,13 +35,14 @@ extension Parser {
       let marker = parseProofStepMarker()
       var fields = [marker]
       let qed = consume(if: .keyword, "QED")
-      let isUseOrHide = qed == nil && atUseOrHideKeyword
-      let isDefinitionStep = qed == nil && (at(.keyword, "DEFINE") || atProofDefinitionStart)
+      var disallowedProofAfter: String? = nil
       if let qed {
         fields.append(RawSyntax(.proofQed, [qed]))
-      } else if isUseOrHide {
+      } else if atUseOrHideKeyword {
+        disallowedProofAfter = "USE or HIDE"
         fields.append(parseUseOrHide(inProof: true))
-      } else if isDefinitionStep {
+      } else if at(.keyword, "DEFINE") || atProofDefinitionStart {
+        disallowedProofAfter = "a definition step"
         fields.append(parseProofDefinitions())
       } else if at(.keyword, "SUFFICES") {
         let keyword = consumeAnyToken()
@@ -49,8 +50,17 @@ extension Parser {
       } else if at(.keyword, "CASE") {
         let keyword = consumeAnyToken()
         fields.append(RawSyntax(.proofCase, [keyword, parseSequenceExpression()]))
+      } else if at(.keyword, "PICK") {
+        fields.append(parsePickProofStep())
+      } else if at(.keyword, "TAKE") {
+        disallowedProofAfter = "TAKE"
+        let keyword = consumeAnyToken()
+        fields.append(RawSyntax(.proofTake, [keyword] + parseProofBindings()))
+      } else if at(.keyword, "WITNESS") {
+        disallowedProofAfter = "WITNESS"
+        fields.append(parseWitnessProofStep())
       } else if atUnsupportedProofStep {
-        abandonParsing("unsupportedProofStep", "Expected an assertion, SUFFICES, CASE, DEFINE, USE, HIDE, or QED.")
+        abandonParsing("unsupportedProofStep", "This proof step is outside the supported grammar.")
         fields.append(RawSyntax(.expression(.missing), []))
       } else {
         fields.append(parseProofAssertion())
@@ -59,9 +69,8 @@ extension Parser {
         let startsTerminalProof = atTerminalProofStart
         let startsNestedProof = !startsTerminalProof
           && (at(.keyword, "PROOF") || (nextNumberedProofLevel.map { $0 > level } ?? false))
-        if (startsTerminalProof || startsNestedProof) && (isUseOrHide || isDefinitionStep) {
-          let previousStep = isDefinitionStep ? "a definition step" : "USE or HIDE"
-          diagnose("unexpectedStepProof", "Expected the next proof step after \(previousStep).")
+        if startsTerminalProof || startsNestedProof, let disallowedProofAfter {
+          diagnose("unexpectedStepProof", "Expected the next proof step after \(disallowedProofAfter).")
         }
         if startsTerminalProof {
           fields.append(parseTerminalProof(allowingStepReferences: true))
@@ -110,7 +119,7 @@ extension Parser {
 
   private var atUnsupportedProofStep: Bool {
     return at(.keyword)
-      && ["INSTANCE", "HAVE", "WITNESS", "TAKE", "PICK"]
+      && ["INSTANCE", "HAVE"]
         .contains(currentToken.text)
   }
 
@@ -149,6 +158,47 @@ extension Parser {
       return RawSyntax(.expression(.missing), [])
     }
     return parseSequenceExpression()
+  }
+
+  private mutating func parsePickProofStep() -> RawSyntax {
+    let keyword = consumeAnyToken()
+    let bindings = parseProofBindings()
+    let colon = hasAbandonedParsing
+      ? missingToken(.punctuation, ":")
+      : expect(.punctuation, ":", diagnostic: "missingPickColon")
+    let statement = parseSequenceExpression()
+    return RawSyntax(.proofPick, [keyword] + bindings + [colon, statement])
+  }
+
+  private mutating func parseProofBindings() -> [RawSyntax] {
+    var fields: [RawSyntax] = []
+    var requiresDomain = false
+    repeat {
+      var binding = parseBindingPrefix(after: -1, allowsMultipleNames: true, requiresDomain: requiresDomain)
+      if binding.hasDomain {
+        let domain = parseSequenceExpression(stoppingBefore: Self.isProofBindingSeparator)
+        binding.fields.append(domain)
+      }
+      fields.append(RawSyntax(.quantifierBinding, binding.fields))
+      guard binding.hasDomain, !hasAbandonedParsing, let comma = consume(if: .punctuation, ",") else { break }
+      fields.append(comma)
+      requiresDomain = true
+    } while true
+    return fields
+  }
+
+  private static func isProofBindingSeparator(_ token: Lexer.Lexeme) -> Bool {
+    token.tokenKind == .punctuation && (token.text == "," || token.text == ":")
+  }
+
+  private mutating func parseWitnessProofStep() -> RawSyntax {
+    var fields = [consumeAnyToken()]
+    repeat {
+      fields.append(parseSequenceExpression(stoppingBefore: { $0.tokenKind == .punctuation && $0.text == "," }))
+      guard !hasAbandonedParsing, let comma = consume(if: .punctuation, ",") else { break }
+      fields.append(comma)
+    } while true
+    return RawSyntax(.proofWitness, fields)
   }
 
   private mutating func parseProofStepMarker() -> RawSyntax {

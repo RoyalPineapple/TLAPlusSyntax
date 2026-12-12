@@ -51,3 +51,33 @@ extension DefineProofStepSyntax {
   public var keyword: TokenSyntax? { children(viewMode: .all).first.flatMap { TokenSyntax($0) } }
   public var definitions: [DeclSyntax] { children(viewMode: .all).compactMap { DeclSyntax($0) } }
 }
+
+extension ProofStepSyntax {
+  public var pickStep: PickProofStepSyntax? { PickProofStepSyntax(children(viewMode: .all)[1]) }
+}
+
+extension PickProofStepSyntax {
+  public var keyword: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+  public var bindings: [QuantifierBindingSyntax] {
+    children(viewMode: .all).compactMap { QuantifierBindingSyntax($0) }
+  }
+  public var colon: TokenSyntax { TokenSyntax(children(viewMode: .all).dropLast().last!)! }
+  public var statement: ExprSyntax { ExprSyntax(children(viewMode: .all).last!)! }
+}
+
+extension ProofStepSyntax {
+  public var takeStep: TakeProofStepSyntax? { TakeProofStepSyntax(children(viewMode: .all)[1]) }
+  public var witnessStep: WitnessProofStepSyntax? { WitnessProofStepSyntax(children(viewMode: .all)[1]) }
+}
+
+extension TakeProofStepSyntax {
+  public var keyword: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+  public var bindings: [QuantifierBindingSyntax] {
+    children(viewMode: .all).compactMap { QuantifierBindingSyntax($0) }
+  }
+}
+
+extension WitnessProofStepSyntax {
+  public var keyword: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+  public var witnesses: [ExprSyntax] { children(viewMode: .all).compactMap { ExprSyntax($0) } }
+}

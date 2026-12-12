@@ -625,6 +625,33 @@ public struct DefineProofStepSyntax: SyntaxProtocol {
   }
 }
 
+public struct PickProofStepSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .proofPick else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+}
+
+public struct TakeProofStepSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .proofTake else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+}
+
+public struct WitnessProofStepSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .proofWitness else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+}
+
 public struct InfixOperatorDeclSyntax: SyntaxProtocol {
   public let _syntaxNode: Syntax
 
