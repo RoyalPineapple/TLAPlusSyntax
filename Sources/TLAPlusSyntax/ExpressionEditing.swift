@@ -19,30 +19,43 @@ extension Syntax {
   func preservesTokenBoundaries(
     of replacement: RawSyntax, replacing index: Int, among siblings: [RawSyntax], within root: SyntaxIdentifier
   ) -> Bool {
-    if let first = replacement.boundaryToken(fromStart: true), first.leadingTrivia.isEmpty,
-      ModuleSyntax.merges(neighboringToken(before: true, at: index, among: siblings, within: root), with: first)
-    {
-      return false
+    let limit = FixedPunctuation.maximumLength - 1
+    let trailing = neighboringTokens(before: false, at: index, among: siblings, within: root, limit: limit)
+    let hasLeadingSeam = replacement.leadingTrivia.isEmpty
+    let hasTrailingSeam = trailing.first.map { $0.leadingTrivia.isEmpty } == true
+    guard hasLeadingSeam || hasTrailingSeam else { return true }
+
+    let leading = neighboringTokens(before: true, at: index, among: siblings, within: root, limit: limit)
+    if hasLeadingSeam, !leading.isEmpty {
+      var first: [RawTokenSyntax] = []
+      appendBoundaryTokens(in: [replacement][...], fromStart: true, to: &first, limit: limit)
+      guard !ModuleSyntax.merges(leading.first, with: first.first),
+        !hasJoinedPunctuation(left: leading, right: first + trailing)
+      else { return false }
     }
-    let last = replacement.boundaryToken(fromStart: false)
-    let following = neighboringToken(before: false, at: index, among: siblings, within: root)
-    return !ModuleSyntax.merges(last, with: following)
+    if hasTrailingSeam {
+      var last: [RawTokenSyntax] = []
+      appendBoundaryTokens(in: [replacement][...], fromStart: false, to: &last, limit: limit)
+      guard !ModuleSyntax.merges(last.first, with: trailing.first),
+        !hasJoinedPunctuation(left: last + leading, right: trailing)
+      else { return false }
+    }
+    return true
   }
 
-  private func neighboringToken(
-    before: Bool, at index: Int, among siblings: [RawSyntax], within root: SyntaxIdentifier
-  ) -> RawTokenSyntax? {
+  private func neighboringTokens(
+    before: Bool, at index: Int, among siblings: [RawSyntax], within root: SyntaxIdentifier, limit: Int
+  ) -> [RawTokenSyntax] {
     var parent = self
     var childIndex = index
     var layout = siblings
+    var result: [RawTokenSyntax] = []
     while true {
-      let token: RawTokenSyntax? = if before {
-        layout.prefix(childIndex).reversed().lazy.compactMap { $0.boundaryToken(fromStart: false) }.first
-      } else {
-        layout.dropFirst(childIndex + 1).lazy.compactMap { $0.boundaryToken(fromStart: true) }.first
-      }
-      if let token { return token }
-      guard parent.id != root, let enclosing = parent.parent else { return nil }
+      let neighbors = before ? layout.prefix(childIndex) : layout.dropFirst(childIndex + 1)
+      appendBoundaryTokens(in: neighbors, fromStart: !before, to: &result, limit: limit)
+      guard result.count < limit, result.last?.leadingTrivia.isEmpty != false,
+        parent.id != root, let enclosing = parent.parent
+      else { return result }
       childIndex = parent.layoutIndexInParent
       parent = enclosing
       layout = enclosing.raw.children
@@ -84,18 +97,55 @@ extension ExprSyntax {
   }
 }
 
-private extension RawSyntax {
-  func boundaryToken(fromStart: Bool) -> RawTokenSyntax? {
-    var pending = [self]
-    while let node = pending.popLast() {
-      guard node.byteLength > 0 else { continue }
-      if let token = node.token { return token }
-      if fromStart {
-        pending.append(contentsOf: node.children.reversed())
-      } else {
-        pending.append(contentsOf: node.children)
-      }
+// Walk only as far as a fixed spelling can reach, or until trivia separates
+// the tokens. Each slice visits one child at a time even in wide layouts.
+private func appendBoundaryTokens(
+  in nodes: ArraySlice<RawSyntax>, fromStart: Bool, to tokens: inout [RawTokenSyntax], limit: Int
+) {
+  var pending = [nodes]
+  while !pending.isEmpty, tokens.count < limit {
+    let index = pending.count - 1
+    let next = fromStart ? pending[index].popFirst() : pending[index].popLast()
+    guard let node = next else {
+      pending.removeLast()
+      continue
     }
-    return nil
+    guard node.byteLength > 0 else { continue }
+    if let token = node.token {
+      tokens.append(token)
+      if !token.leadingTrivia.isEmpty { return }
+    } else {
+      pending.append(node.children[...])
+    }
   }
+}
+
+/// Test for a spelling whose longest match would cross this boundary.
+/// Left-side tokens arrive nearest first. Tokens on the right are in source
+/// order. Trivia stops the search on either side.
+private func hasJoinedPunctuation(left: [RawTokenSyntax], right: [RawTokenSyntax]) -> Bool {
+  let maximumLength = FixedPunctuation.maximumLength
+  var bytes = Array(right.lazy.prefix { $0.leadingTrivia.isEmpty }.flatMap(\.spelling).prefix(maximumLength - 1))
+  guard !bytes.isEmpty else { return false }
+
+  var boundary = 0
+  for token in left {
+    boundary += token.spelling.count
+    guard boundary < maximumLength else { return false }
+    bytes.insert(contentsOf: token.spelling, at: 0)
+    if token.kind == .punctuation, let initial = token.spelling.first {
+      if FixedPunctuation.spellingsByFirstByte[initial]?.contains(where: {
+        $0.count > boundary && bytes.starts(with: $0)
+      }) == true {
+        return true
+      }
+      if initial == 92, boundary < 3, bytes.count >= 3,
+        BasedNaturalPrefix(letter: bytes[1], firstDigit: bytes[2]) != nil
+      { return true }
+      // A new source comment also changes the partition into lexemes.
+      if boundary == 1, bytes[1] == 42, initial == 40 || initial == 92 { return true }
+    }
+    if !token.leadingTrivia.isEmpty { break }
+  }
+  return false
 }
