@@ -76,6 +76,29 @@ Use `file.syntaxTextBytes` for exact recovery, including malformed UTF-8. A stri
 
 The [Reader](Examples/Reader) client inspects the typed guard and invariant, reconstructs the source from token bytes, replaces the guard occurrence and reparses the result. The [comparison tool](Tools/Conformance) checks independent syntax trees and named errors. See [coverage](Documentation/Coverage.md) for precise limitations.
 
+### Building and editing modules
+
+Use the syntax product alone to build a module with comments and edit its imports.
+
+```swift
+import TLAPlusSyntax
+
+let name = try IdentifierSyntax(validating: "Counter")
+let naturals = try IdentifierSyntax(validating: "Naturals")
+let declarations = try DeclListSyntax([.extends(ExtendsDeclSyntax(names: [naturals]))])
+let module = try ModuleSyntax(
+  name: name, declarations: declarations,
+  leadingTrivia: [.lineComment("\\* A counter"), .newlines(2)]
+)
+let edited = try module.appendingImport(IdentifierSyntax(validating: "Sequences"))
+print(edited.description)
+```
+
+For exact reconstruction, pass the parsed frame tokens, `DeclListSyntax(reusing:)`
+and the end-of-file token to the full initializer. Use `positionedElements` to
+select a declaration. After an edit, obtain occurrence IDs from the new tree.
+Tokens expose both the original `leadingTrivia` bytes and `leadingTriviaPieces`.
+
 ### Incremental document edits
 
 Keep the previous result and supply edits in its UTF-8 coordinates. This example changes a declaration in the first module. The parser can reuse the second module after verifying the source and rescanning the boundary.
