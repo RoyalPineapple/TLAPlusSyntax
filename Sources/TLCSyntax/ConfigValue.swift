@@ -70,6 +70,11 @@ public struct ConfigValueSyntax: SyntaxProtocol {
     self.init(kind: .identifier, fields: [.leaf(spelling, .identifier)])
   }
 
+  init(overrideTarget spelling: String) throws {
+    guard Self.isIdentifier(spelling, allowingDirectiveName: true) else { throw ConfigurationSyntaxError.invalidIdentifier(spelling) }
+    self.init(kind: .identifier, fields: [.leaf(spelling, .identifier)])
+  }
+
   public init(integer value: Int) {
     let magnitude = RawSyntax.leaf(String(value.magnitude), .integer)
     self.init(kind: .integer, fields: value < 0 ? [.leaf("-"), magnitude] : [magnitude])
@@ -129,8 +134,12 @@ public struct ConfigValueSyntax: SyntaxProtocol {
     valueKind = kind
   }
 
-  static func isIdentifier(_ spelling: String) -> Bool {
-    guard DirectiveKind(rawValue: spelling) == nil, spelling != "TRUE", spelling != "FALSE" else { return false }
+  var contextualDirectiveName: String? {
+    tokens().first { $0.tokenKind == .identifier && DirectiveKind(rawValue: $0.text) != nil }?.text
+  }
+
+  static func isIdentifier(_ spelling: String, allowingDirectiveName: Bool = false) -> Bool {
+    guard allowingDirectiveName || DirectiveKind(rawValue: spelling) == nil, spelling != "TRUE", spelling != "FALSE" else { return false }
     if spelling.hasPrefix("WF_") || spelling.hasPrefix("SF_") { return spelling.utf8.count == 3 }
     var hasLetter = false
     for byte in spelling.utf8 {
