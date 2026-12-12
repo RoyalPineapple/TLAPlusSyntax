@@ -160,8 +160,13 @@ func inspect(_ bytes: [UInt8], record: inout FileRecord) -> [UInt8]? {
   guard let module, record.byteEquality, record.tokenByteEquality, record.tokenPositions, record.traversal
   else { return nil }
   let existingCandidate = visitor.integerCandidate ?? visitor.fallbackCandidate
-  guard let candidate = existingCandidate ?? additionalCandidate(in: module, source: bytes) else {
+  let preferredCandidate = existingCandidate ?? additionalCandidate(in: module, source: bytes)
+  if preferredCandidate == nil, isSeparatorWrapper(module) {
     return editWrapper(module, source: bytes, record: &record)
+  }
+  guard let candidate = preferredCandidate ?? qualifiedDefinitionCandidate(in: module, source: bytes) else {
+    record.edit = EditReport(status: .noCandidate)
+    return nil
   }
   let range = candidate.original.trimmedRange
   let offsets = range.lowerBound.utf8Offset..<range.upperBound.utf8Offset
@@ -207,11 +212,6 @@ private func isSeparatorWrapper(_ module: ModuleSyntax) -> Bool {
 }
 
 private func editWrapper(_ module: ModuleSyntax, source: [UInt8], record: inout FileRecord) -> [UInt8]? {
-  guard isSeparatorWrapper(module) else {
-    record.edit = EditReport(status: .noCandidate)
-    return nil
-  }
-
   var insertion: ByteRange?
   do {
     let children = module.children(viewMode: .sourceAccurate)
@@ -331,6 +331,18 @@ private func additionalCandidate(in module: ModuleSyntax, source: [UInt8]) -> Ca
   return nil
 }
 
+private func qualifiedDefinitionCandidate(in module: ModuleSyntax, source: [UInt8]) -> Candidate? {
+  for declaration in module.operatorDeclarations {
+    if let reference = declaration.body.as(QualifiedReferenceExprSyntax.self),
+      reference.member.tokenKind == .identifier,
+      let candidate = exactLiteralCandidate(reference.expression, source: source)
+    {
+      return candidate
+    }
+  }
+  return nil
+}
+
 private func isValueReference(_ reference: DeclReferenceExprSyntax) -> Bool {
   guard let parent = reference.parent else { return false }
   switch parent.kind {
@@ -355,7 +367,7 @@ private func exactLiteralCandidate(_ original: ExprSyntax, source: [UInt8]) -> C
   else { return nil }
   let spelling = Array(source[start..<end])
 
-  // The parsed replacement keeps escapes and interior tuple spacing through the public AST API.
+  // Parse the wrapper around the original spelling to preserve escapes and interior spacing.
   let wrapped = Array("---- MODULE EditCandidate ----\nValue == (".utf8) + spelling + Array(")\n====\n".utf8)
   let file = Parser.parse(source: wrapped)
   guard let module = try? file.requireSingleCompleteModule(),
