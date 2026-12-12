@@ -463,29 +463,24 @@ extension Parser {
   }
 
   private mutating func parseFunctionDefinition() -> RawSyntax {
-    let name = expectIdentifier()
-    let open = consumeAnyToken()
-    let binder = expectIdentifier()
-    let membership = consumeAnyToken()
-    let domain = parseSequenceExpression(stoppingBefore: {
-      $0.tokenKind == .punctuation && ($0.text == "]" || $0.text == "==")
-    })
-    let binding = RawSyntax(.quantifierBinding, [binder, membership, domain])
-    if !hasAbandonedParsing, at(.punctuation, ",") {
-      abandonParsing(
-        "unsupportedDeclaration", "Function definitions with multiple binders are outside the supported grammar."
-      )
-    }
+    var fields = [expectIdentifier(), consumeAnyToken()]
+    repeat {
+      let binding = parseBindingPrefix(after: -1, allowsMultipleNames: true, requiresDomain: true)
+      let domain = parseSequenceExpression(stoppingBefore: {
+        $0.tokenKind == .punctuation && ($0.text == "," || $0.text == "]" || $0.text == "==")
+      })
+      fields.append(RawSyntax(.quantifierBinding, binding.fields + [domain]))
+      guard !hasAbandonedParsing, let comma = consume(if: .punctuation, ",") else { break }
+      fields.append(comma)
+    } while true
     if hasAbandonedParsing {
-      let body = RawSyntax(.expression(.missing), [])
-      return RawSyntax(.functionDeclaration, [
-        name, open, binding, missingToken(.punctuation, "]"), missingToken(.punctuation, "=="), body,
-      ])
+      fields += [missingToken(.punctuation, "]"), missingToken(.punctuation, "=="), RawSyntax(.expression(.missing), [])]
+    } else {
+      fields.append(expect(.punctuation, "]", diagnostic: "missingRightBracket"))
+      fields.append(expect(.punctuation, "==", diagnostic: "missingDefiningOperator"))
+      fields.append(parseSequenceExpression())
     }
-    let close = expect(.punctuation, "]", diagnostic: "missingRightBracket")
-    let definingToken = expect(.punctuation, "==", diagnostic: "missingDefiningOperator")
-    let body = parseSequenceExpression()
-    return RawSyntax(.functionDeclaration, [name, open, binding, close, definingToken, body])
+    return RawSyntax(.functionDeclaration, fields)
   }
 
   private mutating func parseIdentifierList(_ kind: SyntaxKind) -> RawSyntax {
@@ -592,8 +587,9 @@ extension Parser {
     guard at(.identifier), peek().text == "[" else { return false }
     var lookahead = lexemes
     _ = lookahead.next()
-    guard lookahead.next()?.tokenKind == .identifier, let membership = lookahead.next() else { return false }
-    return membership.tokenKind == .punctuation && ExprSyntax.Operator(spelling: membership.text) == .member
+    guard lookahead.next()?.tokenKind == .identifier, let separator = lookahead.next() else { return false }
+    return separator.tokenKind == .punctuation
+      && (separator.text == "," || ExprSyntax.Operator(spelling: separator.text) == .member)
   }
 
   private var atModuleHeader: Bool {

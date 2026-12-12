@@ -188,6 +188,8 @@ private func localSamples() -> [Sample] {
   let integer = "(nat_number)"
   let prime = "(bound_postfix_op lhs: (identifier_ref) symbol: (prime))"
   let previous = "(prev_func_val)"
+  let namedComponent = tree("subexpr_component", [name])
+  let indexedComponent = "(subexpr_tree_nav (child_id))"
   let field = "(except_update_record_field (identifier_ref))"
   let nestedUpdate = tree("except", [
     "expr_to_update: " + name,
@@ -227,6 +229,16 @@ private func localSamples() -> [Sample] {
         ])]),
       ]),
       "op: " + tree("bound_op", ["name: " + name, "parameter: " + integer]),
+    ])),
+    ("Numeric subexpression selector", "Inv!02", tree("subexpression", [
+      tree("subexpr_prefix", [namedComponent]), indexedComponent,
+    ])),
+    ("Subexpression selector arguments", "Inv!2!1!(q, f[3])", tree("subexpression", [
+      tree("subexpr_prefix", [namedComponent, indexedComponent, indexedComponent]),
+      tree("subexpr_tree_nav", [tree("operator_args", [name, tree("function_evaluation", [name, integer])])]),
+    ])),
+    ("Named subexpression after numeric selector", "Inv!2!Label", tree("prefixed_op", [
+      "prefix: " + tree("subexpr_prefix", [namedComponent, indexedComponent]), "op: " + name,
     ])),
     ("Nested EXCEPT and mixed update path", "[r EXCEPT !.a = [s EXCEPT ![2] = @ + 1], ![i + 1].x = @]",
       compoundUpdate),

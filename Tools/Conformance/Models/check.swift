@@ -163,6 +163,16 @@ private func main(_ arguments: [String]) throws {
     ("ProofWitness", .accepted),
     ("ProofWitnessMissingTerm", .syntaxError(line: 6)),
     ("ProofWitnessWithSubproof", .syntaxError(line: 5, diagnostic: "proof of step that does not take a proof.")),
+    ("ProofHave", .accepted),
+    ("ProofHaveMissingExpression", .syntaxError(line: 5)),
+    ("ProofBareInstance", .accepted),
+    ("ProofBareInstanceMissingModule", .syntaxError(line: 5)),
+    ("GroupedFunction", .accepted),
+    ("GroupedFunctionMissingDomain", .syntaxError(line: 4)),
+    ("NumericSelector", .accepted),
+    ("NumericSelectorDanglingBang", .syntaxError(line: 7)),
+    ("ArgumentSelector", .accepted),
+    ("ArgumentSelectorMissingTerm", .syntaxError(line: 5)),
   ]
   var failures = 0
   for (module, expected) in fixtures {

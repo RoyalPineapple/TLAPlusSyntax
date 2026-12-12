@@ -50,6 +50,16 @@ func checkGrammarModels() -> Int {
     ("ProofWitness", .typed("WITNESS lists and membership", hasProofWitness)),
     ("ProofWitnessMissingTerm", .rejected("missingExpression")),
     ("ProofWitnessWithSubproof", .rejected("unexpectedStepProof")),
+    ("ProofHave", .typed("numbered HAVE step", hasProofHave)),
+    ("ProofHaveMissingExpression", .rejected("missingExpression")),
+    ("ProofBareInstance", .typed("numbered bare INSTANCE step", hasProofBareInstance)),
+    ("ProofBareInstanceMissingModule", .rejected("missingIdentifier")),
+    ("GroupedFunction", .typed("grouped indexed function bindings", hasGroupedFunction)),
+    ("GroupedFunctionMissingDomain", .rejected("missingExpression")),
+    ("NumericSelector", .typed("single and chained numeric selectors", hasNumericSelectors)),
+    ("NumericSelectorDanglingBang", .rejected("missingIdentifier")),
+    ("ArgumentSelector", .typed("argument selectors and mixed selector chains", hasArgumentSelectors)),
+    ("ArgumentSelectorMissingTerm", .rejected("missingExpression")),
   ]
 
   var typed = 0
@@ -363,4 +373,69 @@ private func hasProofWitness(_ module: ModuleSyntax) -> Bool {
 
 private func hasNoAttachedProof(_ step: ProofStepSyntax) -> Bool {
   step.terminalProof == nil && step.structuredProof == nil
+}
+
+private func hasProofHave(_ module: ModuleSyntax) -> Bool {
+  let steps = proofSteps(in: module, theorem: "Visible")
+  guard steps.count == 2, let have = steps[0].haveStep else { return false }
+  return steps[0].marker.name?.text == "fact" && have.keyword.text == "HAVE"
+    && have.statement.expressionKind == .infix(.and)
+    && have.statement.operands.map { $0.as(BooleanLiteralExprSyntax.self)?.literal.text } == ["TRUE", "TRUE"]
+    && hasNoAttachedProof(steps[0]) && steps[1].isQed
+}
+
+private func hasProofBareInstance(_ module: ModuleSyntax) -> Bool {
+  let steps = proofSteps(in: module, theorem: "Visible")
+  guard steps.count == 3, let instance = steps[0].instance, let qed = steps[2].terminalProof?.useBody else {
+    return false
+  }
+  return steps[0].marker.name?.text == "imported" && instance.module.text == "Naturals"
+    && instance.substitutions.isEmpty && module.unnamedInstances.isEmpty && hasNoAttachedProof(steps[0])
+    && steps[1].statement?.expressionKind == .infix(.equal) && steps[1].terminalProof?.terminator.text == "OBVIOUS"
+    && steps[2].isQed && hasStepReference(qed, level: "1", name: "fact")
+}
+
+private func hasGroupedFunction(_ module: ModuleSyntax) -> Bool {
+  let declarations = module.operatorDeclarations
+  guard let triple = module.functionDeclarations.first, triple.name.text == "Triple",
+    let selected = declarations.first(where: { $0.name.text == "Selected" })?.body.as(FunctionEvaluationExprSyntax.self),
+    let local = declarations.first(where: { $0.name.text == "Local" })?.body.as(LetInExprSyntax.self),
+    let pair = local.functionDefinitions.first, let call = local.body.as(FunctionEvaluationExprSyntax.self)
+  else { return false }
+  return triple.bindings.map { $0.names.map(\.text) } == [["x", "y"], ["z"]]
+    && triple.bindings.map { $0.domain?.trimmedDescription } == ["1..2", "{3}"]
+    && triple.body.expressionKind == .tuple && triple.body.operands.map(\.trimmedDescription) == ["x", "y", "z"]
+    && selected.base.as(DeclReferenceExprSyntax.self)?.baseName.text == "Triple"
+    && selected.arguments.map(\.trimmedDescription) == ["1", "2", "3"]
+    && pair.name.text == "Pair" && pair.bindings.map { $0.names.map(\.text) } == [["a", "b"]]
+    && pair.bindings.first?.domain?.trimmedDescription == "1..2"
+    && call.base.as(DeclReferenceExprSyntax.self)?.baseName.text == "Pair"
+    && call.arguments.map(\.trimmedDescription) == ["2", "1"]
+}
+
+private func hasNumericSelectors(_ module: ModuleSyntax) -> Bool {
+  let declarations = module.operatorDeclarations
+  guard let first = declarations.first(where: { $0.name.text == "First" })?.body.as(SubexpressionIndexExprSyntax.self),
+    let nested = declarations.first(where: { $0.name.text == "Nested" })?.body.as(SubexpressionIndexExprSyntax.self),
+    let middle = nested.base.as(SubexpressionIndexExprSyntax.self)
+  else { return false }
+  return [first.index.text, middle.index.text, nested.index.text] == ["1", "2", "2"]
+    && [first.exclamationMark.text, middle.exclamationMark.text, nested.exclamationMark.text] == ["!", "!", "!"]
+    && first.base.as(DeclReferenceExprSyntax.self)?.baseName.text == "Formula"
+    && middle.base.as(DeclReferenceExprSyntax.self)?.baseName.text == "Formula"
+}
+
+private func hasArgumentSelectors(_ module: ModuleSyntax) -> Bool {
+  let declarations = module.operatorDeclarations
+  guard let selected = declarations.first(where: { $0.name.text == "Selected" }),
+    let nested = declarations.first(where: { $0.name.text == "Nested" }),
+    let direct = selected.body.as(SubexpressionApplicationExprSyntax.self),
+    let chained = nested.body.as(SubexpressionApplicationExprSyntax.self),
+    let middle = chained.base.as(SubexpressionIndexExprSyntax.self)
+  else { return false }
+  return direct.base.as(DeclReferenceExprSyntax.self)?.baseName.text == "Quantified"
+    && direct.arguments.map(\.trimmedDescription) == ["1", "2"]
+    && chained.arguments.map(\.trimmedDescription) == ["3"]
+    && [direct.exclamationMark.text, direct.leftParen.text, direct.rightParen.text] == ["!", "(", ")"]
+    && middle.index.text == "2" && middle.base.as(DeclReferenceExprSyntax.self)?.baseName.text == "Formula"
 }

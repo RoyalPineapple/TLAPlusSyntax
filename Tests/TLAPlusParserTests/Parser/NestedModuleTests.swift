@@ -93,14 +93,15 @@ import Testing
   #expect(file.tokens().filter { $0.tokenKind == .endOfFile }.count == 1)
 }
 
-@Test func parserRejectsMultipleFunctionBindersWithoutLosingBytes() {
+@Test func parserReadsMultipleFunctionBindersWithoutLosingBytes() throws {
   let source = #"""
     ---- MODULE Functions ----
     f[x \in Nat, y \in Nat] == x + y
     ====
     """#
   let file = Parser.parse(source: source)
-  #expect(throws: ParseDiagnostic.self) { try file.requireSingleCompleteModule() }
-  #expect(file.diagnostics.map(\.code) == ["unsupportedDeclaration"])
+  let module = try file.requireSingleCompleteModule()
+  let function = try #require(module.functionDeclarations.first)
+  #expect(function.bindings.map { $0.names.map(\.text) } == [["x"], ["y"]])
   #expect(file.tokens().flatMap { $0.leadingTrivia + $0.spelling } == Array(source.utf8))
 }
