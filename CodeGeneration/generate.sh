@@ -18,3 +18,4 @@ generate() {
 mode="${1:-}"
 generate generate-tlaplus-syntax Sources/TLAPlusSyntax/generated/SyntaxNodes.swift
 generate generate-pluscal-syntax Sources/PlusCalSyntax/generated/StatementNodes.swift
+generate generate-tlc-syntax Sources/TLCSyntax/generated/DirectiveNodes.swift
