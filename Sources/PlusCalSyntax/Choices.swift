@@ -58,6 +58,7 @@ public struct EitherStmtSyntax: SyntaxProtocol {
     guard clauses.count >= 2, let last = clauses.last else { throw PlusCalSyntaxError.expectedMultipleEitherClauses }
     guard clauses.allSatisfy({ dialect == .p ? !$0.isBraced : ($0.isBraced || $0.hasSingleStatement) })
     else { throw PlusCalSyntaxError.inconsistentStatementDialect }
+    for clause in clauses { try StatementSyntax.checkDialect(dialect, in: clause.statements) }
     var elements = EitherClauseListSyntax.formattedClauses(clauses, dialect: dialect)
     let finalSemicolon = last.postBraceSemicolon
     if finalSemicolon != nil {

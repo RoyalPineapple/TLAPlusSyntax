@@ -126,6 +126,8 @@ public struct IfStmtSyntax: SyntaxProtocol {
     trailingSemicolon: Bool = false, thenSemicolon: Bool = false
   ) throws {
     guard !thenStatements.isEmpty, elseStatements?.isEmpty != true else { throw SyntaxError.emptyList }
+    try StatementSyntax.checkDialect(dialect, in: thenStatements)
+    if let elseStatements { try StatementSyntax.checkDialect(dialect, in: elseStatements) }
     if dialect == .p {
       guard !thenSemicolon else { throw PlusCalSyntaxError.invalidThenSemicolon }
       var fields: [RawSyntax] = [
@@ -227,6 +229,7 @@ public struct ElsifClauseSyntax: SyntaxProtocol {
 
   public init(condition: ExprSyntax, statements: [StatementSyntax]) throws {
     guard !statements.isEmpty else { throw SyntaxError.emptyList }
+    try StatementSyntax.checkDialect(.p, in: statements)
     self = Self(Syntax(root: RawSyntax(.plusCalElsifClause, [
       .leaf("elsif", .keyword), condition._syntaxNode.raw.prefixed(" "), .leaf("then", .keyword, space: " "),
       StatementListSyntax.formattedBody(statements, prefix: "\n      "),

@@ -57,7 +57,7 @@ public struct AlgorithmSyntax: SyntaxProtocol {
     let macros = MacroDeclListSyntax(children[index])
     if macros != nil { index += 1 }
     guard index < bodyLimit, definitionBlock?.dialect != (cStyle ? .p : .c), macros?.isEmpty != true,
-      cStyle || macros?.allSatisfy({ $0.dialect == .p }) != false
+      macros?.allSatisfy({ $0.dialect == dialect }) != false
     else { return nil }
     let procedures = ProcedureListSyntax(children[index])
     if procedures != nil { index += 1 }
@@ -115,29 +115,31 @@ public struct AlgorithmSyntax: SyntaxProtocol {
     self.dialect = dialect
   }
 
-  public init(name: IdentifierSyntax, variable: VariableDeclSyntax? = nil, loop: WhileStmtSyntax) {
-    self.init(name: name, variable: variable, definitionBlock: nil, loop: loop)
-  }
-
+  /// A single loop determines the dialect of its enclosing algorithm.
   public init(
-    name: IdentifierSyntax, variable: VariableDeclSyntax? = nil, definitionBlock: DefinitionBlockSyntax?, loop: WhileStmtSyntax
+    name: IdentifierSyntax, variable: VariableDeclSyntax? = nil, definitionBlock: DefinitionBlockSyntax? = nil,
+    isFair: Bool = false, loop: WhileStmtSyntax
   ) {
-    self.init(name: name, variable: variable, definitionBlock: definitionBlock, macros: [], loop: loop)
+    if loop.dialect == .p {
+      let block = definitionBlock.map {
+        $0.dialect == .p ? $0 : DefinitionBlockSyntax(
+          definitions: $0.definitions, dialect: .p, trailingSemicolon: $0.trailingSemicolon != nil)
+      }
+      self.init(pStyle: name, variable: variable, definitionBlock: block, macros: [], isFair: isFair,
+        body: [.leaf("begin", .keyword, space: "\n  "),
+          StatementListSyntax.formattedBody([.whileLoop(loop)], prefix: "\n    ")], terminatingSemicolon: true)
+    } else {
+      self.init(name: name, variable: variable, definitionBlock: definitionBlock, macros: [], isFair: isFair,
+        body: Self.sequentialBody([.whileLoop(loop)]))
+    }
   }
 
   public init(
     name: IdentifierSyntax, variable: VariableDeclSyntax? = nil, definitionBlock: DefinitionBlockSyntax? = nil,
-    macros: [MacroDeclSyntax], loop: WhileStmtSyntax
-  ) {
-    self.init(name: name, variable: variable, definitionBlock: definitionBlock, macros: macros, isFair: false, loop: loop)
-  }
-
-  public init(
-    name: IdentifierSyntax, variable: VariableDeclSyntax? = nil, definitionBlock: DefinitionBlockSyntax? = nil,
-    macros: [MacroDeclSyntax] = [], isFair: Bool, loop: WhileStmtSyntax
-  ) {
-    self.init(name: name, variable: variable, definitionBlock: definitionBlock, macros: macros, isFair: isFair,
-      body: Self.sequentialBody([.whileLoop(loop)]))
+    macros: [MacroDeclSyntax], isFair: Bool = false, loop: WhileStmtSyntax
+  ) throws {
+    try self.init(name: name, variable: variable, definitionBlock: definitionBlock, macros: macros, isFair: isFair,
+      statements: [.whileLoop(loop)], dialect: loop.dialect)
   }
 
   public init(
@@ -146,9 +148,12 @@ public struct AlgorithmSyntax: SyntaxProtocol {
     dialect: Dialect = .c, terminatingSemicolon: Bool = true
   ) throws {
     guard !statements.isEmpty else { throw SyntaxError.emptyList }
+    try StatementSyntax.checkDialect(dialect, in: statements)
     guard procedures.allSatisfy({ $0.dialect == dialect }) else { throw PlusCalSyntaxError.inconsistentStatementDialect }
+    guard macros.allSatisfy({ $0.dialect == dialect }), definitionBlock?.dialect != (dialect == .p ? .c : .p)
+    else { throw PlusCalSyntaxError.inconsistentStatementDialect }
     if dialect == .p {
-      try self.init(pStyle: name, variable: variable, definitionBlock: definitionBlock, macros: macros, procedures: procedures,
+      self.init(pStyle: name, variable: variable, definitionBlock: definitionBlock, macros: macros, procedures: procedures,
         isFair: isFair, body: [.leaf("begin", .keyword, space: "\n  "),
           StatementListSyntax.formattedBody(statements, prefix: "\n    ")], terminatingSemicolon: terminatingSemicolon)
     } else {
@@ -174,8 +179,10 @@ public struct AlgorithmSyntax: SyntaxProtocol {
     guard processes.allSatisfy({ $0.dialect == dialect }), procedures.allSatisfy({ $0.dialect == dialect })
     else { throw PlusCalSyntaxError.inconsistentStatementDialect }
     let processList = RawSyntax(.plusCalProcessList, processes.map { $0._syntaxNode.raw.prefixed("\n  ") })
+    guard macros.allSatisfy({ $0.dialect == dialect }), definitionBlock?.dialect != (dialect == .p ? .c : .p)
+    else { throw PlusCalSyntaxError.inconsistentStatementDialect }
     if dialect == .p {
-      try self.init(pStyle: name, variable: variable, definitionBlock: definitionBlock, macros: macros, procedures: procedures,
+      self.init(pStyle: name, variable: variable, definitionBlock: definitionBlock, macros: macros, procedures: procedures,
         isFair: isFair, body: [processList], terminatingSemicolon: terminatingSemicolon)
     } else {
       self.init(name: name, variable: variable, definitionBlock: definitionBlock, macros: macros, procedures: procedures,
@@ -186,9 +193,7 @@ public struct AlgorithmSyntax: SyntaxProtocol {
   private init(
     pStyle name: IdentifierSyntax, variable: VariableDeclSyntax?, definitionBlock: DefinitionBlockSyntax?,
     macros: [MacroDeclSyntax], procedures: [ProcedureDeclSyntax] = [], isFair: Bool, body: [RawSyntax], terminatingSemicolon: Bool
-  ) throws {
-    guard definitionBlock?.dialect != .c, macros.allSatisfy({ $0.dialect == .p })
-    else { throw PlusCalSyntaxError.unsupportedPStyleConstruction }
+  ) {
     var fields: [RawSyntax] = [
       .leaf("(*", .delimiter), .leaf(isFair ? "--fair algorithm" : "--algorithm", .keyword),
       .leaf(name.text, .identifier, space: " "),
@@ -630,6 +635,7 @@ public struct WhileStmtSyntax: SyntaxProtocol {
     trailingSemicolon: Bool
   ) throws {
     guard !statements.isEmpty else { throw SyntaxError.emptyList }
+    try StatementSyntax.checkDialect(dialect, in: statements)
     self.init(label: label, condition: condition, nonemptyStatements: statements, dialect: dialect,
       trailingSemicolon: trailingSemicolon)
   }

@@ -93,6 +93,7 @@ public struct ProcedureDeclSyntax: SyntaxProtocol {
     statements: [StatementSyntax], dialect: AlgorithmSyntax.Dialect = .c, trailingSemicolon: Bool = false
   ) throws {
     guard !statements.isEmpty else { throw SyntaxError.emptyList }
+    try StatementSyntax.checkDialect(dialect, in: statements)
     guard parameters.allSatisfy({ $0.initializerOperator?.text != #"\in"# && $0.trailingSeparator?.text != ";" }),
       parameters.last?.trailingSeparator == nil,
       localVariables?.bindings.allSatisfy({ $0.initializerOperator?.text != #"\in"# }) != false
