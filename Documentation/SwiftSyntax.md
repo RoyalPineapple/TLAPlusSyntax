@@ -21,7 +21,7 @@ The generator is a small Swift program with checked-in output. The reader ports 
 ## Current differences to keep visible
 
 - `RawSyntaxArena` holds contiguous Swift child records rather than upstream's pointer allocator and C shims. The original individually nested array prototype crashed in `swift_arrayDestroy` at 10,000 levels. The current version drains uniquely owned child layouts iteratively. Preserve that test and the shared-child lifetime test in any allocator port.
-- `SyntaxDataArena` retains the root. `Syntax` carries a value cursor and can recover a parent by walking from the root. This costs more than SwiftSyntax's cached parent reference. Revisit when moving in the upstream allocator.
+- `SyntaxDataArena` retains the root. Positioned `SyntaxData` stores the SwiftSyntax parent link. Siblings share one ARC-managed `SyntaxDataReference` per child enumeration. Unique parent chains drain iteratively on teardown. The local raw records contain Swift references, so the upstream trivial-data slab layout would require a storage migration. Child buffers remain uncached. See the [benchmark results](../Tools/Benchmarks/README.md).
 - `SyntaxProtocol` currently covers modules, expressions, typed expression views and tokens. Several declaration constructors are still plain values. Trivia is stored as bytes on the leading token. Declared token kinds and operator families are a subset.
 - `SyntaxVisitor` uses SwiftSyntax-style callbacks and iterative walking. `SyntaxRewriter` currently rewrites expressions in postorder. Upstream's full rewriting and trivia interfaces are still pending.
 - A client's origin table should key off `SyntaxIdentifier` in the current tree. Use raw UTF-8 positions for external diagnostics. A new tree has new identifiers.

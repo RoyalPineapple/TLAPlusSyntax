@@ -174,3 +174,31 @@ import Testing
   #expect(throws: SyntaxError.emptyList) { try ExceptPathSyntax([]) }
   #expect(throws: SyntaxError.emptyList) { try ExceptExprSyntax(base: .reference(name), updates: []) }
 }
+
+@Test func positionedParentChainOutlivesRootAndReleasesIteratively() throws {
+  let depth = 20_000
+  func leaves() -> [Syntax] {
+    var raw = RawSyntax(.declarationList, [.leaf("a"), .leaf("b")])
+    for _ in 0..<depth { raw = RawSyntax(.declarationList, [raw]) }
+    var cursor = Syntax(root: raw, offset: 71)
+    for _ in 0..<depth { cursor = cursor.children(viewMode: .all)[0] }
+    return cursor.children(viewMode: .all)
+  }
+
+  var siblings = leaves()
+  #expect(siblings[0].parent == siblings[1].parent)
+  siblings.removeFirst()
+  let leaf = try #require(siblings.first)
+  #expect(leaf.position.utf8Offset == 72)
+  var cursor = leaf
+  var count = 0
+  while let parent = cursor.parent {
+    count += 1
+    cursor = parent
+  }
+  #expect(count == depth + 1)
+  #expect(cursor == leaf.root)
+  #expect(!cursor.hasParent)
+  #expect(cursor.position.utf8Offset == 71)
+  #expect(cursor.node(at: leaf.id) == leaf)
+}

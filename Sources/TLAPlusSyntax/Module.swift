@@ -485,29 +485,21 @@ public struct ModuleSyntax: SyntaxProtocol {
     {
       throw SyntaxError.wouldDiscardComments
     }
-    var ancestors = [(RawSyntax, Int)]()
-    var cursor = _syntaxNode
-    while cursor.id != id {
-      guard let child = cursor.children(viewMode: .all).last(where: { $0.id <= id })
-      else { throw SyntaxError.staleOccurrence }
-      ancestors.append((cursor.raw, child.layoutIndexInParent))
-      cursor = child
-    }
     var changed = replacement.node
-    if let (parent, index) = ancestors.last, case .expression(let kind) = parent.kind {
+    let index = target.layoutIndexInParent
+    if let parent = target.parent, case .expression(let kind) = parent.kind {
       if index == 0, !kind.acceptsBase(replacement.expressionKind) {
         throw SyntaxError.expectedOperatorName
       }
       changed = replacement.grouped(under: kind, at: index).node
-    } else if ancestors.last?.0.kind == .caseArm {
+    } else if target.parent?.kind == .caseArm {
       changed = replacement.grouped(under: .caseExpression).node
     }
     changed = changed.withLeadingTrivia(target.raw.leadingTrivia)
-    for (var parent, index) in ancestors.reversed() {
-      parent.children[index] = changed
-      changed = parent
+    guard let raw = _syntaxNode.replacingRawDescendant(target, with: changed) else {
+      throw SyntaxError.staleOccurrence
     }
-    guard let module = Self(Syntax(root: changed)) else { throw SyntaxError.incompleteModule }
+    guard let module = Self(Syntax(root: raw)) else { throw SyntaxError.incompleteModule }
     return module
   }
 }

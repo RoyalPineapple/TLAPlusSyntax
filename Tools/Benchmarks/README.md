@@ -13,4 +13,20 @@ The optional argument sets the number of samples per workload and defaults to th
 | Nested groups | 1,000 or 10,000 nested parentheses around one literal | Replace the innermost `0` with `9`. |
 | Wide declarations | 1,000 or 10,000 definitions with identical literal bodies | Replace only the middle definition's `0` with `9`. |
 
-Each sample measures module construction through the typed builder, a full syntax visitor walk, an edit by visitor-discovered occurrence ID, exact byte printing of the revised module, and synchronous release of both module roots. The original and revised roots stay alive until the release phase to include reclamation of their shared storage. The visitor retains only counts and the occurrence ID. Independent expected text, node counts, and stale-ID checks run outside the timed phases and fail the command if any sample produces the wrong result.
+Each sample measures module construction through the typed builder, a full syntax visitor walk, 20 parent reads from an already positioned leaf, an edit by visitor-discovered occurrence ID, exact byte printing of the revised module, and synchronous release of both module roots. The original and revised roots stay alive until the release phase to include reclamation of their shared storage. The visitor retains only counts and the occurrence ID. Independent expected text, node counts, and stale-ID checks run outside the timed phases and fail the command if any sample produces the wrong result.
+
+## Positioned parent measurements
+
+Medians of three Release samples on arm64 macOS 27.3 with Apple Swift 6.4.2.
+The baseline used the root walk at `1de1612` with the same timing probe.
+The second run used parent references, single-path occurrence lookup and
+upward replacement. The parent phase excludes locating the leaf.
+
+| 10,000 elements | Parent reads before / after | Edit before / after | Traversal before / after |
+|---|---:|---:|---:|
+| Nested groups | 61.66 ms / 833 ns | 8.75 ms / 3.47 ms | 26.41 ms / 32.11 ms |
+| Wide declarations | 7.12 ms / 834 ns | 7.65 ms / 7.77 ms | 18.78 ms / 22.29 ms |
+
+Caching parent data removes the repeated root walk. Allocating and retaining
+parent links also increases the cost of full traversal. These local samples
+do not establish portable timing or memory budgets.
