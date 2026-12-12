@@ -149,11 +149,11 @@ struct PlusCalCounter {
     let loop = algorithm.loop
     guard algorithm.name.text == "CounterPCal", variable.name.text == "count",
       variable.initialValue.as(IntegerLiteralExprSyntax.self)?.literal.text == "0",
-      loop.label?.text == label, let labelToken = loop.labelToken, loop.assignment.target.text == "count",
+      loop.label?.text == label, let labelToken = loop.labelToken, let assignment = loop.assignment, assignment.target.text == "count",
       let condition = loop.condition.as(InfixOperatorExprSyntax.self), condition.operator.text == "<",
       condition.leftOperand.tokens().map(\.text) == ["count"],
       condition.rightOperand.as(IntegerLiteralExprSyntax.self)?.literal.text == "3",
-      let addition = loop.assignment.value.as(InfixOperatorExprSyntax.self), addition.operator.text == "+",
+      let addition = assignment.value.as(InfixOperatorExprSyntax.self), addition.operator.text == "+",
       addition.leftOperand.tokens().map(\.text) == ["count"],
       addition.rightOperand.as(IntegerLiteralExprSyntax.self)?.literal.text == "1"
     else {

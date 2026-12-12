@@ -58,8 +58,8 @@ private func makeCounterAlgorithm(initialValue: ExprSyntax = .integer(0)) throws
   let condition = try #require(overlay.loop.condition.as(InfixOperatorExprSyntax.self))
   #expect(condition.operator.text == "<")
   #expect(condition.rightOperand.trimmedDescription == "3")
-  #expect(overlay.loop.assignment.target.text == "count")
-  #expect(overlay.loop.assignment.value.expressionKind == .infix(.add))
+  #expect(overlay.loop.assignment?.target.text == "count")
+  #expect(overlay.loop.assignment?.value.expressionKind == .infix(.add))
 }
 
 @Test func labelReplacementKeepsTriviaAndMarksRetainedTranslationStale() throws {
@@ -169,7 +169,7 @@ private func makeCounterAlgorithm(initialValue: ExprSyntax = .integer(0)) throws
   #expect(overlay.loop.label == nil)
   #expect(overlay.loop.labelToken == nil)
   #expect(overlay.loop.condition.trimmedDescription == "count < 3")
-  #expect(overlay.loop.assignment.value.trimmedDescription == "count + 1")
+  #expect(overlay.loop.assignment?.value.trimmedDescription == "count + 1")
   let replacement = try IdentifierSyntax(validating: "Step")
   #expect(throws: PlusCalSyntaxError.expectedLabel) {
     try file.replacingLabel(overlay.loop.id, with: replacement)

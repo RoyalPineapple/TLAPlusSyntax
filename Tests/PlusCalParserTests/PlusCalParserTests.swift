@@ -36,13 +36,14 @@ private let counterComment = """
 
   let loop = algorithm.loop
   #expect(loop.label?.text == "Advance")
-  #expect(loop.assignment.target.text == "count")
+  #expect(loop.assignment?.target.text == "count")
   #expect(loop.condition.expressionKind == .infix(.lessThan))
-  #expect(loop.assignment.value.expressionKind == .infix(.add))
+  #expect(loop.assignment?.value.expressionKind == .infix(.add))
   let labelToken = try #require(loop.labelToken)
   #expect(input[byteRange(labelToken.trimmedRange)].elementsEqual("Advance".utf8))
   #expect(input[byteRange(loop.condition.trimmedRange)].elementsEqual("count < 3".utf8))
-  #expect(input[byteRange(loop.assignment.value.trimmedRange)].elementsEqual("count + 1".utf8))
+  let assignment = try #require(loop.assignment)
+  #expect(input[byteRange(assignment.value.trimmedRange)].elementsEqual("count + 1".utf8))
 }
 
 @Test func plusCalParsesUnlabeledWhileAndPreservesItsTrivia() throws {
@@ -65,8 +66,8 @@ private let counterComment = """
   #expect(loop.labelToken == nil)
   #expect(loop.tokens().first?.text == "while")
   #expect(loop.condition.expressionKind == .infix(.lessThan))
-  #expect(loop.assignment.target.text == "count")
-  #expect(loop.assignment.value.expressionKind == .infix(.add))
+  #expect(loop.assignment?.target.text == "count")
+  #expect(loop.assignment?.value.expressionKind == .infix(.add))
   #expect(file.algorithmRange == prefix.utf8.count..<(prefix.utf8.count + comment.utf8.count))
   #expect(algorithm.syntaxTextBytes == Array(comment.utf8))
   #expect(file.syntaxTextBytes == source)
@@ -92,7 +93,7 @@ private let counterComment = """
   #expect(initial.operands.map(\.expressionKind) == [.integer, .parentheses])
   let condition = try #require(algorithm.loop.condition.as(InfixOperatorExprSyntax.self))
   #expect(condition.leftOperand.expressionKind == .parentheses)
-  #expect(algorithm.loop.assignment.value.expressionKind == .stringLiteral)
+  #expect(algorithm.loop.assignment?.value.expressionKind == .stringLiteral)
   #expect(file.syntaxTextBytes == input)
 }
 

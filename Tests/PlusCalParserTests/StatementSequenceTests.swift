@@ -32,7 +32,7 @@ func plusCalReadsSequentialAssignmentsInAWhileBody(_ label: String, _ finalSepar
   #expect(assignments[0].value.trimmedDescription == "Pick(result, data[cursor])")
   #expect(assignments[2].value.trimmedDescription == #""comma, brace } and ; ||""#)
   #expect(Set(assignments.map(\.id)).count == assignments.count)
-  #expect(loop.assignment.id == assignments[0].id)
+  #expect(loop.assignment?.id == assignments[0].id)
   #expect(loop.label?.text == (label.isEmpty ? nil : "Advance"))
   let cursor = assignments[1].targetToken
   #expect(cursor.trimmedRange.lowerBound.utf8Offset == (preamble + start + first + trivia).utf8.count)

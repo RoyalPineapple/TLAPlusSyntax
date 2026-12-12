@@ -37,7 +37,7 @@ private final class AssignmentValueVisitor: SyntaxVisitor {
   #expect(loop.assignments.map(\.assignmentOperator.text) == [":=", ":="])
   #expect(loop.assignments.map(\.value.trimmedDescription) == ["2", "x + 1"])
   #expect(loop.assignments.map(\.trailingSemicolon?.text) == [";", nil])
-  #expect(loop.assignment.id == loop.assignments[0].id)
+  #expect(loop.assignment?.id == loop.assignments[0].id)
 
   let visitor = AssignmentValueVisitor()
   visitor.walk(loop)
@@ -51,7 +51,7 @@ private final class AssignmentValueVisitor: SyntaxVisitor {
   #expect(statement.description == "x := 0;")
   #expect(loop.description == "while (TRUE) {\n      x := 0;\n    };")
   #expect(loop.assignments.count == 1)
-  #expect(loop.assignment.id == loop.assignments[0].id)
+  #expect(loop.assignment?.id == loop.assignments[0].id)
   #expect(throws: SyntaxError.emptyList) { try WhileStmtSyntax(condition: .boolean(true), assignments: []) }
 }
 

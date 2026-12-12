@@ -102,7 +102,7 @@ func plusCalStillRejectsTrailingTextOutsideADecorativeLine(_ suffix: String) thr
   let file = PlusCalParser.Parser.parse(source: source)
   let algorithm = try file.requireSingleCompleteAlgorithm()
   #expect(algorithm.loop.label == nil)
-  #expect(algorithm.loop.assignment.value.expressionKind == .infix(.add))
+  #expect(algorithm.loop.assignment?.value.expressionKind == .infix(.add))
   #expect(algorithm.syntaxTextBytes == source)
 }
 
@@ -126,4 +126,30 @@ func plusCalRecognizesDecoratedCorpusMarkersBeforeDiagnosingUnsupportedBodies(_ 
   #expect(file.algorithmRange == 0..<source.count)
   #expect(file.diagnostics.first?.code == code)
   #expect(file.syntaxTextBytes == source)
+}
+
+@Test func plusCalDocumentChecksTheCallerSuppliedAlgorithmBoundary() throws {
+  let prefix = "λ\r\n(* Header\r\n" + markerAlgorithm
+  let epilogue = "\r\n\r\nProse with an unmatched \" and a nested (*\n--algorithm Ignored {}\n*) comment.\r\n"
+  let bytes = Array((prefix + epilogue + "*)").utf8)
+  let end = AbsolutePosition(utf8Offset: prefix.utf8.count)
+  let file = Parser.parseDocument(source: bytes, algorithmEnd: end)
+  let algorithm = try file.requireSingleCompleteAlgorithm()
+  #expect(file.syntaxTextBytes == bytes)
+  #expect(algorithm.tokens().last?.leadingTrivia == Array(epilogue.utf8))
+  #expect(Parser.parse(source: bytes).diagnostics.first?.code == "plusCal.trailingAlgorithmSource")
+  for offset in [0, prefix.utf8.count - 1, prefix.utf8.count + 1, bytes.count + 1] {
+    let failed = Parser.parseDocument(source: bytes, algorithmEnd: AbsolutePosition(utf8Offset: offset))
+    #expect(failed.syntaxTextBytes == bytes)
+    #expect(failed.diagnostics.first?.code == "plusCal.algorithmBoundaryMismatch")
+    #expect(throws: ParseDiagnostic.self) { try failed.requireSingleCompleteAlgorithm() }
+  }
+  let repeated = Array((prefix + "\r\n** --fair algorithm Another {}\r\n*)").utf8)
+  let extra = Parser.parseDocument(source: repeated, algorithmEnd: end)
+  #expect(extra.diagnostics.first?.code == "plusCal.extraAlgorithm")
+  #expect(extra.syntaxTextBytes == repeated)
+  let broken = Array((prefix.dropLast() + "\nMissing brace\n*)").utf8)
+  let missing = Parser.parseDocument(source: broken, algorithmEnd: end)
+  #expect(throws: ParseDiagnostic.self) { try missing.requireSingleCompleteAlgorithm() }
+  #expect(missing.syntaxTextBytes == broken)
 }
