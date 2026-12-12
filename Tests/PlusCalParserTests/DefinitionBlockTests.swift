@@ -24,8 +24,8 @@ func plusCalReadsAdjacentOperatorDefinitions(_ separator: String, _ lastDefiniti
   #expect(definitions[1].body.trimmedDescription == "IF a < b THEN {a, b} ELSE {b, a}")
   #expect(Set(definitions.map(\.id)).count == definitions.count)
   #expect(block.keyword.text == "define")
-  #expect(block.leftBrace.text == "{")
-  #expect(block.rightBrace.text == "}")
+  #expect(block.leftBrace?.text == "{")
+  #expect(block.rightBrace?.text == "}")
   #expect(block.trailingSemicolon?.text == (separator.isEmpty ? nil : separator))
   let pick = definitions[1].nameToken
   #expect(pick.trimmedRange.lowerBound.utf8Offset == (preamble + blockStart + first + trivia).utf8.count)
@@ -60,7 +60,7 @@ func plusCalReadsAdjacentOperatorDefinitions(_ separator: String, _ lastDefiniti
   let algorithm = try file.requireSingleCompleteAlgorithm()
   let block = try #require(algorithm.definitionBlock)
   #expect(block.definitions.isEmpty)
-  #expect(block.rightBrace.leadingTrivia == Array(" (* λ *) ".utf8))
+  #expect(block.rightBrace?.leadingTrivia == Array(" (* λ *) ".utf8))
   #expect(file.syntaxTextBytes == source)
 }
 

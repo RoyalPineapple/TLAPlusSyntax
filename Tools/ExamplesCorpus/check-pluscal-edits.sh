@@ -23,6 +23,7 @@ for path in LearnProofs/AddTwo LearnProofs/FindHighest byzpaxos/Consensus \
     MisraReachability/Reachable barriers/Barriers LoopInvariance/Quicksort LoopInvariance/BinarySearch \
     byzpaxos/BPConProof byzpaxos/PConProof byzpaxos/VoteProof \
     KeyValueStore/KVsnap MisraReachability/ParReach echo/Echo ewd687a/EWD687aPlusCal ewd998/EWD998PCal \
+    N-Queens/QueensPluscal LeastCircularSubstring/LeastCircularSubstring \
     TLC/TLCMC dag-consensus/Sailfish transaction_commit/2PCwithBTM \
     chang_roberts/ChangRoberts Bakery-Boulangerie/Bakery Bakery-Boulangerie/Boulanger \
     dijkstra-mutex/DijkstraMutex; do
@@ -32,6 +33,8 @@ done
 snapshots="$corpus/specifications/dijkstra-mutex/DijkstraMutex.toolbox"
 "$bin/PlusCalSequenceControl" "$snapshots/LSpec-model/DijkstraMutex.tla" "$edits/DijkstraMutex-LSpec.tla"
 "$bin/PlusCalSequenceControl" "$snapshots/Safety-4-processors/DijkstraMutex.tla" "$edits/DijkstraMutex-Safety.tla"
+
+"$bin/PlusCalSequenceControl" "$corpus/specifications/N-Queens/QueensPluscal.toolbox/FourQueens/QueensPluscal.tla" "$edits/QueensPluscal-FourQueens.tla"
 
 args=(--jar "$jar" --java "$java" --corpus "$corpus" --tlaps-library "$tlaps")
 controls=Tools/Conformance/PlusCal
@@ -44,3 +47,4 @@ python3 "$controls/FairProcesses/check.py" "${args[@]}" --edited-directory "$edi
 python3 "$controls/PreviousValue/check.py" "${args[@]}" --edited-directory "$edits" --community-modules "$community" --extra-library "$extra"
 python3 "$controls/ControlTransfer/check.py" "${args[@]}" --edited-directory "$edits" --community-modules "$community" --extra-library "$extra"
 python3 "$controls/StatementBodies/check.py" "${args[@]}" --edited-directory "$edits" --community-modules "$community" --extra-library "$extra"
+python3 "$controls/PStyle/check.py" "${args[@]}" --edited-directory "$edits" --community-modules "$community" --extra-library "$extra"

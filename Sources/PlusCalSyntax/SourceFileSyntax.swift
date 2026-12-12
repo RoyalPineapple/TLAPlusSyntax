@@ -15,6 +15,7 @@ public enum PlusCalSyntaxError: Error, Equatable, Sendable {
   case expectedGotoTarget
   case expectedInitializedWithBinding
   case expectedSingleBareStatement
+  case unsupportedPStyleConstruction
   case invalidPhysicalComment
 }
 

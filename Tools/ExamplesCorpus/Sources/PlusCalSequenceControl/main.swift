@@ -14,6 +14,7 @@ private final class StatementVisitor: SyntaxVisitor {
   var localValues: [SyntaxIdentifier] = []
   var guards: [SyntaxIdentifier] = []
   var assertions: [SyntaxIdentifier] = []
+  var sequentialDomains: [SyntaxIdentifier] = []
   var processDomains: [SyntaxIdentifier] = []
   var conditions: [SyntaxIdentifier] = []
 
@@ -32,6 +33,10 @@ private final class StatementVisitor: SyntaxVisitor {
       node.parent?.parent?.parent?.kind == .plusCalWithStmt {
       var ancestor = node.parent
       while let current = ancestor {
+        if current.kind == .plusCalAlgorithm {
+          sequentialDomains.append(node.id)
+          break
+        }
         if current.kind == .plusCalProcessDecl {
           processDomains.append(node.id)
           break
@@ -54,6 +59,7 @@ private enum Fixture: String {
 
   case bpcon = "BPConProof.tla", pcon = "PConProof.tla", voting = "VoteProof.tla"
 
+  case queens = "QueensPluscal.tla", least = "LeastCircularSubstring.tla"
   case modelChecker = "TLCMC.tla", sailfish = "Sailfish.tla", transaction = "2PCwithBTM.tla"
   case bakery = "Bakery.tla", boulanger = "Boulanger.tla", mutex = "DijkstraMutex.tla"
   case ring = "ChangRoberts.tla"
@@ -63,6 +69,7 @@ private enum Fixture: String {
   var editsLocal: Bool { self == .kv || self == .token }
   var verifiesProcessLocals: Bool { editsLocal || self == .parallel || self == .echo || self == .ack }
 
+  var isPStyle: Bool { self == .queens || self == .least }
   var checksBodies: Bool { self == .modelChecker || self == .sailfish || self == .transaction }
   var checksTransfer: Bool { self == .bakery || self == .boulanger || self == .mutex }
   var epilogue: String? {
@@ -84,6 +91,8 @@ private enum Fixture: String {
 
   var name: String {
     switch self {
+    case .queens: "Queens"
+    case .least: "LeastCircularSubstring"
     case .modelChecker: "ModelChecker"
     case .sailfish: "Sailfish"
     case .transaction: "TransactionCommit"
@@ -116,6 +125,8 @@ private enum Fixture: String {
 
   var anchor: (prefix: String, expression: String) {
     switch self {
+    case .queens: (#"with queens \in "#, "todo")
+    case .least: ("L7:     if ", "b[j % n] < b[(k + i + 1) % n]")
     case .modelChecker: ("if (", #"state \in ViolationStates"#)
     case .sailfish: ("if (", "r > 2")
     case .transaction: ("F1: if (", "TMMAYFAIL")
@@ -148,6 +159,8 @@ private enum Fixture: String {
 
   var originalKind: ExprSyntax.Kind {
     switch self {
+    case .queens: .reference
+    case .least: .infix(.lessThan)
     case .modelChecker: .infix(.member)
     case .transaction: .reference
     case .bakery, .sailfish: .infix(.greaterThan)
@@ -383,6 +396,30 @@ private enum Fixture: String {
     return (ack.condition, [send, finish, receive, ack, detach].map(\.condition.id))
   }
 
+  private func pStyleTarget(_ algorithm: AlgorithmSyntax) throws -> (ExprSyntax, [SyntaxIdentifier]) {
+    guard algorithm.dialect == .p, let loop = algorithm.loop else { throw ControlError("Expected P-style while") }
+    if self == .queens {
+      guard loop.label?.text == "nxtQ", case .with(let group)? = loop.statements.first,
+        group.bindings.map(\.name.text) == ["queens", "nxtQ", "cols", "exts"],
+        group.bindings.compactMap(\.initializerOperator?.text) == [#"\in"#, "=", "=", "="],
+        case .ifStatement(let branch)? = group.statements.first,
+        branch.thenStatements.count == 2, branch.elseStatements?.count == 1
+      else { throw ControlError("Expected the four Queens bindings and both branches") }
+      return (group.domain, group.bindings.compactMap(\.initialValue?.id))
+    }
+    guard loop.label?.text == "L3", algorithm.definitionBlock?.definitions.map(\.name.text) == ["Corpus", "nil"],
+      loop.statements.count == 4, case .labeled(let head) = loop.statements[1], head.label.text == "L6",
+      case .whileLoop(let inner) = head.statement,
+      case .labeled(let first)? = inner.statements.first, first.label.text == "L7",
+      case .ifStatement(let target) = first.statement,
+      case .labeled(let outer) = loop.statements[2], outer.label.text == "L10",
+      case .ifStatement(let alternative) = outer.statement,
+      case .labeled(let next)? = alternative.thenStatements.first, next.label.text == "L11",
+      case .ifStatement(let repeated) = next.statement, repeated.condition.trimmedDescription == anchor.expression
+    else { throw ControlError("Expected the two distinct comparison occurrences in LeastCircularSubstring") }
+    return (target.condition, [target.condition.id, alternative.condition.id, repeated.condition.id])
+  }
+
   private func bodyTarget(_ algorithm: AlgorithmSyntax) throws -> (ExprSyntax, [SyntaxIdentifier]) {
     var pending = [Syntax(algorithm)]
     var branches: [IfStmtSyntax] = []
@@ -520,7 +557,9 @@ private enum Fixture: String {
     visitor.walk(algorithm)
     let target: ExprSyntax
     let expectedIDs: [SyntaxIdentifier]
-    if checksBodies {
+    if isPStyle {
+      (target, expectedIDs) = try pStyleTarget(algorithm)
+    } else if checksBodies {
       (target, expectedIDs) = try bodyTarget(algorithm)
     } else if checksTransfer {
       (target, expectedIDs) = try transferTarget(algorithm)
@@ -577,7 +616,8 @@ private enum Fixture: String {
       expectedIDs = assignments.map(\.value.id)
     }
     let visited: [SyntaxIdentifier]
-    if checksTransfer { visited = self == .boulanger ? visitor.guards : visitor.conditions }
+    if isPStyle { visited = self == .queens ? visitor.sequentialDomains : visitor.conditions }
+    else if checksTransfer { visited = self == .boulanger ? visitor.guards : visitor.conditions }
     else if self == .ring { visited = Array(visitor.previousValues.prefix(1)) }
     else if editsLocal { visited = visitor.localValues }
     else if self == .ack { visited = visitor.guards }
@@ -602,7 +642,8 @@ private enum Fixture: String {
       if self == .boulanger { return try file.replacingGuardCondition(id, with: replacement) }
       return try file.replacingIfCondition(id, with: replacement)
     }
-    if editsDomain { return try file.replacingWithDomain(id, with: replacement) }
+    if self == .least { return try file.replacingIfCondition(id, with: replacement) }
+    if editsDomain || self == .queens { return try file.replacingWithDomain(id, with: replacement) }
     if editsLocal { return try file.replacingVariableInitializer(id, with: replacement) }
     if editsCondition || self == .echo || self == .parallel || checksBodies { return try file.replacingIfCondition(id, with: replacement) }
     if self == .consensus || self == .lock || self == .peterson || self == .ack {

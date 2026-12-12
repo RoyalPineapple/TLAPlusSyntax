@@ -15,7 +15,7 @@
 
 import TLAPlusSyntax
 
-/// One C-syntax PlusCal algorithm, including the enclosing block comment.
+/// One PlusCal algorithm, including the enclosing block comment.
 public struct AlgorithmSyntax: SyntaxProtocol {
   public enum Dialect: Equatable, Sendable {
     case c, p
@@ -24,12 +24,17 @@ public struct AlgorithmSyntax: SyntaxProtocol {
   public let _syntaxNode: Syntax
   public let marker: TokenSyntax
   public let name: IdentifierSyntax
+  public let variable: VariableDeclSyntax
   public let definitionBlock: DefinitionBlockSyntax?
   public let macros: MacroDeclListSyntax?
   public let statements: StatementListSyntax?
   public let loop: WhileStmtSyntax?
   public let processes: ProcessListSyntax?
-  public var dialect: Dialect { .c }
+  public let dialect: Dialect
+  public let beginKeyword: TokenSyntax?
+  public let endKeyword: TokenSyntax?
+  public let endAlgorithmKeyword: TokenSyntax?
+  public let trailingSemicolon: TokenSyntax?
   public var isFair: Bool { marker.spelling.starts(with: "--fair".utf8) }
 
   public init?(_ node: some SyntaxProtocol) {
@@ -37,41 +42,74 @@ public struct AlgorithmSyntax: SyntaxProtocol {
     let children = node.children(viewMode: .all)
     guard (8...12).contains(children.count), let marker = TokenSyntax(children[1]), marker.tokenKind == .keyword,
       marker.text == "--algorithm" || (marker.text.hasPrefix("--fair") && marker.text.hasSuffix("algorithm")),
-      let name = identifier(children[2]),
-      children[4].is(VariableDeclSyntax.self)
+      let name = identifier(children[2])
     else { return nil }
+    let variable: VariableDeclSyntax
     let processes: ProcessListSyntax?
     let statements: StatementListSyntax?
-    let loop: WhileStmtSyntax?
-    let declarationsEnd: Int
-    if let processList = ProcessListSyntax(children[children.count - 3]) {
-      guard !processList.isEmpty else { return nil }
-      processes = processList
-      statements = nil
-      loop = nil
-      declarationsEnd = children.count - 3
-    } else {
-      guard children.count >= 10, let body = StatementListSyntax(children[children.count - 4]), !body.isEmpty
+    let definitionBlock: DefinitionBlockSyntax?
+    let macros: MacroDeclListSyntax?
+    let dialect: Dialect
+    if let declaration = VariableDeclSyntax(children[3]) {
+      let definition = DefinitionBlockSyntax(children[4])
+      let bodyIndex = definition == nil ? 4 : 5
+      guard (5...6).contains(children.count - bodyIndex), definition?.dialect != .c,
+        let beginKeyword = keywordToken(children[bodyIndex], "begin"),
+        let body = StatementListSyntax(children[bodyIndex + 1]), !body.isEmpty,
+        let endKeyword = keywordToken(children[bodyIndex + 2], "end"),
+        let endAlgorithmKeyword = keywordToken(children[bodyIndex + 3], "algorithm")
       else { return nil }
+      let hasSemicolon = children.count == bodyIndex + 6
+      let semicolon = hasSemicolon ? punctuation(children[bodyIndex + 4], ";") : nil
+      guard !hasSemicolon || semicolon != nil else { return nil }
+      variable = declaration
+      definitionBlock = definition
+      macros = nil
       processes = nil
       statements = body
-      loop = body.count == 1 ? body[0].as(WhileStmtSyntax.self) : nil
-      declarationsEnd = children.count - 5
+      dialect = .p
+      self.beginKeyword = beginKeyword
+      self.endKeyword = endKeyword
+      self.endAlgorithmKeyword = endAlgorithmKeyword
+      self.trailingSemicolon = semicolon
+    } else {
+      guard let declaration = VariableDeclSyntax(children[4]) else { return nil }
+      variable = declaration
+      dialect = .c
+      let declarationsEnd: Int
+      if let processList = ProcessListSyntax(children[children.count - 3]) {
+        guard !processList.isEmpty else { return nil }
+        processes = processList
+        statements = nil
+        declarationsEnd = children.count - 3
+      } else {
+        guard children.count >= 10, let body = StatementListSyntax(children[children.count - 4]), !body.isEmpty
+        else { return nil }
+        processes = nil
+        statements = body
+        declarationsEnd = children.count - 5
+      }
+      var declarations = children[5..<declarationsEnd]
+      definitionBlock = declarations.first.flatMap { DefinitionBlockSyntax($0) }
+      if definitionBlock != nil { declarations.removeFirst() }
+      macros = declarations.first.flatMap { MacroDeclListSyntax($0) }
+      if macros != nil { declarations.removeFirst() }
+      guard declarations.isEmpty, macros?.isEmpty != true, definitionBlock?.dialect != .p else { return nil }
+      self.beginKeyword = nil
+      self.endKeyword = nil
+      self.endAlgorithmKeyword = nil
+      self.trailingSemicolon = nil
     }
-    var declarations = children[5..<declarationsEnd]
-    let definitionBlock = declarations.first.flatMap { DefinitionBlockSyntax($0) }
-    if definitionBlock != nil { declarations.removeFirst() }
-    let macros = declarations.first.flatMap { MacroDeclListSyntax($0) }
-    if macros != nil { declarations.removeFirst() }
-    guard declarations.isEmpty, macros?.isEmpty != true else { return nil }
     self._syntaxNode = node._syntaxNode
     self.marker = marker
     self.name = name
+    self.variable = variable
     self.definitionBlock = definitionBlock
     self.macros = macros
     self.statements = statements
-    self.loop = loop
+    self.loop = statements.flatMap { $0.count == 1 ? $0[0].as(WhileStmtSyntax.self) : nil }
     self.processes = processes
+    self.dialect = dialect
   }
 
   public init(name: IdentifierSyntax, variable: VariableDeclSyntax, loop: WhileStmtSyntax) {
@@ -101,11 +139,28 @@ public struct AlgorithmSyntax: SyntaxProtocol {
 
   public init(
     name: IdentifierSyntax, variable: VariableDeclSyntax, definitionBlock: DefinitionBlockSyntax? = nil,
-    macros: [MacroDeclSyntax] = [], isFair: Bool = false, statements: [StatementSyntax]
+    macros: [MacroDeclSyntax] = [], isFair: Bool = false, statements: [StatementSyntax],
+    dialect: Dialect = .c, terminatingSemicolon: Bool = true
   ) throws {
     guard !statements.isEmpty else { throw SyntaxError.emptyList }
-    self.init(name: name, variable: variable, definitionBlock: definitionBlock, macros: macros, isFair: isFair,
-      body: Self.sequentialBody(statements))
+    if dialect == .p {
+      guard macros.isEmpty, definitionBlock?.dialect != .c else { throw PlusCalSyntaxError.unsupportedPStyleConstruction }
+      var fields: [RawSyntax] = [
+        .leaf("(*", .delimiter), .leaf(isFair ? "--fair algorithm" : "--algorithm", .keyword),
+        .leaf(name.text, .identifier, space: " "), variable._syntaxNode.raw.prefixed("\n  "),
+      ]
+      if let definitionBlock { fields.append(definitionBlock._syntaxNode.raw.prefixed("\n  ")) }
+      fields += [
+        .leaf("begin", .keyword, space: "\n  "), StatementListSyntax.formattedBody(statements, prefix: "\n    "),
+        .leaf("end", .keyword, space: "\n  "), .leaf("algorithm", .keyword, space: " "),
+      ]
+      if terminatingSemicolon { fields.append(.leaf(";")) }
+      fields.append(.leaf("*)", .delimiter, space: " "))
+      self = Self(Syntax(root: RawSyntax(.plusCalAlgorithm, fields)))!
+    } else {
+      self.init(name: name, variable: variable, definitionBlock: definitionBlock, macros: macros, isFair: isFair,
+        body: Self.sequentialBody(statements))
+    }
   }
 
   public init(
@@ -135,7 +190,12 @@ public struct AlgorithmSyntax: SyntaxProtocol {
       .leaf(name.text, .identifier, space: " "), .leaf("{", space: " "),
       variable._syntaxNode.raw.prefixed("\n  "),
     ]
-    if let definitionBlock { children.append(definitionBlock._syntaxNode.raw.prefixed("\n  ")) }
+    if let definitionBlock {
+      let block = definitionBlock.dialect == .c ? definitionBlock : DefinitionBlockSyntax(
+        definitions: definitionBlock.definitions, trailingSemicolon: definitionBlock.trailingSemicolon != nil
+      )
+      children.append(block._syntaxNode.raw.prefixed("\n  "))
+    }
     if !macros.isEmpty {
       children.append(RawSyntax(.plusCalMacroDeclList, macros.map { $0._syntaxNode.raw.prefixed("\n  ") }))
     }
@@ -143,31 +203,45 @@ public struct AlgorithmSyntax: SyntaxProtocol {
     self = Self(Syntax(root: RawSyntax(.plusCalAlgorithm, children)))!
   }
 
-  public var variable: VariableDeclSyntax { VariableDeclSyntax(children(viewMode: .all)[4])! }
-
   private static func sequentialBody(_ statements: [StatementSyntax]) -> [RawSyntax] {
     [.leaf("{", space: "\n  "), StatementListSyntax.formattedBody(statements, prefix: "\n    "), .leaf("}", space: "\n  ")]
   }
 }
 
-/// A C-style PlusCal `define` block containing TLA+ operator definitions.
+/// A PlusCal `define` block containing TLA+ operator definitions.
 public struct DefinitionBlockSyntax: SyntaxProtocol {
   public let _syntaxNode: Syntax
   public let keyword: TokenSyntax
-  public let leftBrace: TokenSyntax
+  public let leftBrace: TokenSyntax?
   public let definitions: DefinitionListSyntax
-  public let rightBrace: TokenSyntax
+  public let rightBrace: TokenSyntax?
+  public let endKeyword: TokenSyntax?
+  public let endDefineKeyword: TokenSyntax?
   public let trailingSemicolon: TokenSyntax?
+  public var dialect: AlgorithmSyntax.Dialect { leftBrace == nil ? .p : .c }
 
   public init?(_ node: some SyntaxProtocol) {
     guard node.kind == .plusCalDefinitionBlock else { return nil }
     let children = node.children(viewMode: .all)
-    guard (4...5).contains(children.count), let keyword = TokenSyntax(children[0]),
-      keyword.tokenKind == .keyword, keyword.text == "define",
-      let leftBrace = TokenSyntax(children[1]), leftBrace.tokenKind == .punctuation, leftBrace.text == "{",
-      let definitions = DefinitionListSyntax(children[2]),
-      let rightBrace = TokenSyntax(children[3]), rightBrace.tokenKind == .punctuation, rightBrace.text == "}"
-    else { return nil }
+    guard (4...5).contains(children.count), let keyword = keywordToken(children[0], "define") else { return nil }
+    let definitions: DefinitionListSyntax
+    if let leftBrace = punctuation(children[1], "{") {
+      guard let list = DefinitionListSyntax(children[2]), let rightBrace = punctuation(children[3], "}") else { return nil }
+      definitions = list
+      self.leftBrace = leftBrace
+      self.rightBrace = rightBrace
+      self.endKeyword = nil
+      self.endDefineKeyword = nil
+    } else {
+      guard let list = DefinitionListSyntax(children[1]), let end = keywordToken(children[2], "end"),
+        let define = keywordToken(children[3], "define")
+      else { return nil }
+      definitions = list
+      self.leftBrace = nil
+      self.rightBrace = nil
+      self.endKeyword = end
+      self.endDefineKeyword = define
+    }
     if children.count == 5 {
       guard let semicolon = TokenSyntax(children[4]), semicolon.tokenKind == .punctuation, semicolon.text == ";"
       else { return nil }
@@ -177,25 +251,26 @@ public struct DefinitionBlockSyntax: SyntaxProtocol {
     }
     self._syntaxNode = node._syntaxNode
     self.keyword = keyword
-    self.leftBrace = leftBrace
     self.definitions = definitions
-    self.rightBrace = rightBrace
   }
 
-  public init(definitions: [OperatorDeclSyntax], trailingSemicolon: Bool = false) {
-    self.init(rawDefinitions: definitions.map(\.rawSyntax), trailingSemicolon: trailingSemicolon)
+  public init(definitions: [OperatorDeclSyntax], dialect: AlgorithmSyntax.Dialect = .c, trailingSemicolon: Bool = false) {
+    self.init(rawDefinitions: definitions.map(\.rawSyntax), dialect: dialect, trailingSemicolon: trailingSemicolon)
   }
 
-  public init(definitions: DefinitionListSyntax, trailingSemicolon: Bool = false) {
-    self.init(rawDefinitions: definitions._syntaxNode.raw.children, trailingSemicolon: trailingSemicolon)
+  public init(definitions: DefinitionListSyntax, dialect: AlgorithmSyntax.Dialect = .c, trailingSemicolon: Bool = false) {
+    self.init(rawDefinitions: definitions._syntaxNode.raw.children, dialect: dialect, trailingSemicolon: trailingSemicolon)
   }
 
-  private init(rawDefinitions: [RawSyntax], trailingSemicolon: Bool) {
+  private init(rawDefinitions: [RawSyntax], dialect: AlgorithmSyntax.Dialect, trailingSemicolon: Bool) {
     let elements = rawDefinitions.map { $0.leadingTrivia.isEmpty ? $0.prefixed("\n    ") : $0 }
-    var children: [RawSyntax] = [
-      .leaf("define", .keyword), .leaf("{", space: " "),
-      RawSyntax(.plusCalDefinitionList, elements), .leaf("}", space: elements.isEmpty ? "" : "\n  "),
-    ]
+    let list = RawSyntax(.plusCalDefinitionList, elements)
+    var children: [RawSyntax] = [.leaf("define", .keyword)]
+    if dialect == .p {
+      children += [list, .leaf("end", .keyword, space: "\n  "), .leaf("define", .keyword, space: " ")]
+    } else {
+      children += [.leaf("{", space: " "), list, .leaf("}", space: elements.isEmpty ? "" : "\n  ")]
+    }
     if trailingSemicolon { children.append(.leaf(";")) }
     self = Self(Syntax(root: RawSyntax(.plusCalDefinitionBlock, children)))!
   }
@@ -436,38 +511,70 @@ public struct WhileStmtSyntax: SyntaxProtocol {
   public let _syntaxNode: Syntax
   public let label: IdentifierSyntax?
   public let condition: ExprSyntax
+  public let dialect: AlgorithmSyntax.Dialect
+  public let doKeyword: TokenSyntax?
+  public let endKeyword: TokenSyntax?
+  public let endWhileKeyword: TokenSyntax?
   public let trailingSemicolon: TokenSyntax?
   private let statementLayout: Syntax
 
   public init?(_ node: some SyntaxProtocol) {
     guard node.kind == .plusCalWhileStmt else { return nil }
     let children = node.children(viewMode: .all)
+    guard (6...10).contains(children.count) else { return nil }
     let offset: Int
-    switch children.count {
-    case 7...8:
+    if keywordToken(children[0], "while") != nil {
       label = nil
       offset = 0
-    case 9...10:
-      guard let name = identifier(children[0]), TokenSyntax(children[1])?.text == ":" else { return nil }
+    } else {
+      guard let name = identifier(children[0]), punctuation(children[1], ":") != nil else { return nil }
       label = name
       offset = 2
-    default:
-      return nil
     }
-    guard TokenSyntax(children[offset])?.text == "while", let condition = ExprSyntax(children[offset + 2]),
-      StatementListSyntax.isNonemptyLayout(children[offset + 5])
-    else { return nil }
-    let hasSemicolon = children.count == offset + 8
-    let semicolon = hasSemicolon ? punctuation(children[offset + 7], ";") : nil
+    guard keywordToken(children[offset], "while") != nil else { return nil }
+    let condition: ExprSyntax
+    let bodyIndex: Int
+    let end: Int
+    if punctuation(children[offset + 1], "(") != nil {
+      guard (7...8).contains(children.count - offset), let test = ExprSyntax(children[offset + 2]),
+        punctuation(children[offset + 3], ")") != nil, punctuation(children[offset + 4], "{") != nil,
+        punctuation(children[offset + 6], "}") != nil
+      else { return nil }
+      condition = test
+      bodyIndex = offset + 5
+      end = offset + 7
+      self.dialect = .c
+      self.doKeyword = nil
+      self.endKeyword = nil
+      self.endWhileKeyword = nil
+    } else {
+      guard (6...7).contains(children.count - offset), let test = ExprSyntax(children[offset + 1]),
+        let doKeyword = keywordToken(children[offset + 2], "do"), let endKeyword = keywordToken(children[offset + 4], "end"),
+        let endWhileKeyword = keywordToken(children[offset + 5], "while")
+      else { return nil }
+      condition = test
+      bodyIndex = offset + 3
+      end = offset + 6
+      self.dialect = .p
+      self.doKeyword = doKeyword
+      self.endKeyword = endKeyword
+      self.endWhileKeyword = endWhileKeyword
+    }
+    guard StatementListSyntax.isNonemptyLayout(children[bodyIndex]) else { return nil }
+    let hasSemicolon = children.count == end + 1
+    let semicolon = hasSemicolon ? punctuation(children[end], ";") : nil
     guard !hasSemicolon || semicolon != nil else { return nil }
     self._syntaxNode = node._syntaxNode
     self.condition = condition
     self.trailingSemicolon = semicolon
-    self.statementLayout = children[offset + 5]
+    self.statementLayout = children[bodyIndex]
   }
 
-  public init(label: IdentifierSyntax? = nil, condition: ExprSyntax, assignment: AssignmentStmtSyntax) {
-    self.init(label: label, condition: condition, nonemptyStatements: [.assignment(assignment)], trailingSemicolon: true)
+  public init(
+    label: IdentifierSyntax? = nil, condition: ExprSyntax, assignment: AssignmentStmtSyntax, dialect: AlgorithmSyntax.Dialect = .c
+  ) {
+    self.init(label: label, condition: condition, nonemptyStatements: [.assignment(assignment)],
+      dialect: dialect, trailingSemicolon: true)
   }
 
   /// Construct a while body with one or more sequential assignments.
@@ -481,24 +588,33 @@ public struct WhileStmtSyntax: SyntaxProtocol {
   }
 
   public init(
-    label: IdentifierSyntax? = nil, condition: ExprSyntax, statements: [StatementSyntax], trailingSemicolon: Bool
+    label: IdentifierSyntax? = nil, condition: ExprSyntax, statements: [StatementSyntax], dialect: AlgorithmSyntax.Dialect = .c,
+    trailingSemicolon: Bool
   ) throws {
     guard !statements.isEmpty else { throw SyntaxError.emptyList }
-    self.init(label: label, condition: condition, nonemptyStatements: statements, trailingSemicolon: trailingSemicolon)
+    self.init(label: label, condition: condition, nonemptyStatements: statements, dialect: dialect,
+      trailingSemicolon: trailingSemicolon)
   }
 
   private init(
-    label: IdentifierSyntax?, condition: ExprSyntax, nonemptyStatements: [StatementSyntax], trailingSemicolon: Bool
+    label: IdentifierSyntax?, condition: ExprSyntax, nonemptyStatements: [StatementSyntax],
+    dialect: AlgorithmSyntax.Dialect, trailingSemicolon: Bool
   ) {
     var fields: [RawSyntax] = []
     if let label {
       fields = [.leaf(label.text, .identifier), .leaf(":")]
     }
-    fields += [
-      .leaf("while", .keyword, space: label == nil ? "" : " "),
-      .leaf("(", space: " "), condition._syntaxNode.raw, .leaf(")"), .leaf("{", space: " "),
-      StatementListSyntax.formattedBody(nonemptyStatements, prefix: "\n      "), .leaf("}", space: "\n    "),
-    ]
+    fields.append(.leaf("while", .keyword, space: label == nil ? "" : " "))
+    let body = StatementListSyntax.formattedBody(nonemptyStatements, prefix: "\n      ")
+    if dialect == .p {
+      fields += [
+        condition._syntaxNode.raw.prefixed(" "), .leaf("do", .keyword, space: " "), body,
+        .leaf("end", .keyword, space: "\n    "), .leaf("while", .keyword, space: " "),
+      ]
+    } else {
+      fields += [.leaf("(", space: " "), condition._syntaxNode.raw, .leaf(")"), .leaf("{", space: " "),
+        body, .leaf("}", space: "\n    ")]
+    }
     if trailingSemicolon { fields.append(.leaf(";")) }
     self = Self(Syntax(root: RawSyntax(.plusCalWhileStmt, fields)))!
   }
