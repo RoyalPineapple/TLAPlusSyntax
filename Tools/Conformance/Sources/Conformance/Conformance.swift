@@ -172,7 +172,8 @@ private func counterSamples(_ inputs: [Data]) throws -> [Sample] {
 private func localSamples() -> [Sample] {
   let name = "(identifier_ref)"
   let integer = "(nat_number)"
-  let bounded: [(label: String, body: String, tree: String)] = [
+  let prime = "(bound_postfix_op lhs: (identifier_ref) symbol: (prime))"
+  let expressions: [(label: String, body: String, tree: String)] = [
     ("Natural with leading zeros", "0003", integer),
     ("Infix precedence", "a + b * c", infix("plus", name, infix("mul", name, name))),
     ("Explicit left grouping", "(a + b) * c",
@@ -183,15 +184,6 @@ private func localSamples() -> [Sample] {
       infix("minus", tree("parentheses", [infix("minus", name, name)]), name)),
     ("Postfix on a group", "(a + 1)'",
       tree("bound_postfix_op", ["lhs: " + tree("parentheses", [infix("plus", name, integer)]), "symbol: (prime)"])),
-  ]
-  let matchingCases = bounded.map {
-    Sample(
-      name: $0.label, input: expressionSource($0.body), expectedTree: moduleTree([definition($0.tree)]),
-      expectsSyntaxError: false, supportedByNative: true, nativeDiagnostic: nil
-    )
-  }
-  let prime = "(bound_postfix_op lhs: (identifier_ref) symbol: (prime))"
-  let unsupported: [(label: String, body: String, tree: String)] = [
     ("Prefix negation", "-a", "(bound_prefix_op symbol: (negative) rhs: (identifier_ref))"),
     ("Prime on an application", "f[x]'",
       "(bound_postfix_op lhs: (function_evaluation (identifier_ref) (identifier_ref)) symbol: (prime))"),
@@ -203,10 +195,10 @@ private func localSamples() -> [Sample] {
       "op: (bound_op name: (identifier_ref) parameter: (identifier_ref))",
     ])),
   ]
-  let unsupportedCases = unsupported.map {
+  let matchingCases = expressions.map {
     Sample(
       name: $0.label, input: expressionSource($0.body), expectedTree: moduleTree([definition($0.tree)]),
-      expectsSyntaxError: false, supportedByNative: false, nativeDiagnostic: "unsupportedExpression"
+      expectsSyntaxError: false, supportedByNative: true, nativeDiagnostic: nil
     )
   }
   let malformedCases = [
@@ -220,7 +212,7 @@ private func localSamples() -> [Sample] {
       expectedTree: nil, expectsSyntaxError: true, supportedByNative: true,
       nativeDiagnostic: "lexer.unterminatedBlockComment"),
   ]
-  return matchingCases + unsupportedCases + malformedCases
+  return matchingCases + malformedCases
 }
 
 private func expressionSource(_ expression: String) -> Data {

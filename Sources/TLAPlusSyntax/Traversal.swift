@@ -29,26 +29,43 @@ extension SyntaxVisitor {
 }
 
 extension SyntaxRewriter {
+  /// Visit expressions in postorder, including the bodies of local declarations.
+  /// An unchanged subtree keeps its original positioning and raw storage.
   public func rewrite(_ root: ExprSyntax) -> ExprSyntax {
-    var pending: [Step<ExprSyntax>] = [.enter(root)]
-    var results: [ExprSyntax] = []
+    var pending: [Step<Syntax>] = [.enter(Syntax(root))]
+    var results: [(node: Syntax, changed: Bool, replaced: Bool)] = []
     while let step = pending.popLast() {
       switch step {
-      case .enter(let expression):
-        pending.append(.leave(expression))
-        for child in expression.operands.reversed() { pending.append(.enter(child)) }
-      case .leave(let expression):
-        var node = expression.node
-        var children = node.children
-        for index in children.indices.reversed() {
-          guard case .expression = children[index].kind else { continue }
-          let result = results.removeLast().grouped(under: expression.expressionKind).node
-          children[index] = result.withLeadingTrivia(children[index].leadingTrivia)
+      case .enter(let node):
+        pending.append(.leave(node))
+        for child in node.children(viewMode: .all).reversed() where child.raw.token == nil {
+          pending.append(.enter(child))
         }
-        node.children = children
-        results.append(transform(ExprSyntax(node: node)))
+      case .leave(let original):
+        var raw = original.raw
+        var children = raw.children
+        var changed = false
+        for index in children.indices.reversed() where children[index].token == nil {
+          let result = results.removeLast()
+          guard result.changed else { continue }
+          var replacement = result.node.raw
+          if result.replaced, case .expression(let parent) = raw.kind, let expr = ExprSyntax(result.node) {
+            replacement = expr.grouped(under: parent, at: index).node
+          }
+          children[index] = replacement.withLeadingTrivia(children[index].leadingTrivia)
+          changed = true
+        }
+        if changed { raw.children = children }
+        let rebuilt = changed ? Syntax(root: raw, offset: original.position.utf8Offset) : original
+        if let expression = ExprSyntax(rebuilt) {
+          let transformed = transform(expression)
+          let replaced = transformed.id != expression.id
+          results.append((Syntax(transformed), changed || replaced, replaced))
+        } else {
+          results.append((rebuilt, changed, false))
+        }
       }
     }
-    return results[0]
+    return ExprSyntax(results[0].node)!
   }
 }

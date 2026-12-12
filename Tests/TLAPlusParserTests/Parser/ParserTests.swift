@@ -89,15 +89,17 @@ import Testing
   #expect(throws: ParseDiagnostic.self) { try file.requireSingleCompleteModule() }
 }
 
-@Test func parserKeepsLayoutSensitiveInfixJunctionOpaque() throws {
+@Test func parserContinuesAnInfixAcrossCRLFAndTab() throws {
   let prefix = "---- MODULE Junction ----\r\nX == x\r\n\t"
   let source = prefix + "/\\ y\r\n====\r\n"
   let file = Parser.parse(source: source)
-  let diagnostic = try #require(file.diagnostics.first)
-  #expect(diagnostic.code == "unsupportedJunctionList")
-  #expect(diagnostic.range == prefix.utf8.count..<(prefix.utf8.count + 2))
+  let module = try file.requireSingleCompleteModule()
+  let infix = try #require(module.operatorDeclarations.first?.body.as(InfixOperatorExprSyntax.self))
+  #expect(infix.expression.expressionKind == .infix(.and))
+  #expect(infix.operator.trimmedRange.lowerBound.utf8Offset == prefix.utf8.count)
+  #expect(infix.operator.trimmedRange.upperBound.utf8Offset == prefix.utf8.count + 2)
   #expect(file.tokens().flatMap { $0.leadingTrivia + $0.spelling } == Array(source.utf8))
-  #expect(throws: ParseDiagnostic.self) { try file.requireSingleCompleteModule() }
+  #expect(file.diagnostics.isEmpty)
 }
 
 @Test func parserLeavesCallerTerminatorAtOuterExpressionDepth() {

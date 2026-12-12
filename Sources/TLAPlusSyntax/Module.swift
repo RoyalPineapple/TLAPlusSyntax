@@ -193,8 +193,13 @@ public struct ModuleSyntax: SyntaxProtocol {
       cursor = child
     }
     var changed = replacement.node
-    if let (parent, _) = ancestors.last, case .expression(let kind) = parent.kind {
-      changed = replacement.grouped(under: kind).node
+    if let (parent, index) = ancestors.last, case .expression(let kind) = parent.kind {
+      if kind == .operatorApplication, index == 0,
+        ![.reference, .qualifiedReference].contains(replacement.expressionKind)
+      {
+        throw SyntaxError.expectedOperatorName
+      }
+      changed = replacement.grouped(under: kind, at: index).node
     }
     changed = changed.withLeadingTrivia(target.raw.leadingTrivia)
     for (var parent, index) in ancestors.reversed() {
