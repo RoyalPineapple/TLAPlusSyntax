@@ -10,6 +10,7 @@ private struct ControlError: Error, CustomStringConvertible {
 
 private final class StatementVisitor: SyntaxVisitor {
   var ids: [SyntaxIdentifier] = []
+  var previousValues: [SyntaxIdentifier] = []
   var localValues: [SyntaxIdentifier] = []
   var guards: [SyntaxIdentifier] = []
   var assertions: [SyntaxIdentifier] = []
@@ -17,6 +18,7 @@ private final class StatementVisitor: SyntaxVisitor {
   var conditions: [SyntaxIdentifier] = []
 
   override func visit(_ node: ExprSyntax) -> SyntaxVisitorContinueKind {
+    if node.expressionKind == .previousValue { previousValues.append(node.id) }
     if node.parent?.kind == .plusCalVariableBinding,
       node.parent?.parent?.parent?.parent?.kind == .plusCalProcessDecl {
       localValues.append(node.id)
@@ -52,6 +54,7 @@ private enum Fixture: String {
 
   case bpcon = "BPConProof.tla", pcon = "PConProof.tla", voting = "VoteProof.tla"
 
+  case ring = "ChangRoberts.tla"
   case kv = "KVsnap.tla", parallel = "ParReach.tla", echo = "Echo.tla"
   case ack = "EWD687aPlusCal.tla", token = "EWD998PCal.tla"
 
@@ -74,6 +77,7 @@ private enum Fixture: String {
 
   var name: String {
     switch self {
+    case .ring: "ChangRoberts"
     case .kv: "KVsnap"
     case .parallel: "ParallelReachability"
     case .echo: "Echo"
@@ -99,6 +103,7 @@ private enum Fixture: String {
 
   var anchor: (prefix: String, expression: String) {
     switch self {
+    case .ring: ("msgs[succ(self)] := ", #"@ \cup {Id[self]}"#)
     case .kv: ("snapshotStore = ", #"[k \in Key |-> NoVal]"#)
     case .parallel: ("if (", #"u \notin marked"#)
     case .echo: ("if (", #"self # initiator /\ rcvd = 1"#)
@@ -124,6 +129,7 @@ private enum Fixture: String {
 
   var originalKind: ExprSyntax.Kind {
     switch self {
+    case .ring: .infix(.union)
     case .kv: .functionConstructor
     case .parallel: .infix(.notMember)
     case .echo: .infix(.and)
@@ -412,7 +418,21 @@ private enum Fixture: String {
     visitor.walk(algorithm)
     let target: ExprSyntax
     let expectedIDs: [SyntaxIdentifier]
-    if verifiesProcessLocals {
+    if self == .ring {
+      guard let process = algorithm.processes?.first, process.fairness == .weak,
+        process.localVariables?.bindings.map(\.name.text) == ["initiator", "state"],
+        case .labeled(let head)? = process.statements.first, head.label.text == "n0",
+        case .ifStatement(let start) = head.statement,
+        case .assignment(let send)? = start.thenStatements.first,
+        send.target.text == "msgs", send.index?.trimmedDescription == "succ(self)",
+        let union = edited ? send.value.operands.first : send.value,
+        let previous = union.operands.first?.as(PreviousValueExprSyntax.self),
+        visitor.previousValues.count == 4, visitor.previousValues.first == previous.id,
+        Set(visitor.previousValues).count == 4
+      else { throw ControlError("Expected indexed write followed by three EXCEPT updates") }
+      target = send.value
+      expectedIDs = [previous.id]
+    } else if verifiesProcessLocals {
       (target, expectedIDs) = try processTarget(algorithm, visitor: visitor)
     } else if editsDomain {
       (target, expectedIDs) = try choiceDomains(algorithm)
@@ -451,7 +471,8 @@ private enum Fixture: String {
       expectedIDs = assignments.map(\.value.id)
     }
     let visited: [SyntaxIdentifier]
-    if editsLocal { visited = visitor.localValues }
+    if self == .ring { visited = Array(visitor.previousValues.prefix(1)) }
+    else if editsLocal { visited = visitor.localValues }
     else if self == .ack { visited = visitor.guards }
     else if editsDomain { visited = visitor.processDomains }
     else if editsCondition || self == .echo || self == .parallel { visited = visitor.conditions }
