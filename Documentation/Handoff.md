@@ -4,18 +4,18 @@
 
 Use an ordinary clone of the private RoyalPineapple/TLAPlusSyntax repository.
 Fetch `development/language-coverage` and check its tip against draft PR #1.
-The Wave 38 code and controls end at `6a2ceab`. The branch also contains
+The Wave 39 code and controls end at `0d42763`. The branch also contains
 the recovery of Waves 33–35, parent references, trimmed expressions and
 typed TLA+ symbolic postfix construction. Keep the PR in draft. Do not merge,
 release or modify SwiftTLA.
 
 ## Integrated capabilities
 
-The [native inventory](../Tools/ExamplesCorpus/PlusCal.md) protects seven
+The [native inventory](../Tools/ExamplesCorpus/PlusCal.md) protects 11
 strict C-style algorithms plus a separate document case for Consensus.
 Clients must unwrap `algorithm.loop` and `loop.assignment` when present.
-Processes, labeled statements, indexed targets, macros, guards, skip and
-single-binding with statements share the positioned overlay and TLA+
+Processes, labeled statements, indexed targets, macros, guards, skip,
+braced conditionals and grouped with statements share the positioned overlay and TLA+
 expression parser. Compound statement parsing uses an explicit stack.
 The depth regression covers 127 accepted levels and rejects the next level.
 The [benchmark](../Tools/Benchmarks/README.md) records faster parent access
@@ -23,10 +23,8 @@ and the measured increase in full traversal time.
 
 ## Next work
 
-Start with braced conditionals in Reachable and Barriers, then mixed grouped
-bindings in Quicksort. Preserve the restriction on labels inside a with even
-when a conditional intervenes. The byzpaxos examples also require either/or
-and verified prose boundaries. Remaining areas include process locals,
+Start with either/or and verified prose boundaries in the three remaining
+byzpaxos examples. Preserve the restriction on labels within a with body. Remaining areas include process locals,
 process and label fairness, simultaneous assignment, control transfer,
 procedures and the P dialect. Keep strict and document counts separate.
 Use [coverage](Coverage.md) and the [architecture review](ArchitectureReview.md)
@@ -51,7 +49,7 @@ passed before Wave 33 integration.
 
 ## Validation on 2026-12-12
 
-- The macOS Debug and Release suites each passed 406 tests. The external
+- The macOS Debug and Release suites each passed 419 tests. The external
   Examples package passed 28 tests and its document self-check passed five.
   Generated output was deterministic.
 - The 420 documents retained their bytes and 422 typed outer modules.
@@ -62,9 +60,10 @@ passed before Wave 33 integration.
   model results matched all 69 SANY controls.
 - Counter, refinement, deadlock, mutated guard, shifted substitution and
   PlusCal Counter controls passed. All 35 embedded originals translated.
-  Eight native edits passed retranslation and SANY on both versions.
-  TLC checked both versions of Consensus, Simple, Lock and Peterson.
-- Reproduce the [eight edit checks](../Tools/ExamplesCorpus/PlusCal.md#reproduction)
+  Twelve native edits passed retranslation and SANY on both versions.
+  TLC checked both versions of Consensus, Simple, Lock, Peterson,
+  Barriers, MCQuicksort and MCBinarySearch.
+- Reproduce the [12 edit checks](../Tools/ExamplesCorpus/PlusCal.md#reproduction)
   with the pinned JAR, Java 21 and verified libraries. The extra theorem
   module belongs only on the fair-loop classpath.
 
@@ -74,6 +73,7 @@ passed before Wave 33 integration.
 - [x] Complete Wave 33 variable declaration lists.
 - [x] Add C-style definition blocks and sequential assignments.
 - [x] Add macros, process loops, indexed writes, guards, skip and fair algorithm markers.
+- [x] Add braced conditionals, else-if chains and grouped with bindings.
 - [ ] Complete PlusCal corpus coverage, tracked separately from marker detection.
 - [ ] Complete TLA+ grammar coverage.
 - [ ] Complete typed construction and rewriting coverage.
@@ -82,7 +82,8 @@ passed before Wave 33 integration.
 - [ ] Implement incremental parsing against full reparses.
 - [ ] Complete builders and interpolation.
 - [ ] Establish performance and memory regression budgets.
-- [ ] Validate external Swift clients.
+- [x] Compile a macOS client that imports both syntax and parser pairs.
+- [ ] Validate external Swift clients across platforms.
 - [ ] Validate macOS and Ubuntu.
 - [ ] Prepare API documentation and examples.
 - [ ] Establish release readiness.
