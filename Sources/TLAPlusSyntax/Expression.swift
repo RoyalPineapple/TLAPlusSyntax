@@ -9,7 +9,6 @@ public enum SyntaxError: Error, Equatable, Sendable {
   case expectedOperatorName
   case incompleteModule
   case wouldDiscardComments
-  case duplicateSubstitution(String)
 }
 
 /// Conservative ASCII names for generated declarations. Parsed spelling is kept separately.
