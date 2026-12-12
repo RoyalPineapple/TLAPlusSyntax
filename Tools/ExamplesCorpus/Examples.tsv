@@ -1,5 +1,5 @@
 recovered	specifications/Bakery-Boulangerie/Bakery.tla
-recovered	specifications/Bakery-Boulangerie/Boulanger.tla
+accepted	specifications/Bakery-Boulangerie/Boulanger.tla
 accepted	specifications/Bakery-Boulangerie/MCBakery.tla
 accepted	specifications/Bakery-Boulangerie/MCBoulanger.tla
 recovered	specifications/CarTalkPuzzle/CarTalkPuzzle.tla
@@ -68,7 +68,7 @@ accepted	specifications/KeyValueStore/KeyValueStore.tla
 accepted	specifications/KeyValueStore/KeyValueStore_proof.tla
 accepted	specifications/KeyValueStore/MCKVS.tla
 accepted	specifications/KeyValueStore/MCKVsnap.tla
-recovered	specifications/KeyValueStore/Util.tla
+accepted	specifications/KeyValueStore/Util.tla
 accepted	specifications/KnuthYao/KnuthYao.tla
 accepted	specifications/KnuthYao/Prob.tla
 recovered	specifications/KnuthYao/SimKnuthYao.tla
@@ -82,7 +82,7 @@ recovered	specifications/LevelChecking/LevelSpec.tla
 accepted	specifications/LoopInvariance/BinarySearch.tla
 accepted	specifications/LoopInvariance/MCBinarySearch.tla
 accepted	specifications/LoopInvariance/MCQuicksort.tla
-recovered	specifications/LoopInvariance/Quicksort.tla
+accepted	specifications/LoopInvariance/Quicksort.tla
 edited	specifications/LoopInvariance/SumSequence.tla
 accepted	specifications/Majority/APMajority.tla
 accepted	specifications/Majority/MCMajority.tla
@@ -105,7 +105,7 @@ accepted	specifications/MissionariesAndCannibals/MissionariesAndCannibals.tla
 accepted	specifications/MissionariesAndCannibals/MissionariesAndCannibals_proof.tla
 accepted	specifications/Moving_Cat_Puzzle/APCat.tla
 recovered	specifications/Moving_Cat_Puzzle/Cat.tla
-recovered	specifications/MultiCarElevator/Elevator.tla
+accepted	specifications/MultiCarElevator/Elevator.tla
 accepted	specifications/MultiCarElevator/Elevator_proof.tla
 accepted	specifications/MultiPaxos-SMR/MultiPaxos.tla
 accepted	specifications/MultiPaxos-SMR/MultiPaxos_MC.tla
@@ -119,7 +119,7 @@ accepted	specifications/NanoBlockchain/MCNano.tla
 accepted	specifications/NanoBlockchain/Nano.tla
 accepted	specifications/Paxos/Consensus.tla
 accepted	specifications/Paxos/MCConsensus.tla
-recovered	specifications/Paxos/MCPaxos.tla
+accepted	specifications/Paxos/MCPaxos.tla
 recovered	specifications/Paxos/MCVoting.tla
 accepted	specifications/Paxos/Paxos.tla
 accepted	specifications/Paxos/Voting.tla
@@ -383,7 +383,7 @@ accepted	specifications/glowingRaccoon/stages.tla
 accepted	specifications/glowingRaccoon/stages_proof.tla
 accepted	specifications/lamport_mutex/APLamportMutex.tla
 accepted	specifications/lamport_mutex/LamportMutex.tla
-recovered	specifications/lamport_mutex/LamportMutex_proofs.tla
+accepted	specifications/lamport_mutex/LamportMutex_proofs.tla
 accepted	specifications/lamport_mutex/MCLamportMutex.tla
 accepted	specifications/locks_auxiliary_vars/Lock.tla
 accepted	specifications/locks_auxiliary_vars/LockHS.tla
