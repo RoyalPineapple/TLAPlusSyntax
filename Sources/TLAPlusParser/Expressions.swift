@@ -26,10 +26,16 @@ extension Parser {
     stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool = { _ in false },
     allowingOperatorArgument: Bool = false,
     allowingPreviousFact: Bool = false,
+    allowingPreviousValue: Bool = false,
     allowingProofStepReferences: Bool = false,
     nestingLevel: Int = 0
   ) -> RawSyntax {
-    var frames = [ExpressionSequence(usesCallerTerminator: true, allowsOperatorArgument: allowingOperatorArgument)]
+    var frames = [
+      ExpressionSequence(
+        inheritedPreviousValue: allowingPreviousValue, usesCallerTerminator: true,
+        allowsOperatorArgument: allowingOperatorArgument
+      )
+    ]
     if allowingPreviousFact, let token = consume(if: .punctuation, "@") {
       frames[0].appendOperand(RawSyntax(.expression(.previousFact), [token]))
     }
