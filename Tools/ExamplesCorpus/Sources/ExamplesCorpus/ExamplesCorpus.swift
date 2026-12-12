@@ -13,6 +13,11 @@ struct ExamplesCorpus {
       let files = try findCorpusFiles(in: options.root)
       guard !files.isEmpty else { throw CorpusError("The corpus directory contains no .tla files.") }
 
+      if options.documentEdits {
+        try checkDocumentEdits(files, sany: options.sany)
+        return
+      }
+
       let encoder = JSONEncoder()
       encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
       var summary = Summary()
@@ -55,11 +60,12 @@ struct CorpusError: Error, CustomStringConvertible {
 
 private struct Options {
   static let usage = """
-    Usage: ExamplesCorpus --corpus directory [--sany --java /absolute/java --jar /absolute/tla2tools.jar [--tlaps-library /absolute/library] [--community-modules /absolute/modules]]
+    Usage: ExamplesCorpus --corpus directory [--document-edits] [--sany --java /absolute/java --jar /absolute/tla2tools.jar [--tlaps-library /absolute/library] [--community-modules /absolute/modules]]
     """
 
   let root: URL
   let sany: SANY?
+  private(set) var documentEdits = false
 
   init(_ arguments: [String]) throws {
     var remaining = arguments[...]
@@ -67,6 +73,8 @@ private struct Options {
     var useSANY = false
     while let argument = remaining.popFirst() {
       switch argument {
+      case "--document-edits" where !documentEdits:
+        documentEdits = true
       case "--sany" where !useSANY:
         useSANY = true
       case "--corpus", "--java", "--jar", "--tlaps-library", "--community-modules":
