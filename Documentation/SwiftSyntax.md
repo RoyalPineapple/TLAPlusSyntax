@@ -15,10 +15,27 @@ The following files come from [Sources/SwiftSyntax](https://github.com/swiftlang
 | SyntaxTreeViewMode.swift | Same | Internal raw tokens and unexpected-token representation |
 | SourceEdit.swift | Same | Removed deprecated initializers. Standard Range construction. |
 | Syntax.swift | Same | Adapted root, parent and absolute-position access to Swift value cursors. |
+| Trivia.swift, generated/TriviaPieces.swift | Trivia.swift | Leading bytes remain available on tokens. Structured trivia preserves nested TLA+ comments, CRLF and unexpected bytes. |
+| generated/syntaxNodes/SyntaxNodesQRS.swift, SyntaxCollection.swift | ModuleAssembly.swift | The module frame carries both delimiters, ordered declarations, and optional end-of-file trivia. Imports and declarations are edited by occurrence. |
 | generated/syntaxNodes/SyntaxNodesQRS.swift, SequenceExprSyntax | JunctionList.swift | TLA+ alternates bullets and operands. Construction and insertion align bullets by Unicode scalar columns and eight-column tabs. |
 | .swift-format | .swift-format | Unchanged repository formatting configuration |
 
 The generator is a small Swift program with checked-in output. The reader ports and their adaptations are recorded below. Before adding an upstream file, record its revision, preserve the header, mark adaptations in the file and update this table. Original work uses the [same license and exception](../LICENSE.txt).
+
+The optional `TLAPlusSyntaxBuilder` target adapts SwiftSyntaxBuilder's
+`ListBuilder.swift` and `Syntax+StringInterpolation.swift` at the pinned
+revision. TLA+ argument lists currently store ordered expression arrays.
+Templates use a throwing initializer to report invalid syntax and check
+each parenthesized expression hole. Raw interpolation is intentionally
+absent. Parsing is confined to the builder and parser products.
+
+## Standalone productions
+
+The fragment entry points follow SwiftParser's `SyntaxParseable` and
+`generated/LayoutNodes+Parsable.swift` at the pinned revision. The protocol
+lives in the parser product. TLA+ fragments use a separate result root so
+the end-of-file token, remaining trivia, unexpected source and diagnostics
+can survive independently of the typed expression or declaration.
 
 ## Current differences to keep visible
 

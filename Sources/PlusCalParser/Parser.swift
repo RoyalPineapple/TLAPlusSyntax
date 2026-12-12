@@ -46,13 +46,13 @@ public struct Parser {
   }
 
   private static func parse(source: [UInt8], algorithmEnd: Int?) -> PlusCalSyntax.SourceFileSyntax {
-    let comments = TLAPlusParser.Parser.blockCommentRanges(in: source)
+    let structure = TLAPlusParser.Parser.sourceStructure(in: source)
     var algorithm: RawSyntax?
     var algorithmRange: Range<Int>?
     var diagnostics: [ParseDiagnostic] = []
     var dialect: AlgorithmSyntax.Dialect?
 
-    for comment in comments {
+    for comment in structure.comments {
       guard var parser = Parser(source: source, commentRange: comment.range, isClosed: comment.isClosed) else {
         continue
       }
@@ -93,8 +93,11 @@ public struct Parser {
       algorithm: algorithm,
       algorithmRange: algorithmRange,
       diagnostics: Array(diagnostics.prefix(Self.maximumDiagnosticCount)),
-      translationRange: algorithmRange.flatMap {
-        translationRange(in: source, after: $0.upperBound, excluding: comments.map { $0.range })
+      translationRegion: algorithmRange.flatMap {
+        translationRegion(
+          in: source, owning: $0, blockComments: structure.comments.map(\.range),
+          moduleBoundaries: structure.moduleBoundaries
+        )
       },
       dialect: dialect
     )

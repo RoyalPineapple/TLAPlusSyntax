@@ -1,0 +1,130 @@
+extension ModuleSyntax {
+  /// Replace one token without changing the enclosing syntax role. By default
+  /// the original occurrence retains its leading trivia.
+  public func replacingToken(
+    _ id: SyntaxIdentifier, with replacement: TokenSyntax, preservingLeadingTrivia: Bool = true
+  ) throws -> Self {
+    guard id.rootId === self.id.rootId else { throw SyntaxError.staleOccurrence }
+    guard let occurrence = node(at: id), let token = TokenSyntax(occurrence) else { throw ModuleAssemblyError.expectedToken }
+    try checkSourceDiagnostics()
+    guard token.tokenKind == replacement.tokenKind, token.presence == .present, replacement.presence == .present,
+      Self.acceptsSpelling(of: replacement, replacing: token)
+    else { throw ModuleAssemblyError.invalidTokenReplacement }
+
+    let trivia = preservingLeadingTrivia ? token.leadingTrivia : replacement.leadingTrivia
+    if !preservingLeadingTrivia, trivia != token.leadingTrivia {
+      guard Self.acceptsLeadingTrivia(trivia, atFileStart: token.position.utf8Offset == 0,
+        beforeEndOfFile: token.tokenKind == .endOfFile)
+      else { throw ModuleAssemblyError.invalidTokenReplacement }
+    }
+    if token.spelling == replacement.spelling && token.leadingTrivia == trivia { return self }
+    let tokens = tokens()
+    guard let index = tokens.firstIndex(where: { $0.id == id }),
+      Self.preservesBoundaries(of: replacement, trivia: trivia, at: index, in: tokens)
+    else { throw ModuleAssemblyError.invalidTokenReplacement }
+    if token.leadingTrivia != trivia || token.text.unicodeScalars.count != replacement.text.unicodeScalars.count {
+      // A token's width can move a later bullet on its line. Rewriting such a
+      // list requires editing its layout, not just changing this token.
+      if tokens[index...].prefix(while: { $0.id == id || !($0.leadingTrivia.contains(10) || $0.leadingTrivia.contains(13)) })
+        .contains(where: { candidate in
+          if case .expression(.junctionList) = candidate.parent?.kind { return candidate._syntaxNode.layoutIndexInParent % 2 == 0 }
+          return false
+        })
+      {
+        throw ModuleAssemblyError.invalidTokenReplacement
+      }
+    }
+    let raw = replacement._syntaxNode.raw.withLeadingTrivia(trivia)
+    guard let edited = _syntaxNode.replacingRawDescendant(occurrence, with: raw),
+      let module = Self(Syntax(root: edited, offset: position.utf8Offset))
+    else { throw SyntaxError.incompleteModule }
+    return module
+  }
+
+  private static func acceptsSpelling(of replacement: TokenSyntax, replacing token: TokenSyntax) -> Bool {
+    if replacement.spelling == token.spelling { return true }
+    switch token.tokenKind {
+    case .identifier:
+      return (try? IdentifierSyntax(validating: replacement.text)) != nil
+    case .integer:
+      let bytes = replacement.spelling
+      guard let first = bytes.first else { return false }
+      if first != 92 { return bytes.allSatisfy { (48...57).contains($0) } }
+      guard bytes.count >= 3 else { return false }
+      let digits = bytes.dropFirst(2)
+      switch bytes[1] {
+      case 98, 66: return digits.allSatisfy { (48...49).contains($0) }
+      case 111, 79: return digits.allSatisfy { (48...55).contains($0) }
+      case 104, 72: return digits.allSatisfy { (48...57).contains($0) || (65...70).contains($0) || (97...102).contains($0) }
+      default: return false
+      }
+    case .stringLiteral:
+      return isQuotedString(replacement.spelling)
+    case .delimiter:
+      guard let delimiter = token.spelling.first, delimiter == 45 || delimiter == 61 else { return false }
+      return replacement.spelling.count >= 4 && replacement.spelling.allSatisfy { $0 == delimiter }
+    case .keyword:
+      switch token.parent?.kind {
+      case .expression(.booleanLiteral): return ["TRUE", "FALSE"].contains(replacement.text)
+      case .expression(.builtinSet): return ["BOOLEAN", "STRING"].contains(replacement.text)
+      default: return false
+      }
+    case .punctuation:
+      switch token.parent?.kind {
+      case .expression(.infix(let op)):
+        return token._syntaxNode.layoutIndexInParent == 1 && ExprSyntax.Operator(spelling: replacement.text) == op
+      case .expression(.prefix(let op)):
+        return token._syntaxNode.layoutIndexInParent == 0 && ExprSyntax.PrefixOperator(spelling: replacement.text) == op
+      default: return false
+      }
+    default:
+      return false
+    }
+  }
+
+  private static func isQuotedString(_ spelling: [UInt8]) -> Bool {
+    guard spelling.count >= 2, spelling.first == 34, spelling.last == 34,
+      String(decoding: spelling, as: UTF8.self).utf8.elementsEqual(spelling)
+    else { return false }
+    var escaped = false
+    for byte in spelling.dropFirst().dropLast() {
+      if escaped {
+        guard [34, 92, 116, 110, 102, 114].contains(byte) else { return false }
+        escaped = false
+      } else if byte == 92 {
+        escaped = true
+      } else if byte == 34 || byte == 10 || byte == 13 {
+        return false
+      }
+    }
+    return !escaped
+  }
+
+  private static func preservesBoundaries(
+    of replacement: TokenSyntax, trivia: [UInt8], at index: Int, in tokens: [TokenSyntax]
+  ) -> Bool {
+    let before = index > 0 ? tokens[index - 1] : nil
+    let after = tokens.dropFirst(index + 1).first
+    let original = tokens[index]
+    let spellingChanged = original.spelling != replacement.spelling
+    if trivia.isEmpty, !original.leadingTrivia.isEmpty, before != nil, replacement.tokenKind != .endOfFile {
+      return false
+    }
+    if spellingChanged && replacement.tokenKind == .punctuation {
+      return (before == nil || !trivia.isEmpty)
+        && (after == nil || after?.tokenKind == .endOfFile || after?.leadingTrivia.isEmpty == false)
+    }
+    if spellingChanged, trivia.isEmpty, let before, before.tokenKind == .punctuation, before.spelling.first == 92,
+      replacement.tokenKind == .identifier || replacement.tokenKind == .integer
+    {
+      let joined = before.spelling + replacement.spelling
+      if ExprSyntax.Operator.spellings.contains(where: { spelling in
+        spelling.utf8.count > before.spelling.count && joined.starts(with: spelling.utf8)
+      }) {
+        return false
+      }
+      if before.text == #"\o"#, replacement.spelling.first.map({ (48...57).contains($0) }) == true { return false }
+    }
+    return true
+  }
+}

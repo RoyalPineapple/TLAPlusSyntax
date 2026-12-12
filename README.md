@@ -36,6 +36,29 @@ swift run --package-path Examples/Counter Counter --change-guard
 CodeGeneration/generate.sh --check
 ```
 
+## Expression builders
+
+Add the `TLAPlusSyntaxBuilder` product alongside `TLAPlusSyntax` for validated expression templates and list builders.
+
+```swift
+import TLAPlusSyntax
+import TLAPlusSyntaxBuilder
+
+let lhs = ExprSyntax.add(.integer(1), .integer(2))
+let rhs = ExprSyntax.integer(3)
+let product = try ExprSyntax(validating: "\(lhs) * \(rhs)")
+let tuple = ExprSyntax.tuple {
+  product
+  for number in UInt(4)...6 { ExprSyntax.integer(number) }
+}
+print(tuple)
+// <<(1 + 2) * (3), 4, 5, 6>>
+```
+
+Every interpolation takes an `ExprSyntax`. The builder puts parentheses around it, parses one expression, and checks that each inserted group has the original syntax at the expected UTF-8 range. A comment or string cannot silently absorb a hole. Literal fragments are TLA+ source. Use typed nodes for dynamic content. Final whitespace is dropped and trailing comments produce a diagnostic because the expression has no end-of-file token to own them.
+
+The same list builder works with `OperatorApplicationExprSyntax(base:)` and `FunctionEvaluationExprSyntax(base:)`. Tuples can be empty. Calls and function evaluations require at least one argument.
+
 ## Reading and editing
 
 ```swift
@@ -52,6 +75,29 @@ func read(_ bytes: [UInt8]) throws -> ModuleSyntax {
 Use `file.syntaxTextBytes` for exact recovery, including malformed UTF-8. A strict read accepts one module with optional EXTENDS, VARIABLE or VARIABLES lists, nullary expression definitions and named INSTANCE substitutions. Supported expressions include nullary LET bindings, calls, function evaluation, selected prefix operators, identifiers, naturals, strings, parentheses, prime, arithmetic (+, -, *), equality, less-than, membership, ranges, EXCEPT updates, conditionals, tuples, named stuttering frames, qualified references and aligned junction lists. Operator aliases keep their spelling. The parser caps diagnostics at 100 and group nesting at 128.
 
 The [Reader](Examples/Reader) client inspects the typed guard and invariant, reconstructs the source from token bytes, replaces the guard occurrence and reparses the result. The [comparison tool](Tools/Conformance) checks independent syntax trees and named errors. See [coverage](Documentation/Coverage.md) for precise limitations.
+
+### Building and editing modules
+
+Use the syntax product alone to build a module with comments and edit its imports.
+
+```swift
+import TLAPlusSyntax
+
+let name = try IdentifierSyntax(validating: "Counter")
+let naturals = try IdentifierSyntax(validating: "Naturals")
+let declarations = try DeclListSyntax([.extends(ExtendsDeclSyntax(names: [naturals]))])
+let module = try ModuleSyntax(
+  name: name, declarations: declarations,
+  leadingTrivia: [.lineComment("\\* A counter"), .newlines(2)]
+)
+let edited = try module.appendingImport(IdentifierSyntax(validating: "Sequences"))
+print(edited.description)
+```
+
+For exact reconstruction, pass the parsed frame tokens, `DeclListSyntax(reusing:)`
+and the end-of-file token to the full initializer. Use `positionedElements` to
+select a declaration. After an edit, obtain occurrence IDs from the new tree.
+Tokens expose both the original `leadingTrivia` bytes and `leadingTriviaPieces`.
 
 ### Incremental document edits
 
@@ -91,6 +137,25 @@ if let binding = config.directives.last?.bindings.first {
 
 See [configuration syntax](Documentation/Configuration.md) for construction, traversal, recovery and the supported grammar.
 
+## Parsing source fragments
+
+Use the fragment's own UTF-8 positions to parse text that comes from outside a module.
+
+```swift
+import TLAPlusParser
+import TLAPlusSyntax
+
+let result = Parser.parseExpression(source: "a - (b - c)  ")
+let expression = try result.requireCompleteSyntax()
+print(expression.trimmedDescription)
+```
+
+`parseDeclaration`, `parseOperatorDefinition` and `parseDeclarationList`
+also accept strings and byte arrays. Use `result.syntaxTextBytes` for the
+entire input, including trailing trivia and unexpected source. Inspect
+`result.diagnostics` and `result.syntax` for recovery. Use
+`requireCompleteSyntax()` when every token must belong to the production.
+
 ## Reference checks
 
 The optional harness uses Python 3, Java and the [official TLA+ tools v1.7.4](https://github.com/tlaplus/tlaplus/releases/tag/v1.7.4). It checks the JAR digest before launch. The Swift library never invokes these programs.
@@ -118,6 +183,12 @@ The script accepts `--java /path/to/java`. Each run keeps generated modules, CFG
 Use [the SwiftSyntax port notes](Documentation/SwiftSyntax.md) before extending the library. See also [design](DESIGN.md), [plan](Documentation/Plan.md), and [pinned sources](Documentation/References.md). No API stability promise yet.
 
 ## PlusCal
+
+For a parsed algorithm, `translationRegion` identifies the opening marker,
+body and closing marker in UTF-8 bytes. The marker ranges include checksums
+and line endings. A missing, ambiguous or cross-module pair gives no editable
+range. The source remains available byte for byte. The library leaves
+checksums unverified and marks retained translations stale after an edit.
 
 The [PlusCalCounter client](Examples/PlusCalCounter) builds a C-style algorithm and embeds it in one TLA+ block comment. Read the file with `PlusCalParser.Parser.parse(source: bytes)` and call `try file.requireSingleCompleteAlgorithm()`. For a comment with prose after the final brace, `parseDocument(source:algorithmEnd:)` checks an independently known UTF-8 end position and retains the prose on the comment closer.
 
