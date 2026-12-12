@@ -2,7 +2,7 @@
 
 ## Active revision
 
-Use an ordinary clone of the private RoyalPineapple/TLAPlusSyntax repository.
+Use an ordinary clone of the public RoyalPineapple/TLAPlusSyntax repository.
 Start from the latest `origin/main`. PR #1 merged at `82f8068` and PR #2
 merged at `61c48f8`. Check the live draft and merge state before resuming.
 Keep subsequent work in small draft PRs. Before opting a validated change
