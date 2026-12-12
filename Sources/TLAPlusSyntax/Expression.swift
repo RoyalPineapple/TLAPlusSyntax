@@ -1,0 +1,178 @@
+public enum SyntaxError: Error, Equatable, Sendable {
+  case invalidIdentifier(String, utf8Offset: Int)
+  case reservedIdentifier(String)
+  case emptyList
+  case misplacedExtends
+  case staleOccurrence
+  case expectedExpression
+  case duplicateSubstitution(String)
+}
+
+/// Conservative ASCII names for generated declarations. Parsed spelling is kept separately.
+public struct IdentifierSyntax: Hashable, Sendable {
+  public let text: String
+
+  public init(validating text: String) throws {
+    var hasLetter = false
+    for (offset, byte) in text.utf8.enumerated() {
+      switch byte {
+      case 65...90, 97...122: hasLetter = true
+      case 48...57, 95: break
+      default: throw SyntaxError.invalidIdentifier(text, utf8Offset: offset)
+      }
+    }
+    guard hasLetter else { throw SyntaxError.invalidIdentifier(text, utf8Offset: 0) }
+    guard !Self.reserved.contains(text) else { throw SyntaxError.reservedIdentifier(text) }
+    self.text = text
+  }
+
+  private static let reserved: Set<String> = [
+    "ACTION", "ASSUME", "ASSUMPTION", "AXIOM", "BY", "CASE", "CHOOSE", "CONSTANT",
+    "CONSTANTS", "COROLLARY", "DEF", "DEFINE", "DOMAIN", "ELSE", "ENABLED", "EXCEPT",
+    "EXTENDS", "HAVE", "HIDE", "IF", "IN", "INSTANCE", "LAMBDA", "LEMMA", "LET", "LOCAL",
+    "MODULE", "NEW", "OBVIOUS", "OMITTED", "ONLY", "OTHER", "PICK", "PROOF", "PROPOSITION",
+    "PROVE", "QED", "RECURSIVE", "STATE", "SUBSET", "SUFFICES", "TAKE", "TEMPORAL", "THEN",
+    "THEOREM", "UNCHANGED", "UNION", "USE", "VARIABLE", "VARIABLES", "WITH", "WITNESS",
+    "TRUE", "FALSE", "BOOLEAN", "STRING",
+  ]
+
+  var node: RawSyntax { .leaf(text, .identifier) }
+}
+
+public struct ExprSyntax: SyntaxProtocol {
+  public enum Operator: String, Sendable {
+    case add = "+"
+    case subtract = "-"
+    case multiply = "*"
+    case equal = "="
+    case lessThan = "<"
+    case member = "\\in"
+    case range = ".."
+    case and = "/\\"
+    case or = "\\/"
+
+    // Only the unambiguous single-rank subset exposed by the construction API.
+    var rank: Int {
+      switch self {
+      case .multiply: 130
+      case .subtract: 110
+      case .add: 100
+      case .range: 90
+      case .equal, .lessThan, .member: 50
+      case .and, .or: 30
+      }
+    }
+  }
+
+  public enum Kind: Sendable, Equatable {
+    case reference, integer, prime, parentheses, conditional, tuple, qualifiedReference, alwaysStuttering
+    case infix(Operator)
+  }
+
+  public let _syntaxNode: Syntax
+  var node: RawSyntax { _syntaxNode.raw }
+
+  init(node: RawSyntax) { _syntaxNode = Syntax(root: node) }
+  public init?(_ node: some SyntaxProtocol) {
+    guard case .expression = node._syntaxNode.raw.kind else { return nil }
+    _syntaxNode = node._syntaxNode
+  }
+
+  public var expressionKind: Kind {
+    guard case .expression(let kind) = node.kind else { preconditionFailure("Invalid expression") }
+    return kind
+  }
+
+  public var operands: [Self] {
+    children(viewMode: .all).compactMap { ExprSyntax($0) }
+  }
+
+  public static func reference(_ name: IdentifierSyntax) -> Self {
+    Self(node: RawSyntax(.expression(.reference), [name.node]))
+  }
+
+  public static func integer(_ value: UInt) -> Self {
+    Self(node: RawSyntax(.expression(.integer), [.leaf(String(value), .integer)]))
+  }
+
+  public static func parentheses(_ expression: Self) -> Self {
+    Self(node: RawSyntax(.expression(.parentheses), [.leaf("("), expression.node, .leaf(")")]))
+  }
+
+  /// Preserve the operand tree, including same-precedence children.
+  func grouped(under parent: Kind) -> Self {
+    switch (parent, expressionKind) {
+    case (.prime, .infix), (.prime, .conditional), (.infix, .conditional),
+      (.prime, .alwaysStuttering), (.infix, .alwaysStuttering):
+      return .parentheses(self)
+    case (.infix(let outer), .infix(let inner)):
+      if outer == .and || outer == .or || inner.rank <= outer.rank {
+        return .parentheses(self)
+      }
+      return self
+    default:
+      return self
+    }
+  }
+
+  public static func binary(_ lhs: Self, _ op: Operator, _ rhs: Self) -> Self {
+    let kind = Kind.infix(op)
+    let space = op == .range ? "" : " "
+    return Self(
+      node: RawSyntax(
+        .expression(kind),
+        [
+          lhs.grouped(under: kind).node, .leaf(op.rawValue, space: space),
+          rhs.grouped(under: kind).node.prefixed(space),
+        ]
+      )
+    )
+  }
+
+  public static func prime(_ operand: Self) -> Self {
+    Self(node: RawSyntax(.expression(.prime), [operand.grouped(under: .prime).node, .leaf("'")]))
+  }
+
+  public static func equal(_ lhs: Self, _ rhs: Self) -> Self { .binary(lhs, .equal, rhs) }
+  public static func lessThan(_ lhs: Self, _ rhs: Self) -> Self { .binary(lhs, .lessThan, rhs) }
+  public static func add(_ lhs: Self, _ rhs: Self) -> Self { .binary(lhs, .add, rhs) }
+  public static func range(_ lhs: Self, _ rhs: Self) -> Self { .binary(lhs, .range, rhs) }
+  public static func member(_ lhs: Self, _ rhs: Self) -> Self { .binary(lhs, .member, rhs) }
+
+  public static func conjunction(_ items: [Self]) throws -> Self {
+    guard let first = items.first else { throw SyntaxError.emptyList }
+    return items.dropFirst().reduce(first) { .binary($0, .and, $1) }
+  }
+
+}
+
+public struct InfixOperatorExprSyntax: SyntaxProtocol {
+  public let expression: ExprSyntax
+  public var _syntaxNode: Syntax { expression._syntaxNode }
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard let expression = ExprSyntax(node), case .infix = expression.expressionKind else { return nil }
+    self.expression = expression
+  }
+
+  public init(leftOperand: ExprSyntax, operator op: ExprSyntax.Operator, rightOperand: ExprSyntax) {
+    expression = .binary(leftOperand, op, rightOperand)
+  }
+
+  public var leftOperand: ExprSyntax { expression.operands[0] }
+  public var `operator`: TokenSyntax { TokenSyntax(children(viewMode: .all)[1])! }
+  public var rightOperand: ExprSyntax { expression.operands[1] }
+}
+
+public struct IntegerLiteralExprSyntax: SyntaxProtocol {
+  public let expression: ExprSyntax
+  public var _syntaxNode: Syntax { expression._syntaxNode }
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard let expression = ExprSyntax(node), expression.expressionKind == .integer else { return nil }
+    self.expression = expression
+  }
+
+  public init(_ value: UInt) { expression = .integer(value) }
+  public var literal: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+}
