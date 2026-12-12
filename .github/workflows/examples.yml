@@ -35,7 +35,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Check pinned corpus and validate structural edits
+      - name: Prepare pinned reference tools
         run: |
           set -eo pipefail
           jar="$PWD/.build/reference/tla2tools.jar"
@@ -54,13 +54,13 @@ jobs:
             cp ".build/reference/CommunityModules/modules/$name" "$community/"
           done < "$manifest"
           (cd "$community" && sha256sum -c "$manifest")
-          swift run -c release --package-path Tools/ExamplesCorpus ExamplesCorpus \
-            --corpus .build/reference/Examples --sany --community-modules "$community" --tlaps-library "$tlaps" --java "$JAVA_HOME/bin/java" --jar "$jar" > .build/examples.jsonl
-          swift Tools/ExamplesCorpus/check.swift check .build/examples.jsonl | tee -a "$GITHUB_STEP_SUMMARY"
-          swift Tools/ExamplesCorpus/projects.swift .build/reference/Examples .build/examples.jsonl | tee -a "$GITHUB_STEP_SUMMARY"
-          swift run -c release --package-path Tools/ExamplesCorpus ExamplesCorpus \
-            --document-edits --corpus .build/reference/Examples --sany --community-modules "$community" --tlaps-library "$tlaps" --java "$JAVA_HOME/bin/java" --jar "$jar" > .build/document-edits.tsv
-          diff -u Tools/ExamplesCorpus/DocumentEdits.tsv .build/document-edits.tsv
+      - name: Check validation failure handling
+        run: python3 Tools/ExamplesCorpus/test-check-in-ci.py
+      - name: Check pinned corpus and validate structural edits
+        run: |
+          Tools/ExamplesCorpus/check-in-ci.sh .build/reference/Examples \
+            "$PWD/.build/reference/tla2tools.jar" "$JAVA_HOME/bin/java" "$PWD/.build/reference/CommunityModules/modules" \
+            "$PWD/.build/reference/community" "$PWD/.build/reference/tlapm/library"
       - name: Check all pinned TLC configuration files
         shell: bash
         run: |
@@ -69,23 +69,3 @@ jobs:
           mapfile -d '' -t paths < <(git -C "$root" ls-files -z -- '*.cfg')
           test "${#paths[@]}" = 235
           swift run -c release --package-path Tools/ExamplesCorpus ConfigCorpus "${paths[@]/#/$root/}" | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Check document boundaries and sibling modules
-        run: |
-          set -eo pipefail
-          swift run -c release --package-path Tools/ExamplesCorpus DocumentCorpus --self-check
-          swift run -c release --package-path Tools/ExamplesCorpus DocumentCorpus .build/reference/Examples > .build/documents.jsonl
-          swift Tools/ExamplesCorpus/check-documents.swift check .build/documents.jsonl | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Check embedded PlusCal against the manifests and translator
-        run: |
-          set -eo pipefail
-          swift run -c release --package-path Tools/ExamplesCorpus PlusCalCorpus .build/reference/Examples \
-            Tools/ExamplesCorpus/Examples.tsv Tools/ExamplesCorpus/CompleteAlgorithms.txt > .build/pluscal.jsonl
-          tail -1 .build/pluscal.jsonl
-          swift Tools/Conformance/PlusCal/check-examples.swift .build/reference/tla2tools.jar \
-            --java "$JAVA_HOME/bin/java" --corpus .build/reference/Examples
-      - name: Edit typed PlusCal and verify fresh translations
-        run: |
-          set -eo pipefail
-          Tools/ExamplesCorpus/check-pluscal-edits.sh .build/reference/Examples \
-            .build/reference/tla2tools.jar "$JAVA_HOME/bin/java" .build/reference/CommunityModules/modules \
-            .build/reference/community .build/reference/tlapm/library
