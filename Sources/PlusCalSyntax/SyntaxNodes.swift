@@ -92,35 +92,46 @@ public struct WhileStmtSyntax: SyntaxProtocol {
   ]
 
   public let _syntaxNode: Syntax
-  public let label: IdentifierSyntax
+  public let label: IdentifierSyntax?
 
   public init?(_ node: some SyntaxProtocol) {
     guard node.kind == .plusCalWhileStmt else { return nil }
     let children = node.children(viewMode: .all)
-    guard (9...10).contains(children.count), let label = identifier(children[0]),
-      children[4].is(ExprSyntax.self), children[7].is(AssignmentStmtSyntax.self)
+    let offset: Int
+    switch children.count {
+    case 7...8:
+      label = nil
+      offset = 0
+    case 9...10:
+      guard let name = identifier(children[0]), TokenSyntax(children[1])?.text == ":" else { return nil }
+      label = name
+      offset = 2
+    default:
+      return nil
+    }
+    guard TokenSyntax(children[offset])?.text == "while",
+      children[offset + 2].is(ExprSyntax.self), children[offset + 5].is(AssignmentStmtSyntax.self)
     else { return nil }
     self._syntaxNode = node._syntaxNode
+  }
+
+  public init(label: IdentifierSyntax? = nil, condition: ExprSyntax, assignment: AssignmentStmtSyntax) {
+    var fields: [RawSyntax] = []
+    if let label {
+      fields = [.leaf(label.text, .identifier), .leaf(":")]
+    }
+    fields += [
+      .leaf("while", .keyword, space: label == nil ? "" : " "),
+      .leaf("(", space: " "), condition._syntaxNode.raw, .leaf(")"), .leaf("{", space: " "),
+      assignment._syntaxNode.raw.prefixed("\n      "), .leaf("}", space: "\n    "), .leaf(";"),
+    ]
+    self._syntaxNode = Syntax(root: RawSyntax(.plusCalWhileStmt, fields))
     self.label = label
   }
 
-  public init(label: IdentifierSyntax, condition: ExprSyntax, assignment: AssignmentStmtSyntax) {
-    self._syntaxNode = Syntax(
-      root: RawSyntax(
-        .plusCalWhileStmt,
-        [
-          .leaf(label.text, .identifier), .leaf(":"), .leaf("while", .keyword, space: " "),
-          .leaf("(", space: " "), condition._syntaxNode.raw, .leaf(")"), .leaf("{", space: " "),
-          assignment._syntaxNode.raw.prefixed("\n      "), .leaf("}", space: "\n    "), .leaf(";"),
-        ]
-      )
-    )
-    self.label = label
-  }
-
-  public var labelToken: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
-  public var condition: ExprSyntax { ExprSyntax(children(viewMode: .all)[4])! }
-  public var assignment: AssignmentStmtSyntax { AssignmentStmtSyntax(children(viewMode: .all)[7])! }
+  public var labelToken: TokenSyntax? { label == nil ? nil : TokenSyntax(children(viewMode: .all)[0]) }
+  public var condition: ExprSyntax { ExprSyntax(children(viewMode: .all)[label == nil ? 2 : 4])! }
+  public var assignment: AssignmentStmtSyntax { AssignmentStmtSyntax(children(viewMode: .all)[label == nil ? 5 : 7])! }
 }
 
 public struct AssignmentStmtSyntax: SyntaxProtocol {
