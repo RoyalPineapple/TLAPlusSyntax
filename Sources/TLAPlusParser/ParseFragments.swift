@@ -25,6 +25,7 @@ extension DeclListSyntax: SyntaxParseable {
 
 public enum FragmentParseError: Error, Equatable, Sendable {
   case incompleteSyntax
+  case unseparatedTokens
 }
 
 /// The typed view and lossless root of a standalone parse.
@@ -59,8 +60,12 @@ public struct FragmentParseResult<Value: Sendable>: Sendable {
   public func requireCompleteSyntax() throws -> Value {
     if let first = diagnostics.first { throw first }
     guard let syntax else { throw FragmentParseError.incompleteSyntax }
+    try Self.requireCompleteLayout(root)
+    return syntax
+  }
 
-    var pending = [root]
+  private static func requireCompleteLayout(_ layout: Syntax) throws {
+    var pending = [layout]
     while let node = pending.popLast() {
       if node.kind == .unexpectedNodes || node.kind == .expression(.missing)
         || node.kind == .token(.unexpected) || TokenSyntax(node)?.presence == .missing
@@ -69,7 +74,51 @@ public struct FragmentParseResult<Value: Sendable>: Sendable {
       }
       pending.append(contentsOf: node.children(viewMode: .all))
     }
-    return syntax
+  }
+}
+
+extension FragmentParseResult where Value == ExprSyntax {
+  /// Replace one expression occurrence in a complete fragment. The edited
+  /// fragment keeps its EOF trivia and has a fresh set of occurrence IDs.
+  public func replacing(
+    _ id: SyntaxIdentifier, with replacement: ExprSyntax, discardingInternalComments: Bool = false
+  ) throws -> Self {
+    guard let target = root.node(at: id) else { throw SyntaxError.staleOccurrence }
+    _ = try requireCompleteSyntax()
+    let replacementRange = replacement.position.utf8Offset..<replacement.endPosition.utf8Offset
+    if let issue = replacement._syntaxNode.parseDiagnostics.first(where: { $0.range.overlaps(replacementRange) }) {
+      throw issue
+    }
+    try Self.requireCompleteLayout(replacement._syntaxNode)
+    let changed = try target.preparedExpressionReplacement(with: replacement, discardingInternalComments: discardingInternalComments)
+    if replacement.expressionKind == .lambda || replacement.expressionKind == .operatorReference {
+      // These productions occupy an entire argument or substitution value.
+      switch target.parent?.kind {
+      case .substitution, .expression(.operatorApplication), .expression(.subexpressionApplication):
+        break
+      default:
+        throw SyntaxError.expectedExpression
+      }
+    }
+
+    let existing = root.tokens()
+    let before = existing.last { $0.endPosition <= target.position }
+    let after = existing.first { $0.position >= target.endPosition }
+    let inserted = Syntax(root: changed).tokens()
+    guard Self.keepsTokenBoundary(before, inserted.first), Self.keepsTokenBoundary(inserted.last, after) else {
+      throw FragmentParseError.unseparatedTokens
+    }
+    guard let updated = root.replacingRawDescendant(target, with: changed) else { throw SyntaxError.staleOccurrence }
+    return Self(children: updated.children, diagnostics: [], projecting: { ExprSyntax($0) })
+  }
+
+  private static func keepsTokenBoundary(_ left: TokenSyntax?, _ right: TokenSyntax?) -> Bool {
+    guard let left, let right, right.tokenKind != .endOfFile, right.leadingTrivia.isEmpty else { return true }
+    var lexemes = Lexer.tokenize(left.spelling + right.spelling)
+    guard let first = lexemes.next(), first.spelling == left.spelling, first.tokenKind == left.tokenKind,
+      let second = lexemes.next(), second.spelling == right.spelling, second.tokenKind == right.tokenKind
+    else { return false }
+    return true
   }
 }
 

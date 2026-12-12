@@ -75,6 +75,51 @@ import Testing
   #expect(file.tokens().flatMap { $0.leadingTrivia + $0.spelling } == Array(source.utf8))
 }
 
+@Test(arguments: ["Good == 2", "Good(F(_)) == 2"])
+func unfinishedOperatorParameterListRetainsFollowingDefinitions(_ nextDefinition: String) throws {
+  let prefix = "---- MODULE Recovery ----\r\nBroken(x,"
+  let beforeGood = "\r\n\\* Keep λ with Good\r\n"
+  let source = prefix + beforeGood + nextDefinition + "\r\nOther == 2\r\n===="
+  let file = Parser.parse(source: source)
+  #expect(file.syntaxTextBytes == Array(source.utf8))
+  #expect(throws: ParseDiagnostic.self) { try file.requireSingleCompleteModule() }
+
+  let module = try #require(file.module)
+  let definitions = module.operatorDeclarations
+  try #require(definitions.map(\.name.text) == ["Broken", "Good", "Other"])
+  #expect(definitions[0].parameters.map(\.text) == ["x"])
+  #expect(definitions[0].body.expressionKind == .missing)
+  #expect(definitions[1].body.trimmedDescription == "2")
+  #expect(definitions[2].body.trimmedDescription == "2")
+  #expect(definitions[1].body.id != definitions[2].body.id)
+
+  let good = try #require(module.tokens().first { $0.text == "Good" })
+  #expect(good.leadingTrivia == Array(beforeGood.utf8))
+  let insertion = prefix.utf8.count
+  #expect(file.diagnostics.map(\.code) == ["missingIdentifier", "missingRightParen", "missingDefiningOperator", "missingExpression"])
+  #expect(file.diagnostics.allSatisfy { $0.range == insertion..<insertion })
+  let missing = file.tokens(viewMode: .all).filter { $0.presence == .missing }
+  #expect(missing.map(\.text) == ["", ")", "=="])
+  #expect(missing.allSatisfy { $0.range.isEmpty && $0.position.utf8Offset == insertion })
+}
+
+@Test func operatorParameterRecoveryKeepsValidMultilineSignatures() throws {
+  let source = """
+    ---- MODULE Multiline ----
+    Apply(x,
+          F(_),
+          y) == F(x)
+    After == 2
+    ====
+    """
+  let module = try Parser.parse(source: source).requireSingleCompleteModule()
+  let definitions = module.operatorDeclarations
+  try #require(definitions.map(\.name.text) == ["Apply", "After"])
+  #expect(definitions[0].parameterSignatures.map(\.name.text) == ["x", "F", "y"])
+  #expect(definitions[0].parameterSignatures.map(\.arity) == [0, 1, 0])
+  #expect(module.syntaxTextBytes == Array(source.utf8))
+}
+
 @Test func parserRecoversAMissingOperatorConstantPlaceholder() throws {
   let source = """
     ---- MODULE Recovery ----
