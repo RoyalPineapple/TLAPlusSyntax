@@ -15,7 +15,7 @@
 
 import TLAPlusSyntax
 
-/// A C-style PlusCal `if` with a braced or bare then body and an optional alternative.
+/// A PlusCal conditional with positioned branch bodies.
 public struct IfStmtSyntax: SyntaxProtocol {
   public let _syntaxNode: Syntax
   public let keyword: TokenSyntax
@@ -24,6 +24,7 @@ public struct IfStmtSyntax: SyntaxProtocol {
   public let elsifClauses: [ElsifClauseSyntax]
   public let dialect: AlgorithmSyntax.Dialect
   public let thenKeyword: TokenSyntax?
+  public let thenSemicolon: TokenSyntax?
   public let endKeyword: TokenSyntax?
   public let endIfKeyword: TokenSyntax?
   private let thenBody: StatementBodyLayout
@@ -62,16 +63,26 @@ public struct IfStmtSyntax: SyntaxProtocol {
       self.elseIfLayout = nil
       self.dialect = .p
       self.thenKeyword = thenKeyword
+      self.thenSemicolon = nil
       self.endKeyword = endKeyword
       self.endIfKeyword = endIfKeyword
       return
     }
-    guard children.count <= 12, punctuation(children[1], "(") != nil,
+    guard children.count <= 13, punctuation(children[1], "(") != nil,
       let condition = ExprSyntax(children[2]), punctuation(children[3], ")") != nil,
       let thenBody = StatementBodyLayout(children, at: 4)
     else { return nil }
 
     var end = thenBody.end
+    let thenSemicolon: TokenSyntax?
+    if thenBody.isBraced, children.indices.contains(end + 1), keywordToken(children[end + 1], "else") != nil,
+      let separator = punctuation(children[end], ";")
+    {
+      thenSemicolon = separator
+      end += 1
+    } else {
+      thenSemicolon = nil
+    }
     var elseKeyword: TokenSyntax?
     var elseBody: StatementBodyLayout?
     var elseIfLayout: Syntax?
@@ -104,6 +115,7 @@ public struct IfStmtSyntax: SyntaxProtocol {
     self.elseIfLayout = elseIfLayout
     self.dialect = .c
     self.thenKeyword = nil
+    self.thenSemicolon = thenSemicolon
     self.endKeyword = nil
     self.endIfKeyword = nil
   }
@@ -111,10 +123,11 @@ public struct IfStmtSyntax: SyntaxProtocol {
   public init(
     condition: ExprSyntax, thenStatements: [StatementSyntax], thenBraced: Bool = true, elsifClauses: [ElsifClauseSyntax] = [],
     elseStatements: [StatementSyntax]? = nil, elseBraced: Bool = true, dialect: AlgorithmSyntax.Dialect = .c,
-    trailingSemicolon: Bool = false
+    trailingSemicolon: Bool = false, thenSemicolon: Bool = false
   ) throws {
     guard !thenStatements.isEmpty, elseStatements?.isEmpty != true else { throw SyntaxError.emptyList }
     if dialect == .p {
+      guard !thenSemicolon else { throw PlusCalSyntaxError.invalidThenSemicolon }
       var fields: [RawSyntax] = [
         .leaf("if", .keyword), condition._syntaxNode.raw.prefixed(" "), .leaf("then", .keyword, space: " "),
         StatementListSyntax.formattedBody(thenStatements, prefix: "\n      "),
@@ -134,7 +147,9 @@ public struct IfStmtSyntax: SyntaxProtocol {
     else { throw PlusCalSyntaxError.expectedSingleBareStatement }
     let braceThenBody = thenBraced || (elseStatements != nil && Self.hasUnmatchedIf(thenStatements[0]))
     var fields = Self.headerAndThenBody(condition: condition, statements: thenStatements, braced: braceThenBody)
+    guard !thenSemicolon || (braceThenBody && elseStatements != nil) else { throw PlusCalSyntaxError.invalidThenSemicolon }
     if let elseStatements {
+      if thenSemicolon { fields.append(.leaf(";")) }
       fields.append(.leaf("else", .keyword, space: " "))
       if !elseBraced, case .ifStatement(let nested) = elseStatements[0] {
         fields.append(nested._syntaxNode.raw.prefixed(" "))
@@ -175,7 +190,9 @@ public struct IfStmtSyntax: SyntaxProtocol {
       let children = raw.children
       if raw.kind == .plusCalIfStmt {
         guard children[1].kind == .token(.punctuation) else { return false }
-        let alternative = children[4].kind == .plusCalStatementList ? 5 : 7
+        let afterThen = children[4].kind == .plusCalStatementList ? 5 : 7
+        let alternative = children.indices.contains(afterThen + 1) && children[afterThen].kind == .token(.punctuation)
+          ? afterThen + 1 : afterThen
         if !children.indices.contains(alternative) || children[alternative].kind != .token(.keyword) {
           return true
         }

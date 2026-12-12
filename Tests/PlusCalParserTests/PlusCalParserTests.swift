@@ -31,8 +31,8 @@ private let counterComment = """
   #expect(algorithm.tokens().first?.text == "(*")
   #expect(algorithm.tokens().last?.text == "*)")
   #expect(algorithm.name.text == "CounterPCal")
-  #expect(algorithm.variable.name.text == "count")
-  #expect(algorithm.variable.initialValue?.expressionKind == .integer)
+  #expect(algorithm.variable?.name.text == "count")
+  #expect(algorithm.variable?.initialValue?.expressionKind == .integer)
 
   let loop = try #require(algorithm.loop)
   #expect(loop.label?.text == "Advance")
@@ -88,7 +88,7 @@ private let counterComment = """
   let input = Array(text.utf8)
   let file = PlusCalParser.Parser.parse(source: input)
   let algorithm = try file.requireSingleCompleteAlgorithm()
-  let initial = try #require(algorithm.variable.initialValue)
+  let initial = try #require(algorithm.variable?.initialValue)
   #expect(initial.expressionKind == .tuple)
   #expect(initial.operands.map(\.expressionKind) == [.integer, .parentheses])
   let algorithmLoop = try #require(algorithm.loop)
@@ -119,15 +119,17 @@ private let counterComment = """
   #expect(throws: ParseDiagnostic.self) { try file.requireSingleCompleteAlgorithm() }
 }
 
-@Test func plusCalDistinguishesUnsupportedPStyleFromFairCStyle() throws {
+@Test func plusCalDistinguishesPStyleFromFairCStyle() throws {
   let p = "(* --algorithm Example variables x = 0; begin Step: x := 1; end algorithm *)"
   let pBytes = Array(p.utf8)
   let pFile = PlusCalParser.Parser.parse(source: pBytes)
   #expect(pFile.dialect == .p)
   #expect(pFile.algorithmRange == 0..<pBytes.count)
-  #expect(pFile.diagnostics.first?.code == "plusCal.unsupportedDialect")
+  #expect(pFile.diagnostics.isEmpty)
+  let pAlgorithm = try pFile.requireSingleCompleteAlgorithm()
+  #expect(pAlgorithm.statements?.first?.as(LabeledStmtSyntax.self)?.label.text == "Step")
+  #expect(pAlgorithm.loop == nil)
   #expect(pFile.syntaxTextBytes == pBytes)
-  #expect(throws: ParseDiagnostic.self) { try pFile.requireSingleCompleteAlgorithm() }
 
   let fair = "(* --fair algorithm Example { variables x = 0; { Step: while (x < 1) { x := x + 1; }; } } *)"
   let fairBytes = Array(fair.utf8)

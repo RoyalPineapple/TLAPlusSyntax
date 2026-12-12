@@ -20,6 +20,8 @@ public enum StatementSyntax: SyntaxProtocol {
   case assignment(AssignmentStmtSyntax)
   case multipleAssignment(MultipleAssignmentStmtSyntax)
   case macroCall(MacroCallStmtSyntax)
+  case call(CallStmtSyntax)
+  case returnStatement(ReturnStmtSyntax)
   case guardStatement(GuardStmtSyntax)
   case with(WithStmtSyntax)
   case labeled(LabeledStmtSyntax)
@@ -41,6 +43,12 @@ public enum StatementSyntax: SyntaxProtocol {
     case .plusCalMacroCallStmt:
       guard let statement = MacroCallStmtSyntax(node) else { return nil }
       self = .macroCall(statement)
+    case .plusCalCallStmt:
+      guard let statement = CallStmtSyntax(node) else { return nil }
+      self = .call(statement)
+    case .plusCalReturnStmt:
+      guard let statement = ReturnStmtSyntax(node) else { return nil }
+      self = .returnStatement(statement)
     case .plusCalGuardStmt:
       guard let statement = GuardStmtSyntax(node) else { return nil }
       self = .guardStatement(statement)
@@ -78,6 +86,8 @@ public enum StatementSyntax: SyntaxProtocol {
     case .assignment(let statement): statement._syntaxNode
     case .multipleAssignment(let statement): statement._syntaxNode
     case .macroCall(let statement): statement._syntaxNode
+    case .call(let statement): statement._syntaxNode
+    case .returnStatement(let statement): statement._syntaxNode
     case .guardStatement(let statement): statement._syntaxNode
     case .with(let statement): statement._syntaxNode
     case .labeled(let statement): statement._syntaxNode
@@ -95,6 +105,8 @@ public enum StatementSyntax: SyntaxProtocol {
     case .assignment(let statement): statement.trailingSemicolon
     case .multipleAssignment(let statement): statement.trailingSemicolon
     case .macroCall(let statement): statement.trailingSemicolon
+    case .call(let statement): statement.trailingSemicolon
+    case .returnStatement(let statement): statement.trailingSemicolon
     case .guardStatement(let statement): statement.trailingSemicolon
     case .with(let statement): statement.trailingSemicolon
     case .labeled(let statement): statement.trailingSemicolon
@@ -109,7 +121,8 @@ public enum StatementSyntax: SyntaxProtocol {
 
   static func isStatementKind(_ kind: SyntaxKind) -> Bool {
     switch kind {
-    case .plusCalAssignmentStmt, .plusCalMultipleAssignmentStmt, .plusCalMacroCallStmt, .plusCalGuardStmt, .plusCalWithStmt,
+    case .plusCalAssignmentStmt, .plusCalMultipleAssignmentStmt, .plusCalMacroCallStmt, .plusCalCallStmt,
+      .plusCalReturnStmt, .plusCalGuardStmt, .plusCalWithStmt,
       .plusCalLabeledStmt, .plusCalWhileStmt, .plusCalSkipStmt, .plusCalIfStmt, .plusCalEitherStmt,
       .plusCalAssertStmt, .plusCalGotoStmt: true
     default: false
