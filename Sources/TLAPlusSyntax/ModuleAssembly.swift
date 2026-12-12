@@ -345,7 +345,7 @@ extension ModuleSyntax {
     return true
   }
 
-  static func merges(_ left: TokenSyntax?, with right: TokenSyntax?) -> Bool {
+  package static func merges(_ left: TokenSyntax?, with right: TokenSyntax?) -> Bool {
     merges(left?._syntaxNode.raw.token, with: right?._syntaxNode.raw.token)
   }
 

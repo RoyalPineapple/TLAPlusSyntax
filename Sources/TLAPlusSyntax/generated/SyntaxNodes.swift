@@ -226,6 +226,79 @@ public struct ConstantsDeclSyntax: SyntaxProtocol {
   public var names: [IdentifierSyntax] { signatures.compactMap(\.identifier) }
 }
 
+public struct OperatorDeclSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .operatorDeclaration else { return nil }
+    let fields = node.children(viewMode: .all)
+    let count = fields.count
+    guard count == 3 || (count >= 6 && count.isMultiple(of: 2)),
+      let nameToken = TokenSyntax(fields[0]), nameToken.tokenKind == .identifier,
+      (try? IdentifierSyntax(validating: nameToken.text)) != nil,
+      Self.isPunctuation(fields[count - 2], "=="), ExprSyntax(fields[count - 1]) != nil
+    else { return nil }
+
+    if count != 3 {
+      guard Self.isPunctuation(fields[1], "("), Self.isPunctuation(fields[count - 3], ")") else { return nil }
+      for (index, field) in fields.dropFirst(2).dropLast(3).enumerated() {
+        if index.isMultiple(of: 2) {
+          guard OperatorSignatureSyntax.isDeclarationField(field) else { return nil }
+        } else {
+          guard Self.isPunctuation(field, ",") else { return nil }
+        }
+      }
+    }
+    _syntaxNode = node._syntaxNode
+  }
+
+  private static func isPunctuation(_ node: Syntax, _ spelling: String) -> Bool {
+    node.kind == .token(.punctuation) && TokenSyntax(node)?.text == spelling
+  }
+
+  public init(_ name: String, parameters: [IdentifierSyntax] = [], body: ExprSyntax) throws {
+    try self.init(name, parameterSignatures: parameters.map { OperatorSignatureSyntax(name: $0, arity: 0) }, body: body)
+  }
+
+  public init(_ name: String, parameterSignatures: [OperatorSignatureSyntax], body: ExprSyntax) throws {
+    self.init(name: try IdentifierSyntax(validating: name), parameterSignatures: parameterSignatures, body: body)
+  }
+
+  init(name: IdentifierSyntax, parameterSignatures: [OperatorSignatureSyntax] = [], body: ExprSyntax) {
+    let fields = definitionHead(name, parameters: parameterSignatures) + [body.node.withExpressionTrivia([32])]
+    _syntaxNode = Syntax(root: RawSyntax(.operatorDeclaration, fields))
+  }
+
+  public var nameToken: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+  public var name: IdentifierSyntax { try! IdentifierSyntax(validating: nameToken.text) }
+  public var equalEqual: TokenSyntax { TokenSyntax(children(viewMode: .all).dropLast().last!)! }
+  public var body: ExprSyntax { ExprSyntax(children(viewMode: .all).last!)! }
+
+  public var leftParen: TokenSyntax? {
+    let fields = children(viewMode: .all)
+    return fields.count > 3 ? TokenSyntax(fields[1]) : nil
+  }
+
+  public var rightParen: TokenSyntax? {
+    let fields = children(viewMode: .all)
+    return fields.count > 3 ? TokenSyntax(fields[fields.count - 3]) : nil
+  }
+
+  private var parameterFields: ArraySlice<Syntax> { children(viewMode: .all).dropFirst(2).dropLast(3) }
+
+  /// Bare identifier tokens and higher-order signatures in their source positions.
+  public var positionedParameters: [Syntax] { parameterFields.filter(OperatorSignatureSyntax.isDeclarationField) }
+
+  public var parameterSignatures: [OperatorSignatureSyntax] {
+    positionedParameters.compactMap(OperatorSignatureSyntax.forDeclarationField)
+  }
+
+  public var parameters: [IdentifierSyntax] { parameterSignatures.compactMap(\.identifier) }
+
+  /// The separating commas between parameters, outside any signature node.
+  public var commas: [TokenSyntax] { parameterFields.compactMap { TokenSyntax($0) }.filter { $0.text == "," } }
+}
+
 public struct FunctionDeclSyntax: SyntaxProtocol {
   public let _syntaxNode: Syntax
   public let name: IdentifierSyntax
@@ -853,6 +926,8 @@ open class SyntaxVisitor {
   open func visitPost(_ node: RecursiveDeclSyntax) {}
   open func visit(_ node: ConstantsDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
   open func visitPost(_ node: ConstantsDeclSyntax) {}
+  open func visit(_ node: OperatorDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: OperatorDeclSyntax) {}
   open func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
   open func visitPost(_ node: FunctionDeclSyntax) {}
   open func visit(_ node: TheoremDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
@@ -905,6 +980,7 @@ open class SyntaxVisitor {
     case .variablesDeclaration: return VariablesDeclSyntax(node).map { visit($0) } ?? .visitChildren
     case .recursiveDeclaration: return RecursiveDeclSyntax(node).map { visit($0) } ?? .visitChildren
     case .constantsDeclaration: return ConstantsDeclSyntax(node).map { visit($0) } ?? .visitChildren
+    case .operatorDeclaration: return OperatorDeclSyntax(node).map { visit($0) } ?? .visitChildren
     case .functionDeclaration: return FunctionDeclSyntax(node).map { visit($0) } ?? .visitChildren
     case .theoremDeclaration: return TheoremDeclSyntax(node).map { visit($0) } ?? .visitChildren
     case .infixOperatorDeclaration: return InfixOperatorDeclSyntax(node).map { visit($0) } ?? .visitChildren
@@ -951,6 +1027,7 @@ open class SyntaxVisitor {
     case .variablesDeclaration: if let typed = VariablesDeclSyntax(node) { visitPost(typed) }
     case .recursiveDeclaration: if let typed = RecursiveDeclSyntax(node) { visitPost(typed) }
     case .constantsDeclaration: if let typed = ConstantsDeclSyntax(node) { visitPost(typed) }
+    case .operatorDeclaration: if let typed = OperatorDeclSyntax(node) { visitPost(typed) }
     case .functionDeclaration: if let typed = FunctionDeclSyntax(node) { visitPost(typed) }
     case .theoremDeclaration: if let typed = TheoremDeclSyntax(node) { visitPost(typed) }
     case .infixOperatorDeclaration: if let typed = InfixOperatorDeclSyntax(node) { visitPost(typed) }
