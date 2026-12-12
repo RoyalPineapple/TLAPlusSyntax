@@ -19,7 +19,8 @@ swift build --package-path Tools/ExamplesCorpus -c release --product PlusCalSequ
 bin=$(swift build --package-path Tools/ExamplesCorpus -c release --show-bin-path)
 for path in LearnProofs/AddTwo LearnProofs/FindHighest byzpaxos/Consensus \
     TeachingConcurrency/Simple TeachingConcurrency/SimpleRegular \
-    LoopInvariance/SumSequence locks_auxiliary_vars/Lock locks_auxiliary_vars/Peterson; do
+    LoopInvariance/SumSequence locks_auxiliary_vars/Lock locks_auxiliary_vars/Peterson \
+    MisraReachability/Reachable barriers/Barriers LoopInvariance/Quicksort LoopInvariance/BinarySearch; do
   "$bin/PlusCalSequenceControl" "$corpus/specifications/$path.tla" "$edits/$(basename "$path").tla"
 done
 
@@ -28,3 +29,4 @@ controls=Tools/Conformance/PlusCal
 python3 "$controls/Macros/check.py" "${args[@]}" --community-modules "$community" --edited "$edits/Consensus.tla" --edited-learn-proofs "$edits"
 python3 "$controls/Processes/check.py" "${args[@]}" --edited-directory "$edits"
 python3 "$controls/FairLoops/check.py" "${args[@]}" --edited-directory "$edits" --community-modules "$community" --extra-library "$extra"
+python3 "$controls/Conditionals/check.py" "${args[@]}" --edited-directory "$edits" --community-modules "$community" --extra-library "$extra"
