@@ -49,6 +49,13 @@ for missing tokens and `syntaxTextBytes` for the exact original bytes.
 its grammatical role, and protects internal comments by default. A change
 that creates a new revision invalidates old occurrence IDs.
 
+Insert a directive with `insertingDirective(_:before:leadingTrivia:)`.
+Use a directive's ID to insert before it or the EOF token's ID to append.
+The following directive retains its comments in the new revision.
+`removingDirective(_:discardingInternalComments:)` keeps the removed
+directive's leading trivia before the next directive or EOF. Removing an
+internal comment requires opting in.
+
 ## Limits and validation
 
 The parser bounds set nesting at 128 and diagnostic count at 100. It uses
