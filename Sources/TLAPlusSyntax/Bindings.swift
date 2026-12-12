@@ -223,8 +223,36 @@ extension BuiltinSetExprSyntax {
 extension SetFilterExprSyntax {
   public init(name: IdentifierSyntax, domain: ExprSyntax, predicate: ExprSyntax) throws {
     let binding = try QuantifierBindingSyntax(names: [name], domain: domain)
+    self.init(binding: binding, predicate: predicate, colonTrivia: [32], predicateTrivia: [32] + predicate.node.leadingTrivia)
+  }
+
+  /// Construct a set filter with explicit trivia before the colon and predicate.
+  /// The supplied predicate trivia precedes any trivia already on the predicate.
+  public init(
+    name: IdentifierSyntax, domain: ExprSyntax, predicate: ExprSyntax,
+    colonTrivia: Trivia, predicateTrivia: Trivia = .space
+  ) throws {
+    let beforeColon = try checkedExpressionTrivia(colonTrivia)
+    let afterColon = predicateTrivia.syntaxTextBytes + predicate.node.leadingTrivia
+    guard ModuleSyntax.acceptsLeadingTrivia(afterColon) else { throw SyntaxError.invalidTrivia }
+    if beforeColon.isEmpty, let domainEnd = domain.tokens().last?.text, domainEnd == "<" || domainEnd == ":" {
+      throw SyntaxError.invalidTrivia
+    }
+    if afterColon.isEmpty {
+      // The lexer recognizes :>, :=, :: and ::= before a standalone colon.
+      switch predicate.tokens().first?.spelling.first {
+      case 62, 61, 58: throw SyntaxError.invalidTrivia
+      default: break
+      }
+    }
+    let binding = try QuantifierBindingSyntax(names: [name], domain: domain)
+    self.init(binding: binding, predicate: predicate, colonTrivia: beforeColon, predicateTrivia: afterColon)
+  }
+
+  private init(binding: QuantifierBindingSyntax, predicate: ExprSyntax, colonTrivia: [UInt8], predicateTrivia: [UInt8]) {
     expression = ExprSyntax(node: RawSyntax(.expression(.setFilter), [
-      .leaf("{"), binding._syntaxNode.raw, .leaf(":", space: " "), predicate.node.prefixed(" "), .leaf("}"),
+      .leaf("{"), binding._syntaxNode.raw, .leaf(":").withLeadingTrivia(colonTrivia),
+      predicate.node.withLeadingTrivia(predicateTrivia), .leaf("}"),
     ]))
   }
 }
