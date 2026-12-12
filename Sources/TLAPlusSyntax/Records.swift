@@ -98,16 +98,32 @@ public struct RecordExprSyntax: SyntaxProtocol {
 
   /// Contextual names may be the first field of a record literal.
   public init(_ kind: Kind, namedFields: [(RecordFieldNameSyntax, ExprSyntax)]) throws {
+    try self.init(kind, namedFields: namedFields, separatorTriviaBytes: nil)
+  }
+
+  /// Supply leading trivia for each field's `|->` or `:` token in field order.
+  /// Contextual names may be the first field of a record literal.
+  public init(
+    _ kind: Kind, namedFields: [(RecordFieldNameSyntax, ExprSyntax)], fieldSeparatorTrivia: [Trivia]
+  ) throws {
+    guard fieldSeparatorTrivia.count == namedFields.count else { throw SyntaxError.invalidTrivia }
+    try self.init(kind, namedFields: namedFields, separatorTriviaBytes: fieldSeparatorTrivia.map(checkedExpressionTrivia))
+  }
+
+  private init(
+    _ kind: Kind, namedFields: [(RecordFieldNameSyntax, ExprSyntax)], separatorTriviaBytes: [[UInt8]]?
+  ) throws {
     guard !namedFields.isEmpty else { throw SyntaxError.emptyList }
+    let separator = RawSyntax.leaf(kind == .literal ? "|->" : ":", space: " ")
     var children = [RawSyntax.leaf("[")]
     for (index, field) in namedFields.enumerated() {
       if field.0.requiresContext, kind != .literal || index != 0 {
         throw SyntaxError.invalidRecordFieldPosition(field.0.text)
       }
       if index > 0 { children.append(.leaf(",")) }
+      let placedSeparator = separatorTriviaBytes.map { separator.withLeadingTrivia($0[index]) } ?? separator
       children.append(RawSyntax(.recordField, [
-        field.0.node.prefixed(index == 0 ? "" : " "),
-        .leaf(kind == .literal ? "|->" : ":", space: " "), field.1.node.prefixed(" "),
+        field.0.node.prefixed(index == 0 ? "" : " "), placedSeparator, field.1.node.prefixed(" "),
       ]))
     }
     children.append(.leaf("]"))
