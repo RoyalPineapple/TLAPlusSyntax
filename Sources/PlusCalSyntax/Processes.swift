@@ -15,7 +15,7 @@
 
 import TLAPlusSyntax
 
-/// A C-style PlusCal process with a fixed identity or membership in a process set.
+/// A PlusCal process with a fixed identity or membership in a process set.
 public struct ProcessDeclSyntax: SyntaxProtocol {
   public enum BindingOperator: String, Sendable {
     case equals = "="
@@ -38,33 +38,61 @@ public struct ProcessDeclSyntax: SyntaxProtocol {
   public let localVariables: VariableDeclSyntax?
   public let statements: StatementListSyntax
   public let trailingSemicolon: TokenSyntax?
-  public let leftParen: TokenSyntax
-  public let rightParen: TokenSyntax
-  public let leftBrace: TokenSyntax
-  public let rightBrace: TokenSyntax
+  public let dialect: AlgorithmSyntax.Dialect
+  public let leftParen: TokenSyntax?
+  public let rightParen: TokenSyntax?
+  public let leftBrace: TokenSyntax?
+  public let rightBrace: TokenSyntax?
+  public let beginKeyword: TokenSyntax?
+  public let endKeyword: TokenSyntax?
+  public let endProcessKeyword: TokenSyntax?
 
   public init?(_ node: some SyntaxProtocol) {
     guard node.kind == .plusCalProcessDecl else { return nil }
     let children = node.children(viewMode: .all)
-    guard (9...13).contains(children.count) else { return nil }
+    guard (8...13).contains(children.count) else { return nil }
     let first = TokenSyntax(children[0])
     let fairKeyword = first.flatMap { $0.tokenKind == .keyword && $0.text == "fair" ? $0 : nil }
     let plusToken = fairKeyword == nil ? nil : punctuation(children[1], "+")
     let offset = fairKeyword == nil ? 0 : (plusToken == nil ? 1 : 2)
-    guard children.count >= offset + 9, let keyword = TokenSyntax(children[offset]),
-      keyword.tokenKind == .keyword, keyword.text == "process", let leftParen = punctuation(children[offset + 1], "("),
-      let name = identifier(children[offset + 2]), let nameToken = TokenSyntax(children[offset + 2]),
-      let op = TokenSyntax(children[offset + 3]), op.tokenKind == .punctuation, BindingOperator(rawValue: op.text) != nil,
-      let domain = ExprSyntax(children[offset + 4]), let rightParen = punctuation(children[offset + 5], ")")
+    guard let keyword = keywordToken(children[offset], "process") else { return nil }
+    let leftParen = punctuation(children[offset + 1], "(")
+    let cStyle = leftParen != nil
+    let nameIndex = offset + (cStyle ? 2 : 1)
+    let headerEnd = nameIndex + (cStyle ? 4 : 3)
+    guard let name = identifier(children[nameIndex]), let nameToken = TokenSyntax(children[nameIndex]),
+      let op = TokenSyntax(children[nameIndex + 1]), op.tokenKind == .punctuation, BindingOperator(rawValue: op.text) != nil,
+      let domain = ExprSyntax(children[nameIndex + 2]), children.indices.contains(headerEnd)
     else { return nil }
-    let localVariables = VariableDeclSyntax(children[offset + 6])
-    let bodyIndex = offset + (localVariables == nil ? 6 : 7)
-    guard (3...4).contains(children.count - bodyIndex), let leftBrace = punctuation(children[bodyIndex], "{"),
-      let statements = StatementListSyntax(children[bodyIndex + 1]), !statements.isEmpty,
-      let rightBrace = punctuation(children[bodyIndex + 2], "}")
+    let rightParen = cStyle ? punctuation(children[headerEnd - 1], ")") : nil
+    guard !cStyle || rightParen != nil else { return nil }
+    let localVariables = VariableDeclSyntax(children[headerEnd])
+    let bodyIndex = headerEnd + (localVariables == nil ? 0 : 1)
+    let end = bodyIndex + (cStyle ? 3 : 4)
+    guard (0...1).contains(children.count - end),
+      let statements = StatementListSyntax(children[bodyIndex + 1]), !statements.isEmpty
     else { return nil }
-    let semicolon = children.count == bodyIndex + 4 ? punctuation(children[bodyIndex + 3], ";") : nil
-    guard children.count == bodyIndex + 3 || semicolon != nil else { return nil }
+    if cStyle {
+      guard let leftBrace = punctuation(children[bodyIndex], "{"), let rightBrace = punctuation(children[bodyIndex + 2], "}")
+      else { return nil }
+      self.leftBrace = leftBrace
+      self.rightBrace = rightBrace
+      self.beginKeyword = nil
+      self.endKeyword = nil
+      self.endProcessKeyword = nil
+    } else {
+      guard let beginKeyword = keywordToken(children[bodyIndex], "begin"),
+        let endKeyword = keywordToken(children[bodyIndex + 2], "end"),
+        let endProcessKeyword = keywordToken(children[bodyIndex + 3], "process")
+      else { return nil }
+      self.leftBrace = nil
+      self.rightBrace = nil
+      self.beginKeyword = beginKeyword
+      self.endKeyword = endKeyword
+      self.endProcessKeyword = endProcessKeyword
+    }
+    let semicolon = children.count == end + 1 ? punctuation(children[end], ";") : nil
+    guard children.count == end || semicolon != nil else { return nil }
     self._syntaxNode = node._syntaxNode
     self.fairKeyword = fairKeyword
     self.plusToken = plusToken
@@ -77,15 +105,14 @@ public struct ProcessDeclSyntax: SyntaxProtocol {
     self.localVariables = localVariables
     self.statements = statements
     self.trailingSemicolon = semicolon
+    self.dialect = cStyle ? .c : .p
     self.leftParen = leftParen
     self.rightParen = rightParen
-    self.leftBrace = leftBrace
-    self.rightBrace = rightBrace
   }
 
   public init(
     name: IdentifierSyntax, bindingOperator: BindingOperator, domain: ExprSyntax,
-    fairness: Fairness? = nil, localVariables: VariableDeclSyntax? = nil,
+    fairness: Fairness? = nil, localVariables: VariableDeclSyntax? = nil, dialect: AlgorithmSyntax.Dialect = .c,
     statements: [StatementSyntax], trailingSemicolon: Bool = false
   ) throws {
     guard !statements.isEmpty else { throw SyntaxError.emptyList }
@@ -94,16 +121,24 @@ public struct ProcessDeclSyntax: SyntaxProtocol {
       children.append(.leaf("fair", .keyword))
       if fairness == .strong { children.append(.leaf("+")) }
     }
+    children.append(.leaf("process", .keyword, space: fairness == nil ? "" : " "))
+    if dialect == .c { children.append(.leaf("(", space: " ")) }
     children += [
-      .leaf("process", .keyword, space: fairness == nil ? "" : " "), .leaf("(", space: " "), .leaf(name.text, .identifier),
-      .leaf(bindingOperator.rawValue, space: " "), domain._syntaxNode.raw.prefixed(" "), .leaf(")"),
+      .leaf(name.text, .identifier, space: dialect == .p ? " " : ""),
+      .leaf(bindingOperator.rawValue, space: " "), domain._syntaxNode.raw.prefixed(" "),
     ]
-    if let localVariables { children.append(Self.terminatedLocalDeclaration(localVariables).prefixed("\n    ")) }
-    children += [
-      .leaf("{", space: localVariables == nil ? " " : "\n  "),
-      StatementListSyntax.formattedBody(statements, prefix: "\n    "),
-      .leaf("}", space: "\n  "),
-    ]
+    if dialect == .c { children.append(.leaf(")")) }
+    if let localVariables {
+      let declaration = dialect == .c ? Self.terminatedLocalDeclaration(localVariables) : localVariables._syntaxNode.raw
+      children.append(declaration.prefixed("\n    "))
+    }
+    let body = StatementListSyntax.formattedBody(statements, prefix: "\n    ")
+    if dialect == .p {
+      children += [.leaf("begin", .keyword, space: "\n  "), body,
+        .leaf("end", .keyword, space: "\n  "), .leaf("process", .keyword, space: " ")]
+    } else {
+      children += [.leaf("{", space: localVariables == nil ? " " : "\n  "), body, .leaf("}", space: "\n  ")]
+    }
     if trailingSemicolon { children.append(.leaf(";")) }
     self = Self(Syntax(root: RawSyntax(.plusCalProcessDecl, children)))!
   }

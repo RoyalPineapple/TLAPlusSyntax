@@ -18,6 +18,7 @@ import TLAPlusSyntax
 /// A statement occupying one position in a PlusCal statement list.
 public enum StatementSyntax: SyntaxProtocol {
   case assignment(AssignmentStmtSyntax)
+  case multipleAssignment(MultipleAssignmentStmtSyntax)
   case macroCall(MacroCallStmtSyntax)
   case guardStatement(GuardStmtSyntax)
   case with(WithStmtSyntax)
@@ -34,6 +35,9 @@ public enum StatementSyntax: SyntaxProtocol {
     case .plusCalAssignmentStmt:
       guard let statement = AssignmentStmtSyntax(node) else { return nil }
       self = .assignment(statement)
+    case .plusCalMultipleAssignmentStmt:
+      guard let statement = MultipleAssignmentStmtSyntax(node) else { return nil }
+      self = .multipleAssignment(statement)
     case .plusCalMacroCallStmt:
       guard let statement = MacroCallStmtSyntax(node) else { return nil }
       self = .macroCall(statement)
@@ -72,6 +76,7 @@ public enum StatementSyntax: SyntaxProtocol {
   public var _syntaxNode: Syntax {
     switch self {
     case .assignment(let statement): statement._syntaxNode
+    case .multipleAssignment(let statement): statement._syntaxNode
     case .macroCall(let statement): statement._syntaxNode
     case .guardStatement(let statement): statement._syntaxNode
     case .with(let statement): statement._syntaxNode
@@ -88,6 +93,7 @@ public enum StatementSyntax: SyntaxProtocol {
   public var trailingSemicolon: TokenSyntax? {
     switch self {
     case .assignment(let statement): statement.trailingSemicolon
+    case .multipleAssignment(let statement): statement.trailingSemicolon
     case .macroCall(let statement): statement.trailingSemicolon
     case .guardStatement(let statement): statement.trailingSemicolon
     case .with(let statement): statement.trailingSemicolon
@@ -103,7 +109,7 @@ public enum StatementSyntax: SyntaxProtocol {
 
   static func isStatementKind(_ kind: SyntaxKind) -> Bool {
     switch kind {
-    case .plusCalAssignmentStmt, .plusCalMacroCallStmt, .plusCalGuardStmt, .plusCalWithStmt,
+    case .plusCalAssignmentStmt, .plusCalMultipleAssignmentStmt, .plusCalMacroCallStmt, .plusCalGuardStmt, .plusCalWithStmt,
       .plusCalLabeledStmt, .plusCalWhileStmt, .plusCalSkipStmt, .plusCalIfStmt, .plusCalEitherStmt,
       .plusCalAssertStmt, .plusCalGotoStmt: true
     default: false

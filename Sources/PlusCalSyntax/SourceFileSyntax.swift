@@ -16,6 +16,7 @@ public enum PlusCalSyntaxError: Error, Equatable, Sendable {
   case expectedInitializedWithBinding
   case expectedSingleBareStatement
   case unsupportedPStyleConstruction
+  case inconsistentStatementDialect
   case invalidPhysicalComment
 }
 
@@ -244,11 +245,12 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
   ) throws -> Self {
     let algorithm = try self.requireSingleCompleteAlgorithm()
     guard let target = self.root.node(at: id) else { throw SyntaxError.staleOccurrence }
-    guard let indexedTarget = target.parent?.as(IndexedAssignmentTargetSyntax.self), indexedTarget.index.id == id else {
-      throw PlusCalSyntaxError.expectedAssignmentIndex
-    }
+    let legacyIndex = target.parent?.as(IndexedAssignmentTargetSyntax.self)?.index
+    let pathIndex = target.parent?.as(AssignmentIndexSyntax.self)?.indices.first { $0.id == id }
+    guard let current = legacyIndex ?? pathIndex, current.id == id else { throw PlusCalSyntaxError.expectedAssignmentIndex }
     return try self.replacingExpression(
-      indexedTarget.index, with: index, in: algorithm, protecting: ":=", discardingInternalComments: discardingInternalComments
+      current, with: groupEmbeddedExpression(index, protecting: ","), in: algorithm, protecting: ":=",
+      discardingInternalComments: discardingInternalComments
     )
   }
 
@@ -275,11 +277,16 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
   ) throws -> Self {
     let algorithm = try self.requireSingleCompleteAlgorithm()
     guard let target = self.root.node(at: id) else { throw SyntaxError.staleOccurrence }
-    guard let statement = target.parent?.as(IfStmtSyntax.self), statement.condition.id == id else {
+    let statement = target.parent?.as(IfStmtSyntax.self)
+    let elsif = target.parent?.as(ElsifClauseSyntax.self)
+    guard let current = statement?.condition ?? elsif?.condition, current.id == id else {
       throw PlusCalSyntaxError.expectedIfCondition
     }
+    let thenKeyword = statement?.thenKeyword ?? elsif?.thenKeyword
     return try self.replacingExpression(
-      statement.condition, with: condition, in: algorithm, discardingInternalComments: discardingInternalComments
+      current, with: condition, in: algorithm, separatingFromWord: thenKeyword != nil,
+      separatingFromFollowingWord: thenKeyword?.leadingTrivia.isEmpty == true,
+      discardingInternalComments: discardingInternalComments
     )
   }
 
@@ -292,11 +299,13 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     guard let target = self.root.node(at: id) else { throw SyntaxError.staleOccurrence }
     guard let binding = target.parent?.as(VariableBindingSyntax.self), let value = binding.initialValue, value.id == id,
       let op = binding.initializerOperator,
-      binding.parent?.parent?.kind == .plusCalWithStmt
+      let statement = binding.parent?.parent?.as(WithStmtSyntax.self)
     else { throw PlusCalSyntaxError.expectedWithDomain }
+    let beforeDo = binding.id == statement.bindings.last?.id && binding.trailingSeparator == nil
     return try self.replacingExpression(
       value, with: expression, in: algorithm,
       separatingFromWord: op.text == #"\in"#,
+      separatingFromFollowingWord: beforeDo && statement.doKeyword?.leadingTrivia.isEmpty == true,
       discardingInternalComments: discardingInternalComments
     )
   }
@@ -319,19 +328,18 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
 
   private func replacingExpression(
     _ current: ExprSyntax, with expression: ExprSyntax, in algorithm: AlgorithmSyntax,
-    protecting delimiter: String? = nil, separatingFromWord: Bool = false, discardingInternalComments: Bool
+    protecting delimiter: String? = nil, separatingFromWord: Bool = false,
+    separatingFromFollowingWord: Bool = false, discardingInternalComments: Bool
   ) throws -> Self {
     guard !Self.containsRecoverySyntax(Syntax(expression)) else { throw PlusCalSyntaxError.incompleteAlgorithm }
     let currentRaw = current._syntaxNode.raw
     let protectedExpression = delimiter.map { groupEmbeddedExpression(expression.trimmed, protecting: $0) } ?? expression
-    let expression: ExprSyntax = if separatingFromWord, currentRaw.leadingTrivia.isEmpty,
-      let firstKind = protectedExpression.tokens().first?.tokenKind,
-      [.identifier, .keyword, .integer].contains(firstKind)
-    {
-      .parentheses(protectedExpression.trimmed)
-    } else {
-      protectedExpression
-    }
+    let checkFirstToken = separatingFromWord && currentRaw.leadingTrivia.isEmpty
+    let tokens = checkFirstToken || separatingFromFollowingWord ? protectedExpression.tokens() : []
+    let adjoiningWordKinds: [TokenKind] = [.identifier, .keyword, .integer]
+    let joinsPreviousWord = checkFirstToken && tokens.first.map { adjoiningWordKinds.contains($0.tokenKind) } == true
+    let joinsFollowingWord = separatingFromFollowingWord && tokens.last.map { adjoiningWordKinds.contains($0.tokenKind) } == true
+    let expression = joinsPreviousWord || joinsFollowingWord ? .parentheses(protectedExpression.trimmed) : protectedExpression
     let newRaw = expression._syntaxNode.raw
     let currentSpelling = current.syntaxTextBytes.dropFirst(currentRaw.leadingTrivia.count)
     let newSpelling = expression.syntaxTextBytes.dropFirst(newRaw.leadingTrivia.count)

@@ -136,8 +136,8 @@ func plusCalReadsTeachingConcurrencyProcessShapes(_ regular: Bool) throws {
   ("{ Outer: with (n = 1) { Inner: x[self] := n } }", "plusCal.unsupportedStatement", "Inner"),
   ("{ Done: x[self] := 1 }", "plusCal.unsupportedStatement", "Done"),
   ("{ Fair: + - x[self] := 1 }", "plusCal.unsupportedStatement", "-"),
-  ("{ First: x[self] := 1 || x[1] := 2 }", "plusCal.unsupportedStatement", "||"),
-  ("{ First: x[self, 1] := 1 }", "plusCal.invalidAssignmentTarget", ","),
+  ("{ First: x[self].field := y y := x[self].field }", "plusCal.missingStatementSeparator", "y"),
+  ("{ First: x[self]. := 1 }", "plusCal.invalidAssignmentTarget", ":="),
   ("variable local other; { First: x[self] := 1 }", "plusCal.unsupportedVariableDeclaration", "other"),
 ])
 func plusCalRetainsInvalidOrUnsupportedProcessSource(_ body: String, _ code: String, _ offendingToken: String) throws {

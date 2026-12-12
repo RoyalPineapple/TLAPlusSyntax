@@ -98,13 +98,13 @@ private let counterComment = """
   #expect(file.syntaxTextBytes == input)
 }
 
-@Test func plusCalRejectsSimultaneousAssignmentWithoutLosingBytes() throws {
+@Test func plusCalRejectsDanglingSimultaneousAssignmentSeparatorWithoutLosingBytes() throws {
   let text = """
     (*--algorithm Parallel {
       variables count = 0;
       {
         Advance: while (count < 3) {
-          count := count + 1 || count := count + 2;
+          count := count + 1 || ;
         };
       }
     } *)
@@ -112,8 +112,8 @@ private let counterComment = """
   let input = Array(text.utf8)
   let file = PlusCalParser.Parser.parse(source: input)
   let diagnostic = try #require(file.diagnostics.first)
-  #expect(diagnostic.code == "plusCal.unsupportedStatement")
-  #expect(input[diagnostic.range].elementsEqual("||".utf8))
+  #expect(diagnostic.code == "plusCal.invalidMultipleAssignment")
+  #expect(input[diagnostic.range].elementsEqual(";".utf8))
   #expect(file.algorithm == nil)
   #expect(file.syntaxTextBytes == input)
   #expect(throws: ParseDiagnostic.self) { try file.requireSingleCompleteAlgorithm() }
