@@ -83,12 +83,38 @@ public struct ConstantBindingSyntax: SyntaxProtocol {
     operation: Operation = .equals, module: IdentifierSyntax? = nil, spaceAfterModule: Bool,
     value: ConfigValueSyntax
   ) throws {
+    try self.init(name: name, nameSuffix: nameSuffix, arguments: arguments, operation: operation,
+      moduleName: module?.text, spaceAfterModule: spaceAfterModule, value: value)
+  }
+
+  /// Build a constant override whose module and target can include directive spellings.
+  /// The module qualifier is optional. Its closing bracket is compact by default.
+  public init(
+    name: IdentifierSyntax, nameSuffix: [IdentifierSyntax] = [], overrideModule: String? = nil,
+    overrideTarget: String, spaceAfterModule: Bool = false
+  ) throws {
+    try self.init(name: name, nameSuffix: nameSuffix, arguments: [], operation: .substitution,
+      moduleName: overrideModule, spaceAfterModule: spaceAfterModule, value: ConfigValueSyntax(overrideTarget: overrideTarget))
+  }
+
+  private init(
+    name: IdentifierSyntax, nameSuffix: [IdentifierSyntax], arguments: [ConfigValueSyntax], operation: Operation,
+    moduleName: String?, spaceAfterModule: Bool, value: ConfigValueSyntax
+  ) throws {
     let names = [name] + nameSuffix
-    for identifier in names + (module.map { [$0] } ?? []) {
+    for identifier in names {
       guard ConfigValueSyntax.isIdentifier(identifier.text) else { throw ConfigurationSyntaxError.invalidIdentifier(identifier.text) }
+    }
+    if let moduleName, !ConfigValueSyntax.isIdentifier(moduleName, allowingDirectiveName: operation == .substitution) {
+      throw ConfigurationSyntaxError.invalidIdentifier(moduleName)
     }
     guard operation == .equals || (arguments.isEmpty && Self.acceptsSubstitution(value)) else {
       throw ConfigurationSyntaxError.invalidSubstitution
+    }
+    if let contextual = arguments.lazy.compactMap(\.contextualDirectiveName).first
+      ?? (operation == .equals ? value.contextualDirectiveName : nil)
+    {
+      throw ConfigurationSyntaxError.invalidIdentifier(contextual)
     }
     var fields: [RawSyntax] = []
     for (index, component) in names.enumerated() {
@@ -104,8 +130,8 @@ public struct ConstantBindingSyntax: SyntaxProtocol {
       fields.append(.leaf(")"))
     }
     fields.append(.leaf(operation.rawValue, space: " "))
-    if let module { fields += [.leaf("[", space: " "), .leaf(module.text, .identifier), .leaf("]")] }
-    let needsSpace = module == nil || spaceAfterModule
+    if let moduleName { fields += [.leaf("[", space: " "), .leaf(moduleName, .identifier), .leaf("]")] }
+    let needsSpace = moduleName == nil || spaceAfterModule
     fields.append(value._syntaxNode.raw.prefixed(needsSpace ? " " : ""))
     self = Self(Syntax(root: RawSyntax(.tlcConstantBinding, fields)))!
   }

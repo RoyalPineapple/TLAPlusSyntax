@@ -39,7 +39,7 @@ public struct DirectiveSyntax: SyntaxProtocol {
 
   static func accepts(_ value: ConfigValueSyntax, for kind: DirectiveKind) -> Bool {
     if kind == .checkDeadlock { return value.valueKind == .boolean }
-    return (kind.isSingleName || kind.isNameList) && value.valueKind == .identifier
+    return (kind.isSingleName || kind.isNameList) && value.valueKind == .identifier && value.contextualDirectiveName == nil
   }
 
   private static func accepts(_ values: [ConfigValueSyntax], for kind: DirectiveKind) -> Bool {

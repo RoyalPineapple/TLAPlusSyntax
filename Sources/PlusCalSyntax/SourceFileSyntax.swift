@@ -21,8 +21,13 @@ public enum PlusCalSyntaxError: Error, Equatable, Sendable {
   case invalidThenSemicolon
   case expectedCallArgument
   case invalidPhysicalComment
+  case invalidLayoutTrivia
+  case expectedBracedBody
+  case expectedAlternative
   case unscopedPreviousValue
   case unexpectedExpressionDelimiter
+  case expectedTranslationRegion
+  case invalidTranslationBody
 }
 
 /// A TLA+ document with an optional typed PlusCal view of one physical comment.
@@ -32,7 +37,7 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     case absent
     /// The input contains a translation whose correspondence has not been checked.
     case unverified
-    /// The translation bytes were retained after an algorithm edit.
+    /// An algorithm or translation body edit changed the source revision.
     case stale
   }
 
@@ -166,7 +171,7 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     return algorithm
   }
 
-  private static func containsRecoverySyntax(_ syntax: Syntax) -> Bool {
+  fileprivate static func containsRecoverySyntax(_ syntax: Syntax) -> Bool {
     var pending = [syntax]
     while let node = pending.popLast() {
       if node.kind == .unexpectedNodes || node.kind == .expression(.missing)
@@ -485,6 +490,24 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     )
   }
 
+  /// Install a region already checked against the edited source by PlusCalParser.
+  package func recordingTranslationBodyEdit(source: [UInt8], region: TranslationRegion) throws -> Self {
+    var documentChildren = root.raw.children
+    guard let algorithmRange, translationRegion != nil, documentChildren.count == 3,
+      algorithmRange.upperBound <= region.range.lowerBound, region.range.upperBound <= source.count
+    else { throw PlusCalSyntaxError.expectedTranslationRegion }
+    documentChildren[2] = Self.uninterpreted(source[algorithmRange.upperBound...])
+    return Self(
+      root: Syntax(root: RawSyntax(.plusCalSourceFile, documentChildren)),
+      diagnostics: diagnostics,
+      algorithmRange: algorithmRange,
+      dialect: dialect,
+      translationRange: region.range,
+      translationRegion: region,
+      translationStatus: .stale
+    )
+  }
+
   private static func uninterpreted(_ bytes: ArraySlice<UInt8>) -> RawSyntax {
     // Outside the overlay, the original TLA+ bytes are retained as source.
     RawSyntax(RawTokenSyntax(kind: .unexpected, spelling: Array(bytes)))
@@ -492,6 +515,21 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
 }
 
 extension AlgorithmSyntax {
+  /// The complete algorithm comment, including its delimiters and internal trivia.
+  ///
+  /// This operation validates the physical block comment and retains its exact
+  /// bytes. Callers supply any whitespace before or after it.
+  public func commentTrivia() throws -> Trivia {
+    guard !SourceFileSyntax.containsRecoverySyntax(Syntax(self)) else {
+      throw PlusCalSyntaxError.incompleteAlgorithm
+    }
+    let bytes = syntaxTextBytes
+    guard Self.isSinglePhysicalComment(bytes) else {
+      throw PlusCalSyntaxError.invalidPhysicalComment
+    }
+    return Trivia(bytes: bytes)
+  }
+
   /// Insert the complete algorithm comment immediately before the module footer.
   public func embedded(in module: ModuleSyntax) -> SourceFileSyntax {
     let footer = module.children(viewMode: .all)[5]
@@ -546,4 +584,14 @@ extension AlgorithmSyntax {
     }
     return false
   }
+}
+
+extension Trivia {
+  /// The standalone line comment that opens a retained PlusCal translation.
+  /// Supply a newline on each side when adding it to a module.
+  public static var beginTranslation: Self { .lineComment(#"\* BEGIN TRANSLATION"#) }
+
+  /// The standalone line comment that closes a retained PlusCal translation.
+  /// Supply a newline on each side when adding it to a module.
+  public static var endTranslation: Self { .lineComment(#"\* END TRANSLATION"#) }
 }

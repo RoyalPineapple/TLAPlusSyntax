@@ -60,17 +60,50 @@ public struct ConfigurationSyntax: SyntaxProtocol {
     _ id: SyntaxIdentifier, with value: ConfigValueSyntax, discardingInternalComments: Bool = false
   ) throws -> Self {
     let occurrence = try editableOccurrence(at: id)
+    return try replacingValue(occurrence, with: value, discardingInternalComments: discardingInternalComments)
+  }
+
+  /// Replace the value occurrence of a constant override with a contextual name.
+  public func replacingOverrideTarget(_ id: SyntaxIdentifier, with spelling: String) throws -> Self {
+    let occurrence = try editableOccurrence(at: id)
+    guard overrideBinding(containing: occurrence)?.value.id == id else { throw ConfigurationSyntaxError.invalidSubstitution }
+    return try replacingValue(occurrence, with: ConfigValueSyntax(overrideTarget: spelling), discardingInternalComments: false)
+  }
+
+  /// Replace the named qualifier token inside an override's module brackets.
+  public func replacingOverrideModule(_ id: SyntaxIdentifier, with spelling: String) throws -> Self {
+    let occurrence = try editableOccurrence(at: id)
+    guard overrideBinding(containing: occurrence)?.module?.id == id else { throw ConfigurationSyntaxError.invalidSubstitution }
+    guard ConfigValueSyntax.isIdentifier(spelling, allowingDirectiveName: true) else {
+      throw ConfigurationSyntaxError.invalidIdentifier(spelling)
+    }
+    let token = TokenSyntax(.identifier, text: spelling)
+    try requireCompleteReplacement(token)
+    return try replacingOccurrence(occurrence, with: token, discardingInternalComments: false)
+  }
+
+  private func replacingValue(
+    _ occurrence: Syntax, with value: ConfigValueSyntax, discardingInternalComments: Bool
+  ) throws -> Self {
     guard ConfigValueSyntax(occurrence) != nil else { throw ConfigurationSyntaxError.expectedValue }
     try requireCompleteReplacement(value)
     if let directive = occurrence.parent?.as(DirectiveSyntax.self), !DirectiveSyntax.accepts(value, for: directive.directiveKind) {
       throw ConfigurationSyntaxError.invalidDirectivePayload
     }
-    if let binding = occurrence.parent?.as(ConstantBindingSyntax.self), binding.value.id == id,
-      binding.operation == .substitution, !ConstantBindingSyntax.acceptsSubstitution(value)
-    {
-      throw ConfigurationSyntaxError.invalidSubstitution
+    if overrideBinding(containing: occurrence)?.value.id == occurrence.id {
+      guard ConstantBindingSyntax.acceptsSubstitution(value) else { throw ConfigurationSyntaxError.invalidSubstitution }
+      if value.contextualDirectiveName != nil, occurrence.raw.leadingTrivia.contains(where: { $0 == 10 || $0 == 13 }) {
+        throw ConfigurationSyntaxError.invalidSubstitution
+      }
+    } else if let contextual = value.contextualDirectiveName {
+      throw ConfigurationSyntaxError.invalidIdentifier(contextual)
     }
     return try replacingOccurrence(occurrence, with: value, discardingInternalComments: discardingInternalComments)
+  }
+
+  private func overrideBinding(containing occurrence: Syntax) -> ConstantBindingSyntax? {
+    guard let binding = occurrence.parent?.as(ConstantBindingSyntax.self), binding.operation == .substitution else { return nil }
+    return binding
   }
 
   /// Replace one constant binding, retaining the leading trivia of the occurrence.
