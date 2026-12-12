@@ -170,7 +170,7 @@ public enum DeclSyntax: Sendable {
       guard let decl = VariablesDeclSyntax(syntax) else { return nil }
       self = .variables(decl)
     case .recursiveDeclaration:
-      guard let decl = try? RecursiveDeclSyntax(fields.compactMap { OperatorSignatureSyntax($0) }) else { return nil }
+      guard let decl = RecursiveDeclSyntax(syntax) else { return nil }
       self = .recursive(decl)
     case .constantsDeclaration:
       guard let decl = try? ConstantsDeclSyntax(signatures: fields.dropFirst().compactMap(signature)) else { return nil }
@@ -241,9 +241,7 @@ public enum DeclSyntax: Sendable {
         else { return nil }
         self = .instance(instance)
       } else {
-        guard let instance = try? UnnamedInstanceDeclSyntax(module: module, substitutions: bindings)
-        else { return nil }
-        self = .unnamedInstance(instance)
+        self = .unnamedInstance(UnnamedInstanceDeclSyntax(module: module, substitutions: bindings))
       }
     default: return nil
     }
@@ -253,7 +251,7 @@ public enum DeclSyntax: Sendable {
     switch self {
     case .extends(let item): return item._syntaxNode.raw
     case .variables(let item): return item._syntaxNode.raw
-    case .recursive(let item): return item.node
+    case .recursive(let item): return item._syntaxNode.raw
     case .constants(let item):
       var fields: [RawSyntax] = [.leaf("CONSTANTS", .keyword)]
       for (index, signature) in item.signatures.enumerated() {
@@ -267,7 +265,7 @@ public enum DeclSyntax: Sendable {
         fields.append(name.node.prefixed(" "))
         fields.append(.leaf("==", space: " "))
       }
-      fields.append(item.statement.node.withLeadingTrivia([32]))
+      fields.append(item.statement.node.withExpressionTrivia([32]))
       return RawSyntax(.assumptionDeclaration, fields)
     case .module(let module):
       // The enclosing file owns the single EOF.
@@ -280,7 +278,7 @@ public enum DeclSyntax: Sendable {
         fields.append(name.node.prefixed(" "))
         fields.append(.leaf("==", space: " "))
       }
-      fields.append(item.statement.node.withLeadingTrivia([32]))
+      fields.append(item.statement.node.withExpressionTrivia([32]))
       if let proof = item.proof { fields.append(proof._syntaxNode.raw.prefixed(" ")) }
       if let proof = item.structuredProof { fields.append(proof._syntaxNode.raw.prefixed("\n")) }
       return RawSyntax(.theoremDeclaration, fields)
@@ -291,7 +289,7 @@ public enum DeclSyntax: Sendable {
         if index > 0 { fields.append(.leaf(",")) }
         fields.append(binding._syntaxNode.raw.withLeadingTrivia(index == 0 ? [] : [32]))
       }
-      fields += [.leaf("]"), .leaf("==", space: " "), item.body.node.withLeadingTrivia([32])]
+      fields += [.leaf("]"), .leaf("==", space: " "), item.body.node.withExpressionTrivia([32])]
       return RawSyntax(.functionDeclaration, fields)
     case .instance(let item): return item.node
     case .unnamedInstance(let item): return item.node
@@ -301,7 +299,7 @@ public enum DeclSyntax: Sendable {
     case .infixDefinition(let item): return item._syntaxNode.raw
     case .definition(let item):
       var fields = definitionHead(item.name, parameters: item.parameterSignatures)
-      fields.append(item.body.node.withLeadingTrivia([32]))
+      fields.append(item.body.node.withExpressionTrivia([32]))
       return RawSyntax(.operatorDeclaration, fields)
     }
   }
@@ -464,7 +462,7 @@ public struct ModuleSyntax: SyntaxProtocol {
     } else if target.parent?.kind == .caseArm {
       changed = replacement.grouped(under: .caseExpression).node
     }
-    changed = changed.withLeadingTrivia(target.raw.leadingTrivia)
+    changed = changed.withExpressionTrivia(target.raw.leadingTrivia, below: target.parent)
     guard let raw = _syntaxNode.replacingRawDescendant(target, with: changed) else {
       throw SyntaxError.staleOccurrence
     }
@@ -505,24 +503,6 @@ extension OperatorSignatureSyntax {
       fields.append(.leaf(")"))
     }
     _syntaxNode = Syntax(root: RawSyntax(.operatorSignature, fields))
-  }
-}
-
-public struct RecursiveDeclSyntax: Sendable {
-  public let signatures: [OperatorSignatureSyntax]
-
-  public init(_ signatures: [OperatorSignatureSyntax]) throws {
-    guard !signatures.isEmpty else { throw SyntaxError.emptyList }
-    self.signatures = signatures
-  }
-
-  var node: RawSyntax {
-    var fields: [RawSyntax] = [.leaf("RECURSIVE", .keyword)]
-    for (index, signature) in signatures.enumerated() {
-      if index > 0 { fields.append(.leaf(",")) }
-      fields.append(signature._syntaxNode.raw.prefixed(" "))
-    }
-    return RawSyntax(.recursiveDeclaration, fields)
   }
 }
 

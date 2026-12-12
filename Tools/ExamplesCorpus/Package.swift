@@ -7,6 +7,14 @@ let package = Package(
   dependencies: [.package(name: "TLAPlusSyntax", path: "../..")],
   targets: [
     .executableTarget(
+      name: "ConfigCorpus",
+      dependencies: [
+        .product(name: "TLCParser", package: "TLAPlusSyntax"),
+        .product(name: "TLCSyntax", package: "TLAPlusSyntax"),
+        .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
+      ]
+    ),
+    .executableTarget(
       name: "ExamplesCorpus",
       dependencies: [
         .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),

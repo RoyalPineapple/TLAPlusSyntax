@@ -4,6 +4,12 @@ A SwiftSyntax-style Swift package for TLA+. Source-accurate construction, readin
 
 The library builds typed syntax trees for a subset of TLA+, prints them, and supports walking and editing individual occurrences. It has no package dependencies. The construction product remains independent of the parser and reference tools.
 
+## Scope
+
+TLAPlusSyntax represents, parses, constructs, traverses, edits and prints TLA+ and PlusCal source. A successful parse says only that the input fits the supported grammar. For example, a list of substitutions retains repeated targets in order. Deciding what a name refers to, whether a substitution is valid or whether a proof holds belongs to other tools.
+
+The package reports syntax errors and recovers malformed source. Its products perform no type checking, name resolution, semantic analysis, proof or model checking, translation, compilation or evaluation. They have no runtime dependency on Java, TLC, SANY or SwiftTLA. Development checks may compare the printed source with independent reference tools.
+
 ## Example
 
 ```swift
@@ -90,6 +96,24 @@ let updated = Parser.parseDocumentIncrementally(
 
 The result has fresh occurrence IDs. Inconsistent edit descriptions trigger a full parse. See [incremental document parsing](Documentation/SwiftSyntax.md#incremental-document-parsing) for the reuse boundary.
 
+## TLC configuration files
+
+Use the `TLCSyntax` and `TLCParser` products for `.cfg` files. They share source positions, tokens and occurrence identities with the TLA+ and PlusCal products. A configuration stores directives and bindings in source order. The library never loads a specification or chooses a model.
+
+```swift
+import TLCSyntax
+import TLCParser
+
+let config = TLCParser.Parser.parse(source: "SPECIFICATION Spec\nCONSTANT N = 2\n")
+if let issue = config.diagnostics.first { throw issue }
+if let binding = config.directives.last?.bindings.first {
+  let edited = try config.replacing(binding.value.id, with: ConfigValueSyntax(integer: 3))
+  print(edited, terminator: "")
+}
+```
+
+See [configuration syntax](Documentation/Configuration.md) for construction, traversal, recovery and the supported grammar.
+
 ## Reference checks
 
 The optional harness uses Python 3, Java and the [official TLA+ tools v1.7.4](https://github.com/tlaplus/tlaplus/releases/tag/v1.7.4). It checks the JAR digest before launch. The Swift library never invokes these programs.
@@ -103,12 +127,13 @@ python3 Tools/check-counter.py .build/reference/tla2tools.jar
 
 The script accepts `--java /path/to/java`. Each run keeps generated modules, CFG inputs, hashes and logs in a fresh directory under `.build`. Both the builder and the reader must produce four states and then a TypeOK violation at 4 after a guard-only edit. Both clients check successful refinement and an initial-state property violation under a shifted substitution. The builder also checks deadlock at 3.
 
-## Scope
+## Supported syntax
 
 | Area | Available |
 |---|---|
 | Modules | EXTENDS, variables, nullary operators, named instances, expression substitutions |
 | Expressions | Identifiers, unsigned integer literals, selected binary operators, prime, parentheses, IF, tuples, named stuttering frames and qualified references |
+| TLC configurations | Positioned directives, constant assignments, substitutions, module qualifiers, signed numbers, strings, booleans and sets |
 | Syntax infrastructure | Raw layouts, typed expression and token views, UTF-8 positions and edits, tree-relative identity, traversal modes, expression rewriting |
 | Generation | Source file, recovery and expression views, a declaration collection and visitor/rewriter dispatch. Run `CodeGeneration/generate.sh` after changing the schema. |
 | Reading files | See the supported reader subset above. Unsupported syntax remains recoverable with diagnostics. |

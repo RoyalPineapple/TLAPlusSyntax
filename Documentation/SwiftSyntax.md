@@ -14,6 +14,7 @@ The following files come from [Sources/SwiftSyntax](https://github.com/swiftlang
 | SyntaxTreeViewMode.swift | Same | Internal raw tokens and unexpected-token representation |
 | SourceEdit.swift | Same | Removed deprecated initializers. Standard Range construction. |
 | Syntax.swift | Same | Adapted root, parent and absolute-position access to Swift value cursors. |
+| generated/syntaxNodes/SyntaxNodesQRS.swift, SequenceExprSyntax | JunctionList.swift | TLA+ alternates bullets and operands. Construction and insertion align bullets by Unicode scalar columns and eight-column tabs. |
 | .swift-format | .swift-format | Unchanged repository formatting configuration |
 
 The generator is a small Swift program with checked-in output. The reader ports and their adaptations are recorded below. Before adding an upstream file, record its revision, preserve the header, mark adaptations in the file and update this table. Original work uses the [same license and exception](../LICENSE.txt).
@@ -80,3 +81,14 @@ use this operation to group an expression without reformatting its interior.
 A complete outer module ends at its own closing delimiter. Its parse starts with a fresh parser and consumes no following trivia. This boundary permits reuse without per-node lookahead lengths. The new tree references immutable raw layouts and assigns a fresh revision. The callback receives occurrences from the previous tree. No chain of previous source trees is stored in the result. Single-module parsing, declarations inside changed modules and PlusCal overlays have no incremental reuse yet.
 
 The document edit runner compares every node’s kind, ranges, child count and token presence against a full reparse. It also checks exact output, diagnostics, fresh IDs and the set of sibling modules reported as reused.
+
+## TLC configuration files
+
+The configuration products share the positioned tree, raw layouts and
+SwiftParser-style lexer cursor. `TLCParser/Lexer.swift` classifies words
+according to the configuration grammar. It consumes the shared lexeme
+sequence directly, so reading a configuration does not parse a TLA+ module.
+`TLCSyntax` has no parser dependency. The generated directive vocabulary
+and visitor follow the pinned `KeywordFile.swift` and `SyntaxVisitorFile.swift`
+templates. The visitor uses the same iterative walk and typed dispatch as
+the PlusCal overlay. A configuration has an independent file root and EOF.

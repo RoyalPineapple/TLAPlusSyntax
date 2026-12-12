@@ -1,3 +1,4 @@
+import Foundation
 import TLAPlusParser
 import TLAPlusSyntax
 import Testing
@@ -118,15 +119,42 @@ import Testing
   #expect(file.syntaxTextBytes == Array(source.utf8))
 }
 
-@Test(arguments: [
-  ("LET A == INSTANCE M WITH x <- 1, x <- 2 IN TRUE", "duplicateSubstitution"),
-  ("LET INSTANCE M IN TRUE", "unsupportedLetDefinition"),
-])
-func parserDiagnosesDuplicateLocalSubstitutionsAndBareLocalInstances(_ body: String, _ diagnostic: String) {
-  let source = "---- MODULE InvalidLocalInstance ----\nValue == " + body + "\n====\n"
+@Test func parserKeepsRepeatedSubstitutionTargetsAsOrderedOccurrences() throws {
+  let source = """
+    ---- MODULE Repeated ----
+    INSTANCE Missing WITH x <- 1, (* λ *) x <- 2
+    Named == INSTANCE Missing WITH x <- 3, x <- 4
+    Value == LET A == INSTANCE Missing WITH x <- 5, x <- 6 IN A!Unknown
+    ====
+    """
+  let file = Parser.parse(source: source)
+  let module = try file.requireSingleCompleteModule()
+  #expect(file.diagnostics.isEmpty)
+  #expect(file.syntaxTextBytes == Array(source.utf8))
+  let bare = try #require(module.unnamedInstances.first)
+  let named = try #require(module.declarations.compactMap { decl -> InstanceDeclSyntax? in
+    if case .instance(let instance) = decl { return instance }
+    return nil
+  }.first)
+  let binding = try #require(module.operatorDeclarations.first?.body.as(LetInExprSyntax.self))
+  let local = try #require(binding.instanceDefinitions.first)
+  let entries = [bare.substitutions, named.substitutions, local.substitutions]
+  #expect(entries.map { $0.map(\.name.text) } == Array(repeating: ["x", "x"], count: 3))
+  let values = entries.flatMap { $0.map(\.value) }
+  try #require(values.count == 6)
+  #expect(values.map(\.trimmedDescription) == ["1", "2", "3", "4", "5", "6"])
+  #expect(Set(values.map(\.id)).count == 6)
+  let changed = try module.replacing(values[1].id, with: .integer(9))
+  let expected = source.replacingOccurrences(of: "x <- 2", with: "x <- 9")
+  #expect(changed.syntaxTextBytes == Array(expected.utf8))
+  _ = try Parser.parse(source: changed.syntaxTextBytes).requireSingleCompleteModule()
+}
+
+@Test func parserDiagnosesBareLocalInstances() {
+  let source = "---- MODULE InvalidLocalInstance ----\nValue == LET INSTANCE M IN TRUE\n====\n"
   let file = Parser.parse(source: source)
   #expect(throws: ParseDiagnostic.self) { try file.requireSingleCompleteModule() }
-  #expect(file.diagnostics.map(\.code) == [diagnostic])
+  #expect(file.diagnostics.map(\.code) == ["unsupportedLetDefinition"])
   #expect(file.syntaxTextBytes == Array(source.utf8))
 }
 
