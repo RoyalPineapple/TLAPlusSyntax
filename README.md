@@ -54,3 +54,7 @@ The script accepts `--java /path/to/java`. Each run keeps generated modules, CFG
 | Reading files | No parser yet. Tests using raw token buffers exercise storage only. |
 
 Use [the SwiftSyntax port notes](Documentation/SwiftSyntax.md) before extending the library. See also [design](DESIGN.md), [plan](Documentation/Plan.md), and [pinned sources](Documentation/References.md). No API stability promise yet.
+
+## License
+
+TLAPlusSyntax is licensed under the [Apache License 2.0 with the Runtime Library Exception](LICENSE.txt). See [NOTICE](NOTICE) for third-party credits and [LICENSES](LICENSES) for upstream terms.

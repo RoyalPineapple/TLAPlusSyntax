@@ -61,7 +61,7 @@ A single developer can follow the table in order. All interfaces needed for the 
 - Run fast tree and printer tests without a JDK. Run the separate reference job with a pinned official tools artifact, its SHA-256, Java version, module search paths, input hashes, commands and full diagnostics. Missing tools mean the reference gate is pending.
 - Keep generated files deterministic. Compare clean build time, import time, retained memory and time to walk, edit, print and release 1,000 then 10,000 nested expressions. Test wide declaration lists separately. Investigate growth beyond the expected effect of output size.
 - Publish a support table per construct with independent columns for build, lossless read, typed read, edit, reference acceptance and known limitations. Include input counts, errors and skipped cases.
-- Before public distribution, settle the project license, provenance of adapted code and third-party notices. A local prototype needs no public release decision.
+- Before public distribution, verify that [NOTICE](../NOTICE), [upstream licenses](../LICENSES) and file-level modification notices cover all bundled third-party material.
 
 ## After the first slice
 

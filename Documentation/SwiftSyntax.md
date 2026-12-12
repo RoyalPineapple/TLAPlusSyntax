@@ -16,7 +16,7 @@ The following files come from [Sources/SwiftSyntax](https://github.com/swiftlang
 | Syntax.swift | Same | Adapted root, parent and absolute-position access to Swift value cursors. |
 | .swift-format | .swift-format | Unchanged repository formatting configuration |
 
-The remaining implementation was written for this package. The generator is currently a small Swift program with checked-in output. Upstream code generation templates and SwiftParser internals remain to be ported. Before adding an upstream file, record its revision, preserve the header, mark adaptations in the file and update this table. The choice of license for original work remains with the project owner.
+The remaining implementation was written for this package. The generator is currently a small Swift program with checked-in output. Upstream code generation templates and SwiftParser internals remain to be ported. Before adding an upstream file, record its revision, preserve the header, mark adaptations in the file and update this table. Original work uses the [same license and exception](../LICENSE.txt).
 
 ## Current differences to keep visible
 
