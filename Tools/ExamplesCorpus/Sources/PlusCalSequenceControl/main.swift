@@ -54,6 +54,7 @@ private enum Fixture: String {
 
   case bpcon = "BPConProof.tla", pcon = "PConProof.tla", voting = "VoteProof.tla"
 
+  case bakery = "Bakery.tla", boulanger = "Boulanger.tla", mutex = "DijkstraMutex.tla"
   case ring = "ChangRoberts.tla"
   case kv = "KVsnap.tla", parallel = "ParReach.tla", echo = "Echo.tla"
   case ack = "EWD687aPlusCal.tla", token = "EWD998PCal.tla"
@@ -61,8 +62,11 @@ private enum Fixture: String {
   var editsLocal: Bool { self == .kv || self == .token }
   var verifiesProcessLocals: Bool { editsLocal || self == .parallel || self == .echo || self == .ack }
 
+  var checksTransfer: Bool { self == .bakery || self == .boulanger || self == .mutex }
   var epilogue: String? {
     switch self {
+    case .bakery, .boulanger: "    this ends the comment containing the PlusCal code"
+    case .mutex: "Notes on the PlusCal version:"
     case .consensus: "The PlusCal translator"
     case .bpcon: "Below is the TLA+ translation, as produced by the translator."
     case .pcon: "The translator produces the following TLA+ specification"
@@ -77,6 +81,9 @@ private enum Fixture: String {
 
   var name: String {
     switch self {
+    case .bakery: "Bakery"
+    case .boulanger: "Boulanger"
+    case .mutex: "Mutex"
     case .ring: "ChangRoberts"
     case .kv: "KVsnap"
     case .parallel: "ParallelReachability"
@@ -103,6 +110,9 @@ private enum Fixture: String {
 
   var anchor: (prefix: String, expression: String) {
     switch self {
+    case .bakery: ("if (", "num[i] > max")
+    case .boulanger: ("await ", "~ flag[nxt]")
+    case .mutex: ("if (", "k # self")
     case .ring: ("msgs[succ(self)] := ", #"@ \cup {Id[self]}"#)
     case .kv: ("snapshotStore = ", #"[k \in Key |-> NoVal]"#)
     case .parallel: ("if (", #"u \notin marked"#)
@@ -129,6 +139,9 @@ private enum Fixture: String {
 
   var originalKind: ExprSyntax.Kind {
     switch self {
+    case .bakery: .infix(.greaterThan)
+    case .boulanger: .prefix(.not)
+    case .mutex: .infix(.notEqual)
     case .ring: .infix(.union)
     case .kv: .functionConstructor
     case .parallel: .infix(.notMember)
@@ -228,7 +241,7 @@ private enum Fixture: String {
     if self == .binarySearch {
       guard case .with(let group)? = algorithm.loop?.statements.first,
         group.bindings.map(\.name.text) == ["mid", "mval"],
-        group.bindings.last?.initialValue.trimmedDescription == "seq[mid]",
+        group.bindings.last?.initialValue?.trimmedDescription == "seq[mid]",
         case .ifStatement(let first)? = group.statements.first,
         let second = first.elseIf, first.elseStatements == nil,
         second.condition.trimmedDescription == "val < mval",
@@ -242,9 +255,9 @@ private enum Fixture: String {
     if self == .quicksort {
       guard case .with(let group)? = alternative.first,
         group.bindings.map(\.name.text) == ["p", "I1", "I2", "newseq"],
-        group.bindings.map(\.initializerOperator.text) == [#"\in"#, "=", "=", #"\in"#],
+        group.bindings.compactMap(\.initializerOperator?.text) == [#"\in"#, "=", "=", #"\in"#],
         group.bindings.map(\.trailingSeparator?.text) == [",", ",", ",", nil],
-        group.bindings.last?.initialValue.trimmedDescription == "Partitions(I, p, seq)",
+        group.bindings.last?.initialValue?.trimmedDescription == "Partitions(I, p, seq)",
         group.statements.count == 2, branch.thenStatements.count == 1
       else { throw ControlError("Unexpected Quicksort binding order, separators or branch statements") }
     } else {
@@ -303,7 +316,8 @@ private enum Fixture: String {
       process.fairness == (self == .echo ? nil : .weak), process.plusToken == nil,
       process.fairKeyword?.text == (self == .echo ? nil : "fair"),
       let locals = process.localVariables, locals.keyword.text == "variables",
-      visitor.localValues == locals.bindings.map(\.initialValue.id),
+      let initial = locals.bindings.first?.initialValue,
+      visitor.localValues == locals.bindings.compactMap(\.initialValue?.id),
       Set(visitor.localValues).count == locals.bindings.count
     else { throw ControlError("Unexpected process fairness or local initializer traversal in \(name)") }
     let names = locals.bindings.map(\.name.text)
@@ -311,7 +325,7 @@ private enum Fixture: String {
       guard names == ["snapshotStore", "read_keys", "write_keys", "ops"],
         process.statements.compactMap({ $0.as(LabeledStmtSyntax.self)?.label.text }) == ["START", "READ", "UPDATE", "COMMIT"]
       else { throw ControlError("Incorrect snapshot labels or process locals") }
-      return (locals.bindings[0].initialValue, visitor.localValues)
+      return (initial, visitor.localValues)
     }
     if self == .echo {
       guard names == ["parent", "children", "rcvd", "nbrs"], process.statements.count == 3,
@@ -343,9 +357,9 @@ private enum Fixture: String {
       choice.clauses.allSatisfy(\.isBraced)
     else { throw ControlError("Expected five braced process alternatives") }
     if self == .token {
-      guard names == ["active", "color", "counter"], locals.bindings[0].initializerOperator.text == #"\in"#
+      guard names == ["active", "color", "counter"], locals.bindings[0].initializerOperator?.text == #"\in"#
       else { throw ControlError("Expected local membership initializer") }
-      return (locals.bindings[0].initialValue, visitor.localValues)
+      return (initial, visitor.localValues)
     }
     guard names == ["active", "parent", "activeSons"],
       case .guardStatement(let send)? = choice.clauses[0].statements.first,
@@ -356,6 +370,46 @@ private enum Fixture: String {
       case .guardStatement(let detach)? = choice.clauses[4].statements.first
     else { throw ControlError("Expected the five message guards") }
     return (ack.condition, [send, finish, receive, ack, detach].map(\.condition.id))
+  }
+
+  private func transferTarget(_ algorithm: AlgorithmSyntax) throws -> (ExprSyntax, [SyntaxIdentifier]) {
+    guard let processes = algorithm.processes, processes.count == 1, let process = processes.first,
+      let locals = process.localVariables, case .labeled(let start)? = process.statements.first,
+      case .whileLoop(let loop) = start.statement, loop.condition.trimmedDescription == "TRUE"
+    else { throw ControlError("Expected a labeled outer process loop") }
+    if self == .mutex {
+      guard start.label.text == "Li0", start.modifier == nil, locals.bindings.count == 1,
+        locals.name.text == "temp", locals.initialValue == nil, locals.bindings[0].initializerOperator == nil,
+        locals.semicolon != nil
+      else { throw ControlError("Expected uninitialized local temp in Mutex") }
+    } else {
+      guard start.label.text == "ncs", start.modifier?.text == "-", process.fairness == .weak,
+        locals.bindings.first?.name.text == "unchecked"
+      else { throw ControlError("Expected weak process fairness with an excluded noncritical section") }
+    }
+    var pending = [Syntax(loop)]
+    var jumps: [GotoStmtSyntax] = []
+    var expressions: [ExprSyntax] = []
+    while let current = pending.popLast() {
+      if let jump = GotoStmtSyntax(current) { jumps.append(jump) }
+      if self == .boulanger, let guardStmt = GuardStmtSyntax(current) {
+        expressions.append(guardStmt.condition)
+      } else if self != .boulanger, let branch = IfStmtSyntax(current) {
+        expressions.append(branch.condition)
+      }
+      pending.append(contentsOf: current.children(viewMode: .all).reversed())
+    }
+    let labels: [String]
+    switch self {
+    case .mutex: labels = ["Li1", "Li1"]
+    case .bakery: labels = ["e1", "e3", "e4", "exit"]
+    default: labels = ["e1", "e3", "e4", "cs", "w1", "w2", "exit"]
+    }
+    guard jumps.map(\.target.text) == labels, Set(jumps.map(\.targetToken.id)).count == labels.count,
+      jumps.allSatisfy({ algorithm.root.node(at: $0.targetToken.id) == Syntax($0.targetToken) }),
+      let selected = expressions.first
+    else { throw ControlError("Unexpected control transfers in \(name)") }
+    return (selected, expressions.map(\.id))
   }
 
   // Some examples contain nested comments, others place additional comments
@@ -393,10 +447,11 @@ private enum Fixture: String {
     let strict = Parser.parse(source: bytes)
     let file: PlusCalSyntax.SourceFileSyntax
     if let epilogue {
+      let closingLine = self == .mutex ? "\n }\n" : "\n}\n\n"
       guard strict.diagnostics.first?.code == "plusCal.trailingAlgorithmSource",
-        let boundary = data.range(of: Data("\n}\n\n\(epilogue)".utf8), in: site.upperBound..<closer.lowerBound)
+        let boundary = data.range(of: Data((closingLine + epilogue).utf8), in: site.upperBound..<closer.lowerBound)
       else { throw ControlError("Missing independent \(name) prose boundary") }
-      file = Parser.parseDocument(source: bytes, algorithmEnd: AbsolutePosition(utf8Offset: boundary.lowerBound + 2))
+      file = Parser.parseDocument(source: bytes, algorithmEnd: AbsolutePosition(utf8Offset: boundary.lowerBound + (self == .mutex ? 3 : 2)))
     } else {
       file = strict
     }
@@ -418,7 +473,9 @@ private enum Fixture: String {
     visitor.walk(algorithm)
     let target: ExprSyntax
     let expectedIDs: [SyntaxIdentifier]
-    if self == .ring {
+    if checksTransfer {
+      (target, expectedIDs) = try transferTarget(algorithm)
+    } else if self == .ring {
       guard let process = algorithm.processes?.first, process.fairness == .weak,
         process.localVariables?.bindings.map(\.name.text) == ["initiator", "state"],
         case .labeled(let head)? = process.statements.first, head.label.text == "n0",
@@ -471,7 +528,8 @@ private enum Fixture: String {
       expectedIDs = assignments.map(\.value.id)
     }
     let visited: [SyntaxIdentifier]
-    if self == .ring { visited = Array(visitor.previousValues.prefix(1)) }
+    if checksTransfer { visited = self == .boulanger ? visitor.guards : visitor.conditions }
+    else if self == .ring { visited = Array(visitor.previousValues.prefix(1)) }
     else if editsLocal { visited = visitor.localValues }
     else if self == .ack { visited = visitor.guards }
     else if editsDomain { visited = visitor.processDomains }
@@ -491,6 +549,10 @@ private enum Fixture: String {
   func edit(_ file: PlusCalSyntax.SourceFileSyntax, at target: ExprSyntax) throws -> PlusCalSyntax.SourceFileSyntax {
     let id = target.id
     let replacement = ExprSyntax.parentheses(target.trimmed)
+    if checksTransfer {
+      if self == .boulanger { return try file.replacingGuardCondition(id, with: replacement) }
+      return try file.replacingIfCondition(id, with: replacement)
+    }
     if editsDomain { return try file.replacingWithDomain(id, with: replacement) }
     if editsLocal { return try file.replacingVariableInitializer(id, with: replacement) }
     if editsCondition || self == .echo || self == .parallel { return try file.replacingIfCondition(id, with: replacement) }

@@ -22,19 +22,19 @@ private final class InitializerVisitor: SyntaxVisitor {
   #expect(declaration.keyword.text == "variables")
   #expect(declaration.semicolon?.text == ";")
   #expect(declaration.bindings.map(\.name.text) == ["x", "y"])
-  #expect(declaration.bindings.map(\.initialValue.expressionKind) == [.integer, .tuple])
-  #expect(declaration.bindings.map(\.initializerOperator.text) == ["=", "="])
+  #expect(declaration.bindings.map(\.initialValue?.expressionKind) == [.integer, .tuple])
+  #expect(declaration.bindings.map(\.initializerOperator?.text) == ["=", "="])
   #expect(declaration.bindings.compactMap { $0.trailingSeparator?.text } == [",", ";"])
   #expect(declaration.children(viewMode: .all).map(\.kind) == [.token(.keyword), .plusCalVariableBindingList])
   #expect(declaration.bindings.children(viewMode: .all).map(\.id) == declaration.bindings.map(\.id))
   #expect(declaration.bindings.allSatisfy { $0.parent?.id == declaration.bindings.id })
   #expect(declaration.bindings.parent?.id == declaration.id)
   #expect(declaration.name == x)
-  #expect(declaration.initialValue.id == declaration.bindings[0].initialValue.id)
+  #expect(declaration.initialValue?.id == declaration.bindings[0].initialValue?.id)
 
   let visitor = InitializerVisitor()
   visitor.walk(declaration)
-  #expect(visitor.initializers == declaration.bindings.map(\.initialValue.id))
+  #expect(visitor.initializers == declaration.bindings.compactMap(\.initialValue?.id))
 }
 
 @Test func plusCalVariableDeclarationKeepsTheSingletonBuilderAndRejectsAnEmptyGroup() throws {
@@ -43,7 +43,7 @@ private final class InitializerVisitor: SyntaxVisitor {
   #expect(declaration.description == "variables x = 0;")
   #expect(declaration.bindings.count == 1)
   #expect(declaration.name == x)
-  #expect(declaration.initialValue.trimmedDescription == "0")
+  #expect(declaration.initialValue?.trimmedDescription == "0")
   #expect(throws: SyntaxError.emptyList) { try VariableDeclSyntax(bindings: []) }
 }
 
@@ -63,8 +63,8 @@ private final class InitializerVisitor: SyntaxVisitor {
   )
   #expect(declaration.description == #"variable x \in {1, 2}; y = x, z = 0"#)
   #expect(declaration.bindings[0].nameToken.text == "x")
-  #expect(declaration.bindings[0].initializerOperator.text == #"\in"#)
-  #expect(declaration.bindings[0].initialValue.as(SetEnumerationExprSyntax.self)?.elements.count == 2)
+  #expect(declaration.bindings[0].initializerOperator?.text == #"\in"#)
+  #expect(declaration.bindings[0].initialValue?.as(SetEnumerationExprSyntax.self)?.elements.count == 2)
   #expect(declaration.bindings.map { $0.trailingSeparator?.text } == [";", ",", nil])
   #expect(declaration.semicolon == nil)
 }
@@ -116,14 +116,14 @@ private final class InitializerVisitor: SyntaxVisitor {
     translationRange: originalTranslationRange
   )
   let overlay = try file.requireSingleCompleteAlgorithm()
-  let initializer = overlay.variable.bindings[1].initialValue
+  let initializer = try #require(overlay.variable.bindings[1].initialValue)
   let noOp = try file.replacingVariableInitializer(initializer.id, with: .integer(2))
   #expect(noOp.translationStatus == .unverified)
   #expect(noOp.algorithm?.id == overlay.id)
 
   let changed = try file.replacingVariableInitializer(initializer.id, with: .integer(123))
   let updated = try changed.requireSingleCompleteAlgorithm()
-  let replacement = updated.variable.bindings[1].initialValue
+  let replacement = try #require(updated.variable.bindings[1].initialValue)
   let originalRange = initializer.trimmedRange.lowerBound.utf8Offset..<initializer.trimmedRange.upperBound.utf8Offset
   var expected = bytes
   expected.replaceSubrange(originalRange, with: "123".utf8)
@@ -154,12 +154,12 @@ private final class InitializerVisitor: SyntaxVisitor {
   let (algorithm, module) = try makeVariableBindingAlgorithm(secondValue: .tuple([.integer(0), internalComment]))
   let file = algorithm.embedded(in: module)
   let overlay = try file.requireSingleCompleteAlgorithm()
-  let initializer = overlay.variable.bindings[1].initialValue
+  let initializer = try #require(overlay.variable.bindings[1].initialValue)
   #expect(throws: SyntaxError.wouldDiscardComments) {
     try file.replacingVariableInitializer(initializer.id, with: .integer(3))
   }
   let changed = try file.replacingVariableInitializer(initializer.id, with: .integer(3), discardingInternalComments: true)
-  #expect(changed.algorithm?.variable.bindings[1].initialValue.trimmedDescription == "3")
+  #expect(changed.algorithm?.variable.bindings[1].initialValue?.trimmedDescription == "3")
 
   let closer = ExprSyntax(node: RawSyntax(.expression(.stringLiteral), [.leaf("\"*)\"", .stringLiteral)]))
   #expect(throws: PlusCalSyntaxError.invalidPhysicalComment) {

@@ -147,7 +147,7 @@ struct PlusCalCounter {
   private static func verify(_ algorithm: AlgorithmSyntax, in source: [UInt8], label: String) throws -> TokenSyntax {
     let variable = algorithm.variable
     guard let loop = algorithm.loop, algorithm.name.text == "CounterPCal", variable.name.text == "count",
-      variable.initialValue.as(IntegerLiteralExprSyntax.self)?.literal.text == "0",
+      variable.initialValue?.as(IntegerLiteralExprSyntax.self)?.literal.text == "0",
       loop.label?.text == label, let labelToken = loop.labelToken,
       let assignment = loop.assignment, assignment.target.text == "count",
       let condition = loop.condition.as(InfixOperatorExprSyntax.self), condition.operator.text == "<",

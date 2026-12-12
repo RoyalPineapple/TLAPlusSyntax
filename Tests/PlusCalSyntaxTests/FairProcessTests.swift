@@ -154,7 +154,8 @@ func plusCalEditsMembershipDomainsWithoutMergingTokens(_ hasSpace: Bool) throws 
   let file = algorithm.embedded(in: try ModuleSyntax(name: name, declarations: []))
 
   let original = try file.requireSingleCompleteAlgorithm()
-  let globalEdit = try file.replacingVariableInitializer(original.variable.initialValue.id, with: choices)
+  let globalValue = try #require(original.variable.initialValue)
+  let globalEdit = try file.replacingVariableInitializer(globalValue.id, with: choices)
   let afterGlobal = try globalEdit.requireSingleCompleteAlgorithm()
   let localValue = try #require(afterGlobal.processes?.first?.localVariables?.initialValue)
   let localEdit = try globalEdit.replacingVariableInitializer(localValue.id, with: choices)
@@ -169,12 +170,12 @@ func plusCalEditsMembershipDomainsWithoutMergingTokens(_ hasSpace: Bool) throws 
 
   let spelling = hasSpace ? "Choices" : "(Choices)"
   let domain = hasSpace ? " " + spelling : spelling
-  #expect(edited.variable.initialValue.description == domain)
-  #expect(editedProcess.localVariables?.initialValue.description == domain)
+  #expect(edited.variable.initialValue?.description == domain)
+  #expect(editedProcess.localVariables?.initialValue?.description == domain)
   #expect(editedWith.domain.description == domain)
   let originalDomain = hasSpace ? " {0}" : "{0}"
   var expected = file.syntaxTextBytes
-  let originalBindings = [original.variable.initialValue, localValue, currentWith.domain]
+  let originalBindings = [globalValue, localValue, currentWith.domain]
   #expect(originalBindings.allSatisfy { $0.description == originalDomain })
   for original in originalBindings {
     let range = original.trimmedRange.lowerBound.utf8Offset..<original.endPosition.utf8Offset

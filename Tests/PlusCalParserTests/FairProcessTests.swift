@@ -38,13 +38,13 @@ import Testing
   #expect(processes[2].localVariables == nil)
   let locals = try #require(processes[0].localVariables?.bindings)
   try #require(locals.map(\.name.text) == ["snapshot", "active"])
-  #expect(locals.map(\.initializerOperator.text) == ["=", #"\in"#])
-  #expect(locals.map(\.initialValue.expressionKind) == [.functionConstructor, .builtinSet])
+  #expect(locals.map(\.initializerOperator?.text) == ["=", #"\in"#])
+  #expect(locals.map(\.initialValue?.expressionKind) == [.functionConstructor, .builtinSet])
   #expect(locals.map(\.trailingSeparator?.text) == [",", ";"])
   #expect(processes[1].localVariables?.bindings.first?.name.text == "seen")
   #expect(file.syntaxTextBytes == source)
 
-  let local = locals[1].initialValue
+  let local = try #require(locals[1].initialValue)
   let booleans = SetEnumerationExprSyntax(elements: [.boolean(false), .boolean(true)]).expression
   let edited = try file.replacingVariableInitializer(local.id, with: booleans)
   let range = local.trimmedRange
@@ -52,7 +52,7 @@ import Testing
   expected.replaceSubrange(range.lowerBound.utf8Offset..<range.upperBound.utf8Offset, with: "{FALSE, TRUE}".utf8)
   #expect(edited.syntaxTextBytes == expected)
   let reread = try PlusCalParser.Parser.parse(source: edited.syntaxTextBytes).requireSingleCompleteAlgorithm()
-  #expect(reread.processes?.first?.localVariables?.bindings.last?.initialValue.expressionKind == .setEnumeration)
+  #expect(reread.processes?.first?.localVariables?.bindings.last?.initialValue?.expressionKind == .setEnumeration)
 }
 
 @Test func plusCalReadsAndEditsEchoAssertionsInBothForms() throws {

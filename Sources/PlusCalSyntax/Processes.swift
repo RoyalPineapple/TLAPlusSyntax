@@ -148,29 +148,44 @@ public struct ProcessListSyntax: SyntaxProtocol, RandomAccessCollection {
 public struct LabeledStmtSyntax: SyntaxProtocol {
   package static let implicitLabels: Set<String> = ["Done", "Error"]
 
+  public enum Modifier: String, Sendable {
+    case plus = "+"
+    case minus = "-"
+  }
+
   public let _syntaxNode: Syntax
   public let label: IdentifierSyntax
   public let labelToken: TokenSyntax
   public let colon: TokenSyntax
+  public let modifier: TokenSyntax?
   private let statementLayout: Syntax
 
   public init?(_ node: some SyntaxProtocol) {
     guard node.kind == .plusCalLabeledStmt else { return nil }
     let children = node.children(viewMode: .all)
-    guard children.count == 3, let label = identifier(children[0]), let labelToken = TokenSyntax(children[0]),
-      let colon = punctuation(children[1], ":"), StatementSyntax.isStatementKind(children[2].kind)
+    guard (3...4).contains(children.count), let label = identifier(children[0]), let labelToken = TokenSyntax(children[0]),
+      let colon = punctuation(children[1], ":"), let statement = children.last, StatementSyntax.isStatementKind(statement.kind)
     else { return nil }
+    if children.count == 4 {
+      guard let modifier = TokenSyntax(children[2]), modifier.tokenKind == .punctuation,
+        Modifier(rawValue: modifier.text) != nil
+      else { return nil }
+      self.modifier = modifier
+    } else {
+      self.modifier = nil
+    }
     self._syntaxNode = node._syntaxNode
     self.label = label
     self.labelToken = labelToken
     self.colon = colon
-    self.statementLayout = children[2]
+    self.statementLayout = statement
   }
 
-  public init(label: IdentifierSyntax, statement: StatementSyntax) {
-    self = Self(Syntax(root: RawSyntax(.plusCalLabeledStmt, [
-      .leaf(label.text, .identifier), .leaf(":"), statement._syntaxNode.raw.prefixed(" "),
-    ])))!
+  public init(label: IdentifierSyntax, modifier: Modifier? = nil, statement: StatementSyntax) {
+    var fields: [RawSyntax] = [.leaf(label.text, .identifier), .leaf(":")]
+    if let modifier { fields.append(.leaf(modifier.rawValue)) }
+    fields.append(statement._syntaxNode.raw.prefixed(" "))
+    self = Self(Syntax(root: RawSyntax(.plusCalLabeledStmt, fields)))!
   }
 
   public var statement: StatementSyntax { StatementSyntax(statementLayout)! }

@@ -100,11 +100,11 @@ import Testing
   let inner = try #require(conditional.elseStatements?.first?.as(WithStmtSyntax.self))
   let bindings = inner.bindings
   try #require(bindings.map(\.name.text) == ["p", "I1", "I2", "newseq"])
-  #expect(bindings.map(\.initializerOperator.text) == [#"\in"#, "=", "=", #"\in"#])
+  #expect(bindings.map(\.initializerOperator?.text) == [#"\in"#, "=", "=", #"\in"#])
   #expect(bindings.map(\.trailingSeparator?.text) == [",", ",", ",", nil])
-  #expect(bindings.last?.initialValue.trimmedDescription == "Partitions(I, p, seq)")
+  #expect(bindings.last?.initialValue?.trimmedDescription == "Partitions(I, p, seq)")
   #expect(inner.name.text == "p")
-  #expect(inner.domain.id == bindings[0].initialValue.id)
+  #expect(inner.domain.id == bindings[0].initialValue?.id)
   #expect(inner.statements.count == 2)
   #expect(file.syntaxTextBytes == source)
 }
@@ -149,7 +149,7 @@ func plusCalKeepsAnOptionalTerminalWithSeparator(_ terminal: String) throws {
   let file = PlusCalParser.Parser.parse(source: source)
   let algorithm = try file.requireSingleCompleteAlgorithm()
   let withStatement = try #require(algorithm.loop?.statements.first?.as(WithStmtSyntax.self))
-  #expect(withStatement.bindings.map(\.initialValue.expressionKind) == [.recordLiteral, .setEnumeration])
+  #expect(withStatement.bindings.map(\.initialValue?.expressionKind) == [.recordLiteral, .setEnumeration])
   #expect(withStatement.bindings.map(\.trailingSeparator?.text) == [";", terminal])
   #expect(file.syntaxTextBytes == source)
 }
@@ -165,7 +165,7 @@ func plusCalKeepsAnOptionalTerminalWithSeparator(_ terminal: String) throws {
   let conditional = try #require(file.algorithm?.loop?.statements.first?.as(IfStmtSyntax.self))
   let grouped = try #require(conditional.elseStatements?.first?.as(WithStmtSyntax.self))
   #expect(conditional.condition.expressionKind == .missing)
-  #expect(grouped.bindings.map(\.initialValue.expressionKind) == [.integer, .missing])
+  #expect(grouped.bindings.map(\.initialValue?.expressionKind) == [.integer, .missing])
   #expect(file.diagnostics.map(\.code) == ["plusCal.invalidExpression", "plusCal.invalidExpression"])
   #expect(file.diagnostics.map { String(decoding: source[$0.range], as: UTF8.self) } == [")", ")"])
   #expect(file.syntaxTextBytes == source)

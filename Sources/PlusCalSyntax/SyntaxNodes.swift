@@ -262,6 +262,10 @@ public struct VariableDeclSyntax: SyntaxProtocol {
     )
   }
 
+  public init(name: IdentifierSyntax) {
+    self.init(nonemptyBindings: [VariableBindingSyntax(name: name)], keyword: .variables, terminatingSemicolon: true)
+  }
+
   /// Supply commas between bindings and a final semicolon where the bindings leave them absent.
   /// An explicitly supplied separator is preserved.
   public init(
@@ -287,7 +291,7 @@ public struct VariableDeclSyntax: SyntaxProtocol {
   /// The first binding's name.
   public var name: IdentifierSyntax { bindings[0].name }
   /// The first binding's initial value.
-  public var initialValue: ExprSyntax { bindings[0].initialValue }
+  public var initialValue: ExprSyntax? { bindings[0].initialValue }
 }
 
 /// The positioned collection of bindings under one declaration keyword.
@@ -333,7 +337,7 @@ public struct VariableBindingListSyntax: SyntaxProtocol, RandomAccessCollection 
   }
 }
 
-/// An initialized variable and the separator that follows it, when present.
+/// A variable, its optional initializer, and the separator that follows it.
 public struct VariableBindingSyntax: SyntaxProtocol {
   public enum Initializer: String, Sendable {
     case equals = "="
@@ -347,41 +351,60 @@ public struct VariableBindingSyntax: SyntaxProtocol {
 
   public let _syntaxNode: Syntax
   public let name: IdentifierSyntax
-  public var nameToken: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
-  public var initializerOperator: TokenSyntax { TokenSyntax(children(viewMode: .all)[1])! }
-  public var initialValue: ExprSyntax { ExprSyntax(children(viewMode: .all)[2])! }
-  public var trailingSeparator: TokenSyntax? {
-    let children = children(viewMode: .all)
-    return children.count == 4 ? TokenSyntax(children[3]) : nil
-  }
+  public let nameToken: TokenSyntax
+  public let initializerOperator: TokenSyntax?
+  public let initialValue: ExprSyntax?
+  public let trailingSeparator: TokenSyntax?
 
   public init?(_ node: some SyntaxProtocol) {
     guard node.kind == .plusCalVariableBinding else { return nil }
     let children = node.children(viewMode: .all)
-    guard (3...4).contains(children.count), let name = identifier(children[0]),
-      let op = TokenSyntax(children[1]), op.tokenKind == .punctuation, Initializer(rawValue: op.text) != nil,
-      children[2].is(ExprSyntax.self)
+    guard (1...4).contains(children.count), let name = identifier(children[0]), let nameToken = TokenSyntax(children[0])
     else { return nil }
-    if children.count == 4 {
-      guard let separator = TokenSyntax(children[3]), separator.tokenKind == .punctuation,
+    let separatorIndex: Int
+    if children.count >= 3 {
+      guard let op = TokenSyntax(children[1]), op.tokenKind == .punctuation, Initializer(rawValue: op.text) != nil,
+        let value = ExprSyntax(children[2])
+      else { return nil }
+      self.initializerOperator = op
+      self.initialValue = value
+      separatorIndex = 3
+    } else {
+      self.initializerOperator = nil
+      self.initialValue = nil
+      separatorIndex = 1
+    }
+    if children.count > separatorIndex {
+      guard let separator = TokenSyntax(children[separatorIndex]), separator.tokenKind == .punctuation,
         Separator(rawValue: separator.text) != nil
       else { return nil }
+      self.trailingSeparator = separator
+    } else {
+      self.trailingSeparator = nil
     }
     self._syntaxNode = node._syntaxNode
     self.name = name
+    self.nameToken = nameToken
+  }
+
+  public init(name: IdentifierSyntax, trailingSeparator: Separator? = nil) {
+    self.init(name: name, initializerFields: [], trailingSeparator: trailingSeparator)
   }
 
   public init(
     name: IdentifierSyntax, initialValue: ExprSyntax, initializer: Initializer = .equals,
     trailingSeparator: Separator? = nil
   ) {
-    var fields: [RawSyntax] = [
-      .leaf(name.text, .identifier), .leaf(initializer.rawValue, space: " "),
+    self.init(name: name, initializerFields: [
+      .leaf(initializer.rawValue, space: " "),
       initialValue._syntaxNode.raw.prefixed(" "),
-    ]
+    ], trailingSeparator: trailingSeparator)
+  }
+
+  private init(name: IdentifierSyntax, initializerFields: [RawSyntax], trailingSeparator: Separator?) {
+    var fields = [RawSyntax.leaf(name.text, .identifier)] + initializerFields
     if let trailingSeparator { fields.append(.leaf(trailingSeparator.rawValue)) }
-    self._syntaxNode = Syntax(root: RawSyntax(.plusCalVariableBinding, fields))
-    self.name = name
+    self = Self(Syntax(root: RawSyntax(.plusCalVariableBinding, fields)))!
   }
 }
 
