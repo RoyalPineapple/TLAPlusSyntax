@@ -9,6 +9,8 @@ public enum PlusCalSyntaxError: Error, Equatable, Sendable {
   case expectedAssignmentIndex
   case expectedGuardCondition
   case expectedIfCondition
+  case expectedWithDomain
+  case expectedMultipleEitherClauses
   case invalidPhysicalComment
 }
 
@@ -247,6 +249,21 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     }
     return try self.replacingExpression(
       statement.condition, with: condition, in: algorithm, discardingInternalComments: discardingInternalComments
+    )
+  }
+
+  /// Replace one `with` binding's value and invalidate any retained translation.
+  /// Use the identifier of that binding's `initialValue` in this file revision.
+  public func replacingWithDomain(
+    _ id: SyntaxIdentifier, with expression: ExprSyntax, discardingInternalComments: Bool = false
+  ) throws -> Self {
+    let algorithm = try self.requireSingleCompleteAlgorithm()
+    guard let target = self.root.node(at: id) else { throw SyntaxError.staleOccurrence }
+    guard let binding = target.parent?.as(VariableBindingSyntax.self), binding.initialValue.id == id,
+      binding.parent?.parent?.kind == .plusCalWithStmt
+    else { throw PlusCalSyntaxError.expectedWithDomain }
+    return try self.replacingExpression(
+      binding.initialValue, with: expression, in: algorithm, discardingInternalComments: discardingInternalComments
     )
   }
 
