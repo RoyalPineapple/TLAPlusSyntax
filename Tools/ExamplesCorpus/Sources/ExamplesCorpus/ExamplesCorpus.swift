@@ -55,7 +55,7 @@ struct CorpusError: Error, CustomStringConvertible {
 
 private struct Options {
   static let usage = """
-    Usage: ExamplesCorpus --corpus directory [--sany --java /absolute/java --jar /absolute/tla2tools.jar]
+    Usage: ExamplesCorpus --corpus directory [--sany --java /absolute/java --jar /absolute/tla2tools.jar [--tlaps-library /absolute/library] [--community-modules /absolute/modules]]
     """
 
   let root: URL
@@ -69,7 +69,7 @@ private struct Options {
       switch argument {
       case "--sany" where !useSANY:
         useSANY = true
-      case "--corpus", "--java", "--jar":
+      case "--corpus", "--java", "--jar", "--tlaps-library", "--community-modules":
         guard values[argument] == nil, let value = remaining.popFirst(), !value.hasPrefix("--") else {
           throw CorpusError(Self.usage)
         }
@@ -82,9 +82,10 @@ private struct Options {
     root = URL(fileURLWithPath: corpus, isDirectory: true).standardizedFileURL.resolvingSymlinksInPath()
     if useSANY {
       guard let java = values["--java"], let jar = values["--jar"] else { throw CorpusError(Self.usage) }
-      sany = try SANY(javaPath: java, jarPath: jar)
+      sany = try SANY(javaPath: java, jarPath: jar, tlapsLibraryPath: values["--tlaps-library"],
+        communityModulesPath: values["--community-modules"])
     } else {
-      guard values["--java"] == nil, values["--jar"] == nil else { throw CorpusError(Self.usage) }
+      guard values.count == 1 else { throw CorpusError(Self.usage) }
       sany = nil
     }
   }

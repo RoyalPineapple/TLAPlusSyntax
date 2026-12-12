@@ -71,3 +71,20 @@ The report uses each `specifications/*/manifest.json` as one project and joins i
 Model groups come from the manifest metadata. Exhaustive search, generation and simulation are TLC modes. Symbolic-only modules and modules with empty model lists have their own rows. Proof, PlusCal and action composition rows can overlap. Their strict counts measure the TLA+ module read. Model execution, proof checking and parsing embedded PlusCal algorithms have separate checks.
 
 The comparison reports files that gained or lost strict status and counts paths that appear in only one input. The newly strict highlights show up to eight manifest modules with TLC models and eight other manifest modules, ordered by recorded source bytes within each group. The SANY column reports the edit-pair status recorded in the supplied JSONL.
+
+## Reference libraries
+
+The hosted Examples check includes the genuine [TLAPS.tla source](https://github.com/tlaplus/tlapm/blob/3d9a552eaa963ed13473bdbe2313bc5dfdb31833/library/TLAPS.tla) from tlapm. It makes the module available to SANY. It does not invoke the TLAPM proof manager. To reproduce the hosted classpath, download and verify that file, then add the library directory to the SANY command above.
+
+~~~sh
+tlaps="$PWD/.build/reference/tlapm/library"
+mkdir -p "$tlaps"
+curl -fsSL https://raw.githubusercontent.com/tlaplus/tlapm/3d9a552eaa963ed13473bdbe2313bc5dfdb31833/library/TLAPS.tla -o "$tlaps/TLAPS.tla"
+echo "168d7c1606062b35451f465c464f1d3cf609e4ca75b45f07c698cc748b2d1540  $tlaps/TLAPS.tla" | shasum -a 256 -c -
+swift run -c release --package-path Tools/ExamplesCorpus ExamplesCorpus \
+  --corpus .build/reference/Examples --sany --java "$JAVA_HOME/bin/java" \
+  --jar "$PWD/.build/reference/tla2tools.jar" --tlaps-library "$tlaps" > .build/examples.jsonl
+swift Tools/ExamplesCorpus/check.swift check .build/examples.jsonl
+~~~
+
+For separate dependency investigations, pass a trusted module directory or JAR with `--community-modules`. The search order is the tools JAR, optional community modules and optional TLAPS library. Enriched results record the ordered classpath. Keep the environment identical across each original/edit pair. A run without the pinned library can fall below the published baseline.

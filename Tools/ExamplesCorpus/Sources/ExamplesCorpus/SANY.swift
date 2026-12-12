@@ -22,6 +22,7 @@ struct SANYReport: Encodable {
   var editedExit: Int32?
   var reason: RejectionReason?
   var missingModule: String?
+  var referenceClasspath: [String]?
 
   static let disabled = Self(status: .disabled)
   static let notAttempted = Self(status: .notAttempted)
@@ -32,16 +33,65 @@ struct SANYRejection: Equatable {
   var missingModule: String?
 }
 
+struct SANYClasspath {
+  let entries: [String]
+
+  var argument: String { entries.joined(separator: ":") }
+  var evidence: [String]? { entries.count > 1 ? entries : nil }
+
+  init(toolsJar: URL, tlapsLibraryPath: String?, communityModulesPath: String?) throws {
+    let files = FileManager.default
+    let regular: Set<URLResourceKey> = [.isRegularFileKey]
+    var entries = [try Self.entry(toolsJar.path, option: "--jar").path]
+    if let communityModulesPath {
+      let community = try Self.entry(communityModulesPath, option: "--community-modules")
+      let flags = try community.resourceValues(forKeys: [.isDirectoryKey, .isRegularFileKey])
+      if flags.isDirectory == true {
+        let modules = try files.contentsOfDirectory(at: community, includingPropertiesForKeys: Array(regular))
+        guard try modules.contains(where: {
+          guard $0.pathExtension == "tla", files.isReadableFile(atPath: $0.path) else { return false }
+          return try $0.resourceValues(forKeys: regular).isRegularFile == true
+        }) else { throw CorpusError("--community-modules requires a directory containing readable .tla files.") }
+      } else {
+        guard flags.isRegularFile == true, community.pathExtension == "jar", files.isReadableFile(atPath: community.path)
+        else { throw CorpusError("--community-modules requires a readable JAR or a module directory.") }
+      }
+      entries.append(community.path)
+    }
+    if let tlapsLibraryPath {
+      let tlaps = try Self.entry(tlapsLibraryPath, option: "--tlaps-library")
+      let module = tlaps.appendingPathComponent("TLAPS.tla")
+      guard try tlaps.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true,
+        files.isReadableFile(atPath: module.path),
+        try module.resourceValues(forKeys: regular).isRegularFile == true
+      else { throw CorpusError("--tlaps-library requires a directory containing a readable TLAPS.tla.") }
+      entries.append(tlaps.path)
+    }
+    self.entries = entries
+  }
+
+  private static func entry(_ path: String, option: String) throws -> URL {
+    guard path.hasPrefix("/") else { throw CorpusError("\(option) requires an absolute path.") }
+    let url = URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath()
+    guard !url.path.contains(":"), !url.path.contains("*") else {
+      throw CorpusError("\(option) requires one classpath entry without ':' or '*'.")
+    }
+    return url
+  }
+}
+
 struct SANY {
   private let java: URL
-  private let jar: URL
+  private let classpath: SANYClasspath
 
-  init(javaPath: String, jarPath: String) throws {
+  var referenceClasspath: [String]? { classpath.evidence }
+
+  init(javaPath: String, jarPath: String, tlapsLibraryPath: String? = nil, communityModulesPath: String? = nil) throws {
     guard javaPath.hasPrefix("/"), jarPath.hasPrefix("/") else {
       throw CorpusError("--java and --jar require absolute file paths.")
     }
     java = URL(fileURLWithPath: javaPath).standardizedFileURL.resolvingSymlinksInPath()
-    jar = URL(fileURLWithPath: jarPath).standardizedFileURL.resolvingSymlinksInPath()
+    let jar = URL(fileURLWithPath: jarPath).standardizedFileURL.resolvingSymlinksInPath()
     let files = FileManager.default
     guard try java.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true,
       files.isExecutableFile(atPath: java.path)
@@ -49,9 +99,18 @@ struct SANY {
     guard try jar.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true,
       files.isReadableFile(atPath: jar.path)
     else { throw CorpusError("--jar must identify a readable file.") }
+    classpath = try SANYClasspath(
+      toolsJar: jar, tlapsLibraryPath: tlapsLibraryPath, communityModulesPath: communityModulesPath
+    )
   }
 
   func validate(_ file: CorpusFile, original: Data, edited: Data, module: String) -> SANYReport {
+    var report = validateCopies(of: file, original: original, edited: edited, module: module)
+    report.referenceClasspath = referenceClasspath
+    return report
+  }
+
+  private func validateCopies(of file: CorpusFile, original: Data, edited: Data, module: String) -> SANYReport {
     let files = FileManager.default
     let scratch = files.temporaryDirectory.appendingPathComponent("ExamplesCorpus-\(UUID().uuidString)")
     var stage = "copy"
@@ -120,7 +179,7 @@ struct SANY {
     let process = Process()
     process.executableURL = java
     process.currentDirectoryURL = model.deletingLastPathComponent()
-    process.arguments = ["-Djava.io.tmpdir=\(scratch.path)", "-cp", jar.path, "tla2sany.SANY", model.path]
+    process.arguments = ["-Djava.io.tmpdir=\(scratch.path)", "-cp", classpath.argument, "tla2sany.SANY", model.path]
     var environment = ProcessInfo.processInfo.environment
     for key in ["JDK_JAVA_OPTIONS", "JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS"] {
       environment.removeValue(forKey: key)
