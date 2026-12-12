@@ -125,7 +125,7 @@ def verify_accepted(java, directory, name, source, expected_translation=()):
 def check_fixtures(java, scratch):
     positive = {
         "MacroDeclarations": (b"x' = <<x + 1, 0>>[1]", b"y' = x'"),
-        "MacroGuardsAndWith": (b"x < 2", b"1 > 0", b"step == 1", rb"\E next \in {x + step}"),
+        "MacroGuardsAndWith": (b"x < 2", b"x < 3", b"1 > 0", b"step == 1", rb"\E next \in {x + step}"),
     }
     for fixture, fragments in positive.items():
         source = FIXTURES / f"{fixture}.tla"
@@ -180,9 +180,12 @@ def check_corpus_case(java, scratch, corpus, module, edited=None):
         require(refreshed != stale, f"{module} retained its stale translation after retranslation")
         require(edited.read_bytes() == edited_bytes, f"{edited} input changed")
     if module == "Consensus":
+        config = source.with_suffix(".cfg").read_bytes()
+        require(sha256(config).hexdigest() == "b565780a83d15ee93ae45529170484cefe56d948318b25389c68b5442fd0a34c",
+                "Expected the pinned Consensus.cfg")
         for variant in (["original", "edited"] if edited is not None else ["original"]):
             directory = scratch / f"{module}-{variant}"
-            shutil.copyfile(source.with_suffix(".cfg"), directory / "Consensus.cfg")
+            (directory / "Consensus.cfg").write_bytes(config)
             tlc = run(java, directory, "tlc2.TLC", "-workers", "1", "-cleanup", "Consensus")
             require(tlc.returncode == 0 and "Model checking completed. No error has been found." in tlc.stdout
                     and "4 states generated, 4 distinct states found, 0 states left on queue." in tlc.stdout,

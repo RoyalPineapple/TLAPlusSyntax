@@ -1,4 +1,7 @@
 specifications/LearnProofs/AddTwo.tla
 specifications/LearnProofs/FindHighest.tla
+specifications/LoopInvariance/SumSequence.tla
 specifications/TeachingConcurrency/Simple.tla
 specifications/TeachingConcurrency/SimpleRegular.tla
+specifications/locks_auxiliary_vars/Lock.tla
+specifications/locks_auxiliary_vars/Peterson.tla

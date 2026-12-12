@@ -4,7 +4,7 @@ EXTENDS Naturals
 (* --algorithm Counter {
   variable x = 0;
   macro Move(target, n) {
-    await target < 2;
+    await target < 3;
     when n > 0;
     with (step = n) {
       with (next \in {target + step}) { target := next }
