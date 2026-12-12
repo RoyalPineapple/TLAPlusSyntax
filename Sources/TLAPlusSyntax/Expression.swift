@@ -3,6 +3,7 @@ public enum SyntaxError: Error, Equatable, Sendable {
   case reservedIdentifier(String)
   case emptyList
   case invalidQuantifierBindings, invalidCaseArms, invalidActionFrame
+  case invalidTrivia, invalidIndentation
   case misplacedExtends
   case staleOccurrence
   case expectedExpression
@@ -102,10 +103,27 @@ public struct ExprSyntax: SyntaxProtocol {
     Self(node: RawSyntax(.expression(.parentheses), [.leaf("("), expression.node, .leaf(")")]))
   }
 
+  public enum Grouping: Sendable {
+    /// Use the established parenthesization of the typed builders.
+    case conservative
+    /// Omit inserted parentheses when distinct precedence ranges preserve the operand tree.
+    case byPrecedence
+  }
+
   /// Preserve the operand tree, including same-precedence children.
-  func grouped(under parent: Kind, at index: Int? = nil) -> Self {
+  func grouped(under parent: Kind, at index: Int? = nil, grouping: Grouping = .conservative) -> Self {
     if parent == .postfixOperator { return grouped(under: .prime, at: index) }
     if parent == .functionEvaluation || parent == .memberAccess, index == 0 { return groupedAsCallee }
+    if grouping == .byPrecedence {
+      switch (parent, expressionKind) {
+      case (.infix(let outer), .prefix(let inner)) where inner.binding.lowerBound > outer.binding.upperBound:
+        return self
+      case (.prefix(let outer), .infix(let inner)) where inner.binding.lowerBound > outer.binding.upperBound:
+        return self
+      default:
+        break
+      }
+    }
     switch (parent, expressionKind) {
     case (.infix, .caseExpression), (.prime, .caseExpression), (.prefix, .caseExpression),
       (.cartesianProduct, .caseExpression), (.caseExpression, .caseExpression),
@@ -134,14 +152,18 @@ public struct ExprSyntax: SyntaxProtocol {
   }
 
   public static func binary(_ lhs: Self, _ op: Operator, _ rhs: Self) -> Self {
+    binary(lhs, op, rhs, grouping: .conservative)
+  }
+
+  public static func binary(_ lhs: Self, _ op: Operator, _ rhs: Self, grouping: Grouping) -> Self {
     let kind = Kind.infix(op)
     let space = op == .range ? "" : " "
     return Self(
       node: RawSyntax(
         .expression(kind),
         [
-          lhs.grouped(under: kind).node, .leaf(op.rawValue, space: space),
-          rhs.grouped(under: kind).node.prefixed(space),
+          lhs.grouped(under: kind, grouping: grouping).node, .leaf(op.rawValue, space: space),
+          rhs.grouped(under: kind, grouping: grouping).node.prefixed(space),
         ]
       )
     )
@@ -175,6 +197,12 @@ public struct InfixOperatorExprSyntax: SyntaxProtocol {
 
   public init(leftOperand: ExprSyntax, operator op: ExprSyntax.Operator, rightOperand: ExprSyntax) {
     expression = .binary(leftOperand, op, rightOperand)
+  }
+
+  public init(
+    leftOperand: ExprSyntax, operator op: ExprSyntax.Operator, rightOperand: ExprSyntax, grouping: ExprSyntax.Grouping
+  ) {
+    expression = .binary(leftOperand, op, rightOperand, grouping: grouping)
   }
 
   public var leftOperand: ExprSyntax { expression.operands[0] }
