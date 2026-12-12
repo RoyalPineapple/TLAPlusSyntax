@@ -106,3 +106,58 @@ import Testing
   let changed = try original.replacing(argument.id, with: .integer(4), discardingInternalComments: true)
   #expect(changed.root.description == "F(4)\t")
 }
+
+@Test(arguments: ["F(x) - y", "M!F(x) - y"])
+func fragmentEditRejectsOperatorSpellingFormedAcrossBothSeams(_ source: String) throws {
+  let tail = "\r\n\\* kept tail"
+  let original = Parser.parseExpression(source: source + tail)
+  let expression = try original.requireCompleteSyntax()
+  let infix = try #require(expression.as(InfixOperatorExprSyntax.self))
+  let call = try #require(infix.leftOperand.as(OperatorApplicationExprSyntax.self))
+  let argument = try #require(call.arguments.first)
+  let plus = OperatorReferenceExprSyntax(operator: .add).expression
+  #expect(throws: FragmentParseError.unseparatedTokens) {
+    try original.replacing(argument.id, with: plus)
+  }
+  #expect(original.syntaxTextBytes == Array((source + tail).utf8))
+  #expect(original.root.node(at: argument.id) != nil)
+}
+
+@Test(arguments: [
+  ("M!F( x) - y", "M!F( +) - y"),
+  ("M!F(x ) - y", "M!F(+ ) - y"),
+  ("M!F((* λ *)x) - y", "M!F((* λ *)+) - y"),
+  ("M!F(x, y) - z", "M!F(+, y) - z"),
+])
+func fragmentEditKeepsOperatorArgumentAtSafeCompactSeams(_ source: String, _ expected: String) throws {
+  let tail = "\r\n\\* kept tail"
+  let original = Parser.parseExpression(source: source + tail)
+  let expression = try original.requireCompleteSyntax()
+  let infix = try #require(expression.as(InfixOperatorExprSyntax.self))
+  let call = try #require(infix.leftOperand.as(OperatorApplicationExprSyntax.self))
+  let argument = try #require(call.arguments.first)
+  let plus = OperatorReferenceExprSyntax(operator: .add).expression
+  let edited = try original.replacing(argument.id, with: plus)
+  #expect(edited.syntaxTextBytes == Array((expected + tail).utf8))
+  #expect(edited.endOfFileToken.leadingTrivia == original.endOfFileToken.leadingTrivia)
+
+  let reparsed = try Parser.parseExpression(source: edited.syntaxTextBytes).requireCompleteSyntax()
+  let operatorExpression = try #require(reparsed.as(InfixOperatorExprSyntax.self))
+  let reparsedCall = try #require(operatorExpression.leftOperand.as(OperatorApplicationExprSyntax.self))
+  #expect(operatorExpression.operator.text == "-")
+  #expect(reparsedCall.base.as(QualifiedReferenceExprSyntax.self)?.member.text == "F")
+  #expect(reparsedCall.arguments.first?.as(OperatorReferenceExprSyntax.self)?.operator.text == "+")
+}
+
+@Test func fragmentEditRelexesContextualRecordNamesWithoutRejectingTheEdit() throws {
+  let original = Parser.parseExpression(source: "r.[]ASSUME+(x)")
+  let expression = try original.requireCompleteSyntax()
+  let infix = try #require(expression.as(InfixOperatorExprSyntax.self))
+  let edited = try original.replacing(infix.rightOperand.id, with: .integer(1))
+  #expect(edited.root.description == "r.[]ASSUME+1")
+
+  let reparsed = try Parser.parseExpression(source: edited.syntaxTextBytes).requireCompleteSyntax()
+  let updated = try #require(reparsed.as(InfixOperatorExprSyntax.self))
+  #expect(updated.leftOperand.as(MemberAccessExprSyntax.self)?.name.text == "[]ASSUME")
+  #expect(updated.rightOperand.expressionKind == .integer)
+}
