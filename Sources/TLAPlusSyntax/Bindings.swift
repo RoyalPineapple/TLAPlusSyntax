@@ -318,7 +318,7 @@ public struct LambdaExprSyntax: SyntaxProtocol {
   }
 }
 
-func checkedExpressionTrivia(_ trivia: Trivia) throws -> [UInt8] {
+package func checkedExpressionTrivia(_ trivia: Trivia) throws -> [UInt8] {
   let bytes = trivia.syntaxTextBytes
   guard ModuleSyntax.acceptsLeadingTrivia(bytes) else { throw SyntaxError.invalidTrivia }
   return bytes
