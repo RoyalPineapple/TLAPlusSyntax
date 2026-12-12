@@ -515,8 +515,23 @@ public struct ModuleSyntax: SyntaxProtocol {
 extension OperatorSignatureSyntax {
   var identifier: IdentifierSyntax? { try? IdentifierSyntax(validating: name.text) }
   fileprivate var declarationNode: RawSyntax { arity == 0 ? name._syntaxNode.raw : _syntaxNode.raw }
-  public var name: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+  public var name: TokenSyntax {
+    let fields = children(viewMode: .all)
+    let first = TokenSyntax(fields[0])!
+    if first.text == "_", fields.count == 3 { return TokenSyntax(fields[1])! }
+    return first
+  }
   public var arity: Int { tokens(viewMode: .all).filter { $0.text == "_" }.count }
+
+  public var infixOperator: ExprSyntax.Operator? {
+    let token = name
+    guard token.tokenKind == .punctuation else { return nil }
+    return ExprSyntax.Operator(spelling: token.text)
+  }
+
+  public init(infixOperator op: ExprSyntax.Operator) {
+    _syntaxNode = Syntax(root: RawSyntax(.operatorSignature, [.leaf("_"), .leaf(op.rawValue), .leaf("_")]))
+  }
 
   public init(name: IdentifierSyntax, arity: UInt) {
     var fields = [name.node]

@@ -108,6 +108,10 @@ public struct LetInExprSyntax: SyntaxProtocol {
     }
   }
 
+  public var infixDefinitions: [InfixOperatorDeclSyntax] {
+    children(viewMode: .all).compactMap { InfixOperatorDeclSyntax($0) }
+  }
+
   public var recursiveDeclarations: [RecursiveDeclSyntax] {
     children(viewMode: .all).compactMap { child in
       guard case .recursive(let declaration) = DeclSyntax(child) else { return nil }
