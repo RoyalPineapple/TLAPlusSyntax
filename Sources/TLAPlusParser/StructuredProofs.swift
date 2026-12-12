@@ -40,11 +40,17 @@ extension Parser {
         fields.append(RawSyntax(.proofQed, [qed]))
       } else if isUseOrHide {
         fields.append(parseUseOrHide(inProof: true))
+      } else if at(.keyword, "SUFFICES") {
+        let keyword = consumeAnyToken()
+        fields.append(RawSyntax(.proofSuffices, [keyword, parseProofAssertion()]))
+      } else if at(.keyword, "CASE") {
+        let keyword = consumeAnyToken()
+        fields.append(RawSyntax(.proofCase, [keyword, parseSequenceExpression()]))
       } else if atUnsupportedProofStep {
-        abandonParsing("unsupportedProofStep", "Expected an assertion, USE, HIDE, or QED.")
+        abandonParsing("unsupportedProofStep", "Expected an assertion, SUFFICES, CASE, USE, HIDE, or QED.")
         fields.append(RawSyntax(.expression(.missing), []))
       } else {
-        fields.append(parseSequenceExpression())
+        fields.append(parseProofAssertion())
       }
       if !hasAbandonedParsing {
         if atTerminalProofStart {
@@ -101,8 +107,19 @@ extension Parser {
   private var atUnsupportedProofStep: Bool {
     if atDefinitionStart || atParameterizedDefinitionStart { return true }
     return at(.keyword)
-      && ["INSTANCE", "DEFINE", "HAVE", "WITNESS", "TAKE", "SUFFICES", "CASE", "PICK", "ASSUME"]
+      && ["INSTANCE", "DEFINE", "HAVE", "WITNESS", "TAKE", "PICK"]
         .contains(currentToken.text)
+  }
+
+  private mutating func parseProofAssertion() -> RawSyntax {
+    if at(.keyword, "ASSUME") {
+      return parseAssumeProve()
+    }
+    if atBoxedProofKeyword("ASSUME") {
+      abandonParsing("unsupportedAssumeProve", "Boxed ASSUME/PROVE statements are outside the supported grammar.")
+      return RawSyntax(.expression(.missing), [])
+    }
+    return parseSequenceExpression()
   }
 
   private mutating func parseProofStepMarker() -> RawSyntax {

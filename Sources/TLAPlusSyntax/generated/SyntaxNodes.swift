@@ -598,6 +598,33 @@ public struct ProofQedSyntax: SyntaxProtocol {
   }
 }
 
+public struct SufficesProofStepSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .proofSuffices else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+}
+
+public struct CaseProofStepSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .proofCase else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+}
+
+public struct NewProofSymbolSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .newProofSymbol else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+}
+
 public struct UseOrHideDeclSyntax: SyntaxProtocol {
   public let _syntaxNode: Syntax
 
