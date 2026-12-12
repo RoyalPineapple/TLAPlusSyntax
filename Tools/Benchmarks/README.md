@@ -30,3 +30,22 @@ upward replacement. The parent phase excludes locating the leaf.
 Caching parent data removes the repeated root walk. Allocating and retaining
 parent links also increases the cost of full traversal. These local samples
 do not establish portable timing or memory budgets.
+
+## Incremental module documents
+
+Run `swift run --package-path Tools/Benchmarks -c release DocumentBenchmarks`.
+One digit is inserted into a declaration in the middle module. Each input
+contains 10,000 definitions distributed evenly across the outer modules.
+After a warm-up, the benchmark alternates the order of full and incremental
+parses and checks both byte streams and the exact reuse count. The timings
+include edit validation and skip output verification.
+
+| Outer modules | Modules reused | Full parse | Incremental parse |
+|---:|---:|---:|---:|
+| 1 | 0 | 32.83 ms | 32.83 ms |
+| 10 | 9 | 32.80 ms | 3.34 ms |
+| 100 | 99 | 33.21 ms | 0.56 ms |
+
+These are medians of five local macOS Release samples using the parser
+at `f21cdf7`. The edit in a single module leaves no sibling to reuse.
+These synthetic timings do not predict performance on the Examples corpus.
