@@ -44,13 +44,17 @@ public enum ParseDiagnosticsGenerator {
     }
 
     let tokens = root.tokens(viewMode: .all)
-    let missingTokens = Dictionary(grouping: tokens.filter { $0.presence == .missing }, by: { $0.position.utf8Offset })
-    let safeSuffixPositions = positionsBeforeTrailingDelimiters(in: tokens)
+    let missing = tokens.filter { $0.presence == .missing }
+    let missingTokens = Dictionary(grouping: missing, by: { $0.position.utf8Offset })
+    let functionEnds = Set(missing.compactMap { token -> Int? in
+      guard token.text == "]", let parent = token.parent, parent.kind == .functionDeclaration else { return nil }
+      return parent.endPosition.utf8Offset
+    })
+    let safeSuffixPositions = positionsBeforeTrailingDelimiters(in: tokens, including: functionEnds)
     let sites = diagnosticSites(for: diagnostics)
     return diagnostics.map { diagnostic in
       let offset = diagnostic.range.lowerBound
       guard let delimiter = Delimiter(diagnostic: diagnostic),
-        safeSuffixPositions.contains(offset),
         let site = sites[offset], site.count == 1,
         let candidates = missingTokens[offset], candidates.count == 1, let token = candidates.first,
         token.tokenKind == .punctuation, token.text == delimiter.rawValue,
@@ -60,18 +64,50 @@ public enum ParseDiagnosticsGenerator {
         return Diagnostic(diagnostic: diagnostic, fixIts: [])
       }
       let fields = group.children(viewMode: .all)
-      guard fields.count > openingIndex + 1, fields.last?.id == token.id,
+      guard fields.count > openingIndex + 1,
         let opener = TokenSyntax(fields[openingIndex]), opener.presence == .present,
-        opener.tokenKind == .punctuation, opener.text == delimiter.opener,
-        site.priorEnd < opener.positionAfterSkippingLeadingTrivia.utf8Offset,
-        isComplete(fields.dropLast())
+        opener.tokenKind == .punctuation, opener.text == delimiter.opener
       else {
         return Diagnostic(diagnostic: diagnostic, fixIts: [])
+      }
+
+      if group.kind == .functionDeclaration {
+        let end = group.endPosition.utf8Offset
+        guard safeSuffixPositions.contains(end), site.nextStart >= end,
+          site.priorEnd < group.positionAfterSkippingLeadingTrivia.utf8Offset,
+          canInsertFunctionBracket(token, in: fields)
+        else { return Diagnostic(diagnostic: diagnostic, fixIts: []) }
+      } else {
+        guard safeSuffixPositions.contains(offset), fields.last?.id == token.id,
+          site.priorEnd < opener.positionAfterSkippingLeadingTrivia.utf8Offset, isComplete(fields.dropLast())
+        else { return Diagnostic(diagnostic: diagnostic, fixIts: []) }
       }
 
       let edit = SourceEdit.insert(delimiter.rawValue, before: token)
       return Diagnostic(diagnostic: diagnostic, fixIts: [FixIt(message: "Insert '\(delimiter.rawValue)'.", edits: [edit])])
     }
+  }
+
+  private static func canInsertFunctionBracket(_ token: TokenSyntax, in fields: [Syntax]) -> Bool {
+    guard fields.count >= 6 else { return false }
+    let bracketIndex = fields.count - 3
+    guard fields[bracketIndex].id == token.id,
+      let equals = TokenSyntax(fields[bracketIndex + 1]), equals.presence == .present,
+      equals.tokenKind == .punctuation, equals.text == "==",
+      let body = ExprSyntax(fields[bracketIndex + 2]),
+      isComplete(fields.prefix(bracketIndex)), isComplete(fields.suffix(2))
+    else { return false }
+
+    // Only the insertion line gains a column. A body starting on that line
+    // must finish there, since moving its first line can detach later bullets.
+    if startsOnNewLine(equals) { return true }
+    let bodyTokens = body.tokens()
+    guard let first = bodyTokens.first else { return false }
+    return startsOnNewLine(first) || !bodyTokens.dropFirst().contains(where: startsOnNewLine)
+  }
+
+  private static func startsOnNewLine(_ token: TokenSyntax) -> Bool {
+    token.leadingTrivia.contains { $0 == 10 || $0 == 13 }
   }
 
   private static func isInParsedSource(_ group: Syntax) -> Bool {
@@ -110,7 +146,8 @@ public enum ParseDiagnosticsGenerator {
       switch (self, kind) {
       case (.parenthesis, .expression(.parentheses)), (.brace, .expression(.setEnumeration)):
         0
-      case (.parenthesis, .expression(.operatorApplication)), (.bracket, .expression(.functionEvaluation)):
+      case (.parenthesis, .expression(.operatorApplication)), (.bracket, .expression(.functionEvaluation)),
+        (.bracket, .functionDeclaration):
         1
       default:
         nil
@@ -119,14 +156,19 @@ public enum ParseDiagnosticsGenerator {
   }
 
   /// Shifting a later expression on the same line can change its junction
-  /// alignment. Move only closing punctuation on the insertion's line.
-  private static func positionsBeforeTrailingDelimiters(in tokens: [TokenSyntax]) -> Set<Int> {
+  /// alignment. Move only closing punctuation after the checked boundary.
+  private static func positionsBeforeTrailingDelimiters(
+    in tokens: [TokenSyntax], including additionalOffsets: Set<Int>
+  ) -> Set<Int> {
     var positions: Set<Int> = []
     var safe = true
     for token in tokens.reversed() {
-      if token.presence == .missing {
-        if safe { positions.insert(token.position.utf8Offset) }
-      } else if token.tokenKind == .endOfFile || token.leadingTrivia.contains(where: { $0 == 10 || $0 == 13 }) {
+      let end = token.endPosition.utf8Offset
+      if safe && (token.presence == .missing || additionalOffsets.contains(end)) {
+        positions.insert(end)
+      }
+      if token.presence == .missing { continue }
+      if token.tokenKind == .endOfFile || startsOnNewLine(token) {
         safe = true
       } else if token.tokenKind != .punctuation || ![")", "]", "}", ">>"].contains(token.text) {
         safe = false
@@ -137,12 +179,18 @@ public enum ParseDiagnosticsGenerator {
 
   /// Index coincident diagnostics and earlier overlapping ranges in a single pass
   /// over source positions. Include empty ranges as one point of coverage.
-  private static func diagnosticSites(for diagnostics: [ParseDiagnostic]) -> [Int: (count: Int, priorEnd: Int)] {
+  private static func diagnosticSites(
+    for diagnostics: [ParseDiagnostic]
+  ) -> [Int: (count: Int, priorEnd: Int, nextStart: Int)] {
     let rangesByStart = Dictionary(grouping: diagnostics.map(\.range), by: \.lowerBound)
-    var sites: [Int: (count: Int, priorEnd: Int)] = [:]
+    let starts = rangesByStart.keys.sorted()
+    var sites: [Int: (count: Int, priorEnd: Int, nextStart: Int)] = [:]
     var priorEnd = -1
-    for (start, ranges) in rangesByStart.sorted(by: { $0.key < $1.key }) {
-      sites[start] = (ranges.count, priorEnd)
+    for (index, start) in starts.enumerated() {
+      let ranges = rangesByStart[start, default: []]
+      let nextIndex = index + 1
+      let nextStart = nextIndex < starts.count ? starts[nextIndex] : Int.max
+      sites[start] = (ranges.count, priorEnd, nextStart)
       for range in ranges {
         let end = range.isEmpty ? start : range.upperBound - 1
         priorEnd = max(priorEnd, end)
