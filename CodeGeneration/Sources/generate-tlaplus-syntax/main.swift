@@ -345,9 +345,6 @@ let views = [
   (name: "TakeProofStepSyntax", kind: "proofTake"),
   (name: "WitnessProofStepSyntax", kind: "proofWitness"),
   (name: "HaveProofStepSyntax", kind: "proofHave"),
-  (name: "InfixOperatorDeclSyntax", kind: "infixOperatorDeclaration"),
-  (name: "PrefixOperatorDeclSyntax", kind: "prefixOperatorDeclaration"),
-  (name: "PostfixOperatorDeclSyntax", kind: "postfixOperatorDeclaration"),
   (name: "NewProofSymbolSyntax", kind: "newProofSymbol"),
   (name: "UseOrHideDeclSyntax", kind: "useOrHideDeclaration"),
   (name: "CaseArmSyntax", kind: "caseArm"),
@@ -359,6 +356,16 @@ let views = [
   (name: "QuantifierBindingSyntax", kind: "quantifierBinding"),
 ]
 let fixedLayouts = [
+  (name: "InfixOperatorDeclSyntax", kind: "infixOperatorDeclaration", fields: [
+    ("leftParameter", "TokenSyntax"), ("`operator`", "TokenSyntax"), ("rightParameter", "TokenSyntax"),
+    ("equalEqual", "TokenSyntax"), ("body", "ExprSyntax"),
+  ]),
+  (name: "PrefixOperatorDeclSyntax", kind: "prefixOperatorDeclaration", fields: [
+    ("`operator`", "TokenSyntax"), ("parameter", "TokenSyntax"), ("equalEqual", "TokenSyntax"), ("body", "ExprSyntax"),
+  ]),
+  (name: "PostfixOperatorDeclSyntax", kind: "postfixOperatorDeclaration", fields: [
+    ("parameter", "TokenSyntax"), ("`operator`", "TokenSyntax"), ("equalEqual", "TokenSyntax"), ("body", "ExprSyntax"),
+  ]),
   (name: "RecordFieldSyntax", kind: "recordField", fields: [
     ("name", "TokenSyntax"), ("separator", "TokenSyntax"), ("value", "ExprSyntax"),
   ]),
