@@ -1,8 +1,8 @@
 # TLAPlusSyntax
 
-A SwiftSyntax-style Swift package for TLA+. Early construction and editing prototype.
+A SwiftSyntax-style Swift package for TLA+. Source-accurate construction, reading and editing for a subset of TLA+.
 
-The library builds typed syntax trees for a subset of TLA+, prints them, and supports walking and editing individual occurrences. It has no package dependencies. The parser, PlusCal and TLC configuration libraries are still planned.
+The library builds typed syntax trees for a subset of TLA+, prints them, and supports walking and editing individual occurrences. It has no package dependencies. The construction product remains independent of the parser and reference tools.
 
 ## Example
 
@@ -30,6 +30,23 @@ swift run --package-path Examples/Counter Counter --change-guard
 CodeGeneration/generate.sh --check
 ```
 
+## Reading and editing
+
+```swift
+import TLAPlusParser
+import TLAPlusSyntax
+
+func read(_ bytes: [UInt8]) throws -> ModuleSyntax {
+  let file = Parser.parse(source: bytes)
+  for issue in file.diagnostics { print(issue.range, issue.message) }
+  return try file.requireSingleCompleteModule()
+}
+```
+
+Use `file.syntaxTextBytes` for exact recovery, including malformed UTF-8. A strict read accepts one module with optional EXTENDS, VARIABLE or VARIABLES lists, nullary expression definitions and named INSTANCE substitutions. Supported expressions include nullary LET bindings, calls, function evaluation, selected prefix operators, identifiers, naturals, strings, parentheses, prime, arithmetic (+, -, *), equality, less-than, membership, ranges, EXCEPT updates, conditionals, tuples, named stuttering frames, qualified references and aligned junction lists. Operator aliases keep their spelling. The parser caps diagnostics at 100 and group nesting at 128.
+
+The [Reader](Examples/Reader) client inspects the typed guard and invariant, reconstructs the source from token bytes, replaces the guard occurrence and reparses the result. The [comparison tool](Tools/Conformance) checks independent syntax trees and named errors. See [coverage](Documentation/Coverage.md) for precise limitations.
+
 ## Reference checks
 
 The optional harness uses Python 3, Java and the [official TLA+ tools v1.7.4](https://github.com/tlaplus/tlaplus/releases/tag/v1.7.4). It checks the JAR digest before launch. The Swift library never invokes these programs.
@@ -41,7 +58,7 @@ curl -fL https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.j
 python3 Tools/check-counter.py .build/reference/tla2tools.jar
 ```
 
-The script accepts `--java /path/to/java`. Each run keeps generated modules, CFG inputs, hashes and logs in a fresh directory under `.build`. It expects two successful four-state runs and three specific failures. Those are the altered guard at 4, deadlock at 3 and the initial-state violation under the shifted substitution.
+The script accepts `--java /path/to/java`. Each run keeps generated modules, CFG inputs, hashes and logs in a fresh directory under `.build`. Both the builder and the reader must produce four states and then a TypeOK violation at 4 after a guard-only edit. Both clients check successful refinement and an initial-state property violation under a shifted substitution. The builder also checks deadlock at 3.
 
 ## Scope
 
@@ -50,7 +67,11 @@ The script accepts `--java /path/to/java`. Each run keeps generated modules, CFG
 | Modules | EXTENDS, variables, nullary operators, named instances, expression substitutions |
 | Expressions | Identifiers, unsigned integer literals, selected binary operators, prime, parentheses, IF, tuples, named stuttering frames and qualified references |
 | Syntax infrastructure | Raw layouts, typed expression and token views, UTF-8 positions and edits, tree-relative identity, traversal modes, expression rewriting |
-| Generation | One conditional layout, a declaration collection and visitor/rewriter dispatch. Run `CodeGeneration/generate.sh` after changing the schema. |
-| Reading files | No parser yet. Tests using raw token buffers exercise storage only. |
+| Generation | Source file, recovery and expression views, a declaration collection and visitor/rewriter dispatch. Run `CodeGeneration/generate.sh` after changing the schema. |
+| Reading files | See the supported reader subset above. Unsupported syntax remains recoverable with diagnostics. |
 
 Use [the SwiftSyntax port notes](Documentation/SwiftSyntax.md) before extending the library. See also [design](DESIGN.md), [plan](Documentation/Plan.md), and [pinned sources](Documentation/References.md). No API stability promise yet.
+
+## PlusCal
+
+The [PlusCalCounter client](Examples/PlusCalCounter) builds a C-style algorithm and embeds it in one TLA+ block comment. Use `PlusCalParser.Parser.parse(source: bytes)` and `try file.requireSingleCompleteAlgorithm()` to inspect the loop and assignment. The label edit retains any previous translation bytes and reports a stale translation. The [translator harness](Tools/Conformance/PlusCal) checks both algorithm versions on separate copies.

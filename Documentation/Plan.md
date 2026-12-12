@@ -1,6 +1,6 @@
 # First release and implementation order
 
-**Stop planning after this page and the two boundary contracts.** Start by making the example below work. The design describes the eventual library. This page limits the work needed for the first useful cut. Items 01–05 have local macOS evidence. The first three cover construction, editing and reference checks. Parsing existing source and PlusCal are open. See [SwiftSyntax port notes](SwiftSyntax.md) for the architecture and limits.
+**Stop planning after this page and the two boundary contracts.** Start by making the example below work. The design describes the eventual library. This page limits the work needed for the first useful cut. Items 01–07 have local macOS evidence. See [coverage](Coverage.md) for supported grammar and remaining work. See [SwiftSyntax port notes](SwiftSyntax.md) for the architecture and limits.
 
 ## Three decisions that unblock work
 
@@ -41,8 +41,8 @@ The transition relation admits exactly `0 → 1 → 2 → 3`. This run deliberat
 | 03 | Local replace and origin tracking, independent TLC check | [x] All three Counter checks above pass. Editing one bound preserves every unrelated byte and occurrence. A stale ID is rejected. |
 | 04 | One generated conditional node, list, visitor and rewriter | [x] Regeneration twice produces identical bytes. Generated and hand-built nodes share the same traversal API. No build plugin for consumers. |
 | 05 | Structural module linking and substitutions | [x] Build and link the two-module [refinement example](Integration.md) without splitting text. Check the actual module closure and exercise one incorrect substitution. |
-| 06 | Small reader comparison | [ ] The [parser comparison](Grammar.md) has recorded results. Parse, inspect, edit and reparse Counter. Unsupported input cannot pass strict mode. |
-| 07 | PlusCal vertical example | [ ] Construct one C-style loop, embed it once, translate on a copy, run SANY and replay its user-visible states. Change a label and catch stale translation. |
+| 06 | Small reader comparison | [x] The [parser comparison](Grammar.md) has recorded results. Parse, inspect, edit and reparse Counter. Unsupported input cannot pass strict mode. |
+| 07 | PlusCal vertical example | [x] Construct one C-style loop, embed it once, translate on a copy, run SANY and replay its user-visible states. Change a label and catch stale translation. |
 
 **First useful checkpoint is 03.** A tag described as construction-only can ship there. Claim typed parsing only after 06. Claim PlusCal support only for the precise forms accepted at 07. Keep non-shipped experiments in development packages.
 

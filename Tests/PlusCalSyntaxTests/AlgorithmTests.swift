@@ -13,10 +13,10 @@ private let counterComment = """
   } *)
   """
 
-private func makeCounterAlgorithm() throws -> AlgorithmSyntax {
+private func makeCounterAlgorithm(initialValue: ExprSyntax = .integer(0)) throws -> AlgorithmSyntax {
   let countName = try IdentifierSyntax(validating: "count")
   let count = ExprSyntax.reference(countName)
-  let variable = VariableDeclSyntax(name: countName, initialValue: .integer(0))
+  let variable = VariableDeclSyntax(name: countName, initialValue: initialValue)
   let assignment = AssignmentStmtSyntax(target: countName, value: .add(count, .integer(1)))
   let loop = WhileStmtSyntax(
     label: try IdentifierSyntax(validating: "Advance"),
@@ -173,4 +173,29 @@ private func makeCounterAlgorithm() throws -> AlgorithmSyntax {
   #expect(file.syntaxTextBytes == source)
   #expect(file.algorithm == nil)
   #expect(file.diagnostics.map(\.code) == ["plusCal.overlayMismatch"])
+}
+
+@Test func constructedOverlayChecksPhysicalCommentDelimitersInsideStrings() throws {
+  let module = try ModuleSyntax(name: "CounterPCal") {
+    try ExtendsDeclSyntax("Naturals")
+  }
+  let prefix = "---- MODULE CounterPCal ----\nEXTENDS Naturals\n"
+  for (content, isComplete) in [("*)", false), ("(*", false), ("(* *)", true)] {
+    let spelling = "\"\(content)\""
+    let initialValue = ExprSyntax(node: RawSyntax(.expression(.stringLiteral), [.leaf(spelling, .stringLiteral)]))
+    let algorithm = try makeCounterAlgorithm(initialValue: initialValue)
+    let file = algorithm.embedded(in: module)
+    #expect(file.syntaxTextBytes == Array(prefix.utf8) + algorithm.syntaxTextBytes + Array("\n====\n".utf8))
+    if isComplete {
+      #expect(try file.requireSingleCompleteAlgorithm().variable.initialValue.trimmedDescription == spelling)
+    } else {
+      #expect(file.algorithm == nil)
+      let diagnostic = try #require(file.diagnostics.first)
+      #expect(diagnostic.code == "plusCal.invalidPhysicalComment")
+      #expect(diagnostic.range == prefix.utf8.count..<(prefix.utf8.count + algorithm.syntaxTextBytes.count))
+      #expect(throws: diagnostic) {
+        try file.requireSingleCompleteAlgorithm()
+      }
+    }
+  }
 }

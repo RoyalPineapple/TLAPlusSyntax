@@ -37,13 +37,38 @@ struct ReaderRecoveryCase: Sendable, CustomTestStringConvertible {
     "extraModule"
   ),
   ReaderRecoveryCase(
-    "Unsupported EXCEPT",
+    "Unsupported record constructor",
     #"""
       ---- MODULE Recovery ----
-      X == [a EXCEPT ![2] = "a"]
+      X == [a |-> 1]
       ====
       """#,
     "unsupportedExpression"
+  ),
+  ReaderRecoveryCase(
+    "Missing EXCEPT path",
+    "---- MODULE Recovery ----\nX == [a EXCEPT ! = 1]\n====\n",
+    "missingExceptPath"
+  ),
+  ReaderRecoveryCase(
+    "Missing EXCEPT equals",
+    "---- MODULE Recovery ----\nX == [a EXCEPT ![1] 3]\n====\n",
+    "missingExceptEquals"
+  ),
+  ReaderRecoveryCase(
+    "Missing EXCEPT value",
+    "---- MODULE Recovery ----\nX == [a EXCEPT ![1] = ]\n====\n",
+    "missingExpression"
+  ),
+  ReaderRecoveryCase(
+    "Previous value outside EXCEPT",
+    "---- MODULE Recovery ----\nX == @\n====\n",
+    "unexpectedPreviousValue"
+  ),
+  ReaderRecoveryCase(
+    "Previous value in an EXCEPT path",
+    "---- MODULE Recovery ----\nX == [a EXCEPT ![@] = 1]\n====\n",
+    "unexpectedPreviousValue"
   ),
   ReaderRecoveryCase(
     "Missing operand in a layout junction",

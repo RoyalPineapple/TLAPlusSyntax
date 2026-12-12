@@ -31,6 +31,7 @@ extension SyntaxVisitor {
 extension SyntaxRewriter {
   /// Visit expressions in postorder, including the bodies of local declarations.
   /// An unchanged subtree keeps its original positioning and raw storage.
+  /// Rebuilt subtrees start at zero. An invalid operator name replacement leaves the name intact.
   public func rewrite(_ root: ExprSyntax) -> ExprSyntax {
     var pending: [Step<Syntax>] = [.enter(Syntax(root))]
     var results: [(node: Syntax, changed: Bool, replaced: Bool)] = []
@@ -50,13 +51,16 @@ extension SyntaxRewriter {
           guard result.changed else { continue }
           var replacement = result.node.raw
           if result.replaced, case .expression(let parent) = raw.kind, let expr = ExprSyntax(result.node) {
+            if parent == .operatorApplication, index == 0,
+              ![.reference, .qualifiedReference].contains(expr.expressionKind)
+            { continue }
             replacement = expr.grouped(under: parent, at: index).node
           }
           children[index] = replacement.withLeadingTrivia(children[index].leadingTrivia)
           changed = true
         }
         if changed { raw.children = children }
-        let rebuilt = changed ? Syntax(root: raw, offset: original.position.utf8Offset) : original
+        let rebuilt = changed ? Syntax(root: raw) : original
         if let expression = ExprSyntax(rebuilt) {
           let transformed = transform(expression)
           let replaced = transformed.id != expression.id

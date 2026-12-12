@@ -38,6 +38,19 @@ public struct IfThenElseExprSyntax: SyntaxProtocol {
   public var elseExpression: ExprSyntax { expression.operands[2] }
 }
 
+public struct PreviousValueExprSyntax: SyntaxProtocol {
+  public let expression: ExprSyntax
+  public var _syntaxNode: Syntax { expression._syntaxNode }
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard let expression = ExprSyntax(node), expression.expressionKind == .previousValue else { return nil }
+    let children = node.children(viewMode: .all)
+    guard children.count == 1, children[0].is(TokenSyntax.self) else { return nil }
+    self.expression = expression
+  }
+  public var atSign: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+}
+
 public struct DeclReferenceExprSyntax: SyntaxProtocol {
   public let expression: ExprSyntax
   public var _syntaxNode: Syntax { expression._syntaxNode }
@@ -165,6 +178,8 @@ open class SyntaxVisitor {
   open func visitPost(_ node: FunctionEvaluationExprSyntax) { visitPost(node.expression) }
   open func visit(_ node: OperatorApplicationExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
   open func visitPost(_ node: OperatorApplicationExprSyntax) { visitPost(node.expression) }
+  open func visit(_ node: PreviousValueExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
+  open func visitPost(_ node: PreviousValueExprSyntax) { visitPost(node.expression) }
   open func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
   open func visitPost(_ node: DeclReferenceExprSyntax) { visitPost(node.expression) }
   open func visit(_ node: StringLiteralExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
@@ -185,10 +200,13 @@ open class SyntaxVisitor {
   open func visitPost(_ node: PrefixOperatorExprSyntax) { visitPost(node.expression) }
   open func visit(_ node: LetInExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
   open func visitPost(_ node: LetInExprSyntax) { visitPost(node.expression) }
+  open func visit(_ node: ExceptExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
+  open func visitPost(_ node: ExceptExprSyntax) { visitPost(node.expression) }
 
   func enter(_ node: ExprSyntax) -> SyntaxVisitorContinueKind {
     if let typed = FunctionEvaluationExprSyntax(node) { return visit(typed) }
     if let typed = OperatorApplicationExprSyntax(node) { return visit(typed) }
+    if let typed = PreviousValueExprSyntax(node) { return visit(typed) }
     if let typed = DeclReferenceExprSyntax(node) { return visit(typed) }
     if let typed = StringLiteralExprSyntax(node) { return visit(typed) }
     if let typed = PrimeExprSyntax(node) { return visit(typed) }
@@ -199,12 +217,14 @@ open class SyntaxVisitor {
     if let typed = JunctionListExprSyntax(node) { return visit(typed) }
     if let typed = PrefixOperatorExprSyntax(node) { return visit(typed) }
     if let typed = LetInExprSyntax(node) { return visit(typed) }
+    if let typed = ExceptExprSyntax(node) { return visit(typed) }
     return visit(node)
   }
 
   func leave(_ node: ExprSyntax) {
     if let typed = FunctionEvaluationExprSyntax(node) { return visitPost(typed) }
     if let typed = OperatorApplicationExprSyntax(node) { return visitPost(typed) }
+    if let typed = PreviousValueExprSyntax(node) { return visitPost(typed) }
     if let typed = DeclReferenceExprSyntax(node) { return visitPost(typed) }
     if let typed = StringLiteralExprSyntax(node) { return visitPost(typed) }
     if let typed = PrimeExprSyntax(node) { return visitPost(typed) }
@@ -215,6 +235,7 @@ open class SyntaxVisitor {
     if let typed = JunctionListExprSyntax(node) { return visitPost(typed) }
     if let typed = PrefixOperatorExprSyntax(node) { return visitPost(typed) }
     if let typed = LetInExprSyntax(node) { return visitPost(typed) }
+    if let typed = ExceptExprSyntax(node) { return visitPost(typed) }
     visitPost(node)
   }
 }
@@ -226,6 +247,7 @@ open class SyntaxRewriter {
   open func visit(_ node: ExprSyntax) -> ExprSyntax { node }
   open func visit(_ node: FunctionEvaluationExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: OperatorApplicationExprSyntax) -> ExprSyntax { visit(node.expression) }
+  open func visit(_ node: PreviousValueExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: DeclReferenceExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: StringLiteralExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: PrimeExprSyntax) -> ExprSyntax { visit(node.expression) }
@@ -236,10 +258,12 @@ open class SyntaxRewriter {
   open func visit(_ node: JunctionListExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: PrefixOperatorExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: LetInExprSyntax) -> ExprSyntax { visit(node.expression) }
+  open func visit(_ node: ExceptExprSyntax) -> ExprSyntax { visit(node.expression) }
 
   func transform(_ node: ExprSyntax) -> ExprSyntax {
     if let typed = FunctionEvaluationExprSyntax(node) { return visit(typed) }
     if let typed = OperatorApplicationExprSyntax(node) { return visit(typed) }
+    if let typed = PreviousValueExprSyntax(node) { return visit(typed) }
     if let typed = DeclReferenceExprSyntax(node) { return visit(typed) }
     if let typed = StringLiteralExprSyntax(node) { return visit(typed) }
     if let typed = PrimeExprSyntax(node) { return visit(typed) }
@@ -250,6 +274,7 @@ open class SyntaxRewriter {
     if let typed = JunctionListExprSyntax(node) { return visit(typed) }
     if let typed = PrefixOperatorExprSyntax(node) { return visit(typed) }
     if let typed = LetInExprSyntax(node) { return visit(typed) }
+    if let typed = ExceptExprSyntax(node) { return visit(typed) }
     return visit(node)
   }
 }
@@ -358,4 +383,46 @@ extension ExprSyntax {
       }
     }
   }
+}
+
+public struct ExceptUpdateSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .exceptUpdate else { return nil }
+    let children = node.children(viewMode: .all)
+    guard children.count == 3, children[0].is(ExceptPathSyntax.self), children[1].is(TokenSyntax.self),
+      children[2].is(ExprSyntax.self)
+    else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+  public var path: ExceptPathSyntax { ExceptPathSyntax(children(viewMode: .all)[0])! }
+  public var equal: TokenSyntax { TokenSyntax(children(viewMode: .all)[1])! }
+  public var value: ExprSyntax { ExprSyntax(children(viewMode: .all)[2])! }
+}
+
+public struct ExceptFieldSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .exceptField else { return nil }
+    let children = node.children(viewMode: .all)
+    guard children.count == 2, children[0].is(TokenSyntax.self), children[1].is(TokenSyntax.self) else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+  public var period: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+  public var name: TokenSyntax { TokenSyntax(children(viewMode: .all)[1])! }
+}
+
+public struct ExceptIndexSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .exceptIndex else { return nil }
+    let children = node.children(viewMode: .all)
+    guard children.count == 3, children[0].is(TokenSyntax.self), children[1].is(ExprSyntax.self),
+      children[2].is(TokenSyntax.self)
+    else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+  public var leftSquare: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+  public var index: ExprSyntax { ExprSyntax(children(viewMode: .all)[1])! }
+  public var rightSquare: TokenSyntax { TokenSyntax(children(viewMode: .all)[2])! }
 }
