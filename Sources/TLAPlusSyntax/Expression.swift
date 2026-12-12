@@ -50,7 +50,7 @@ public struct ExprSyntax: SyntaxProtocol {
     case infix(Operator)
     case junctionList(Operator)
     case prefix(PrefixOperator)
-    case functionEvaluation, operatorApplication, letIn
+    case functionEvaluation, operatorApplication, letIn, except, previousValue
   }
 
   public let _syntaxNode: Syntax

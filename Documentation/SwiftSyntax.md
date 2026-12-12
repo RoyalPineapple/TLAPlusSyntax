@@ -16,7 +16,7 @@ The following files come from [Sources/SwiftSyntax](https://github.com/swiftlang
 | Syntax.swift | Same | Adapted root, parent and absolute-position access to Swift value cursors. |
 | .swift-format | .swift-format | Unchanged repository formatting configuration |
 
-The remaining implementation was written for this package. The generator is currently a small Swift program with checked-in output. Upstream code generation templates and SwiftParser internals remain to be ported. Before adding an upstream file, record its revision, preserve the header, mark adaptations in the file and update this table. The choice of license for original work remains with the project owner.
+The generator is a small Swift program with checked-in output. The reader ports and their adaptations are recorded below. Before adding an upstream file, record its revision, preserve the header, mark adaptations in the file and update this table. The choice of license for original work remains with the project owner.
 
 ## Current differences to keep visible
 
@@ -26,9 +26,9 @@ The remaining implementation was written for this package. The generator is curr
 - `SyntaxVisitor` uses SwiftSyntax-style callbacks and iterative walking. `SyntaxRewriter` currently rewrites expressions in postorder. Upstream's full rewriting and trivia interfaces are still pending.
 - A client's origin table should key off `SyntaxIdentifier` in the current tree. Use raw UTF-8 positions for external diagnostics. A new tree has new identifiers.
 
-## Next port
+## Porting workflow
 
-Start with SwiftParser's cursor, lexeme sequence, token consumption and progress checks. Substitute the TLA+ token vocabulary and layout rules where the grammar differs. Keep the community grammar as an independent comparison. Every new typed wrapper should be generated from the schema where practical. Run the existing public Counter client unchanged after each port.
+Extend the SwiftParser cursor, lexeme sequence, token consumption and progress checks using TLA+ grammar rules. Keep the community grammar as an independent comparison. Every new typed wrapper should be generated from the schema where practical. Run the existing public Counter client unchanged after each port.
 
 ## Reader ports at 51d9b4a7
 
@@ -40,3 +40,13 @@ Start with SwiftParser's cursor, lexeme sequence, token consumption and progress
 | SwiftParser/{Parser,ParseSourceFile,TokenConsumer,TopLevel,LoopProgressCondition,Recovery,Expressions}.swift | TLAPlusParser consumes lexemes into the existing raw layouts. TLA+ operator ranks in the supported slice are fixed, so the sequence reduces during parsing. Unsupported regions are retained as unexpected nodes. |
 
 The optional comparison programs and checked-out third-party reference sources are separate from the library products.
+
+## Embedded syntax and expression extensions
+
+The PlusCal syntax views adapt the fixed layouts and casts of SwiftSyntax's SyntaxNodesFile.swift. The C-syntax parser adapts SwiftParser's Parser.swift and TokenConsumer.swift. The shared parser uses a bounded array slice so byte offsets remain relative to the containing file. Its lexer reports complete outer comment ranges and distinguishes an unterminated outer comment from its final nested closer. The PlusCal view keeps the bytes outside that range uninterpreted.
+
+The expression stack replaces recursive grouping after a reproducible Debug stack overflow on the 2,048-parenthesis fixture. Each group, tuple, conditional and junction has a bounded frame. The infix table uses the [pinned SANY definitions](References.md) for aliases and precedence intervals. The layout column follows JunctionListContext's scalar counting, with tabs advanced to eight-column stops. Physical source positions always count UTF-8 bytes.
+
+The lexer tests follow SwiftParserTest/LexerTests.swift with Swift Testing assertions. The local generator still emits Swift source without a development dependency. It generates expression views, dispatch, a declaration list, the conditional initializer and infix data. Bootstrap module declarations and PlusCal wrappers remain handwritten.
+
+The expression rewriter follows SwiftSyntax's generated SyntaxRewriter pattern of rebuilding changed paths. Its explicit stack visits local declaration bodies as well as direct operands. An unchanged rewrite preserves the original positioned root. The generated function evaluation and operator application views adapt the called-expression and argument layouts of SyntaxSupport/ExprNodes.swift, using explicit TLA+ separators.

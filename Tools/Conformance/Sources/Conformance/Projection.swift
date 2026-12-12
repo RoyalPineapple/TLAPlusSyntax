@@ -28,6 +28,8 @@ func project(_ node: Syntax) throws -> String {
     return "(nat_number)"
   case .expression(.stringLiteral):
     return "(string)"
+  case .expression(.previousValue):
+    return "(prev_func_val)"
   case .expression(.parentheses):
     return try tree("parentheses", [project(children[1])])
   case .expression(.prime):
@@ -66,6 +68,35 @@ func project(_ node: Syntax) throws -> String {
       "definitions: " + (try project($0))
     }
     return try tree("let_in", definitions + ["expression: " + project(Syntax(letIn.body))])
+  case .expression(.except):
+    guard let except = ExceptExprSyntax(node) else {
+      throw ConformanceError("Invalid EXCEPT expression layout")
+    }
+    return try tree("except", ["expr_to_update: " + project(Syntax(except.base))]
+      + except.updates.map { try project(Syntax($0)) })
+  case .exceptUpdate:
+    guard let update = ExceptUpdateSyntax(node) else {
+      throw ConformanceError("Invalid EXCEPT update layout")
+    }
+    return try tree("except_update", [
+      "update_specifier: " + project(Syntax(update.path)),
+      "new_val: " + project(Syntax(update.value)),
+    ])
+  case .exceptPath:
+    guard let path = ExceptPathSyntax(node) else {
+      throw ConformanceError("Invalid EXCEPT path layout")
+    }
+    return try tree("except_update_specifier", path.components.map(project))
+  case .exceptIndex:
+    guard let index = ExceptIndexSyntax(node) else {
+      throw ConformanceError("Invalid EXCEPT index layout")
+    }
+    return try tree("except_update_fn_appl", [project(Syntax(index.index))])
+  case .exceptField:
+    guard node.is(ExceptFieldSyntax.self) else {
+      throw ConformanceError("Invalid EXCEPT field layout")
+    }
+    return "(except_update_record_field (identifier_ref))"
   case .expression(.junctionList(let op)):
     let kind = op == .and ? "conj" : "disj"
     return try tree(kind + "_list", stride(from: 0, to: children.count, by: 2).map { index in

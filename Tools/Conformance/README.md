@@ -15,7 +15,9 @@ swift run --package-path Tools/Conformance Conformance \
   .build/reference/corpus "$evidence/original.tla" "$evidence/edited.tla"
 ```
 
-The native comparison expects Counter and its guard edit to have the same topology. The separate byte control requires the guard to end in `4` and the invariant to retain `3`. Local expression cases distinguish precedence and grouping, prefix negation, prime on an application from prime on its argument, LET scope, and qualified operator application. The pinned corpus exercises simple modules and layout junctions and requires explicit unsupported diagnostics for EXCEPT, nested modules and labeled junction items. The malformed cases require strict rejection and exact source recovery for missing bodies, a missing module terminator, an empty file, an unconsumed token, an unterminated comment and non-associative equality.
+The native comparison expects Counter and its guard edit to have the same topology. The separate byte control requires the guard to end in `4` and the invariant to retain `3`. Local expression cases distinguish precedence and grouping, prefix negation, the placement of prime around applications, LET scope, qualified operator application, and nested EXCEPT updates. The pinned corpus exercises simple modules, layout junctions, and six EXCEPT forms with indexed and dotted paths and references to the previous value. Nested modules and labeled junction items still require explicit unsupported diagnostics. The malformed cases require strict rejection and exact source recovery for missing bodies, a missing module terminator, an empty file, an unconsumed token, an unterminated comment and non-associative equality.
+
+The root tests check the spelling and order of EXCEPT path components, visits to both `@` occurrences in one expression, and a typed edit to a value preceded by a Unicode comment. Recovery controls cover incomplete updates, `@` outside a replacement value, and an unsupported record constructor.
 
 ## Optional Tree-sitter comparison
 

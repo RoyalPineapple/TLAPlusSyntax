@@ -80,3 +80,21 @@ private final class IncrementLiteral: SyntaxRewriter {
     try OperatorApplicationExprSyntax(base: .integer(2), arguments: [x])
   }
 }
+
+private final class ReplaceReferences: SyntaxRewriter {
+  override func visit(_ node: DeclReferenceExprSyntax) -> ExprSyntax { .integer(1) }
+}
+
+@Test func rewrittenSubtreesHaveLocalPositionsAndValidOperatorNames() throws {
+  let name = ExprSyntax.reference(try IdentifierSyntax(validating: "F"))
+  let call = try OperatorApplicationExprSyntax(base: name, arguments: [name])
+  let module = try ModuleSyntax(name: "Host") {
+    try OperatorDeclSyntax("X", body: call.expression)
+  }
+  let original = module.operatorDeclarations[0].body
+  #expect(original.position.utf8Offset > 0)
+  let changed = ReplaceReferences().rewrite(original)
+  #expect(changed.trimmedDescription == "F(1)")
+  #expect(changed.position.utf8Offset == 0)
+  #expect(original.trimmedDescription == "F(F)")
+}

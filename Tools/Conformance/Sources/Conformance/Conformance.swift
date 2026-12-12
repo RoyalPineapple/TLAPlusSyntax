@@ -173,6 +173,17 @@ private func localSamples() -> [Sample] {
   let name = "(identifier_ref)"
   let integer = "(nat_number)"
   let prime = "(bound_postfix_op lhs: (identifier_ref) symbol: (prime))"
+  let previous = "(prev_func_val)"
+  let field = "(except_update_record_field (identifier_ref))"
+  let nestedUpdate = tree("except", [
+    "expr_to_update: " + name,
+    exceptUpdate([tree("except_update_fn_appl", [integer])], value: infix("plus", previous, integer)),
+  ])
+  let compoundUpdate = tree("except", [
+    "expr_to_update: " + name,
+    exceptUpdate([field], value: nestedUpdate),
+    exceptUpdate([tree("except_update_fn_appl", [infix("plus", name, integer)]), field], value: previous),
+  ])
   let expressions: [(label: String, body: String, tree: String)] = [
     ("Natural with leading zeros", "0003", integer),
     ("Infix precedence", "a + b * c", infix("plus", name, infix("mul", name, name))),
@@ -194,6 +205,8 @@ private func localSamples() -> [Sample] {
       "prefix: (subexpr_prefix (subexpr_component (identifier_ref)))",
       "op: (bound_op name: (identifier_ref) parameter: (identifier_ref))",
     ])),
+    ("Nested EXCEPT and mixed update path", "[r EXCEPT !.a = [s EXCEPT ![2] = @ + 1], ![i + 1].x = @]",
+      compoundUpdate),
   ]
   let matchingCases = expressions.map {
     Sample(
@@ -231,4 +244,11 @@ private func definition(_ expression: String) -> String {
 
 private func infix(_ symbol: String, _ left: String, _ right: String) -> String {
   tree("bound_infix_op", ["lhs: " + left, "symbol: (\(symbol))", "rhs: " + right])
+}
+
+private func exceptUpdate(_ components: [String], value: String) -> String {
+  tree("except_update", [
+    "update_specifier: " + tree("except_update_specifier", components),
+    "new_val: " + value,
+  ])
 }

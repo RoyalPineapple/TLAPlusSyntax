@@ -160,3 +160,17 @@ import Testing
   #expect(child.root.node(at: child.id) == Syntax(child))
   #expect(child.tokens().first?.root == child.root)
 }
+
+@Test func buildsOrderedRecordAndFunctionUpdates() throws {
+  let name = try IdentifierSyntax(validating: "a")
+  let field = try IdentifierSyntax(validating: "x")
+  let path = try ExceptPathSyntax([.field(field), .index(.integer(1))])
+  let update = ExceptUpdateSyntax(path: path, value: .add(PreviousValueExprSyntax().expression, .integer(1)))
+  let second = try ExceptUpdateSyntax(path: ExceptPathSyntax([.index(.integer(2))]), value: .integer(0))
+  let expression = try ExceptExprSyntax(base: .reference(name), updates: [update, second])
+  #expect(expression.description == "[a EXCEPT !.x[1] = @ + 1, ![2] = 0]")
+  #expect(expression.updates.map(\.path.components.count) == [2, 1])
+  #expect(expression.updates.first?.value.operands.first?.as(PreviousValueExprSyntax.self)?.atSign.text == "@")
+  #expect(throws: SyntaxError.emptyList) { try ExceptPathSyntax([]) }
+  #expect(throws: SyntaxError.emptyList) { try ExceptExprSyntax(base: .reference(name), updates: []) }
+}

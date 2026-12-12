@@ -40,7 +40,7 @@ func readCorpus(_ directory: URL) throws -> [Sample] {
       lines = lines[end...]
       let nativeDiagnostic: String?
       if family == "except" {
-        nativeDiagnostic = "unsupportedExpression"
+        nativeDiagnostic = nil
       } else if family == "jlist" {
         if name.hasPrefix("Jlists Containing") {
           nativeDiagnostic = "unsupportedJunctionList"

@@ -171,11 +171,51 @@ extension AlgorithmSyntax {
     var source = module.syntaxTextBytes
     let comment = self.syntaxTextBytes
     source.insert(contentsOf: comment + [UInt8(ascii: "\n")], at: offset)
+    let commentRange = offset..<(offset + comment.count)
+    guard Self.isSinglePhysicalComment(comment) else {
+      return SourceFileSyntax(
+        source: source,
+        algorithm: nil,
+        algorithmRange: nil,
+        diagnostics: [
+          ParseDiagnostic(
+            code: "plusCal.invalidPhysicalComment",
+            message: "Expected the algorithm bytes to form one complete block comment.",
+            range: commentRange
+          )
+        ],
+        dialect: self.dialect
+      )
+    }
     return SourceFileSyntax(
       source: source,
       algorithm: self._syntaxNode.raw,
-      algorithmRange: offset..<(offset + comment.count),
+      algorithmRange: commentRange,
       diagnostics: []
     )
+  }
+
+  private static func isSinglePhysicalComment(_ bytes: [UInt8]) -> Bool {
+    let open = (UInt8(ascii: "("), UInt8(ascii: "*"))
+    let close = (UInt8(ascii: "*"), UInt8(ascii: ")"))
+    guard bytes.count >= 4, (bytes[0], bytes[1]) == open else { return false }
+
+    // Inside a TLA+ block comment, delimiter pairs count even in quoted text.
+    var depth = 1
+    var index = 2
+    while index < bytes.count - 1 {
+      let pair = (bytes[index], bytes[index + 1])
+      if pair == open {
+        depth += 1
+        index += 2
+      } else if pair == close {
+        depth -= 1
+        index += 2
+        if depth == 0 { return index == bytes.count }
+      } else {
+        index += 1
+      }
+    }
+    return false
   }
 }

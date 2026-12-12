@@ -87,6 +87,7 @@ struct ExpressionView {
 }
 
 let simpleExpressions = [
+  ExpressionView(name: "PreviousValueExprSyntax", kind: "previousValue", fields: [("atSign", "TokenSyntax")]),
   ExpressionView(name: "DeclReferenceExprSyntax", kind: "reference", fields: [("baseName", "TokenSyntax")]),
   ExpressionView(name: "StringLiteralExprSyntax", kind: "stringLiteral", fields: [("literal", "TokenSyntax")]),
   ExpressionView(name: "PrimeExprSyntax", kind: "prime", fields: [("base", "ExprSyntax"), ("prime", "TokenSyntax")]),
@@ -164,7 +165,7 @@ for view in applications {
 let expressionTypes =
   applications.map(\.name) + simpleExpressions.map(\.name) + layouts.map(\.name) + [
     "InfixOperatorExprSyntax", "IntegerLiteralExprSyntax", "JunctionListExprSyntax", "PrefixOperatorExprSyntax",
-    "LetInExprSyntax",
+    "LetInExprSyntax", "ExceptExprSyntax",
   ]
 print(
   """
@@ -308,3 +309,36 @@ for op in infixOperators {
   print("case \(values): self = .\(op.name)")
 }
 print("default: return nil\n}\n}\n}\n}")
+let updateLayouts = [
+  (
+    name: "ExceptUpdateSyntax", kind: "exceptUpdate",
+    fields: [("path", "ExceptPathSyntax"), ("equal", "TokenSyntax"), ("value", "ExprSyntax")]
+  ),
+  (name: "ExceptFieldSyntax", kind: "exceptField", fields: [("period", "TokenSyntax"), ("name", "TokenSyntax")]),
+  (
+    name: "ExceptIndexSyntax", kind: "exceptIndex",
+    fields: [("leftSquare", "TokenSyntax"), ("index", "ExprSyntax"), ("rightSquare", "TokenSyntax")]
+  ),
+]
+for layout in updateLayouts {
+  let checks = layout.fields.enumerated().map { index, field in
+    "children[\(index)].is(\(field.1).self)"
+  }
+  print(
+    """
+
+    public struct \(layout.name): SyntaxProtocol {
+      public let _syntaxNode: Syntax
+      public init?(_ node: some SyntaxProtocol) {
+        guard node.kind == .\(layout.kind) else { return nil }
+        let children = node.children(viewMode: .all)
+        guard children.count == \(layout.fields.count), \(checks.joined(separator: ", ")) else { return nil }
+        self._syntaxNode = node._syntaxNode
+      }
+    """
+  )
+  for (index, field) in layout.fields.enumerated() {
+    print("  public var \(field.0): \(field.1) { \(field.1)(children(viewMode: .all)[\(index)])! }")
+  }
+  print("}")
+}
