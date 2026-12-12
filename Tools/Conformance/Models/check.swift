@@ -124,6 +124,9 @@ private func main(_ arguments: [String]) throws {
     ("ProofMissingDefinition", .syntaxError(line: 10)),
     ("IndexedLet", .accepted),
     ("IndexedLetMissingBracket", .syntaxError(line: 6)),
+    ("NumberedProof", .accepted),
+    ("ProofMissingMarkerEnd", .syntaxError(line: 12)),
+    ("ProofMissingQED", .syntaxError(line: 13)),
   ]
   var failures = 0
   for (module, expected) in fixtures {

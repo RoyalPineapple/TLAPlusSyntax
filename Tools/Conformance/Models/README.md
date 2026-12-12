@@ -1,6 +1,6 @@
 # SANY grammar controls
 
-Run the seven fixtures from the repository root with the pinned TLA+ tools v1.7.4 JAR. Use `--java` to select an executable and repeat `--java-arg` for JVM options.
+Run the ten fixtures from the repository root with the pinned TLA+ tools v1.7.4 JAR. Use `--java` to select an executable and repeat `--java-arg` for JVM options.
 
 ~~~sh
 swift Tools/Conformance/Models/check.swift .build/reference/tla2tools.jar \
@@ -18,3 +18,6 @@ The script checks the JAR digest, invokes SANY separately on each temporary copy
 | ProofMissingDefinition | Syntax rejection at line 10 | A comma requires another definition before the terminator. |
 | IndexedLet | Accepted | Consecutive indexed local definitions, including a LET that starts with one. |
 | IndexedLetMissingBracket | Syntax rejection at line 6 | The indexed header omits its closing bracket. |
+| NumberedProof | Accepted | Numbered assertions with BY and OBVIOUS subproofs followed by QED with typed step references. |
+| ProofMissingMarkerEnd | Syntax rejection at line 12 | The QED marker omits its closing angle bracket. |
+| ProofMissingQED | Syntax rejection at line 13 | The module terminator arrives before QED. |

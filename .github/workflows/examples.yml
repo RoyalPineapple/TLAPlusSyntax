@@ -34,7 +34,11 @@ jobs:
           jar="$PWD/.build/reference/tla2tools.jar"
           curl -fsSL --retry 3 https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar -o "$jar"
           echo "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88  $jar" | sha256sum -c -
+          tlaps="$PWD/.build/reference/tlapm/library"
+          mkdir -p "$tlaps"
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/tlaplus/tlapm/3d9a552eaa963ed13473bdbe2313bc5dfdb31833/library/TLAPS.tla -o "$tlaps/TLAPS.tla"
+          echo "168d7c1606062b35451f465c464f1d3cf609e4ca75b45f07c698cc748b2d1540  $tlaps/TLAPS.tla" | sha256sum -c -
           swift run -c release --package-path Tools/ExamplesCorpus ExamplesCorpus \
-            --corpus .build/reference/Examples --sany --java "$JAVA_HOME/bin/java" --jar "$jar" > .build/examples.jsonl
+            --corpus .build/reference/Examples --sany --tlaps-library "$tlaps" --java "$JAVA_HOME/bin/java" --jar "$jar" > .build/examples.jsonl
           swift Tools/ExamplesCorpus/check.swift check .build/examples.jsonl | tee -a "$GITHUB_STEP_SUMMARY"
           swift Tools/ExamplesCorpus/projects.swift .build/reference/Examples .build/examples.jsonl | tee -a "$GITHUB_STEP_SUMMARY"

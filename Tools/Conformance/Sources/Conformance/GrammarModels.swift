@@ -18,6 +18,9 @@ func checkGrammarModels() -> Int {
     ("ProofMissingDefinition", .rejected("missingProofDefinition")),
     ("IndexedLet", .typed("indexed LET definitions", hasIndexedDefinitions)),
     ("IndexedLetMissingBracket", .rejected("missingRightBracket")),
+    ("NumberedProof", .typed("numbered proof steps", hasNumberedProof)),
+    ("ProofMissingMarkerEnd", .rejected("missingProofMarkerEnd")),
+    ("ProofMissingQED", .rejected("missingProofQed")),
   ]
 
   var typed = 0
@@ -95,4 +98,21 @@ private func hasIndexedDefinitions(_ module: ModuleSyntax) -> Bool {
     && pick.functionDefinitions.map(\.domain.trimmedDescription) == ["1..2", "1..2"]
     && inline.functionDefinitions.map(\.name.text) == ["Twice"]
     && use.base.as(DeclReferenceExprSyntax.self)?.baseName.text == "Shift"
+}
+
+private func hasNumberedProof(_ module: ModuleSyntax) -> Bool {
+  guard let theorem = module.theoremDeclarations.first(where: { $0.name?.text == "RangeBound" }),
+    let proof = theorem.structuredProof,
+    proof.steps.count == 3, let qedBody = proof.steps[2].terminalProof?.useBody,
+    qedBody.facts.count == 2
+  else { return false }
+  let steps = proof.steps
+  let references = qedBody.facts.compactMap { $0.as(ProofStepReferenceSyntax.self) }
+  return steps.map(\.marker.level.text) == ["1", "1", "1"]
+    && steps.map { $0.marker.name?.text } == ["1", "2", nil]
+    && steps.map(\.isQed) == [false, false, true]
+    && steps.map { $0.statement?.expressionKind } == [.infix(.implies), .infix(.implies), nil]
+    && steps.map { $0.terminalProof?.terminator.text } == ["BY", "OBVIOUS", "BY"]
+    && references.map(\.level.text) == ["1", "1"] && references.map(\.name.text) == ["1", "2"]
+    && qedBody.definitions.map(\.trimmedDescription) == ["InRange"]
 }
