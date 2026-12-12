@@ -89,9 +89,9 @@ private final class InitializerVisitor: SyntaxVisitor {
   let updated = try changed.requireSingleCompleteAlgorithm()
   let updatedLoop = try #require(updated.loop)
   #expect(updatedLoop.label?.text == "Advance")
-  #expect(updated.variable.syntaxTextBytes == overlay.variable.syntaxTextBytes)
-  #expect(updated.variable.bindings.map(\.range) == overlay.variable.bindings.map(\.range))
-  #expect(updated.variable.bindings.map(\.name.text) == ["x", "y"])
+  #expect(updated.variable?.syntaxTextBytes == overlay.variable?.syntaxTextBytes)
+  #expect(updated.variable?.bindings.map(\.range) == overlay.variable?.bindings.map(\.range))
+  #expect(updated.variable?.bindings.map(\.name.text) == ["x", "y"])
   let range = label.trimmedRange.lowerBound.utf8Offset..<label.trimmedRange.upperBound.utf8Offset
   var expected = file.syntaxTextBytes
   expected.replaceSubrange(range, with: "Advance".utf8)
@@ -116,14 +116,14 @@ private final class InitializerVisitor: SyntaxVisitor {
     translationRange: originalTranslationRange
   )
   let overlay = try file.requireSingleCompleteAlgorithm()
-  let initializer = try #require(overlay.variable.bindings[1].initialValue)
+  let initializer = try #require(overlay.variable?.bindings[1].initialValue)
   let noOp = try file.replacingVariableInitializer(initializer.id, with: .integer(2))
   #expect(noOp.translationStatus == .unverified)
   #expect(noOp.algorithm?.id == overlay.id)
 
   let changed = try file.replacingVariableInitializer(initializer.id, with: .integer(123))
   let updated = try changed.requireSingleCompleteAlgorithm()
-  let replacement = try #require(updated.variable.bindings[1].initialValue)
+  let replacement = try #require(updated.variable?.bindings[1].initialValue)
   let originalRange = initializer.trimmedRange.lowerBound.utf8Offset..<initializer.trimmedRange.upperBound.utf8Offset
   var expected = bytes
   expected.replaceSubrange(originalRange, with: "123".utf8)
@@ -131,9 +131,9 @@ private final class InitializerVisitor: SyntaxVisitor {
   #expect(file.syntaxTextBytes == bytes)
   #expect(replacement.trimmedDescription == "123")
   #expect(replacement.tokens().first?.leadingTrivia == initializer.tokens().first?.leadingTrivia)
-  #expect(updated.variable.bindings[0].range == overlay.variable.bindings[0].range)
-  #expect(updated.variable.bindings[0].syntaxTextBytes == overlay.variable.bindings[0].syntaxTextBytes)
-  #expect(updated.variable.bindings[1].trailingSeparator?.text == ";")
+  #expect(updated.variable?.bindings[0].range == overlay.variable?.bindings[0].range)
+  #expect(updated.variable?.bindings[0].syntaxTextBytes == overlay.variable?.bindings[0].syntaxTextBytes)
+  #expect(updated.variable?.bindings[1].trailingSeparator?.text == ";")
   #expect(changed.algorithmRange == prefix.count..<(algorithmEnd + 2))
   #expect(changed.translationStatus == .stale)
   let range = try #require(changed.translationRange)
@@ -154,12 +154,12 @@ private final class InitializerVisitor: SyntaxVisitor {
   let (algorithm, module) = try makeVariableBindingAlgorithm(secondValue: .tuple([.integer(0), internalComment]))
   let file = algorithm.embedded(in: module)
   let overlay = try file.requireSingleCompleteAlgorithm()
-  let initializer = try #require(overlay.variable.bindings[1].initialValue)
+  let initializer = try #require(overlay.variable?.bindings[1].initialValue)
   #expect(throws: SyntaxError.wouldDiscardComments) {
     try file.replacingVariableInitializer(initializer.id, with: .integer(3))
   }
   let changed = try file.replacingVariableInitializer(initializer.id, with: .integer(3), discardingInternalComments: true)
-  #expect(changed.algorithm?.variable.bindings[1].initialValue?.trimmedDescription == "3")
+  #expect(changed.algorithm?.variable?.bindings[1].initialValue?.trimmedDescription == "3")
 
   let closer = ExprSyntax(node: RawSyntax(.expression(.stringLiteral), [.leaf("\"*)\"", .stringLiteral)]))
   #expect(throws: PlusCalSyntaxError.invalidPhysicalComment) {

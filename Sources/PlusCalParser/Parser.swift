@@ -221,14 +221,8 @@ public struct Parser {
 
   private mutating func parseCAlgorithmBody() throws(ParseDiagnostic) -> (fields: [RawSyntax], end: Int) {
     let open = try expect("{")
-    let variable = try parseVariableDecl()
-    let definitionBlock: RawSyntax?
-    if at("define", kind: .identifier) {
-      definitionBlock = try parseDefinitionBlock()
-    } else {
-      definitionBlock = nil
-    }
-    let macros = try parseMacroList()
+    var fields = [open]
+    fields.append(contentsOf: try parseAlgorithmDeclarations())
     let body: [RawSyntax]
     if atProcessDeclStart {
       body = [try parseProcessList()]
@@ -240,32 +234,18 @@ public struct Parser {
     }
     let end = tla.currentToken.offset + tla.currentToken.spelling.count
     let close = try expect("}")
-    var fields = [open, variable]
-    if let definitionBlock { fields.append(definitionBlock) }
-    if let macros { fields.append(macros) }
     fields.append(contentsOf: body)
     fields.append(close)
     return (fields, end)
   }
 
   private mutating func parsePAlgorithmBody() throws(ParseDiagnostic) -> (fields: [RawSyntax], end: Int) {
-    let code = "plusCal.unsupportedDialect"
-    let message = "Expected P-style variables and a process list or a single while loop."
-    guard atVariableDeclStart else { throw diagnostic(code, message) }
-    var fields = [try parseVariableDecl()]
-    if at("define", kind: .identifier) { fields.append(try parseDefinitionBlock()) }
-    if let macros = try parseMacroList() { fields.append(macros) }
+    var fields = try parseAlgorithmDeclarations()
     if atProcessDeclStart {
       fields.append(try parseProcessList())
     } else {
-      guard at("begin", kind: .identifier) else { throw diagnostic(code, message) }
-      fields.append(consumeKeyword())
-      let body = Self.foldingSingleWhileLabel(in: try parseStatementList(isSequentialBody: true))
-      let statements = body.children
-      guard statements.count == 1, statements[0].kind == .plusCalWhileStmt else {
-        throw diagnostic(code, message)
-      }
-      fields.append(body)
+      fields.append(try expectKeyword("begin", code: "plusCal.unsupportedDialect"))
+      fields.append(Self.foldingSingleWhileLabel(in: try parseStatementList(isSequentialBody: true)))
     }
     fields.append(try expectKeyword("end"))
     var end = tla.currentToken.offset + tla.currentToken.spelling.count
@@ -275,6 +255,19 @@ public struct Parser {
       fields.append(tla.consumeAnyToken())
     }
     return (fields, end)
+  }
+
+  private mutating func parseAlgorithmDeclarations() throws(ParseDiagnostic) -> [RawSyntax] {
+    var fields: [RawSyntax] = []
+    if atVariableDeclStart { fields.append(try parseVariableDecl()) }
+    if at("define", kind: .identifier) { fields.append(try parseDefinitionBlock()) }
+    if let macros = try parseMacroList() { fields.append(macros) }
+    var procedures: [RawSyntax] = []
+    while at("procedure", kind: .identifier) {
+      procedures.append(try parseProcedureDecl())
+    }
+    if !procedures.isEmpty { fields.append(RawSyntax(.plusCalProcedureList, procedures)) }
+    return fields
   }
 
   private func trailingCommentTrivia() throws(ParseDiagnostic) -> [UInt8] {
@@ -297,38 +290,43 @@ public struct Parser {
   // particular, a left brace can begin a set anywhere an operand is expected.
   private static let variableInitializerTerminators = variableDeclarationBoundaries.subtracting(["macro"])
     .union([",", ";", "}"])
+  private static let procedureLocalInitializerTerminators: Set<String> = ["begin", ",", ";", "}"]
 
   private var atVariableDeclStart: Bool {
     at("variable", kind: .identifier) || at("variables", kind: .identifier)
   }
 
-  private var atVariableDeclEnd: Bool {
+  private func atVariableDeclEnd(isProcedureLocal: Bool) -> Bool {
     at("{") || at("}") || tla.currentToken.tokenKind == .endOfFile
-      || Self.variableDeclarationBoundaries.contains(tla.currentToken.text)
+      || (isProcedureLocal ? at("begin", kind: .identifier) : Self.variableDeclarationBoundaries.contains(tla.currentToken.text))
   }
 
-  private mutating func parseVariableDecl() throws(ParseDiagnostic) -> RawSyntax {
+  private mutating func parseVariableDecl(isProcedureLocal: Bool = false) throws(ParseDiagnostic) -> RawSyntax {
     guard atVariableDeclStart else {
       throw diagnostic("plusCal.unsupportedVariableDeclaration", "Expected a variable declaration.")
     }
     let keyword = consumeKeyword()
+    guard !atVariableDeclEnd(isProcedureLocal: isProcedureLocal) else {
+      throw diagnostic("plusCal.unsupportedVariableDeclaration", "Expected a variable binding after the declaration keyword.")
+    }
     var bindings: [RawSyntax] = []
     repeat {
-      bindings.append(try parseVariableBinding())
-    } while !atVariableDeclEnd
+      bindings.append(try parseVariableBinding(isProcedureLocal: isProcedureLocal))
+    } while !atVariableDeclEnd(isProcedureLocal: isProcedureLocal)
     return RawSyntax(.plusCalVariableDecl, [keyword, RawSyntax(.plusCalVariableBindingList, bindings)])
   }
 
-  private mutating func parseVariableBinding() throws(ParseDiagnostic) -> RawSyntax {
+  private mutating func parseVariableBinding(isProcedureLocal: Bool) throws(ParseDiagnostic) -> RawSyntax {
     var fields = [try expectIdentifier()]
-    if at("=") || at("\\in") {
+    if at("=") || (!isProcedureLocal && at("\\in")) {
       fields.append(tla.consumeAnyToken())
-      if Self.variableInitializerTerminators.contains(tla.currentToken.text) {
+      let terminators = isProcedureLocal ? Self.procedureLocalInitializerTerminators : Self.variableInitializerTerminators
+      if terminators.contains(tla.currentToken.text) {
         fields.append(recoverMissingExpression("Expected a TLA+ expression to initialize the variable."))
       } else {
-        fields.append(try parseExpression(stoppingBefore: Self.variableInitializerTerminators))
+        fields.append(try parseExpression(stoppingBefore: terminators))
       }
-    } else if !at(","), !at(";"), !atVariableDeclEnd {
+    } else if !at(","), !at(";"), !atVariableDeclEnd(isProcedureLocal: isProcedureLocal) {
       throw diagnostic("plusCal.unsupportedVariableDeclaration", "Expected an initializer or the end of the variable binding.")
     }
     if at(",") || at(";") {
@@ -343,12 +341,14 @@ public struct Parser {
     if !isPStyle { fields.append(try expect("{", code: "plusCal.missingDefinitionBlockOpen")) }
     var definitions: [RawSyntax] = []
     while !(isPStyle ? at("end", kind: .identifier) : at("}")), tla.currentToken.tokenKind != .endOfFile {
+      let start = tla.currentToken.offset - tla.currentToken.leadingTrivia.count
       let unsupported = diagnostic(
         "plusCal.unsupportedDefinition", "Expected a named TLA+ operator definition with an expression body."
       )
       guard let definition = tla.parseEmbeddedOperatorDefinition(), definition.kind == .operatorDeclaration else {
         throw unsupported
       }
+      diagnoseExpressionDelimiterIdentifiers(in: Syntax(root: definition, offset: start))
       definitions.append(definition)
     }
     fields.append(RawSyntax(.plusCalDefinitionList, definitions))
@@ -378,17 +378,7 @@ public struct Parser {
     }
     let rightParen = try expect(")", code: code)
     var fields = [keyword, name, leftParen, RawSyntax(.plusCalMacroParameterList, parameters), rightParen]
-    if dialect == .p {
-      fields.append(try expectKeyword("begin", code: code))
-      fields.append(try parseStatementList(isMacroBody: true))
-      fields.append(try expectKeyword("end", code: code))
-      fields.append(try expectKeyword("macro", code: code))
-    } else {
-      fields.append(try expect("{", code: code))
-      fields.append(try parseStatementList(isMacroBody: true))
-      fields.append(try expect("}", code: code))
-    }
-    if at(";") { fields.append(tla.consumeAnyToken()) }
+    fields.append(contentsOf: try parseDeclaredBody(endingWith: "macro", code: code, isMacroBody: true))
     return RawSyntax(.plusCalMacroDecl, fields)
   }
 
@@ -398,6 +388,39 @@ public struct Parser {
       macros.append(try parseMacroDecl())
     }
     return macros.isEmpty ? nil : RawSyntax(.plusCalMacroDeclList, macros)
+  }
+
+  private mutating func parseProcedureDecl() throws(ParseDiagnostic) -> RawSyntax {
+    let code = "plusCal.invalidProcedureDeclaration"
+    var fields = [consumeKeyword(), try expectIdentifier(code: code), try expect("(", code: code)]
+    fields.append(try parseProcedureParameters())
+    fields.append(try expect(")", code: code))
+    if atVariableDeclStart { fields.append(try parseVariableDecl(isProcedureLocal: true)) }
+    fields.append(contentsOf: try parseDeclaredBody(endingWith: "procedure", code: code))
+    return RawSyntax(.plusCalProcedureDecl, fields)
+  }
+
+  private mutating func parseProcedureParameters() throws(ParseDiagnostic) -> RawSyntax {
+    let code = "plusCal.invalidProcedureParameter"
+    var parameters: [RawSyntax] = []
+    if !at(")") {
+      repeat {
+        var binding = [try expectIdentifier(code: code)]
+        if at("=") {
+          binding.append(tla.consumeAnyToken())
+          if at(",") || at(")") {
+            binding.append(recoverMissingExpression("Expected a TLA+ expression for the procedure parameter default."))
+          } else {
+            binding.append(try parseExpression(stoppingBefore: [",", ")"]))
+          }
+        }
+        let isLast = at(")")
+        if !isLast { binding.append(try expect(",", code: code)) }
+        parameters.append(RawSyntax(.plusCalVariableBinding, binding))
+        if isLast { break }
+      } while true
+    }
+    return RawSyntax(.plusCalVariableBindingList, parameters)
   }
 
   private var atProcessDeclStart: Bool {
@@ -438,18 +461,31 @@ public struct Parser {
     }
     if !isPStyle { fields.append(try expect(")", code: code)) }
     if atVariableDeclStart { fields.append(try parseVariableDecl()) }
-    if isPStyle {
+    fields.append(contentsOf: try parseDeclaredBody(
+      endingWith: "process", code: code, openingBraceCode: "plusCal.unsupportedStatement"
+    ))
+    return RawSyntax(.plusCalProcessDecl, fields)
+  }
+
+  private mutating func parseDeclaredBody(
+    endingWith keyword: String,
+    code: String,
+    isMacroBody: Bool = false,
+    openingBraceCode: String? = nil
+  ) throws(ParseDiagnostic) -> [RawSyntax] {
+    var fields: [RawSyntax] = []
+    if dialect == .p {
       fields.append(try expectKeyword("begin", code: code))
-      fields.append(try parseStatementList())
+      fields.append(try parseStatementList(isMacroBody: isMacroBody))
       fields.append(try expectKeyword("end", code: code))
-      fields.append(try expectKeyword("process", code: code))
+      fields.append(try expectKeyword(keyword, code: code))
     } else {
-      fields.append(try expect("{", code: "plusCal.unsupportedStatement"))
-      fields.append(try parseStatementList())
+      fields.append(try expect("{", code: openingBraceCode ?? code))
+      fields.append(try parseStatementList(isMacroBody: isMacroBody))
       fields.append(try expect("}", code: code))
     }
     if at(";") { fields.append(tla.consumeAnyToken()) }
-    return RawSyntax(.plusCalProcessDecl, fields)
+    return fields
   }
 
   private static func foldingSingleWhileLabel(in body: RawSyntax) -> RawSyntax {
@@ -553,12 +589,7 @@ public struct Parser {
           choice.clauseHeader.append(body)
           if choice.isBraced {
             choice.clauseHeader.append(try expect("}", code: code))
-            if at(";") {
-              let next = tla.peek()
-              if next.tokenKind == .identifier && next.text == "or" {
-                choice.clauseHeader.append(tla.consumeAnyToken())
-              }
-            }
+            if atSemicolonBeforeKeyword("or") { choice.clauseHeader.append(tla.consumeAnyToken()) }
           }
           choice.clauses.append(RawSyntax(.plusCalEitherClause, choice.clauseHeader))
           if at("or", kind: .identifier) {
@@ -611,6 +642,11 @@ public struct Parser {
         }
         frame.header.append(body)
         if frame.isBraced { frame.header.append(try expect("}", code: code)) }
+        if frame.kind == .plusCalIfStmt, frame.alternative == .none, frame.isBraced,
+          atSemicolonBeforeKeyword("else")
+        {
+          frame.header.append(tla.consumeAnyToken())
+        }
         if frame.kind == .plusCalIfStmt, frame.alternative == .none, at("else", kind: .identifier) {
           frame.header.append(consumeKeyword())
           if at("if", kind: .identifier) {
@@ -786,13 +822,17 @@ public struct Parser {
       }
       return try parseGotoStmt(endKeywords: endKeywords)
     }
-    if at("skip", kind: .identifier) {
+    if at("call", kind: .identifier) {
+      return try parseInvocation(.plusCalCallStmt, endKeywords: endKeywords)
+    }
+    if at("skip", kind: .identifier) || at("return", kind: .identifier) {
+      let kind: SyntaxKind = at("return", kind: .identifier) ? .plusCalReturnStmt : .plusCalSkipStmt
       var fields = [consumeKeyword()]
       try finishStatement(&fields, endKeywords: endKeywords)
-      return RawSyntax(.plusCalSkipStmt, fields)
+      return RawSyntax(kind, fields)
     }
     if atIdentifier(followedBy: "(") {
-      return try parseMacroCall(endKeywords: endKeywords)
+      return try parseInvocation(.plusCalMacroCallStmt, endKeywords: endKeywords)
     }
     return try parseAssignmentStmt(endKeywords: endKeywords)
   }
@@ -876,7 +916,7 @@ public struct Parser {
       if at("]") || at(",") || at(":=") {
         fields.append(recoverMissingExpression("Expected a TLA+ expression for the assignment index."))
       } else {
-        fields.append(try parseExpression(stoppingBefore: ["]", ",", ":="]))
+        fields.append(try parseExpression(stoppingBefore: ["]", ",", ":="], afterIndexSeparator: true))
       }
       guard at(",") else { break }
       fields.append(tla.consumeAnyToken())
@@ -936,34 +976,39 @@ public struct Parser {
     return header
   }
 
-  private mutating func parseMacroCall(endKeywords: Set<String>) throws(ParseDiagnostic) -> RawSyntax {
-    let code = "plusCal.invalidMacroCall"
-    let name = try expectStatementIdentifier(code: "plusCal.unsupportedStatement", message: "Expected a macro name.")
-    let leftParen = try expect("(", code: code)
+  private mutating func parseInvocation(_ kind: SyntaxKind, endKeywords: Set<String>) throws(ParseDiagnostic) -> RawSyntax {
+    let isProcedure = kind == .plusCalCallStmt
+    let callee = isProcedure ? "procedure" : "macro"
+    let code = isProcedure ? "plusCal.invalidProcedureCall" : "plusCal.invalidMacroCall"
+    var fields: [RawSyntax] = []
+    if isProcedure { fields.append(consumeKeyword()) }
+    fields.append(try expectStatementIdentifier(
+      code: isProcedure ? code : "plusCal.unsupportedStatement", message: "Expected a \(callee) name."
+    ))
+    fields.append(try expect("(", code: code))
+    let boundaries = endKeywords.union([";", "}"])
+    let terminators = boundaries.union([",", ")"])
     var arguments: [RawSyntax] = []
-    if !at(")"), !at(";"), !at("}") {
+    if !at(")"), !boundaries.contains(tla.currentToken.text) {
       repeat {
-        let argument: RawSyntax
-        if at(",") || at(")") || at(";") || at("}") {
-          argument = recoverMissingExpression("Expected a TLA+ expression for the macro argument.")
+        if terminators.contains(tla.currentToken.text) {
+          arguments.append(recoverMissingExpression("Expected a TLA+ expression for the \(callee) argument."))
         } else {
-          argument = try parseExpression(stoppingBefore: [",", ")", ";", "}"])
+          arguments.append(try parseExpression(stoppingBefore: terminators))
         }
-        arguments.append(argument)
         guard at(",") else { break }
         arguments.append(tla.consumeAnyToken())
       } while true
     }
-    let rightParen: RawSyntax
-    if at(";") || at("}") {
-      recordDiagnostic(diagnostic(code, "Expected ')' to close the macro argument list."))
-      rightParen = RawSyntax(RawTokenSyntax(kind: .punctuation, spelling: [41], presence: .missing))
+    fields.append(RawSyntax(.plusCalMacroArgumentList, arguments))
+    if boundaries.contains(tla.currentToken.text) {
+      recordDiagnostic(diagnostic(code, "Expected ')' to close the \(callee) argument list."))
+      fields.append(RawSyntax(RawTokenSyntax(kind: .punctuation, spelling: [41], presence: .missing)))
     } else {
-      rightParen = try expect(")", code: code)
+      fields.append(try expect(")", code: code))
     }
-    var fields = [name, leftParen, RawSyntax(.plusCalMacroArgumentList, arguments), rightParen]
     try finishStatement(&fields, endKeywords: endKeywords)
-    return RawSyntax(.plusCalMacroCallStmt, fields)
+    return RawSyntax(kind, fields)
   }
 
   private mutating func finishStatement(_ fields: inout [RawSyntax], endKeywords: Set<String>) throws(ParseDiagnostic) {
@@ -998,6 +1043,7 @@ public struct Parser {
       }
       throw diagnostic("plusCal.invalidExpression", "Expected a supported TLA+ expression.")
     }
+    diagnoseExpressionDelimiterIdentifiers(in: expression)
     return expression._syntaxNode.raw
   }
 
@@ -1005,6 +1051,12 @@ public struct Parser {
     guard tla.currentToken.tokenKind == .identifier else { return false }
     let next = tla.peek()
     return next.tokenKind == .punctuation && next.text == punctuation
+  }
+
+  private func atSemicolonBeforeKeyword(_ keyword: String) -> Bool {
+    guard at(";") else { return false }
+    let next = tla.peek()
+    return next.tokenKind == .identifier && next.text == keyword
   }
 
   private func at(_ text: String, kind: TokenKind = .punctuation) -> Bool {
@@ -1053,11 +1105,26 @@ public struct Parser {
     return try expectIdentifier(code: code)
   }
 
-  private mutating func parseExpression(stoppingBefore terminators: Set<String>) throws(ParseDiagnostic) -> RawSyntax {
+  private mutating func parseExpression(
+    stoppingBefore terminators: Set<String>, afterIndexSeparator: Bool = false
+  ) throws(ParseDiagnostic) -> RawSyntax {
     guard let expression = tla.parseExpression(stoppingBefore: terminators) else {
       throw diagnostic("plusCal.invalidExpression", "Expected a supported TLA+ expression.")
     }
+    diagnoseExpressionDelimiterIdentifiers(in: expression, afterIndexSeparator: afterIndexSeparator)
     return expression._syntaxNode.raw
+  }
+
+  private mutating func diagnoseExpressionDelimiterIdentifiers(
+    in expression: some SyntaxProtocol, afterIndexSeparator: Bool = false
+  ) {
+    guard let token = PlusCalExpressionBoundary.firstDelimiter(in: expression, afterIndexSeparator: afterIndexSeparator)
+    else { return }
+    let start = token.positionAfterSkippingLeadingTrivia.utf8Offset
+    recordDiagnostic(ParseDiagnostic(
+      code: "plusCal.invalidExpression", message: "Unexpected PlusCal delimiter '\(token.text)' in a TLA+ expression.",
+      range: start..<(start + token.spelling.count)
+    ))
   }
 
   private mutating func recoverMissingExpression(_ message: String) -> RawSyntax {

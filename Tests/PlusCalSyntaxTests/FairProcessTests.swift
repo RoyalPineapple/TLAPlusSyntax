@@ -97,7 +97,7 @@ import Testing
   #expect(newInitializer.trimmedDescription == "123")
   #expect(newInitializer.tokens().first?.leadingTrivia == selected.tokens().first?.leadingTrivia)
   #expect(edited.localVariables?.bindings[0].syntaxTextBytes == original.localVariables?.bindings[0].syntaxTextBytes)
-  #expect(updated.variable.syntaxTextBytes == overlay.variable.syntaxTextBytes)
+  #expect(updated.variable?.syntaxTextBytes == overlay.variable?.syntaxTextBytes)
   #expect(changed.algorithmRange == prefix.count..<(algorithmEnd + 2))
   #expect(changed.translationStatus == .stale)
 
@@ -154,7 +154,7 @@ func plusCalEditsMembershipDomainsWithoutMergingTokens(_ hasSpace: Bool) throws 
   let file = algorithm.embedded(in: try ModuleSyntax(name: name, declarations: []))
 
   let original = try file.requireSingleCompleteAlgorithm()
-  let globalValue = try #require(original.variable.initialValue)
+  let globalValue = try #require(original.variable?.initialValue)
   let globalEdit = try file.replacingVariableInitializer(globalValue.id, with: choices)
   let afterGlobal = try globalEdit.requireSingleCompleteAlgorithm()
   let localValue = try #require(afterGlobal.processes?.first?.localVariables?.initialValue)
@@ -170,7 +170,7 @@ func plusCalEditsMembershipDomainsWithoutMergingTokens(_ hasSpace: Bool) throws 
 
   let spelling = hasSpace ? "Choices" : "(Choices)"
   let domain = hasSpace ? " " + spelling : spelling
-  #expect(edited.variable.initialValue?.description == domain)
+  #expect(edited.variable?.initialValue?.description == domain)
   #expect(editedProcess.localVariables?.initialValue?.description == domain)
   #expect(editedWith.domain.description == domain)
   let originalDomain = hasSpace ? " {0}" : "{0}"
