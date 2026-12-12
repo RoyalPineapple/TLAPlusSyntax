@@ -256,6 +256,7 @@ print("        return visit(node)\n    }\n}")
 let views = [
   (name: "SourceFileSyntax", kind: "sourceFile"),
   (name: "UnexpectedNodesSyntax", kind: "unexpectedNodes"),
+  (name: "ExtramodularTextSyntax", kind: "extramodularText"),
   (name: "OperatorSignatureSyntax", kind: "operatorSignature"),
   (name: "TerminalProofSyntax", kind: "terminalProof"),
   (name: "StructuredProofSyntax", kind: "structuredProof"),

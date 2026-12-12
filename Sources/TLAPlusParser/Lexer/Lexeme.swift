@@ -27,5 +27,9 @@ extension Lexer {
     package let diagnostics: [ParseDiagnostic]
 
     package var text: String { String(decoding: self.spelling, as: UTF8.self) }
+
+    func startsModuleHeader(followedBy keyword: Self) -> Bool {
+      tokenKind == .delimiter && spelling.first == 45 && keyword.tokenKind == .keyword && keyword.text == "MODULE"
+    }
   }
 }

@@ -558,6 +558,15 @@ public struct UnexpectedNodesSyntax: SyntaxProtocol {
   }
 }
 
+public struct ExtramodularTextSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .extramodularText else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+}
+
 public struct OperatorSignatureSyntax: SyntaxProtocol {
   public let _syntaxNode: Syntax
 

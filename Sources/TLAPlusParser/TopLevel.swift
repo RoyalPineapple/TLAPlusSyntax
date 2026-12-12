@@ -58,7 +58,7 @@ extension Parser {
   }
 
   /// Parse the fields before EOF in the shared module layout.
-  private mutating func parseModule() -> [RawSyntax] {
+  mutating func parseModule() -> [RawSyntax] {
     var modules = [parseModuleHeader()]
     var loopProgress = LoopProgressCondition()
     while !hasAbandonedParsing, !at(.endOfFile), hasProgressed(&loopProgress) {
@@ -597,9 +597,7 @@ extension Parser {
   }
 
   private var atModuleHeader: Bool {
-    guard atDelimiter(startingWith: 45) else { return false }
-    let next = peek()
-    return next.tokenKind == .keyword && next.text == "MODULE"
+    currentToken.startsModuleHeader(followedBy: peek())
   }
 
   private func atDelimiter(startingWith byte: UInt8) -> Bool {

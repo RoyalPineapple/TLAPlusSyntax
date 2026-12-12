@@ -102,6 +102,39 @@ extension Lexer {
 }
 
 extension Lexer.Cursor {
+  enum DocumentBoundary {
+    case module(startingAt: Int)
+    case endOfFile(triviaStartingAt: Int, diagnostics: [ParseDiagnostic])
+  }
+
+  /// Locate a header at the beginning of a physical line, skipping comments
+  /// with the normal trivia scanner and treating other material as opaque bytes.
+  mutating func scanDocumentBoundary() -> DocumentBoundary {
+    var atDocumentStart = offset == 0
+    while true {
+      let triviaStart = offset
+      var diagnostics = DiagnosticBuffer()
+      lexTrivia(diagnostics: &diagnostics, onBlockComment: { _, _ in })
+      guard let byte = peek() else {
+        return .endOfFile(triviaStartingAt: triviaStart, diagnostics: diagnostics.values)
+      }
+      if byte == 45, atDocumentStart || input[triviaStart..<offset].contains(where: Self.isLineBreak) {
+        var lookahead = self
+        let opening = lookahead.nextToken()
+        let keyword = lookahead.nextToken()
+        if opening.startsModuleHeader(followedBy: keyword), !keyword.leadingTrivia.contains(where: Self.isLineBreak) {
+          return .module(startingAt: triviaStart)
+        }
+      }
+      advance()
+      atDocumentStart = false
+    }
+  }
+
+  private static func isLineBreak(_ byte: UInt8) -> Bool {
+    byte == 10 || byte == 13
+  }
+
   private mutating func lexTrivia(diagnostics: inout DiagnosticBuffer, onBlockComment: (Range<Int>, Bool) -> Void) {
     if self.offset == 0, self.peek() == 0xEF, self.peek(at: 1) == 0xBB, self.peek(at: 2) == 0xBF {
       self.offset += 3

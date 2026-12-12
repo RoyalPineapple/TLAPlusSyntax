@@ -13,6 +13,13 @@ let package = Package(
         .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
       ]
     ),
+    .executableTarget(
+      name: "DocumentCorpus",
+      dependencies: [
+        .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
+        .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
+      ]
+    ),
     .testTarget(
       name: "ExamplesCorpusTests",
       dependencies: ["ExamplesCorpus"],

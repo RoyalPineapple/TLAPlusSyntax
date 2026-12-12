@@ -18,6 +18,21 @@ extension SourceFileSyntax {
 
   public var diagnostics: [ParseDiagnostic] { _syntaxNode.arena.diagnostics }
 
+  /// The items of a module document in source order, excluding the file's EOF.
+  public var topLevelItems: [Syntax] {
+    children(viewMode: .all).filter { $0.kind != .token(.endOfFile) }
+  }
+
+  /// Typed outer modules in source order. Nested modules belong to their enclosing module.
+  public var modules: [ModuleSyntax] {
+    topLevelItems.compactMap { ModuleSyntax($0) }
+  }
+
+  /// Opaque text outside modules in a module document.
+  public var extramodularText: [ExtramodularTextSyntax] {
+    topLevelItems.compactMap { ExtramodularTextSyntax($0) }
+  }
+
   /// A recovered module may still have missing tokens. Use the strict query before exporting.
   public var module: ModuleSyntax? {
     children(viewMode: .all).lazy.compactMap { ModuleSyntax($0) }.first
@@ -29,6 +44,7 @@ extension SourceFileSyntax {
     return last
   }
 
+  /// Validate the strict single-module layout returned by the parser's default entry point.
   public func requireSingleCompleteModule() throws -> ModuleSyntax {
     if let first = diagnostics.first { throw first }
     guard _syntaxNode.raw.children.count == 1, let module else { throw SyntaxError.incompleteModule }
