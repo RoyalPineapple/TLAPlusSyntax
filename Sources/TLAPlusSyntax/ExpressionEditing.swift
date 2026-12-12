@@ -10,17 +10,43 @@ extension Syntax {
       throw SyntaxError.wouldDiscardComments
     }
 
-    let grouped: ExprSyntax
-    if let parent, case .expression(let kind) = parent.kind {
-      if layoutIndexInParent == 0, !kind.acceptsBase(replacement.expressionKind) {
-        throw SyntaxError.expectedOperatorName
-      }
-      grouped = replacement.grouped(under: kind, at: layoutIndexInParent)
-    } else if parent?.kind == .caseArm {
-      grouped = replacement.grouped(under: .caseExpression)
-    } else {
-      grouped = replacement
+    guard let grouped = replacement.groupedForReplacement(in: parent, at: layoutIndexInParent) else {
+      throw SyntaxError.expectedOperatorName
     }
     return grouped.node.withExpressionTrivia(raw.leadingTrivia, below: parent)
+  }
+}
+
+extension ExprSyntax {
+  func groupedForReplacement(in parent: Syntax?, at index: Int, within root: SyntaxIdentifier? = nil) -> Self? {
+    let grouped: Self
+    if let parent, case .expression(let kind) = parent.kind {
+      guard index != 0 || kind.acceptsBase(expressionKind) else { return nil }
+      grouped = self.grouped(under: kind, at: index)
+    } else if parent?.kind == .caseArm {
+      grouped = self.grouped(under: .caseExpression)
+    } else {
+      grouped = self
+    }
+    guard grouped.hasExposedPrimedIndexBase else { return grouped }
+
+    // Base slots share the prefix's parser frame. Index arguments and
+    // parentheses create their own frames, so they stop this walk.
+    var owner = parent
+    var childIndex = index
+    while let ancestor = owner {
+      switch ancestor.kind {
+      case .expression(.prefix(let op)):
+        return op.binding.upperBound >= Self.postfixBinding.lowerBound ? .parentheses(grouped) : grouped
+      case .expression(.functionEvaluation), .expression(.memberAccess), .expression(.postfixOperator):
+        guard childIndex == 0 else { return grouped }
+      default:
+        return grouped
+      }
+      if ancestor.id == root { break }
+      childIndex = ancestor.layoutIndexInParent
+      owner = ancestor.parent
+    }
+    return grouped
   }
 }

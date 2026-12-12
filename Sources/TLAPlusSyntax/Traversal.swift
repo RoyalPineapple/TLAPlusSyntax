@@ -38,6 +38,7 @@ extension SyntaxRewriter {
   /// An unchanged subtree keeps its original positioning and raw storage.
   /// Rebuilt subtrees start at zero. An invalid operator name replacement leaves the name intact.
   public func rewrite(_ root: ExprSyntax) -> ExprSyntax {
+    let rootID = root.id
     var pending: [Step<Syntax>] = [.enter(Syntax(root))]
     var results: [(node: Syntax, changed: Bool, replaced: Bool)] = []
     while let step = pending.popLast() {
@@ -55,11 +56,9 @@ extension SyntaxRewriter {
           let result = results.removeLast()
           guard result.changed else { continue }
           var replacement = result.node.raw
-          if result.replaced, case .expression(let parent) = raw.kind, let expr = ExprSyntax(result.node) {
-            if index == 0, !parent.acceptsBase(expr.expressionKind) { continue }
-            replacement = expr.grouped(under: parent, at: index).node
-          } else if result.replaced, raw.kind == .caseArm, let expr = ExprSyntax(result.node) {
-            replacement = expr.grouped(under: .caseExpression).node
+          if result.replaced, let expr = ExprSyntax(result.node) {
+            guard let grouped = expr.groupedForReplacement(in: original, at: index, within: rootID) else { continue }
+            replacement = grouped.node
           }
           children[index] = result.replaced
             ? replacement.withExpressionTrivia(children[index].leadingTrivia, below: original)
