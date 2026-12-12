@@ -171,6 +171,32 @@ public struct IfStmtSyntax: SyntaxProtocol {
       elseStatements: [.ifStatement(elseIf)], elseBraced: false)
   }
 
+  /// Set whitespace at selected braced C-style bodies and before the `else` keyword.
+  /// A bare branch or an `else if` has no brace pair to style.
+  public func withBranchTrivia(
+    thenBody: BracedBodyTrivia? = nil, beforeElse: Trivia? = nil, elseBody: BracedBodyTrivia? = nil
+  ) throws -> Self {
+    guard dialect == .c else { throw PlusCalSyntaxError.expectedBracedBody }
+    let children = children(viewMode: .all)
+    var fields = _syntaxNode.raw.children
+    if let thenBody {
+      try thenBody.apply(to: &fields, children: children, list: self.thenBody.list)
+    }
+    if let beforeElse {
+      guard let elseKeyword, let index = children.firstIndex(where: { $0.id == elseKeyword.id }) else {
+        throw PlusCalSyntaxError.expectedAlternative
+      }
+      fields[index] = try replacingKeywordWhitespace(
+        of: fields[index], after: children[index - 1].tokens().last, with: beforeElse
+      )
+    }
+    if let elseBody {
+      guard let alternative = self.elseBody else { throw PlusCalSyntaxError.expectedBracedBody }
+      try elseBody.apply(to: &fields, children: children, list: alternative.list)
+    }
+    return Self(Syntax(root: RawSyntax(.plusCalIfStmt, fields)))!
+  }
+
   // Open direct statements and alternatives on access without traversing nested conditionals.
   public var thenStatements: StatementListSyntax { StatementListSyntax(thenBody.list)! }
   public var elseStatements: StatementListSyntax? { elseBody.flatMap { StatementListSyntax($0.list) } }

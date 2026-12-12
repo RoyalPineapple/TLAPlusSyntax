@@ -21,25 +21,35 @@ public struct BracedBodyTrivia: Sendable {
     to node: Node, listKind: SyntaxKind, wrap: (Syntax) -> Node?
   ) throws -> Node {
     let children = node.children(viewMode: .all)
-    guard let index = children.firstIndex(where: { $0.kind == listKind }), index > 0, index + 1 < children.count,
+    guard let list = children.first(where: { $0.kind == listKind }) else {
+      throw PlusCalSyntaxError.expectedBracedBody
+    }
+    var fields = node._syntaxNode.raw.children
+    try apply(to: &fields, children: children, list: list)
+    guard let result = wrap(Syntax(root: RawSyntax(node.kind, fields))) else {
+      throw PlusCalSyntaxError.expectedBracedBody
+    }
+    return result
+  }
+
+  /// Update just the selected brace pair and the list between it.
+  func apply(to fields: inout [RawSyntax], children: [Syntax], list: Syntax) throws {
+    guard let index = children.firstIndex(where: { $0.id == list.id }), index > 0, index + 1 < children.count,
       punctuation(children[index - 1], "{") != nil, punctuation(children[index + 1], "}") != nil
     else { throw PlusCalSyntaxError.expectedBracedBody }
 
-    var fields = node._syntaxNode.raw.children
-    let list = fields[index]
+    let rawList = fields[index]
     let itemWhitespace = beforeEachItem.syntaxTextBytes
-    if listKind == .plusCalDefinitionList, list.children.count > 1 {
+    if rawList.kind == .plusCalDefinitionList, rawList.children.count > 1 {
       guard itemWhitespace.contains(10) || itemWhitespace.contains(13) else {
         throw PlusCalSyntaxError.invalidLayoutTrivia
       }
     }
     fields[index - 1] = replacingInitialWhitespace(of: fields[index - 1], with: beforeOpeningBrace.syntaxTextBytes)
-    fields[index] = RawSyntax(list.kind, list.children.map { replacingInitialWhitespace(of: $0, with: itemWhitespace) })
+    fields[index] = RawSyntax(rawList.kind, rawList.children.map {
+      replacingInitialWhitespace(of: $0, with: itemWhitespace)
+    })
     fields[index + 1] = replacingInitialWhitespace(of: fields[index + 1], with: beforeClosingBrace.syntaxTextBytes)
-    guard let result = wrap(Syntax(root: RawSyntax(node.kind, fields))) else {
-      throw PlusCalSyntaxError.expectedBracedBody
-    }
-    return result
   }
 }
 
@@ -55,4 +65,18 @@ func layoutWhitespace(_ trivia: Trivia) throws -> [UInt8] {
 
 func replacingInitialWhitespace(of node: RawSyntax, with whitespace: [UInt8]) -> RawSyntax {
   node.withLeadingTrivia(whitespace + Array(node.leadingTrivia.drop(while: isLayoutWhitespace)))
+}
+
+/// Keep a keyword distinct from a preceding bare statement's final word.
+func replacingKeywordWhitespace(of node: RawSyntax, after previous: TokenSyntax?, with trivia: Trivia) throws
+  -> RawSyntax
+{
+  let result = replacingInitialWhitespace(of: node, with: try layoutWhitespace(trivia))
+  if result.leadingTrivia.isEmpty {
+    switch previous?.tokenKind {
+    case .identifier, .integer, .keyword: throw PlusCalSyntaxError.invalidLayoutTrivia
+    default: break
+    }
+  }
+  return result
 }
