@@ -21,10 +21,15 @@ Wave 34 adds C-style `define` blocks whose children reuse native TLA+ operator
 declarations. The block holds a positioned list and optional terminal semicolon.
 Its parser calls the shared TLA+ definition parser and preserves typed recovery
 for a missing definition body. Controls are in
-`Tools/Conformance/PlusCal/DefinitionBlocks/`. Next, represent sequential
-assignments inside one labeled loop so `LearnProofs/FindHighest.tla` can become
-a second complete native corpus algorithm. Validate its edited translation
-with the official tool and SANY before adding it to the complete baseline.
+`Tools/Conformance/PlusCal/DefinitionBlocks/`.
+
+Wave 35 adds positioned sequential assignments inside a C-style while loop.
+`LearnProofs/FindHighest.tla` is now the second protected complete native
+algorithm. The native control in `Tools/ExamplesCorpus/Sources/PlusCalSequenceControl/`
+selects its second assignment by occurrence, edits and reparses it. The next
+22 statement-first corpus cases begin with eight `process`, seven `fair`
+process and seven `macro` tokens. Choose the next grammar family from those
+real examples and retain separate C/P and fairness coverage measurements.
 
 ## Recovery record
 
@@ -66,8 +71,8 @@ Wave 33 local validation on macOS, 2026-12-12:
   native recovery control. The official translator completed all 35 pinned
   corpus algorithms on disposable copies.
 
-Native PlusCal coverage still has one complete algorithm; the next blockers
-include process, macro and statement sequences. PlusCal variable wrappers
+Native PlusCal coverage has two complete algorithms; the next blockers include
+processes, macros, P-style syntax and fairness. PlusCal variable wrappers
 follow the pinned SwiftSyntax pattern binding collection shape with the
 project's existing safe value cursors. `VariableBindingListSyntax` materializes
 its positioned children in an array for random-access traversal. Unicode `∈`
@@ -87,8 +92,29 @@ Wave 34 local validation on macOS, 2026-12-12:
   generated TLA+ syntax error and an unknown-name semantic error whose SANY
   process exits zero. The controls report diagnostics explicitly.
 
+Wave 35 local validation on macOS, 2026-12-12:
+
+- Root Debug and Release suites each passed 377 tests, and the Examples
+  package passed 28 tests. Generation remained deterministic.
+- The PlusCal corpus probe found all 35 algorithms, retained exact bytes in
+  all 420 files and completed two typed algorithms. The remaining first
+  diagnostics were 22 statements, six P-style and five fairness cases.
+- `PlusCalSequenceControl` verified the physical `FindHighest` region, typed
+  traversal, distinct occurrences, one structural assignment edit, unchanged
+  surrounding bytes, stale-ID rejection and strict reparsing. Official
+  retranslation preserved the edited algorithm bytes. SANY accepted the
+  resulting module with the digest-verified TLAPS library; its supplied TLC
+  model exhausted 1,523 generated and 742 distinct states, depth five, with
+  all four invariants holding.
+- Independent two- and three-assignment fixtures translated and passed SANY.
+  The two-assignment TLC control exhausted four distinct states. A separate
+  `||` multiple-assignment probe violated its value-order invariant, proving
+  the two forms have different meanings. Syntax and semantic negative controls
+  received specific reference diagnostics.
+
 - [x] Recover and normalize repository state.
 - [x] Complete Wave 33 variable declaration lists.
+- [x] Add C-style definition blocks and sequential assignments.
 - [ ] Complete PlusCal corpus coverage, tracked separately from marker detection.
 - [ ] Complete TLA+ grammar coverage.
 - [ ] Complete typed construction and rewriting coverage.

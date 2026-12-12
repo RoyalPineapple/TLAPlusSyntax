@@ -1,1 +1,2 @@
 specifications/LearnProofs/AddTwo.tla
+specifications/LearnProofs/FindHighest.tla

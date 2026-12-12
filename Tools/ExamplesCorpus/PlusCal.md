@@ -10,7 +10,7 @@ All 35 manifest-flagged paths have exactly one `--algorithm` or `--fair algorith
 
 The parser formerly found ten algorithm markers. It now finds all 35 and preserves every byte across all 420 inputs. Of the 25 additional markers, 15 follow prose or other content and ten follow asterisks. The reader accepts directives at the start of an outer block comment or a new line after indentation or asterisks. It skips nested comments and inline mentions. The v1.7.4 translator also translated a nested-marker control, a known difference. The reader still diagnoses arbitrary trailing prose after an algorithm.
 
-The first complete native algorithm is `LearnProofs/AddTwo.tla`. Its C-style loop has no explicit label. Wave 33 added global C-style variable binding lists with singular or plural keywords, comma or semicolon separators, and `=` or `\in` initialization. Wave 34 added optional C-style `define` blocks with named TLA+ operator definitions, including empty blocks and an optional trailing semicolon. In a fresh native probe, the first diagnostics on the remaining files concern statement forms (23), P syntax (6) and fairness (5). All nine paths whose first diagnostic was `define` now reach a later construct. `LearnProofs/FindHighest.tla` next needs two sequential assignments inside one loop. These are first failures. The table below counts all occurrences by file, including forms behind an earlier failure. The [variable controls](../Conformance/PlusCal/VariableDeclarations/Findings.md) and [definition controls](../Conformance/PlusCal/DefinitionBlocks/Findings.md) separate parser recovery from independently diagnosed translator and SANY rejections.
+Two complete native algorithms are `LearnProofs/AddTwo.tla` and `LearnProofs/FindHighest.tla`. The first has a C-style loop without an explicit label; the second has a definition block and two sequential assignments under one loop label. Wave 33 added global C-style variable binding lists with singular or plural keywords, comma or semicolon separators, and `=` or `\in` initialization. Wave 34 added optional C-style `define` blocks with named TLA+ operator definitions, including empty blocks and an optional trailing semicolon. Wave 35 added assignment lists inside one labeled or unlabeled while loop and protected `FindHighest` in [CompleteAlgorithms.txt](CompleteAlgorithms.txt). In a fresh native probe, the first diagnostics on the remaining files concern statement forms (22), P syntax (6) and fairness (5). The 22 statement first tokens are eight `process`, seven `fair` process and seven `macro` cases. These are first failures. The table below counts all occurrences by file, including forms behind an earlier failure. The [variable controls](../Conformance/PlusCal/VariableDeclarations/Findings.md), [definition controls](../Conformance/PlusCal/DefinitionBlocks/Findings.md) and [sequence controls](../Conformance/PlusCal/StatementSequences/Findings.md) separate parser recovery from independently diagnosed translator and SANY rejections.
 
 | Ranked body form | Paths | Representative source |
 |---|---:|---|
@@ -35,6 +35,19 @@ swift run -c release --package-path Tools/ExamplesCorpus PlusCalCorpus .build/re
   Tools/ExamplesCorpus/Examples.tsv Tools/ExamplesCorpus/CompleteAlgorithms.txt > .build/pluscal.jsonl
 swift Tools/Conformance/PlusCal/check-examples.swift .build/reference/tla2tools.jar \
   --corpus .build/reference/Examples
+```
+
+For `FindHighest`, the native structural-edit control selects the second
+assignment by occurrence, groups its right-hand side, checks unchanged bytes,
+stale identity, traversal and reparsing, then writes an edited copy. Run the
+official translator on that copy before checking the supplied
+`MCFindHighest.tla` and configuration. The [sequence control report](../Conformance/PlusCal/StatementSequences/Findings.md)
+records SANY and TLC outcomes for the original and edited versions.
+
+```sh
+swift run -c release --package-path Tools/ExamplesCorpus PlusCalSequenceControl \
+  .build/reference/Examples/specifications/LearnProofs/FindHighest.tla \
+  .build/findhighest/FindHighest.tla
 ```
 
 The native probe rejects marker discrepancies, byte changes and loss of a [previously complete algorithm](CompleteAlgorithms.txt). The separate translator check uses fresh copies and verifies the algorithm bytes from marker through comment closer, translation boundaries and untouched originals. All 35 passed translation. Only the Counter demonstration runs TLC on the two translated versions.
