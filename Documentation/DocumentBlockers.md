@@ -1,4 +1,6 @@
-# Remaining document parser blockers
+# Closing the last 29 document parser gaps
+
+Checkpoint 31 reads all 420 documents, covering 422 top-level modules. The table records the first failure for each previously blocked file. Fixes also covered later constructs such as local infix definitions in `ProtoReals` and numbered references in `VoteProof`. The [document inventory](../Tools/ExamplesCorpus/Documents.tsv) pins names and order.
 
 Wave 26 read 391 of 420 files as typed documents, up from the 379 recorded in the previous review. All 420 passed printer bytes, token bytes, token positions, traversal, and top-level layout. The strict single-module scan reported 363 clean reads for the same paths. Of the 28 additional document reads, 21 have suffix text, six have preamble text, and one contains sibling modules. The sibling file is `braf/BufferedRandomAccessFile.tla`, which has three top-level modules. The two runs agree on the first diagnostic code for each of the 29 remaining files.
 
@@ -14,9 +16,24 @@ Wave 26 read 391 of 420 files as typed documents, up from the 379 recorded in th
 | Colon subexpression selectors | 2 | `QuorumNonEmpty!:` in `Paxos/MCVoting` and `P!NextDef!:` in `byzpaxos/BPConProof`. |
 | Qualified symbolic members | 2 | `R!+(a, b)` and `R!/(a, b)` in `Standard/Naturals` and `Standard/Reals`. |
 | Precedence or junction parsing | 3 | `SUBSET` with set difference in `KVsnap`, and `UNION` with `\cup` in `LevelSpec` and `AllocatorImplementation`. |
-| Previous fact in proof | 1 | `<1>3. @ = NextDef!2!2` in `byzpaxos/VoteProof`. The diagnostic treats `@` as an EXCEPT-only expression. |
+| Previous fact in proof | 1 | `<1>3. @ = NextDef!2!2` in `byzpaxos/VoteProof`. The old diagnostic treated `@` as an EXCEPT-only expression. |
 | Parenthesized action frame | 1 | `[TD!Next]_(TD!vars)` in `ewd998/EWD998_proof`. |
+## Document-only boundary audit
 
-Tuple binding, mixed function constructors, and comma-separated EXCEPT indices account for eight first blockers. The `btree` source also contains multi-index updates, so supporting its constructor can expose the next missing syntax. Fixity work addresses six path failures, including three copies of a single grammar example. The LET work covers another six across three productions. Numeric selectors, argument selectors, and bare symbolic operator arguments no longer appear as first failures. Keep the two colon-selector and two symbolic-member cases separate as their operand shapes differ.
+At checkpoint 26, the strict reader diagnosed all 29 of these files. The current strict diagnostics split into 22 suffixes, six preambles, and one sibling-module file. The six preambles contain prose or commands before a single header. Among the 22 suffixes, nine contain bare TLA+ declarations or proofs, one contains an illustrative fragment, three contain embedded TLC configurations, and nine contain prose, commands, author credits, or results. Each suffix starts after an explicit outer `====` footer. None contains a second module header.
 
-These are first-diagnostic counts from `.build/w26-doc.jsonl` and `.build/w26c.tsv`. They measure the parser’s initial blockers. Independent reference runs are needed to confirm accepted syntax and later diagnostics.
+The nine code-bearing suffixes matter when describing the coverage. Document mode preserves these bytes as exterior text. Its typed-module count covers the delimited module bodies.
+
+| Source under `specifications/` | First footer | TLA+ after the footer |
+|---|---:|---|
+| `FiniteMonotonic/CRDT_proof.tla` | 382 | Substantial proof material, including `LEMMA EnabledGossip` at 391 and `THEOREM Liveness` at 639, followed by another footer at 652. |
+| `byzpaxos/PConProof.tla` | 538 | `THEOREM Liveness` at 572, another footer at 597, then checking declarations including `CONSTANTS bb, QQ`, `CSpec`, and `CLiveness`. |
+| `CarTalkPuzzle/CarTalkPuzzle.toolbox/Model_1/CarTalkPuzzle.tla` | 87 | `AllSolutions` at 92 and `ExpandSolutions` at 149. Both are inside the module in the main project source. |
+| `CarTalkPuzzle/CarTalkPuzzle.toolbox/Model_3/CarTalkPuzzle.tla` | 93 | `ExpandSolutions` at 149. `AllSolutions` is present inside the module. |
+| `SpecifyingSystems/TLC/MCAlternatingBit.tla` | 12 | Four definitions, beginning with `ImpliedAction` at 14 and ending with `CSpec` at 19. |
+| `SpecifyingSystems/CachingMemory/WriteThroughCacheInstanced.tla` | 160 | A standalone theorem at 162. |
+| `SpecifyingSystems/Liveness/WriteThroughCacheInstanced.tla` | 160 | The same standalone theorem at 162. |
+| `SpecifyingSystems/Liveness/LiveWriteThroughCache.tla` | 23 | A second `Liveness` definition at 25. The first is inside the module at 17. |
+| `Bakery-Boulangerie/Bakery.tla` | 504 | `IInit` at 509, after modification history and a TLC result. |
+
+`ewd998/EWD998ChanTrace.tla` includes an incomplete `SendMsg(i) == /\ ...` example at line 252 in its debugger instructions. `EWD998_opts`, `EWD998Chan_opts`, and `EWD998_optsSC` label their exterior sections `CONFIG`. The one `extraModule` path, `braf/BufferedRandomAccessFile.tla`, has genuine headers at 3, 294, and 379. The existing document record exposes all three as typed siblings with no exterior chunk.

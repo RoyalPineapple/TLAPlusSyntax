@@ -11,6 +11,8 @@ specifications/CarTalkPuzzle/CarTalkPuzzle.toolbox/Model_3/CarTalkPuzzle.tla	Car
 specifications/CarTalkPuzzle/CarTalkPuzzle.toolbox/Model_3/MC.tla	MC
 specifications/Chameneos/APChameneos.tla	APChameneos
 specifications/Chameneos/Chameneos.tla	Chameneos
+specifications/CheckpointCoordination/CheckpointCoordination.tla	CheckpointCoordination
+specifications/CheckpointCoordination/MCCheckpointCoordination.tla	MCCheckpointCoordination
 specifications/CigaretteSmokers/APCigaretteSmokers.tla	APCigaretteSmokers
 specifications/CigaretteSmokers/CigaretteSmokers.tla	CigaretteSmokers
 specifications/CigaretteSmokers/CigaretteSmokers_proof.tla	CigaretteSmokers_proof
@@ -48,6 +50,7 @@ specifications/FlashProtocol/APFlashWithMutex.tla	APFlashWithMutex
 specifications/FlashProtocol/FlashWithMutex.tla	FlashWithMutex
 specifications/FlashProtocol/MCFlashWithMutex.tla	MCFlashWithMutex
 specifications/FlashProtocol/MCFlashWithMutexLive.tla	MCFlashWithMutexLive
+specifications/GameOfLife/GameOfLife.tla	GameOfLife
 specifications/GermanProtocol/APGermanCMPWithMutex.tla	APGermanCMPWithMutex
 specifications/GermanProtocol/APGermanControl.tla	APGermanControl
 specifications/GermanProtocol/APGermanData.tla	APGermanData
@@ -60,6 +63,7 @@ specifications/GermanProtocol/MCGermanData.tla	MCGermanData
 specifications/Huang/Huang.tla	Huang
 specifications/KeyValueStore/APKeyValueStore.tla	APKeyValueStore
 specifications/KeyValueStore/ClientCentric.tla	ClientCentric
+specifications/KeyValueStore/KVsnap.tla	KVsnap
 specifications/KeyValueStore/KeyValueStore.tla	KeyValueStore
 specifications/KeyValueStore/KeyValueStore_proof.tla	KeyValueStore_proof
 specifications/KeyValueStore/MCKVS.tla	MCKVS
@@ -73,6 +77,8 @@ specifications/LearnProofs/FindHighest.tla	FindHighest
 specifications/LearnProofs/MCFindHighest.tla	MCFindHighest
 specifications/LeastCircularSubstring/LeastCircularSubstring.tla	LeastCircularSubstring
 specifications/LeastCircularSubstring/MCLeastCircularSubstring.tla	MCLeastCircularSubstring
+specifications/LeastCircularSubstring/ZSequences.tla	ZSequences
+specifications/LevelChecking/LevelSpec.tla	LevelSpec
 specifications/LoopInvariance/BinarySearch.tla	BinarySearch
 specifications/LoopInvariance/MCBinarySearch.tla	MCBinarySearch
 specifications/LoopInvariance/MCQuicksort.tla	MCQuicksort
@@ -91,6 +97,7 @@ specifications/MisraReachability/ParReach.tla	ParReach
 specifications/MisraReachability/ParReachProofs.tla	ParReachProofs
 specifications/MisraReachability/Reachability.tla	Reachability
 specifications/MisraReachability/ReachabilityProofs.tla	ReachabilityProofs
+specifications/MisraReachability/ReachabilityTest.tla	ReachabilityTest
 specifications/MisraReachability/Reachable.tla	Reachable
 specifications/MisraReachability/ReachableProofs.tla	ReachableProofs
 specifications/MissionariesAndCannibals/APMissionariesAndCannibals.tla	APMissionariesAndCannibals
@@ -113,6 +120,7 @@ specifications/NanoBlockchain/Nano.tla	Nano
 specifications/Paxos/Consensus.tla	Consensus
 specifications/Paxos/MCConsensus.tla	MCConsensus
 specifications/Paxos/MCPaxos.tla	MCPaxos
+specifications/Paxos/MCVoting.tla	MCVoting
 specifications/Paxos/Paxos.tla	Paxos
 specifications/Paxos/Voting.tla	Voting
 specifications/PaxosHowToWinATuringAward/Consensus.tla	Consensus
@@ -139,6 +147,8 @@ specifications/SimplifiedFastPaxos/FastPaxos.tla	FastPaxos
 specifications/SimplifiedFastPaxos/Paxos.tla	Paxos
 specifications/SingleLaneBridge/APSingleLaneBridge.tla	APSingleLaneBridge
 specifications/SingleLaneBridge/MC.tla	MC
+specifications/SingleLaneBridge/SingleLaneBridge.tla	SingleLaneBridge
+specifications/SlidingPuzzles/SlidingPuzzles.tla	SlidingPuzzles
 specifications/SlidingPuzzles/SlidingPuzzles_anim.tla	SlidingPuzzles_anim
 specifications/SlushProtocol/Slush.tla	Slush
 specifications/SpanningTree/APSpanTree.tla	APSpanTree
@@ -146,6 +156,7 @@ specifications/SpanningTree/SpanTree.tla	SpanTree
 specifications/SpanningTree/SpanTreeRandom.tla	SpanTreeRandom
 specifications/SpanningTree/SpanTreeTest.tla	SpanTreeTest
 specifications/SpanningTree/SpanTree_proof.tla	SpanTree_proof
+specifications/SpecifyingSystems/AdvancedExamples/BNFGrammars.tla	BNFGrammars
 specifications/SpecifyingSystems/AdvancedExamples/DifferentialEquations.tla	DifferentialEquations
 specifications/SpecifyingSystems/AdvancedExamples/Graphs.tla	Graphs
 specifications/SpecifyingSystems/AdvancedExamples/InnerSequential.tla	InnerSequential
@@ -229,11 +240,19 @@ specifications/SpecifyingSystems/RealTime/WriteThroughCache.tla	WriteThroughCach
 specifications/SpecifyingSystems/SimpleMath/SimpleMath.tla	SimpleMath
 specifications/SpecifyingSystems/Standard/Bags.tla	Bags
 specifications/SpecifyingSystems/Standard/FiniteSets.tla	FiniteSets
+specifications/SpecifyingSystems/Standard/Integers.tla	Integers
+specifications/SpecifyingSystems/Standard/Naturals.tla	Naturals
 specifications/SpecifyingSystems/Standard/Peano.tla	Peano
+specifications/SpecifyingSystems/Standard/ProtoReals.tla	ProtoReals
+specifications/SpecifyingSystems/Standard/Reals.tla	Reals
 specifications/SpecifyingSystems/Standard/Sequences.tla	Sequences
+specifications/SpecifyingSystems/Syntax/BNFGrammars.tla	BNFGrammars
+specifications/SpecifyingSystems/Syntax/TLAPlusGrammar.tla	TLAPlusGrammar
 specifications/SpecifyingSystems/TLC/ABCorrectness.tla	ABCorrectness
 specifications/SpecifyingSystems/TLC/AlternatingBit.tla	AlternatingBit
 specifications/SpecifyingSystems/TLC/AlternatingBit_proof.tla	AlternatingBit_proof
+specifications/SpecifyingSystems/TLC/BNFGrammars.tla	BNFGrammars
+specifications/SpecifyingSystems/TLC/ConfigFileGrammar.tla	ConfigFileGrammar
 specifications/SpecifyingSystems/TLC/MCAlternatingBit.tla	MCAlternatingBit
 specifications/Stones/Stones.tla	Stones
 specifications/TLC/MCReachability.tla	MCReachability
@@ -245,6 +264,7 @@ specifications/TeachingConcurrency/Simple.tla	Simple
 specifications/TeachingConcurrency/SimpleRegular.tla	SimpleRegular
 specifications/TeachingConcurrency/SimpleRegular_proof.tla	SimpleRegular_proof
 specifications/TeachingConcurrency/Simple_proof.tla	Simple_proof
+specifications/TransitiveClosure/TransitiveClosure.tla	TransitiveClosure
 specifications/TwoPhase/Alternate.tla	Alternate
 specifications/TwoPhase/MCTwoPhase.tla	MCTwoPhase
 specifications/TwoPhase/TwoPhase.tla	TwoPhase
@@ -261,6 +281,7 @@ specifications/acp/ACP_NB_WRONG_TLC.tla	ACP_NB_WRONG_TLC
 specifications/acp/ACP_SB.tla	ACP_SB
 specifications/acp/ACP_SB_TLC.tla	ACP_SB_TLC
 specifications/acp/APACP_SB.tla	APACP_SB
+specifications/allocator/AllocatorImplementation.tla	AllocatorImplementation
 specifications/allocator/AllocatorImplementation_proof.tla	AllocatorImplementation_proof
 specifications/allocator/AllocatorRefinement.tla	AllocatorRefinement
 specifications/allocator/SchedulingAllocator.tla	SchedulingAllocator
@@ -276,6 +297,7 @@ specifications/bcastFolklore/bcastFolklore.tla	bcastFolklore
 specifications/bosco/APbosco.tla	APbosco
 specifications/bosco/bosco.tla	bosco
 specifications/braf/BufferedRandomAccessFile.tla	BufferedRandomAccessFile	RandomAccessFile	Common
+specifications/btree/btree.tla	btree
 specifications/btree/kvstore.tla	kvstore
 specifications/byihive/VoucherCancel.tla	VoucherCancel
 specifications/byihive/VoucherIssue.tla	VoucherIssue
@@ -283,8 +305,10 @@ specifications/byihive/VoucherLifeCycle.tla	VoucherLifeCycle
 specifications/byihive/VoucherLifeCycle_proof.tla	VoucherLifeCycle_proof
 specifications/byihive/VoucherRedeem.tla	VoucherRedeem
 specifications/byihive/VoucherTransfer.tla	VoucherTransfer
+specifications/byzpaxos/BPConProof.tla	BPConProof
 specifications/byzpaxos/Consensus.tla	Consensus
 specifications/byzpaxos/PConProof.tla	PConProof
+specifications/byzpaxos/VoteProof.tla	VoteProof
 specifications/c1cs/APc1cs.tla	APc1cs
 specifications/c1cs/c1cs.tla	c1cs
 specifications/cbc_max/cbc_max.tla	cbc_max
@@ -312,7 +336,9 @@ specifications/diskpaxos/DiskSynod.tla	DiskSynod
 specifications/diskpaxos/HDiskSynod.tla	HDiskSynod
 specifications/diskpaxos/MC_HDiskSynod.tla	MC_HDiskSynod
 specifications/diskpaxos/Synod.tla	Synod
+specifications/echo/Echo.tla	Echo
 specifications/echo/MCEcho.tla	MCEcho
+specifications/echo/Relation.tla	Relation
 specifications/ewd426/APTokenRing.tla	APTokenRing
 specifications/ewd426/SimTokenRing.tla	SimTokenRing
 specifications/ewd426/TokenRing.tla	TokenRing
@@ -340,8 +366,10 @@ specifications/ewd998/EWD998ChanTrace.tla	EWD998ChanTrace
 specifications/ewd998/EWD998Chan_opts.tla	EWD998Chan_opts
 specifications/ewd998/EWD998PCal.tla	EWD998PCal
 specifications/ewd998/EWD998PCal_proof.tla	EWD998PCal_proof
+specifications/ewd998/EWD998_anim.tla	EWD998_anim
 specifications/ewd998/EWD998_opts.tla	EWD998_opts
 specifications/ewd998/EWD998_optsSC.tla	EWD998_optsSC
+specifications/ewd998/EWD998_proof.tla	EWD998_proof
 specifications/ewd998/Folds.tla	Folds
 specifications/ewd998/SmokeEWD998.tla	SmokeEWD998
 specifications/ewd998/SmokeEWD998_SC.tla	SmokeEWD998_SC
@@ -381,6 +409,7 @@ specifications/tower_of_hanoi/Hanoi.toolbox/Model_1/Bits.tla	Bits
 specifications/tower_of_hanoi/Hanoi.toolbox/Model_1/Hanoi.tla	Hanoi
 specifications/tower_of_hanoi/Hanoi.toolbox/Model_1/MC.tla	MC
 specifications/tower_of_hanoi/HanoiSeq.tla	HanoiSeq
+specifications/tower_of_hanoi/Hanoi_anim.tla	Hanoi_anim
 specifications/transaction_commit/2PCwithBTM.tla	2PCwithBTM
 specifications/transaction_commit/APTCommit.tla	APTCommit
 specifications/transaction_commit/PaxosCommit.tla	PaxosCommit
