@@ -6,7 +6,7 @@ Run the external Swift package from the repository root.
 swift run --package-path Tools/Benchmarks -c release SyntaxBenchmarks 3
 ```
 
-The optional argument sets the number of samples per workload and defaults to three. The program emits CSV with one row per sample. Times are integer nanoseconds from the monotonic uptime clock. For comparisons, record the Swift version, operating system, architecture, and repository revision. Compare samples from the same configuration. The client uses no timing thresholds.
+The optional argument sets the number of samples per workload and defaults to three. The program emits CSV with one row per sample. Times are integer nanoseconds from the monotonic uptime clock. For comparisons, record the Swift version, operating system, architecture, and repository revision. Compare samples from the same configuration. The Swift executables emit measurements. The separate comparison script applies relative budgets.
 
 | Workload | Size | Single edit |
 |---|---|---|
@@ -49,3 +49,36 @@ include edit validation and skip output verification.
 These are medians of five local macOS Release samples using the parser
 at `f21cdf7`. The edit in a single module leaves no sibling to reuse.
 These synthetic timings do not predict performance on the Examples corpus.
+
+## Same-machine regression budgets
+
+Build the two revisions in separate directories. In each checkout, run the
+following commands with a different unused output directory in `$out`.
+Use the same Swift toolchain, hardware, OS and build configuration.
+
+```sh
+swift build -c release --package-path Tools/Benchmarks
+bin=$(swift build -c release --package-path Tools/Benchmarks --show-bin-path)
+python3 Tools/Benchmarks/check.py capture "$out" --revision "$(git rev-parse HEAD)" \
+  --syntax "$bin/SyntaxBenchmarks" --document "$bin/DocumentBenchmarks"
+```
+
+For a revision predating the checker, pass its two binary paths and commit
+to the current script. Keep the input directories outside the checkout.
+Run `python3 Tools/Benchmarks/check.py compare "$before" "$after"`.
+Run the checker tests with `python3 -B -m unittest discover -s Tools/Benchmarks`.
+
+The defaults compare five fresh processes per executable, using the median
+of their per-phase medians and the median of peak resident bytes. These
+initial budgets allow a 20% increase per timing with a minimum allowance
+of 1 microsecond, and 15% for peak RSS. The checker returns 1 for regressions
+and 2 for invalid evidence. Shared hosted runners are unsuitable for these
+comparisons. The pinned SwiftSyntax performance harness measures instruction
+counts on macOS. Elapsed time needs more allowance for scheduler noise.
+
+The arm64 macOS comparison of `e266208` with `973a9f0` passed all 32 budgets.
+For 10,000 elements, traversal increased 0.5% for nested groups and 15.2%
+for wide declarations. Median peak RSS increased 2.5% for syntax and 0.7%
+for documents. The wide traversal change warrants investigation. These
+measurements cover the visitor changes after the parent reference baseline.
+They do not supersede the earlier comparison against `1de1612`.

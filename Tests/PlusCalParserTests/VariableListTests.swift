@@ -15,7 +15,7 @@ func plusCalReadsInitializedVariableListsWithNestedCommas(_ keyword: String) thr
   let source = Array((preamble + declarationStart + first + separator + second + third + body + "\r\n====\r\n").utf8)
   let file = PlusCalParser.Parser.parse(source: source)
   let algorithm = try file.requireSingleCompleteAlgorithm()
-  let declaration = algorithm.variable
+  let declaration = try #require(algorithm.variable)
   let bindings = Array(declaration.bindings)
   try #require(bindings.map(\.name.text) == ["pairs", "limit", "cursor"])
   #expect(bindings.map(\.initialValue?.expressionKind) == [.setEnumeration, .operatorApplication, .integer])
@@ -46,7 +46,7 @@ func plusCalReadsInitializedVariableListsWithNestedCommas(_ keyword: String) thr
     """#
   let file = PlusCalParser.Parser.parse(source: Array(source.utf8))
   let algorithm = try file.requireSingleCompleteAlgorithm()
-  let declaration = algorithm.variable
+  let declaration = try #require(algorithm.variable)
   let bindings = Array(declaration.bindings)
   try #require(bindings.map(\.name.text) == ["x", "check", "text", "limit"])
   #expect(bindings.map(\.initializerOperator?.text) == [#"\in"#, "=", "=", "="])
@@ -65,7 +65,7 @@ func plusCalReadsInitializedVariableListsWithNestedCommas(_ keyword: String) thr
   #expect(edited.syntaxTextBytes == expected)
   let reread = PlusCalParser.Parser.parse(source: edited.syntaxTextBytes)
   let rereadAlgorithm = try reread.requireSingleCompleteAlgorithm()
-  let rereadBindings = Array(rereadAlgorithm.variable.bindings)
+  let rereadBindings = Array(try #require(rereadAlgorithm.variable).bindings)
   try #require(rereadBindings.count == 4)
   #expect(rereadBindings[3].initialValue?.trimmedDescription == "9")
   #expect(rereadBindings[3].trailingSeparator?.text == ",")
@@ -122,7 +122,7 @@ func plusCalRejectsMalformedOrUnsupportedLaterVariableBindings(
     """#.utf8)
   let file = PlusCalParser.Parser.parse(source: source)
   let algorithm = try #require(file.algorithm)
-  let bindings = Array(algorithm.variable.bindings)
+  let bindings = Array(try #require(algorithm.variable).bindings)
   #expect(bindings.map(\.name.text) == ["x", "recovered", "z"])
   #expect(bindings.map(\.initialValue?.expressionKind) == [.missing, .setEnumeration, .missing])
   #expect(bindings.map(\.trailingSeparator?.text) == [",", ";", ";"])

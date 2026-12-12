@@ -27,9 +27,10 @@ import Testing
   let algorithm = AlgorithmSyntax(name: name, variable: declaration, loop: loop)
   let file = algorithm.embedded(in: module)
   let overlay = try file.requireSingleCompleteAlgorithm()
-  #expect(overlay.variable.bindings[0].initialValue == nil)
+  let binding = try #require(overlay.variable?.bindings[0])
+  #expect(binding.initialValue == nil)
   #expect(throws: PlusCalSyntaxError.expectedVariableInitializer) {
-    try file.replacingVariableInitializer(overlay.variable.bindings[0].nameToken.id, with: .integer(1))
+    try file.replacingVariableInitializer(binding.nameToken.id, with: .integer(1))
   }
   #expect(throws: PlusCalSyntaxError.expectedInitializedWithBinding) {
     try WithStmtSyntax(bindings: [VariableBindingSyntax(name: z)], statements: [.skip(SkipStmtSyntax())])
@@ -38,7 +39,7 @@ import Testing
   let missing = ExprSyntax(node: RawSyntax(.expression(.missing), []))
   let malformed = AlgorithmSyntax(name: name, variable: VariableDeclSyntax(name: x, initialValue: missing), loop: loop)
     .embedded(in: module)
-  let recoveryBinding = try #require(malformed.algorithm?.variable.bindings[0])
+  let recoveryBinding = try #require(malformed.algorithm?.variable?.bindings[0])
   #expect(recoveryBinding.initializerOperator?.text == "=")
   #expect(recoveryBinding.initialValue?.expressionKind == .missing)
   #expect(throws: PlusCalSyntaxError.incompleteAlgorithm) { try malformed.requireSingleCompleteAlgorithm() }

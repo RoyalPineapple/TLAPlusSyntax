@@ -131,11 +131,11 @@ func plusCalConstructsAnEmptyDefinitionBlockWithOptionalSemicolon(_ hasSemicolon
   #expect(relabeledOverlayLoop.label?.text == "Advance")
   #expect(relabeledOverlay.definitionBlock?.syntaxTextBytes == block.syntaxTextBytes)
 
-  let initializer = try #require(relabeledOverlay.variable.initialValue)
+  let initializer = try #require(relabeledOverlay.variable?.initialValue)
   let edited = try relabeled.replacingVariableInitializer(initializer.id, with: .integer(42))
   let editedOverlay = try edited.requireSingleCompleteAlgorithm()
   let editedBlock = try #require(editedOverlay.definitionBlock)
-  #expect(editedOverlay.variable.initialValue?.trimmedDescription == "42")
+  #expect(editedOverlay.variable?.initialValue?.trimmedDescription == "42")
   let editedOverlayLoop = try #require(editedOverlay.loop)
   #expect(editedOverlayLoop.label?.text == "Advance")
   #expect(editedBlock.syntaxTextBytes == block.syntaxTextBytes)

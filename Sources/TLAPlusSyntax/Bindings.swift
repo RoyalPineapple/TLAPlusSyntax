@@ -1,5 +1,5 @@
 extension ExprSyntax {
-  public enum PrefixOperator: String, Sendable {
+  public enum PrefixOperator: String, Sendable, CaseIterable {
     case negative = "-"
     case not = "~"
     case unchanged = "UNCHANGED"
