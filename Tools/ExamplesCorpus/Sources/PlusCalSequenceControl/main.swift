@@ -10,10 +10,19 @@ private struct ControlError: Error, CustomStringConvertible {
 
 private final class StatementVisitor: SyntaxVisitor {
   var ids: [SyntaxIdentifier] = []
+  var localValues: [SyntaxIdentifier] = []
+  var guards: [SyntaxIdentifier] = []
+  var assertions: [SyntaxIdentifier] = []
   var processDomains: [SyntaxIdentifier] = []
   var conditions: [SyntaxIdentifier] = []
 
   override func visit(_ node: ExprSyntax) -> SyntaxVisitorContinueKind {
+    if node.parent?.kind == .plusCalVariableBinding,
+      node.parent?.parent?.parent?.parent?.kind == .plusCalProcessDecl {
+      localValues.append(node.id)
+    }
+    if node.parent?.kind == .plusCalGuardStmt { guards.append(node.id) }
+    if node.parent?.kind == .plusCalAssertStmt { assertions.append(node.id) }
     if node.parent?.kind == .plusCalAssignmentStmt || node.parent?.kind == .plusCalGuardStmt {
       ids.append(node.id)
     }
@@ -43,6 +52,12 @@ private enum Fixture: String {
 
   case bpcon = "BPConProof.tla", pcon = "PConProof.tla", voting = "VoteProof.tla"
 
+  case kv = "KVsnap.tla", parallel = "ParReach.tla", echo = "Echo.tla"
+  case ack = "EWD687aPlusCal.tla", token = "EWD998PCal.tla"
+
+  var editsLocal: Bool { self == .kv || self == .token }
+  var verifiesProcessLocals: Bool { editsLocal || self == .parallel || self == .echo || self == .ack }
+
   var epilogue: String? {
     switch self {
     case .consensus: "The PlusCal translator"
@@ -59,6 +74,11 @@ private enum Fixture: String {
 
   var name: String {
     switch self {
+    case .kv: "KVsnap"
+    case .parallel: "ParallelReachability"
+    case .echo: "Echo"
+    case .ack: "DS"
+    case .token: "ewd998"
     case .bpcon: "BPCon"
     case .pcon: "PCon"
     case .voting: "Voting"
@@ -79,6 +99,11 @@ private enum Fixture: String {
 
   var anchor: (prefix: String, expression: String) {
     switch self {
+    case .kv: ("snapshotStore = ", #"[k \in Key |-> NoVal]"#)
+    case .parallel: ("if (", #"u \notin marked"#)
+    case .echo: ("if (", #"self # initiator /\ rcvd = 1"#)
+    case .ack: ("when ", "pendingAck(network, self)")
+    case .token: (#"variables active \in "#, "BOOLEAN")
     case .bpcon: (#"with (b \in "#, "Ballot")
     case .pcon: (#"or     with (S \in "#, "SUBSET Value")
     case .voting: (#"or     with (v \in "#, "Value")
@@ -99,6 +124,11 @@ private enum Fixture: String {
 
   var originalKind: ExprSyntax.Kind {
     switch self {
+    case .kv: .functionConstructor
+    case .parallel: .infix(.notMember)
+    case .echo: .infix(.and)
+    case .ack: .operatorApplication
+    case .token: .builtinSet
     case .bpcon, .voting: .reference
     case .pcon: .prefix(.subset)
     case .increase, .highest, .sum: .infix(.add)
@@ -260,6 +290,68 @@ private enum Fixture: String {
     return (domains[self == .bpcon ? 0 : 1], domains.map(\.id))
   }
 
+  private func processTarget(
+    _ algorithm: AlgorithmSyntax, visitor: StatementVisitor
+  ) throws -> (ExprSyntax, [SyntaxIdentifier]) {
+    guard let processes = algorithm.processes, processes.count == 1, let process = processes.first,
+      process.fairness == (self == .echo ? nil : .weak), process.plusToken == nil,
+      process.fairKeyword?.text == (self == .echo ? nil : "fair"),
+      let locals = process.localVariables, locals.keyword.text == "variables",
+      visitor.localValues == locals.bindings.map(\.initialValue.id),
+      Set(visitor.localValues).count == locals.bindings.count
+    else { throw ControlError("Unexpected process fairness or local initializer traversal in \(name)") }
+    let names = locals.bindings.map(\.name.text)
+    if self == .kv {
+      guard names == ["snapshotStore", "read_keys", "write_keys", "ops"],
+        process.statements.compactMap({ $0.as(LabeledStmtSyntax.self)?.label.text }) == ["START", "READ", "UPDATE", "COMMIT"]
+      else { throw ControlError("Incorrect snapshot labels or process locals") }
+      return (locals.bindings[0].initialValue, visitor.localValues)
+    }
+    if self == .echo {
+      guard names == ["parent", "children", "rcvd", "nbrs"], process.statements.count == 3,
+        case .labeled(let start) = process.statements[0], case .ifStatement(let first) = start.statement,
+        case .labeled(let read) = process.statements[1], case .whileLoop(let loop) = read.statement,
+        case .with(let binding)? = loop.statements.first, binding.statements.count == 3,
+        case .ifStatement(let receive) = binding.statements[1], case .ifStatement(let child) = binding.statements[2],
+        case .assertStatement(let message)? = receive.thenStatements.first,
+        case .labeled(let end) = process.statements[2], case .ifStatement(let send) = end.statement,
+        case .assertStatement(let parent)? = send.thenStatements.first,
+        message.condition.trimmedDescription == #"(msg.kind = "m")"#,
+        parent.condition.trimmedDescription == #"(parent \in nbrs)"#,
+        visitor.assertions == [message.condition.id, parent.condition.id]
+      else { throw ControlError("Unexpected Echo assertions or conditionals") }
+      return (receive.condition, [first, receive, child, send].map(\.condition.id))
+    }
+    guard case .labeled(let label)? = process.statements.first, case .whileLoop(let loop) = label.statement
+    else { throw ControlError("Expected labeled process loop") }
+    if self == .parallel {
+      guard names == ["u", "toVroot"], label.label.text == "a",
+        case .labeled(let middle)? = loop.statements.last, middle.label.text == "b",
+        case .ifStatement(let branch) = middle.statement,
+        case .labeled(let inner)? = branch.thenStatements.last, inner.label.text == "c",
+        case .whileLoop = inner.statement
+      else { throw ControlError("Unexpected parallel reachability loop structure") }
+      return (branch.condition, [branch.condition.id])
+    }
+    guard case .either(let choice)? = loop.statements.first, choice.clauses.count == 5,
+      choice.clauses.allSatisfy(\.isBraced)
+    else { throw ControlError("Expected five braced process alternatives") }
+    if self == .token {
+      guard names == ["active", "color", "counter"], locals.bindings[0].initializerOperator.text == #"\in"#
+      else { throw ControlError("Expected local membership initializer") }
+      return (locals.bindings[0].initialValue, visitor.localValues)
+    }
+    guard names == ["active", "parent", "activeSons"],
+      case .guardStatement(let send)? = choice.clauses[0].statements.first,
+      case .guardStatement(let finish)? = choice.clauses[1].statements.first,
+      case .with(let binding)? = choice.clauses[2].statements.first,
+      case .guardStatement(let receive)? = binding.statements.first,
+      case .guardStatement(let ack)? = choice.clauses[3].statements.first,
+      case .guardStatement(let detach)? = choice.clauses[4].statements.first
+    else { throw ControlError("Expected the five message guards") }
+    return (ack.condition, [send, finish, receive, ack, detach].map(\.condition.id))
+  }
+
   // Some examples contain nested comments, others place additional comments
   // between the algorithm and translation. Match the physical delimiter directly.
   private func commentCloser(in data: Data, after start: Int) -> Range<Int>? {
@@ -316,9 +408,13 @@ private enum Fixture: String {
     }
     guard offset == region.upperBound else { throw ControlError("Incomplete token coverage") }
 
+    let visitor = StatementVisitor()
+    visitor.walk(algorithm)
     let target: ExprSyntax
     let expectedIDs: [SyntaxIdentifier]
-    if editsDomain {
+    if verifiesProcessLocals {
+      (target, expectedIDs) = try processTarget(algorithm, visitor: visitor)
+    } else if editsDomain {
       (target, expectedIDs) = try choiceDomains(algorithm)
     } else if editsCondition {
       let selected = try conditions(algorithm)
@@ -354,9 +450,12 @@ private enum Fixture: String {
       target = last.value
       expectedIDs = assignments.map(\.value.id)
     }
-    let visitor = StatementVisitor()
-    visitor.walk(algorithm)
-    let visited = editsDomain ? visitor.processDomains : (editsCondition ? visitor.conditions : visitor.ids)
+    let visited: [SyntaxIdentifier]
+    if editsLocal { visited = visitor.localValues }
+    else if self == .ack { visited = visitor.guards }
+    else if editsDomain { visited = visitor.processDomains }
+    else if editsCondition || self == .echo || self == .parallel { visited = visitor.conditions }
+    else { visited = visitor.ids }
     guard visited == expectedIDs, Set(expectedIDs).count == expectedIDs.count,
       algorithm.root.node(at: target.id) == Syntax(target), target.trimmedDescription == spelling,
       target.trimmedRange.lowerBound.utf8Offset == range.lowerBound,
@@ -372,8 +471,9 @@ private enum Fixture: String {
     let id = target.id
     let replacement = ExprSyntax.parentheses(target.trimmed)
     if editsDomain { return try file.replacingWithDomain(id, with: replacement) }
-    if editsCondition { return try file.replacingIfCondition(id, with: replacement) }
-    if self == .consensus || self == .lock || self == .peterson {
+    if editsLocal { return try file.replacingVariableInitializer(id, with: replacement) }
+    if editsCondition || self == .echo || self == .parallel { return try file.replacingIfCondition(id, with: replacement) }
+    if self == .consensus || self == .lock || self == .peterson || self == .ack {
       return try file.replacingGuardCondition(id, with: replacement)
     }
     return try file.replacingAssignmentValue(id, with: replacement)
