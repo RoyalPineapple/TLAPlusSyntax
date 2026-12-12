@@ -9,6 +9,7 @@ public enum SyntaxError: Error, Equatable, Sendable {
   case expectedOperatorName
   case incompleteModule
   case wouldDiscardComments
+  @available(*, deprecated, message: "Repeated substitutions are retained in source order.")
   case duplicateSubstitution(String)
 }
 

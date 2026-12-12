@@ -53,9 +53,9 @@ private final class SelectThen: SyntaxRewriter {
   #expect(host.declarations.count == 2)
   #expect(host.description.contains("A == INSTANCE Target WITH n <- 0"))
   #expect(host.description.contains("Refines == A!Spec"))
-  #expect(throws: SyntaxError.duplicateSubstitution("n")) {
-    try InstanceDeclSyntax("A", module: target.name, substitutions: bindings + bindings)
-  }
+  let repeated = try InstanceDeclSyntax("B", module: target.name, substitutions: bindings + bindings)
+  let printed = try ModuleSyntax(name: "Host") { repeated }
+  #expect(printed.description.contains("B == INSTANCE Target WITH n <- 0, n <- 0"))
 }
 
 private final class IncrementLiteral: SyntaxRewriter {

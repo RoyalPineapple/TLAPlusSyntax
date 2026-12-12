@@ -14,9 +14,8 @@ extension Parser {
     var fields = parseInstantiationHeader()
     if let keyword = consume(if: .keyword, "WITH") {
       fields.append(keyword)
-      var names = Set<String>()
       repeat {
-        let header = parseInstanceSubstitutionHeader(seenNames: &names)
+        let header = parseInstanceSubstitutionHeader()
         let value = parseSequenceExpression(stoppingBefore: { $0.text == "," }, allowingOperatorArgument: true)
         fields.append(RawSyntax(.substitution, header + [value]))
         guard !hasAbandonedParsing, let comma = consume(if: .punctuation, ",") else { break }
@@ -30,15 +29,12 @@ extension Parser {
     [consumeAnyToken(), expectIdentifier()]
   }
 
-  mutating func parseInstanceSubstitutionHeader(seenNames: inout Set<String>) -> [RawSyntax] {
+  mutating func parseInstanceSubstitutionHeader() -> [RawSyntax] {
     let target: RawSyntax
     if atDefinitionStart || atParameterizedDefinitionStart || atIndexedLocalDefinitionStart {
       diagnoseMissing("missingIdentifier", "Expected a substitution target.")
       target = missingToken(.identifier)
     } else {
-      if at(.identifier), !seenNames.insert(currentToken.text).inserted {
-        diagnose("duplicateSubstitution", "Duplicate substitution target.")
-      }
       target = expectIdentifier()
     }
     let arrow = expect(.punctuation, "<-", diagnostic: "missingSubstitutionArrow")

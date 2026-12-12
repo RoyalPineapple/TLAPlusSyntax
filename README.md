@@ -4,6 +4,12 @@ A SwiftSyntax-style Swift package for TLA+. Source-accurate construction, readin
 
 The library builds typed syntax trees for a subset of TLA+, prints them, and supports walking and editing individual occurrences. It has no package dependencies. The construction product remains independent of the parser and reference tools.
 
+## Scope
+
+TLAPlusSyntax represents, parses, constructs, traverses, edits and prints TLA+ and PlusCal source. A successful parse says only that the input fits the supported grammar. For example, a list of substitutions retains repeated targets in order. Deciding what a name refers to, whether a substitution is valid or whether a proof holds belongs to other tools.
+
+The package reports syntax errors and recovers malformed source. Its products perform no type checking, name resolution, semantic analysis, proof or model checking, translation, compilation or evaluation. They have no runtime dependency on Java, TLC, SANY or SwiftTLA. Development checks may compare the printed source with independent reference tools.
+
 ## Example
 
 ```swift
@@ -29,6 +35,29 @@ swift run --package-path Examples/Counter Counter
 swift run --package-path Examples/Counter Counter --change-guard
 CodeGeneration/generate.sh --check
 ```
+
+## Expression builders
+
+Add the `TLAPlusSyntaxBuilder` product alongside `TLAPlusSyntax` for validated expression templates and list builders.
+
+```swift
+import TLAPlusSyntax
+import TLAPlusSyntaxBuilder
+
+let lhs = ExprSyntax.add(.integer(1), .integer(2))
+let rhs = ExprSyntax.integer(3)
+let product = try ExprSyntax(validating: "\(lhs) * \(rhs)")
+let tuple = ExprSyntax.tuple {
+  product
+  for number in UInt(4)...6 { ExprSyntax.integer(number) }
+}
+print(tuple)
+// <<(1 + 2) * (3), 4, 5, 6>>
+```
+
+Every interpolation takes an `ExprSyntax`. The builder puts parentheses around it, parses one expression, and checks that each inserted group has the original syntax at the expected UTF-8 range. A comment or string cannot silently absorb a hole. Literal fragments are TLA+ source. Use typed nodes for dynamic content. Final whitespace is dropped and trailing comments produce a diagnostic because the expression has no end-of-file token to own them.
+
+The same list builder works with `OperatorApplicationExprSyntax(base:)` and `FunctionEvaluationExprSyntax(base:)`. Tuples can be empty. Calls and function evaluations require at least one argument.
 
 ## Reading and editing
 
