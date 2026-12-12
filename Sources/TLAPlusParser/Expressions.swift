@@ -194,7 +194,9 @@ extension Parser {
           }
           continue
         }
-        if !hasAbandonedParsing, !atCallerTerminator, let prefix = currentPrefixOperator {
+        if !hasAbandonedParsing, !atCallerTerminator, let prefix = currentPrefixOperator,
+          unaryOperatorDefinitionKind != .prefixOperatorDeclaration
+        {
           let token = consumeAnyToken()
           frames[index].appendOperator(.prefix(prefix), token)
           continue
@@ -1152,12 +1154,14 @@ extension Parser {
   }
 
   private var atExpressionDefinitionStart: Bool {
-    atDefinitionStart || atParameterizedDefinitionStart || atInfixDefinitionStart || atIndexedLocalDefinitionStart
+    atDefinitionStart || atParameterizedDefinitionStart || atInfixDefinitionStart
+      || unaryOperatorDefinitionKind != nil || atIndexedLocalDefinitionStart
   }
 
   private func currentLocalDefinitionKind() -> SyntaxKind? {
     if atDefinitionStart || atParameterizedDefinitionStart { return .operatorDeclaration }
     if atInfixDefinitionStart { return .infixOperatorDeclaration }
+    if let unary = unaryOperatorDefinitionKind { return unary }
     // After LET or a completed definition, a binding head suffices for recovery.
     if lookaheadPastIndexedBindingName() != nil {
       return .functionDeclaration
@@ -1230,10 +1234,17 @@ extension Parser {
   }
 
   private mutating func startLocalDefinition(_ kind: SyntaxKind, in frame: inout ExpressionSequence) {
-    if kind == .infixOperatorDeclaration {
+    switch kind {
+    case .infixOperatorDeclaration:
       frame.localDefinitionHeader = consumeInfixDefinitionHead()
       frame.localDefinition = .body(kind)
       return
+    case .prefixOperatorDeclaration, .postfixOperatorDeclaration:
+      frame.localDefinitionHeader = consumeUnaryDefinitionHead()
+      frame.localDefinition = .body(kind)
+      return
+    default:
+      break
     }
     let name = expectIdentifier()
     if kind == .functionDeclaration {
