@@ -74,7 +74,11 @@ Use [the SwiftSyntax port notes](Documentation/SwiftSyntax.md) before extending 
 
 ## PlusCal
 
-The [PlusCalCounter client](Examples/PlusCalCounter) builds a C-style algorithm and embeds it in one TLA+ block comment. Use `PlusCalParser.Parser.parse(source: bytes)` and `try file.requireSingleCompleteAlgorithm()` to inspect the loop and assignment. C-style global declarations accept `variable` or `variables`, initialized bindings separated by commas or semicolons, and `=` or `\in` initialization. An optional `define` block exposes named TLA+ operator definitions as typed nodes. A labeled or unlabeled `while` can contain one or more sequential assignments; `||` multiple assignment is a separate, unsupported form. The loop's `label` and `labelToken` are optional. Label, variable-initializer, definition-body and assignment-value edits retain any previous translation bytes and report a stale translation. The [translator harness](Tools/Conformance/PlusCal) checks both algorithm versions on separate copies. The [Examples inventory](Tools/ExamplesCorpus/PlusCal.md) distinguishes marker detection, typed parsing and official translation.
+The [PlusCalCounter client](Examples/PlusCalCounter) builds a C-style algorithm and embeds it in one TLA+ block comment. Read the file with `PlusCalParser.Parser.parse(source: bytes)` and call `try file.requireSingleCompleteAlgorithm()`. For a comment with prose after the final brace, `parseDocument(source:algorithmEnd:)` checks an independently known UTF-8 end position and retains the prose on the comment closer.
+
+The C-style subset includes initialized global bindings, optional `define` blocks, macros, guards, single-binding `with`, and sequential or process bodies. A fair algorithm marker is distinct from a fair process declaration. The [Examples inventory](Tools/ExamplesCorpus/PlusCal.md) lists the supported forms and remaining gaps.
+
+**Client migration**  `algorithm.loop` is optional because a process algorithm has `algorithm.processes` instead. A loop containing only a macro call has no direct assignment, so `loop.assignment` is optional too. Use `loop.statements` for all direct statements or `loop.assignments` for the assignment projection. Edits to labels, initializers, definition bodies, guard conditions, assignment indexes or values retain the previous translation and mark it stale. The [translator harness](Tools/Conformance/PlusCal) refreshes translations on disposable copies.
 
 ## License
 

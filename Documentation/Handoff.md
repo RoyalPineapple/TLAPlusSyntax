@@ -1,35 +1,36 @@
 # Project handoff
 
-## Active revision and work
+## Active revision
 
-The published development branch is `development/language-coverage`; fetch its
-tip and inspect `git log -5 --oneline` for the current revision. At recovery,
-it was `6930dc3ad5aef3c581a035d28565155a55be79d8`. Draft PR #1 targets
-`main`. The local candidate commit `facff904c271a89acc2616fc52c8161efc9e509c`
-has the same Git tree as the published development commit. Continue from the
-published branch in an ordinary checkout; the candidate repository is a
-recovery artifact, not the working Git directory.
+Use an ordinary clone of the private RoyalPineapple/TLAPlusSyntax repository.
+Fetch `development/language-coverage` and check its tip against draft PR #1.
+The Wave 38 code and controls end at `6a2ceab`. The branch also contains
+the recovery of Waves 33–35, parent references, trimmed expressions and
+typed TLA+ symbolic postfix construction. Keep the PR in draft. Do not merge,
+release or modify SwiftTLA.
 
-Wave 33 adds typed PlusCal variable binding lists and parser support. The
-declaration layout follows SwiftSyntax pattern binding lists: a declaration
-has a keyword and binding list; each binding has a name, initializer operator,
-value and optional trailing separator. The last binding owns any terminal
-semicolon. Positive and negative fixtures are in
-`Tools/Conformance/PlusCal/VariableDeclarations/`.
+## Integrated capabilities
 
-Wave 34 adds C-style `define` blocks whose children reuse native TLA+ operator
-declarations. The block holds a positioned list and optional terminal semicolon.
-Its parser calls the shared TLA+ definition parser and preserves typed recovery
-for a missing definition body. Controls are in
-`Tools/Conformance/PlusCal/DefinitionBlocks/`.
+The [native inventory](../Tools/ExamplesCorpus/PlusCal.md) protects seven
+strict C-style algorithms plus a separate document case for Consensus.
+Clients must unwrap `algorithm.loop` and `loop.assignment` when present.
+Processes, labeled statements, indexed targets, macros, guards, skip and
+single-binding with statements share the positioned overlay and TLA+
+expression parser. Compound statement parsing uses an explicit stack.
+The depth regression covers 127 accepted levels and rejects the next level.
+The [benchmark](../Tools/Benchmarks/README.md) records faster parent access
+and the measured increase in full traversal time.
 
-Wave 35 adds positioned sequential assignments inside a C-style while loop.
-`LearnProofs/FindHighest.tla` is now the second protected complete native
-algorithm. The native control in `Tools/ExamplesCorpus/Sources/PlusCalSequenceControl/`
-selects its second assignment by occurrence, edits and reparses it. The next
-22 statement-first corpus cases begin with eight `process`, seven `fair`
-process and seven `macro` tokens. Choose the next grammar family from those
-real examples and retain separate C/P and fairness coverage measurements.
+## Next work
+
+Start with braced conditionals in Reachable and Barriers, then mixed grouped
+bindings in Quicksort. Preserve the restriction on labels inside a with even
+when a conditional intervenes. The byzpaxos examples also require either/or
+and verified prose boundaries. Remaining areas include process locals,
+process and label fairness, simultaneous assignment, control transfer,
+procedures and the P dialect. Keep strict and document counts separate.
+Use [coverage](Coverage.md) and the [architecture review](ArchitectureReview.md)
+for independent TLA+ and storage work.
 
 ## Recovery record
 
@@ -48,73 +49,31 @@ The pending generator, generated-source and NOTICE attribution edits were
 reconciled from the original checkout. `CodeGeneration/generate.sh --check`
 passed before Wave 33 integration.
 
-## Validation and next work
+## Validation on 2026-12-12
 
-Wave 33 local validation on macOS, 2026-12-12:
+- The macOS Debug and Release suites each passed 406 tests. The external
+  Examples package passed 28 tests and its document self-check passed five.
+  Generated output was deterministic.
+- The 420 documents retained their bytes and 422 typed outer modules.
+  The strict reader accepted 391. All 422 module edits passed native checks.
+  The hosted Examples job also checks per-path SANY baselines.
+- The independent comparison matched 36 typed structures and eight expected
+  native rejections. Tree-sitter disagreed on four cases. The native grammar
+  model results matched all 69 SANY controls.
+- Counter, refinement, deadlock, mutated guard, shifted substitution and
+  PlusCal Counter controls passed. All 35 embedded originals translated.
+  Eight native edits passed retranslation and SANY on both versions.
+  TLC checked both versions of Consensus, Simple, Lock and Peterson.
+- Reproduce the [eight edit checks](../Tools/ExamplesCorpus/PlusCal.md#reproduction)
+  with the pinned JAR, Java 21 and verified libraries. The extra theorem
+  module belongs only on the fair-loop classpath.
 
-- `CodeGeneration/generate.sh --check` passed.
-- Root Debug and Release suites each passed 360 tests.
-- The Examples package passed 28 tests and its document self-check passed five controls.
-- All 420 corpus documents retained exact bytes and typed outer modules; the
-  protected document names and order matched.
-- The PlusCal corpus probe found all 35 algorithms, retained exact bytes in
-  all 420 files and kept the existing complete `LearnProofs/AddTwo.tla` parse.
-  The remaining first diagnostics are 23 statements, six P-style dialect and
-  five fairness cases. No algorithm was lost.
-- The independent structure check matched 36 native cases, rejected eight
-  expected cases, and matched 34 valid and 35 malformed grammar models.
-- Counter, refinement, mutated guard, deadlock and substitution reference
-  controls passed. The PlusCal Counter translation and TLC controls passed.
-- Four new positive variable-list fixtures translated and passed SANY. An
-  unclosed initializer received a specific reference syntax diagnostic. The
-  missing-value fixture produced only a generic reference failure and is a
-  native recovery control. The official translator completed all 35 pinned
-  corpus algorithms on disposable copies.
-
-Native PlusCal coverage has two complete algorithms; the next blockers include
-processes, macros, P-style syntax and fairness. PlusCal variable wrappers
-follow the pinned SwiftSyntax pattern binding collection shape with the
-project's existing safe value cursors. `VariableBindingListSyntax` materializes
-its positioned children in an array for random-access traversal. Unicode `∈`
-is deferred because the pinned v1.7.4 translator rejects that spelling.
-
-Wave 34 local validation on macOS, 2026-12-12:
-
-- Root Debug and Release suites each passed 370 tests.
-- The PlusCal corpus probe found all 35 algorithms, retained exact bytes in
-  all 420 files, and kept the existing complete algorithm. All nine previously
-  definition-first paths now reach a later construct; the first diagnostic
-  totals remain 23 statement forms, six P-style and five fairness cases.
-- The PlusCal Counter translator, SANY and TLC reference controls passed after
-  the shared ancestor-path edit change.
-- Three independent definition fixtures and their minimal repairs translated
-  and passed SANY. The three negatives distinguish a PlusCal syntax error, a
-  generated TLA+ syntax error and an unknown-name semantic error whose SANY
-  process exits zero. The controls report diagnostics explicitly.
-
-Wave 35 local validation on macOS, 2026-12-12:
-
-- Root Debug and Release suites each passed 377 tests, and the Examples
-  package passed 28 tests. Generation remained deterministic.
-- The PlusCal corpus probe found all 35 algorithms, retained exact bytes in
-  all 420 files and completed two typed algorithms. The remaining first
-  diagnostics were 22 statements, six P-style and five fairness cases.
-- `PlusCalSequenceControl` verified the physical `FindHighest` region, typed
-  traversal, distinct occurrences, one structural assignment edit, unchanged
-  surrounding bytes, stale-ID rejection and strict reparsing. Official
-  retranslation preserved the edited algorithm bytes. SANY accepted the
-  resulting module with the digest-verified TLAPS library; its supplied TLC
-  model exhausted 1,523 generated and 742 distinct states, depth five, with
-  all four invariants holding.
-- Independent two- and three-assignment fixtures translated and passed SANY.
-  The two-assignment TLC control exhausted four distinct states. A separate
-  `||` multiple-assignment probe violated its value-order invariant, proving
-  the two forms have different meanings. Syntax and semantic negative controls
-  received specific reference diagnostics.
+## Checklist
 
 - [x] Recover and normalize repository state.
 - [x] Complete Wave 33 variable declaration lists.
 - [x] Add C-style definition blocks and sequential assignments.
+- [x] Add macros, process loops, indexed writes, guards, skip and fair algorithm markers.
 - [ ] Complete PlusCal corpus coverage, tracked separately from marker detection.
 - [ ] Complete TLA+ grammar coverage.
 - [ ] Complete typed construction and rewriting coverage.
