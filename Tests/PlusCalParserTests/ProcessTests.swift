@@ -149,3 +149,47 @@ func plusCalRetainsInvalidOrUnsupportedProcessSource(_ body: String, _ code: Str
   #expect(file.algorithm == nil)
   #expect(file.syntaxTextBytes == source)
 }
+
+@Test func processLabelAndValueEditsRespectPlusCalBoundaries() throws {
+  let text = "(* --algorithm A { variable x = 0; process (p = 1) { Step: x := 1 } } *)"
+  let file = Parser.parse(source: Array(text.utf8))
+  let algorithm = try file.requireSingleCompleteAlgorithm()
+  let label = try #require(algorithm.processes?.first?.statements.first?.as(LabeledStmtSyntax.self))
+  for reserved in ["Done", "Error"] {
+    let name = try IdentifierSyntax(validating: reserved)
+    #expect(throws: SyntaxError.reservedIdentifier(reserved)) {
+      try file.replacingLabel(label.labelToken.id, with: name)
+    }
+  }
+  let write = try #require(label.statement.as(AssignmentStmtSyntax.self))
+  let expression = ExprSyntax.binary(.integer(1), .doubleBar, .integer(2))
+  let edited = try file.replacingAssignmentValue(write.value.id, with: expression)
+  #expect(edited.description == "(* --algorithm A { variable x = 0; process (p = 1) { Step: x := (1 || 2) } } *)")
+  let parsed = try Parser.parse(source: edited.syntaxTextBytes).requireSingleCompleteAlgorithm()
+  let step = try #require(parsed.processes?.first?.statements.first?.as(LabeledStmtSyntax.self))
+  let changed = try #require(step.statement.as(AssignmentStmtSyntax.self))
+  #expect(changed.value.expressionKind == .parentheses)
+  #expect(changed.value.operands.first?.expressionKind == .infix(.doubleBar))
+  let constructed = AssignmentStmtSyntax(target: write.target, value: expression)
+  #expect(constructed.description == "x := (1 || 2);")
+  let grouped = AssignmentStmtSyntax(target: write.target, value: .parentheses(expression))
+  #expect(grouped.description == constructed.description)
+}
+
+@Test func assignmentIndexEditGroupsEmbeddedAssignmentOperator() throws {
+  let text = "(* --algorithm A { variable x = 0; process (p = 1) { Step: x[self] := 1 } } *)"
+  let file = Parser.parse(source: Array(text.utf8))
+  let algorithm = try file.requireSingleCompleteAlgorithm()
+  let label = try #require(algorithm.processes?.first?.statements.first?.as(LabeledStmtSyntax.self))
+  let write = try #require(label.statement.as(AssignmentStmtSyntax.self))
+  let index = try #require(write.index)
+  let expression = ExprSyntax.binary(.integer(1), .assignment, .integer(2))
+  let edited = try file.replacingAssignmentIndex(index.id, with: expression)
+  #expect(edited.description == "(* --algorithm A { variable x = 0; process (p = 1) { Step: x[(1 := 2)] := 1 } } *)")
+  let parsed = try Parser.parse(source: edited.syntaxTextBytes).requireSingleCompleteAlgorithm()
+  let step = try #require(parsed.processes?.first?.statements.first?.as(LabeledStmtSyntax.self))
+  let changed = try #require(step.statement.as(AssignmentStmtSyntax.self))
+  #expect(changed.index?.operands.first?.expressionKind == .infix(.assignment))
+  let constructed = AssignmentStmtSyntax(target: write.target, index: expression, value: .integer(1))
+  #expect(constructed.description == "x[(1 := 2)] := 1;")
+}

@@ -139,7 +139,9 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
       throw PlusCalSyntaxError.expectedLabel
     }
     guard label.text != labelToken.text else { return self }
-    guard !WhileStmtSyntax.statementKeywords.contains(label.text) else {
+    guard !WhileStmtSyntax.statementKeywords.contains(label.text),
+      !LabeledStmtSyntax.implicitLabels.contains(label.text)
+    else {
       throw SyntaxError.reservedIdentifier(label.text)
     }
 
@@ -198,7 +200,8 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
       throw PlusCalSyntaxError.expectedAssignmentValue
     }
     return try self.replacingExpression(
-      assignment.value, with: value, in: algorithm, discardingInternalComments: discardingInternalComments
+      assignment.value, with: AssignmentStmtSyntax.grouped(value.trimmed, protecting: "||"), in: algorithm,
+      discardingInternalComments: discardingInternalComments
     )
   }
 
@@ -213,7 +216,8 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
       throw PlusCalSyntaxError.expectedAssignmentIndex
     }
     return try self.replacingExpression(
-      indexedTarget.index, with: index, in: algorithm, discardingInternalComments: discardingInternalComments
+      indexedTarget.index, with: AssignmentStmtSyntax.grouped(index.trimmed, protecting: ":="), in: algorithm,
+      discardingInternalComments: discardingInternalComments
     )
   }
 

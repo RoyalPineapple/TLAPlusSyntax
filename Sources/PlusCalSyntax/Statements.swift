@@ -22,6 +22,8 @@ public enum StatementSyntax: SyntaxProtocol {
   case guardStatement(GuardStmtSyntax)
   case with(WithStmtSyntax)
   case labeled(LabeledStmtSyntax)
+  case whileLoop(WhileStmtSyntax)
+  case skip(SkipStmtSyntax)
 
   public init?(_ node: some SyntaxProtocol) {
     switch node.kind {
@@ -40,6 +42,12 @@ public enum StatementSyntax: SyntaxProtocol {
     case .plusCalLabeledStmt:
       guard let statement = LabeledStmtSyntax(node) else { return nil }
       self = .labeled(statement)
+    case .plusCalWhileStmt:
+      guard let statement = WhileStmtSyntax(node) else { return nil }
+      self = .whileLoop(statement)
+    case .plusCalSkipStmt:
+      guard let statement = SkipStmtSyntax(node) else { return nil }
+      self = .skip(statement)
     default:
       return nil
     }
@@ -52,6 +60,8 @@ public enum StatementSyntax: SyntaxProtocol {
     case .guardStatement(let statement): statement._syntaxNode
     case .with(let statement): statement._syntaxNode
     case .labeled(let statement): statement._syntaxNode
+    case .whileLoop(let statement): statement._syntaxNode
+    case .skip(let statement): statement._syntaxNode
     }
   }
 
@@ -62,12 +72,15 @@ public enum StatementSyntax: SyntaxProtocol {
     case .guardStatement(let statement): statement.trailingSemicolon
     case .with(let statement): statement.trailingSemicolon
     case .labeled(let statement): statement.trailingSemicolon
+    case .whileLoop(let statement): statement.trailingSemicolon
+    case .skip(let statement): statement.trailingSemicolon
     }
   }
 
   static func isStatementKind(_ kind: SyntaxKind) -> Bool {
     switch kind {
-    case .plusCalAssignmentStmt, .plusCalMacroCallStmt, .plusCalGuardStmt, .plusCalWithStmt, .plusCalLabeledStmt: true
+    case .plusCalAssignmentStmt, .plusCalMacroCallStmt, .plusCalGuardStmt, .plusCalWithStmt,
+      .plusCalLabeledStmt, .plusCalWhileStmt, .plusCalSkipStmt: true
     default: false
     }
   }

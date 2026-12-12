@@ -24,7 +24,6 @@ public struct Parser {
 
   private var tla: TLAPlusParser.Parser
   private let marker: RawSyntax
-  private let isFair: Bool
   private let isClosed: Bool
   private let commentRange: Range<Int>
   private let commentContent: ArraySlice<UInt8>
@@ -105,7 +104,6 @@ public struct Parser {
     let content = source[(commentRange.lowerBound + 2)..<(commentRange.upperBound - (isClosed ? 2 : 0))]
     guard let match = Self.findMarker(in: content, source: source) else { return nil }
     self.tla = match.parser
-    self.isFair = match.isFair
     self.isClosed = isClosed
     self.commentRange = commentRange
     self.commentContent = content
@@ -119,11 +117,11 @@ public struct Parser {
   /// Locate an algorithm directive on an outer-comment line. Mentioning the
   /// marker in prose or in a nested comment does not open an algorithm.
   private static func findMarker(
-    in content: ArraySlice<UInt8>, source: [UInt8]
-  ) -> (parser: TLAPlusParser.Parser, range: Range<Int>, isFair: Bool)? {
+    in content: ArraySlice<UInt8>, source: [UInt8], startsLine: Bool = true
+  ) -> (parser: TLAPlusParser.Parser, range: Range<Int>)? {
     var offset = content.startIndex
     var depth = 0
-    var canStartMarker = true
+    var canStartMarker = startsLine
     while offset < content.endIndex {
       let byte = content[offset]
       let next = offset + 1 < content.endIndex ? content[offset + 1] : nil
@@ -161,7 +159,7 @@ public struct Parser {
 
   private static func parseMarker(
     source: [UInt8], at offset: Int, endingBefore end: Int
-  ) -> (parser: TLAPlusParser.Parser, range: Range<Int>, isFair: Bool)? {
+  ) -> (parser: TLAPlusParser.Parser, range: Range<Int>)? {
     var tla = TLAPlusParser.Parser(
       source, startingAt: offset, endingBefore: end
     )
@@ -170,15 +168,14 @@ public struct Parser {
     _ = tla.consumeAnyToken()
 
     guard tla.currentToken.tokenKind == .identifier, tla.currentToken.leadingTrivia.isEmpty else { return nil }
-    let isFair = tla.currentToken.text == "fair"
-    if isFair {
+    if tla.currentToken.text == "fair" {
       _ = tla.consumeAnyToken()
     }
     let keyword = tla.currentToken
     guard keyword.tokenKind == .identifier, keyword.text == "algorithm" else { return nil }
     let markerRange = dashes.offset..<(keyword.offset + keyword.spelling.count)
     _ = tla.consumeAnyToken()
-    return (tla, markerRange, isFair)
+    return (tla, markerRange)
   }
 
   private mutating func parseAlgorithm(source: [UInt8], algorithmEnd: Int?) throws(ParseDiagnostic) -> RawSyntax {
@@ -191,14 +188,6 @@ public struct Parser {
         range: commentRange.upperBound..<commentRange.upperBound
       )
     }
-    if isFair {
-      throw ParseDiagnostic(
-        code: "plusCal.unsupportedFairness",
-        message: "Fair algorithms are outside the supported grammar.",
-        range: markerRange
-      )
-    }
-
     guard dialect == .c else {
       throw diagnostic("plusCal.unsupportedDialect", "Only the C dialect is supported.")
     }
@@ -238,7 +227,7 @@ public struct Parser {
         )
       }
       let suffix = commentContent[end...]
-      if let match = Self.findMarker(in: suffix, source: source) {
+      if let match = Self.findMarker(in: suffix, source: source, startsLine: false) {
         throw ParseDiagnostic(
           code: "plusCal.extraAlgorithm", message: "Expected a single embedded algorithm.", range: match.range
         )
@@ -373,7 +362,7 @@ public struct Parser {
     }
     let rightParen = try expect(")", code: code)
     let leftBrace = try expect("{", code: "plusCal.unsupportedStatement")
-    let statements = try parseStatementList(allowsLabels: true)
+    let statements = try parseStatementList(isProcessBody: true)
     let rightBrace = try expect("}", code: code)
     var fields = [keyword, leftParen, name, bindingOperator, domain, rightParen, leftBrace, statements, rightBrace]
     if at(";") { fields.append(tla.consumeAnyToken()) }
@@ -392,6 +381,17 @@ public struct Parser {
         throw diagnostic("plusCal.unsupportedFairness", "Fairness annotations on labels are outside the supported grammar.")
       }
     }
+    fields += try parseWhileHeader()
+    fields.append(try parseStatementList())
+    fields.append(try expect("}", code: code))
+    if at(";") {
+      fields.append(tla.consumeAnyToken())
+    }
+    return RawSyntax(.plusCalWhileStmt, fields)
+  }
+
+  private mutating func parseWhileHeader() throws(ParseDiagnostic) -> [RawSyntax] {
+    let code = "plusCal.unsupportedStatement"
     guard at("while", kind: .identifier) else {
       throw diagnostic(code, "Expected a while statement.")
     }
@@ -400,18 +400,12 @@ public struct Parser {
     let condition = try parseExpression(stoppingBefore: [")"])
     let rightParen = try expect(")")
     let open = try expect("{", code: code)
-    let statements = try parseStatementList()
-    let close = try expect("}", code: code)
-    fields += [whileKeyword, leftParen, condition, rightParen, open, statements, close]
-    if at(";") {
-      fields.append(tla.consumeAnyToken())
-    }
-    return RawSyntax(.plusCalWhileStmt, fields)
+    return [whileKeyword, leftParen, condition, rightParen, open]
   }
 
-  private mutating func parseStatementList(allowsLabels: Bool = false) throws(ParseDiagnostic) -> RawSyntax {
+  private mutating func parseStatementList(isProcessBody: Bool = false) throws(ParseDiagnostic) -> RawSyntax {
     let code = "plusCal.unsupportedStatement"
-    var withFrames: [(header: [RawSyntax], label: [RawSyntax], parentStatements: [RawSyntax])] = []
+    var frames: [(kind: SyntaxKind, header: [RawSyntax], label: [RawSyntax], parentStatements: [RawSyntax])] = []
     var statements: [RawSyntax] = []
     while true {
       if at("}") || tla.currentToken.tokenKind == .endOfFile {
@@ -419,31 +413,37 @@ public struct Parser {
           throw diagnostic(code, "Expected at least one statement in the block.")
         }
         let body = RawSyntax(.plusCalStatementList, statements)
-        guard var frame = withFrames.popLast() else { return body }
+        guard var frame = frames.popLast() else { return body }
         frame.header.append(body)
         frame.header.append(try expect("}", code: code))
         try finishStatement(&frame.header)
-        frame.parentStatements.append(Self.labeled(RawSyntax(.plusCalWithStmt, frame.header), with: frame.label))
+        frame.parentStatements.append(Self.labeled(RawSyntax(frame.kind, frame.header), with: frame.label))
         statements = frame.parentStatements
         continue
       }
 
       let start = tla.currentToken.offset
+      let isInWith = frames.last?.kind == .plusCalWithStmt
       let label: [RawSyntax]
       if atIdentifier(followedBy: ":") {
-        guard allowsLabels, withFrames.isEmpty else {
+        guard isProcessBody, !isInWith else {
           throw diagnostic(code, "Labels inside this block are outside the supported grammar.")
         }
         label = try parseProcessLabel()
       } else {
         label = []
       }
-      if at("with", kind: .identifier) {
-        let header = try parseWithHeader()
-        guard withFrames.count + 1 < Self.maximumStatementNestingLevel else {
+      let isWith = at("with", kind: .identifier)
+      if isWith || at("while", kind: .identifier) {
+        guard isWith || (isProcessBody && !isInWith) else {
+          throw diagnostic(code, "While statements inside this block are outside the supported grammar.")
+        }
+        let kind: SyntaxKind = isWith ? .plusCalWithStmt : .plusCalWhileStmt
+        let header = if isWith { try parseWithHeader() } else { try parseWhileHeader() }
+        guard frames.count + 1 < Self.maximumStatementNestingLevel else {
           throw diagnostic("plusCal.maximumStatementNestingLevel", "Statement nesting exceeds the parser limit.")
         }
-        withFrames.append((header, label, statements))
+        frames.append((kind, header, label, statements))
         statements = []
       } else {
         statements.append(Self.labeled(try parseSimpleStatement(), with: label))
@@ -456,7 +456,7 @@ public struct Parser {
 
   private mutating func parseProcessLabel() throws(ParseDiagnostic) -> [RawSyntax] {
     let code = "plusCal.unsupportedStatement"
-    if at("Done", kind: .identifier) || at("Error", kind: .identifier) {
+    if LabeledStmtSyntax.implicitLabels.contains(tla.currentToken.text) {
       throw diagnostic(code, "The implicit labels Done and Error cannot label a statement.")
     }
     let label = try expectStatementIdentifier(code: code, message: "Expected a statement label.")
@@ -474,6 +474,11 @@ public struct Parser {
   private mutating func parseSimpleStatement() throws(ParseDiagnostic) -> RawSyntax {
     if at("await", kind: .identifier) || at("when", kind: .identifier) {
       return try parseGuardStmt()
+    }
+    if at("skip", kind: .identifier) {
+      var fields = [consumeKeyword()]
+      try finishStatement(&fields)
+      return RawSyntax(.plusCalSkipStmt, fields)
     }
     if atIdentifier(followedBy: "(") {
       return try parseMacroCall()

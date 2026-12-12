@@ -119,7 +119,7 @@ private let counterComment = """
   #expect(throws: ParseDiagnostic.self) { try file.requireSingleCompleteAlgorithm() }
 }
 
-@Test func plusCalPreservesUnsupportedDialectsAndFairness() throws {
+@Test func plusCalDistinguishesUnsupportedPStyleFromFairCStyle() throws {
   let p = "(* --algorithm Example variables x = 0; begin Step: x := 1; end algorithm *)"
   let pBytes = Array(p.utf8)
   let pFile = PlusCalParser.Parser.parse(source: pBytes)
@@ -133,9 +133,10 @@ private let counterComment = """
   let fairBytes = Array(fair.utf8)
   let fairFile = PlusCalParser.Parser.parse(source: fairBytes)
   #expect(fairFile.dialect == .c)
-  #expect(fairFile.diagnostics.first?.code == "plusCal.unsupportedFairness")
+  #expect(fairFile.diagnostics.isEmpty)
   #expect(fairFile.syntaxTextBytes == fairBytes)
-  #expect(throws: ParseDiagnostic.self) { try fairFile.requireSingleCompleteAlgorithm() }
+  let algorithm = try fairFile.requireSingleCompleteAlgorithm()
+  #expect(algorithm.isFair)
 }
 
 @Test func plusCalLeavesQuotedNestedAndLineCommentMarkersUninterpreted() throws {
