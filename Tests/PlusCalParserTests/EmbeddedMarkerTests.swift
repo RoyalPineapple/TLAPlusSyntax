@@ -122,7 +122,7 @@ func plusCalStillRejectsTrailingTextOutsideADecorativeLine(_ suffix: String) thr
        process (P \in Proc) variable temp ; { Li0: while (TRUE) { b[self] := FALSE; } }
      }
     *)
-    """#, "plusCal.unsupportedStatement"),
+    """#, "plusCal.unsupportedVariableDeclaration"),
 ])
 func plusCalRecognizesDecoratedCorpusMarkersBeforeDiagnosingUnsupportedBodies(_ comment: String, _ code: String) {
   let source = Array(comment.utf8)

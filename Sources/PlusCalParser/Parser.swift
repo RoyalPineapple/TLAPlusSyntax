@@ -204,11 +204,11 @@ public struct Parser {
       macros.append(try parseMacroDecl())
     }
     let body: [RawSyntax]
-    if at("process", kind: .identifier) {
+    if atProcessDeclStart {
       var processes: [RawSyntax] = []
       repeat {
         processes.append(try parseProcessDecl())
-      } while at("process", kind: .identifier)
+      } while atProcessDeclStart
       body = [RawSyntax(.plusCalProcessList, processes)]
     } else {
       let bodyOpen = try expect("{", code: "plusCal.unsupportedStatement")
@@ -268,8 +268,12 @@ public struct Parser {
   private static let variableInitializerTerminators = variableDeclarationBoundaries.subtracting(["macro"])
     .union([",", ";", "}"])
 
+  private var atVariableDeclStart: Bool {
+    at("variable", kind: .identifier) || at("variables", kind: .identifier)
+  }
+
   private mutating func parseVariableDecl() throws(ParseDiagnostic) -> RawSyntax {
-    guard at("variable", kind: .identifier) || at("variables", kind: .identifier) else {
+    guard atVariableDeclStart else {
       throw diagnostic("plusCal.unsupportedVariableDeclaration", "Expected an initialized variable declaration.")
     }
     let keyword = consumeKeyword()
@@ -345,8 +349,20 @@ public struct Parser {
     return RawSyntax(.plusCalMacroDecl, fields)
   }
 
+  private var atProcessDeclStart: Bool {
+    at("process", kind: .identifier) || at("fair", kind: .identifier)
+  }
+
   private mutating func parseProcessDecl() throws(ParseDiagnostic) -> RawSyntax {
     let code = "plusCal.invalidProcessDeclaration"
+    var fields: [RawSyntax] = []
+    if at("fair", kind: .identifier) {
+      fields.append(consumeKeyword())
+      if at("+") { fields.append(tla.consumeAnyToken()) }
+    }
+    guard at("process", kind: .identifier) else {
+      throw diagnostic(code, "Expected 'process' after its fairness modifier.")
+    }
     let keyword = consumeKeyword()
     let leftParen = try expect("(", code: code)
     let name = try expectIdentifier(code: code)
@@ -361,10 +377,12 @@ public struct Parser {
       domain = try parseExpression(stoppingBefore: [")"])
     }
     let rightParen = try expect(")", code: code)
+    fields.append(contentsOf: [keyword, leftParen, name, bindingOperator, domain, rightParen])
+    if atVariableDeclStart { fields.append(try parseVariableDecl()) }
     let leftBrace = try expect("{", code: "plusCal.unsupportedStatement")
     let statements = try parseStatementList(isProcessBody: true)
     let rightBrace = try expect("}", code: code)
-    var fields = [keyword, leftParen, name, bindingOperator, domain, rightParen, leftBrace, statements, rightBrace]
+    fields.append(contentsOf: [leftBrace, statements, rightBrace])
     if at(";") { fields.append(tla.consumeAnyToken()) }
     return RawSyntax(.plusCalProcessDecl, fields)
   }
@@ -599,7 +617,14 @@ public struct Parser {
 
   private mutating func parseSimpleStatement(canEndBeforeOr: Bool) throws(ParseDiagnostic) -> RawSyntax {
     if at("await", kind: .identifier) || at("when", kind: .identifier) {
-      return try parseGuardStmt(canEndBeforeOr: canEndBeforeOr)
+      return try parseExpressionStatement(
+        .plusCalGuardStmt, canEndBeforeOr: canEndBeforeOr, missingMessage: "Expected a TLA+ expression for the guard."
+      )
+    }
+    if at("assert", kind: .identifier) {
+      return try parseExpressionStatement(
+        .plusCalAssertStmt, canEndBeforeOr: canEndBeforeOr, missingMessage: "Expected a TLA+ expression for the assertion."
+      )
     }
     if at("skip", kind: .identifier) {
       var fields = [consumeKeyword()]
@@ -666,15 +691,17 @@ public struct Parser {
     return RawSyntax(.plusCalIndexedAssignmentTarget, [name, leftSquare, index, rightSquare])
   }
 
-  private mutating func parseGuardStmt(canEndBeforeOr: Bool) throws(ParseDiagnostic) -> RawSyntax {
+  private mutating func parseExpressionStatement(
+    _ kind: SyntaxKind, canEndBeforeOr: Bool, missingMessage: String
+  ) throws(ParseDiagnostic) -> RawSyntax {
     let keyword = consumeKeyword()
     let condition = try parseStatementExpression(
       stoppingBefore: [";", "}"], canEndBeforeOr: canEndBeforeOr,
-      missingMessage: "Expected a TLA+ expression for the guard."
+      missingMessage: missingMessage
     )
     var fields = [keyword, condition]
     try finishStatement(&fields, canEndBeforeOr: canEndBeforeOr)
-    return RawSyntax(.plusCalGuardStmt, fields)
+    return RawSyntax(kind, fields)
   }
 
   private mutating func parseWithHeader() throws(ParseDiagnostic) -> [RawSyntax] {

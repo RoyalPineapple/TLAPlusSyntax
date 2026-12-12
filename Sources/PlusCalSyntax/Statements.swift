@@ -26,6 +26,7 @@ public enum StatementSyntax: SyntaxProtocol {
   case skip(SkipStmtSyntax)
   case ifStatement(IfStmtSyntax)
   case either(EitherStmtSyntax)
+  case assertStatement(AssertStmtSyntax)
 
   public init?(_ node: some SyntaxProtocol) {
     switch node.kind {
@@ -56,6 +57,9 @@ public enum StatementSyntax: SyntaxProtocol {
     case .plusCalEitherStmt:
       guard let statement = EitherStmtSyntax(node) else { return nil }
       self = .either(statement)
+    case .plusCalAssertStmt:
+      guard let statement = AssertStmtSyntax(node) else { return nil }
+      self = .assertStatement(statement)
     default:
       return nil
     }
@@ -72,6 +76,7 @@ public enum StatementSyntax: SyntaxProtocol {
     case .skip(let statement): statement._syntaxNode
     case .ifStatement(let statement): statement._syntaxNode
     case .either(let statement): statement._syntaxNode
+    case .assertStatement(let statement): statement._syntaxNode
     }
   }
 
@@ -86,13 +91,15 @@ public enum StatementSyntax: SyntaxProtocol {
     case .skip(let statement): statement.trailingSemicolon
     case .ifStatement(let statement): statement.trailingSemicolon
     case .either(let statement): statement.trailingSemicolon
+    case .assertStatement(let statement): statement.trailingSemicolon
     }
   }
 
   static func isStatementKind(_ kind: SyntaxKind) -> Bool {
     switch kind {
     case .plusCalAssignmentStmt, .plusCalMacroCallStmt, .plusCalGuardStmt, .plusCalWithStmt,
-      .plusCalLabeledStmt, .plusCalWhileStmt, .plusCalSkipStmt, .plusCalIfStmt, .plusCalEitherStmt: true
+      .plusCalLabeledStmt, .plusCalWhileStmt, .plusCalSkipStmt, .plusCalIfStmt, .plusCalEitherStmt,
+      .plusCalAssertStmt: true
     default: false
     }
   }
