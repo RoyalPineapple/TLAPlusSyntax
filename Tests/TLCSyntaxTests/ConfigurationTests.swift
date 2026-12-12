@@ -8,7 +8,7 @@ import TLAPlusSyntax
   let name = try IdentifierSyntax(validating: "Level")
   let binding = try ConstantBindingSyntax(name: name, arguments: [.init(integer: 1)], value: values)
   let override = try ConstantBindingSyntax(name: IdentifierSyntax(validating: "Root"), nameSuffix: [name],
-    operation: .substitution, module: IdentifierSyntax(validating: "Other"),
+    operation: .substitution, module: IdentifierSyntax(validating: "Other"), spaceAfterModule: true,
     value: ConfigValueSyntax(identifier: "Definition"))
   let configuration = try ConfigurationSyntax(directives: [
     DirectiveSyntax(.specification, values: [ConfigValueSyntax(identifier: "Spec")]),

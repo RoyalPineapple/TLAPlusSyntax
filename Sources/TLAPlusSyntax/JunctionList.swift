@@ -27,19 +27,26 @@ extension JunctionListExprSyntax {
 
   /// Construct a conjunction or disjunction with one or more aligned bullets.
   public init(junction: Junction, elements: [ExprSyntax]) throws {
+    try self.init(junction: junction, elements: elements, indentation: 2)
+  }
+
+  /// Obeys the requested bullet column and indents nested lists farther as needed.
+  public init(junction: Junction, elements: [ExprSyntax], indentation: Int) throws {
     guard !elements.isEmpty else { throw SyntaxError.emptyList }
+    guard indentation >= 0, indentation <= Int.max - 9 else { throw SyntaxError.invalidIndentation }
     let op = junction.operator
+    let leadingTrivia = [UInt8(10)] + [UInt8](repeating: 32, count: indentation)
     var fields: [RawSyntax] = []
     fields.reserveCapacity(elements.count * 2)
     for element in elements {
-      fields.append(.leaf(op.rawValue, space: "\n  "))
-      fields.append(try Self.placingElement(element))
+      fields.append(.leaf(op.rawValue).withLeadingTrivia(leadingTrivia))
+      fields.append(try Self.placingElement(element, below: indentation))
     }
     self.expression = ExprSyntax(node: RawSyntax(.expression(.junctionList(op)), fields))
     self.junction = op
   }
 
-  private static func placingElement(_ element: ExprSyntax) throws -> RawSyntax {
+  private static func placingElement(_ element: ExprSyntax, below indentation: Int) throws -> RawSyntax {
     let tokens = element.tokens()
     guard let first = tokens.first else { throw SyntaxError.expectedExpression }
     let firstStartsLine = first.leadingTrivia.contains(where: isLineBreak)
@@ -59,7 +66,7 @@ extension JunctionListExprSyntax {
       guard token.leadingTrivia.contains(where: isLineBreak) else { return smallest }
       return min(smallest, column(after: token.leadingTrivia))
     }
-    var shift = max(0, 4 - smallestColumn)
+    var shift = max(0, indentation + 2 - smallestColumn)
     if tokens.contains(where: { $0.leadingTrivia.contains(9) || $0.spelling.contains(9) }) {
       // A whole tab stop keeps tabs between tokens from changing relative column distances.
       shift = ((shift + 7) / 8) * 8

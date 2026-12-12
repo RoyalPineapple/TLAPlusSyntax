@@ -65,9 +65,23 @@ public struct ConstantBindingSyntax: SyntaxProtocol {
     value.valueKind != .set && value.minusToken == nil
   }
 
+  /// Construct a binding using compact module overrides and spaced equalities.
   public init(
     name: IdentifierSyntax, nameSuffix: [IdentifierSyntax] = [], arguments: [ConfigValueSyntax] = [],
     operation: Operation = .equals, module: IdentifierSyntax? = nil, value: ConfigValueSyntax
+  ) throws {
+    try self.init(
+      name: name, nameSuffix: nameSuffix, arguments: arguments, operation: operation,
+      module: module, spaceAfterModule: operation == .equals, value: value
+    )
+  }
+
+  /// Choose whether to insert a space after the closing module bracket.
+  /// Unqualified bindings always use a separator. Existing value trivia is retained.
+  public init(
+    name: IdentifierSyntax, nameSuffix: [IdentifierSyntax] = [], arguments: [ConfigValueSyntax] = [],
+    operation: Operation = .equals, module: IdentifierSyntax? = nil, spaceAfterModule: Bool,
+    value: ConfigValueSyntax
   ) throws {
     let names = [name] + nameSuffix
     for identifier in names + (module.map { [$0] } ?? []) {
@@ -91,7 +105,8 @@ public struct ConstantBindingSyntax: SyntaxProtocol {
     }
     fields.append(.leaf(operation.rawValue, space: " "))
     if let module { fields += [.leaf("[", space: " "), .leaf(module.text, .identifier), .leaf("]")] }
-    fields.append(value._syntaxNode.raw.prefixed(" "))
+    let needsSpace = module == nil || spaceAfterModule
+    fields.append(value._syntaxNode.raw.prefixed(needsSpace ? " " : ""))
     self = Self(Syntax(root: RawSyntax(.tlcConstantBinding, fields)))!
   }
 }
