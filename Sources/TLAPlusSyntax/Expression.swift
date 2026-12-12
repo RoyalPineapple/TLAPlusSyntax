@@ -108,7 +108,7 @@ public struct ExprSyntax: SyntaxProtocol {
   public enum Grouping: Sendable {
     /// Use the established parenthesization of the typed builders.
     case conservative
-    /// Omit inserted parentheses when distinct precedence ranges preserve the operand tree.
+    /// Omit inserted parentheses when precedence or a left-associative infix chain preserves the operand tree.
     case byPrecedence
   }
 
@@ -122,6 +122,10 @@ public struct ExprSyntax: SyntaxProtocol {
         return self
       case (.prefix(let outer), .infix(let inner)) where inner.binding.lowerBound > outer.binding.upperBound:
         return self
+      case (.infix(let outer), .infix(let inner)):
+        let bindsMoreTightly = inner.binding.lowerBound > outer.binding.upperBound
+        let foldsLeft = index == 0 && inner == outer && outer.isLeftAssociative
+        return (bindsMoreTightly || foldsLeft) && endsBeforeInfixOperator(outer) ? self : .parentheses(self)
       default:
         break
       }
@@ -151,6 +155,31 @@ public struct ExprSyntax: SyntaxProtocol {
     default:
       return self
     }
+  }
+
+  /// Follow the exposed right edge. Each pending operator must fold before the
+  /// incoming operator, and a keyword form can keep consuming its body.
+  private func endsBeforeInfixOperator(_ incoming: Operator) -> Bool {
+    var tail = node
+    while case .expression(let kind) = tail.kind {
+      switch kind {
+      case .infix(let pending):
+        guard pending.binding.lowerBound > incoming.binding.upperBound || (pending == incoming && incoming.isLeftAssociative)
+        else { return false }
+      case .prefix(let pending):
+        guard pending.binding.lowerBound > incoming.binding.upperBound else { return false }
+      case .reference, .integer, .stringLiteral, .booleanLiteral, .builtinSet, .previousValue,
+        .parentheses, .tuple, .setEnumeration, .setFilter, .setMap, .recordLiteral, .recordSet,
+        .functionConstructor, .functionSet, .functionEvaluation, .operatorApplication, .except,
+        .memberAccess, .qualifiedReference, .prime, .postfixOperator:
+        return true
+      default:
+        return false
+      }
+      guard let operand = tail.children.last else { return false }
+      tail = operand
+    }
+    return false
   }
 
   public static func binary(_ lhs: Self, _ op: Operator, _ rhs: Self) -> Self {
