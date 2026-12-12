@@ -3,6 +3,7 @@ import TLAPlusSyntax
 import Testing
 
 @Test(arguments: [
+  ("X == (1.2", "\r\nY == 3\r\n====\r\n", ")", "missingRightParen"),
   (#"X == ("λ""#, " \\* retain π\r\nY == 3\r\n====\r\n", ")", "missingRightParen"),
   ("X == ((1 + 2)", " (* retain λ *)\r\n====\r\n", ")", "missingRightParen"),
   ("X == f[(1", "]\r\nY == 3\r\n====\r\n", ")", "missingRightParen"),
@@ -76,7 +77,6 @@ func diagnosticsInsertAnExplicitClosingDelimiterAtItsBytePosition(
   ("X == F({1\nY == 3", ["missingRightBrace", "missingRightParen"]),
   ("X == (1]\nY == 3", ["missingRightParen", "unexpectedModuleMember"]),
   ("X == (\nY == 3", ["missingExpression", "missingRightParen"]),
-  ("X == (1.2\nY == 3", ["unsupportedExpression"]),
   ("X == [name |-> 1\nY == 3", ["missingRightBracket"]),
   ("X == <<1\nY == 3", ["missingRightAngle"]),
   ("X == <<(1, /\\ TRUE\n           /\\ FALSE >>", ["missingRightParen"]),
