@@ -4,35 +4,40 @@
 
 Use an ordinary clone of the private RoyalPineapple/TLAPlusSyntax repository.
 Fetch `development/language-coverage` and check its tip against draft PR #1.
-The Wave 41 code and controls end at `99d871e`. The branch also contains
+The Wave 43 code and controls end at `eb7e548`. The branch also contains
 the recovery of Waves 33–35, parent references, trimmed expressions and
 typed TLA+ symbolic postfix construction. Keep the PR in draft. Do not merge,
 release or modify SwiftTLA.
 
 ## Integrated capabilities
 
-The [native inventory](../Tools/ExamplesCorpus/PlusCal.md) protects 17 strict
-C-style algorithms plus four byzpaxos document cases. Those four require
-an independently supplied end position before prose. Clients must unwrap
-`algorithm.loop` and `loop.assignment` when present. The overlay supports
-fair processes, initialized locals, assertions, braced conditionals,
+The [native inventory](../Tools/ExamplesCorpus/PlusCal.md) protects all
+29 C-style corpus paths. Nineteen parse strictly. Ten require an explicit
+UTF-8 end position before prose or punctuation. Sequential statements are
+available through `algorithm.statements`. The convenience `algorithm.loop`
+and `loop.assignment` are optional. A binding can omit its initializer,
+so `initialValue` and `initializerOperator` are optional as well.
+
+The overlay supports process fairness, label modifiers, initialized and
+uninitialized locals, goto, assertions, braced and bare conditionals,
 grouped bindings, mixed choices, labeled loops, macros and indexed writes.
-The shared TLA+ parser allows `@` in an indexed write's value. It does not
-infer this context across macro expansion. The depth regression covers
-127 accepted levels and rejects the next level.
+An unexpanded macro cannot supply implicit scope for a previous value.
+The reference translator accepts a semicolon between a braced then arm
+and else. The native parser still rejects that form.
 
 Generated TLA+ declaration lists, EXTENDS and VARIABLE(S) retain positions.
+The incremental document API reuses unchanged outer modules. All 31
+document-only edits compare the resulting tree with a full reparse.
 The [benchmark](../Tools/Benchmarks/README.md) records faster parent access
 and the measured increase in full traversal time.
 
 ## Next work
 
-Start with goto, label modifiers and uninitialized locals in Bakery,
-Boulanger and the three DijkstraMutex files. Each needs a verified prose
-boundary. Then handle bare conditional and with bodies, general sequential
-bodies, simultaneous assignment, procedures and the P dialect.
-Use [coverage](Coverage.md) and the [architecture review](ArchitectureReview.md)
-for independent TLA+ and storage work.
+Start P-style coverage with QueensPluscal and LeastCircularSubstring.
+Then add process bodies, macros, simultaneous assignments and compound
+targets for Slush, DiningPhilosophers and MultiPaxos. Procedures and calls
+need separate controls. Use [coverage](Coverage.md) and the [architecture
+review](ArchitectureReview.md) for independent TLA+ and storage work.
 
 ## Recovery record
 
@@ -53,7 +58,7 @@ passed before Wave 33 integration.
 
 ## Validation on 2026-12-12
 
-- The macOS Debug and Release suites each passed 439 tests. The external
+- The macOS Debug and Release suites each passed 456 tests. The external
   Examples package passed 28 tests and its document self-check passed five.
   Generated output was deterministic.
 - The 420 documents retained their bytes and 422 typed outer modules.
@@ -64,10 +69,10 @@ passed before Wave 33 integration.
   model results matched all 69 SANY controls.
 - Counter, refinement, deadlock, mutated guard, shifted substitution and
   PlusCal Counter controls passed. All 35 embedded originals translated.
-  Twenty-one native edits passed retranslation and SANY on both versions.
+  Twenty-nine native edits passed retranslation and SANY on both versions.
   TLC checked both versions of Consensus, Simple, Lock, Peterson,
-  Barriers, MCQuicksort, MCBinarySearch, VoteProof, Echo and MCChangRoberts.
-- Reproduce the [21 edit checks](../Tools/ExamplesCorpus/PlusCal.md#reproduction)
+  Barriers, MCQuicksort, MCBinarySearch, VoteProof, Echo, MCChangRoberts and 2PCwithBTM.
+- Reproduce the [29 edit checks](../Tools/ExamplesCorpus/PlusCal.md#reproduction)
   with the pinned JAR, Java 21 and verified libraries. The extra theorem
   module is isolated from the general TLA+ corpus classpath.
 
@@ -79,12 +84,14 @@ passed before Wave 33 integration.
 - [x] Add macros, process loops, indexed writes, guards, skip and fair algorithm markers.
 - [x] Add braced conditionals, else-if chains and grouped with bindings.
 - [x] Add mixed choices, process fairness, initialized locals, assertions and indexed previous values.
+- [x] Add goto, label modifiers, default initialization and all 29 C-style corpus edits.
 - [ ] Complete PlusCal corpus coverage, tracked separately from marker detection.
 - [ ] Complete TLA+ grammar coverage.
 - [ ] Complete typed construction and rewriting coverage.
 - [ ] Close justified SwiftSyntax architectural differences.
 - [ ] Complete diagnostics and recovery.
-- [ ] Implement incremental parsing against full reparses.
+- [x] Reuse untouched sibling modules against full document reparses.
+- [ ] Extend incremental parsing inside edited modules and overlays.
 - [ ] Complete builders and interpolation.
 - [ ] Establish performance and memory regression budgets.
 - [x] Compile a macOS client that imports both syntax and parser pairs.
