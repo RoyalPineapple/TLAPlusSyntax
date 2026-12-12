@@ -75,3 +75,7 @@ Use [the SwiftSyntax port notes](Documentation/SwiftSyntax.md) before extending 
 ## PlusCal
 
 The [PlusCalCounter client](Examples/PlusCalCounter) builds a C-style algorithm and embeds it in one TLA+ block comment. Use `PlusCalParser.Parser.parse(source: bytes)` and `try file.requireSingleCompleteAlgorithm()` to inspect the loop and assignment. The label edit retains any previous translation bytes and reports a stale translation. The [translator harness](Tools/Conformance/PlusCal) checks both algorithm versions on separate copies.
+
+## License
+
+TLAPlusSyntax is licensed under the [Apache License 2.0 with the Runtime Library Exception](LICENSE.txt). See [NOTICE](NOTICE) for third-party credits and [LICENSES](LICENSES) for upstream terms.
