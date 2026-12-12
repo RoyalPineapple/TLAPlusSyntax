@@ -271,7 +271,7 @@ extension Parser {
           } else {
             let base = frames[index].takeOperand()
             let dot = consumeAnyToken()
-            let name = expectFieldName(after: frames[index].layoutColumn)
+            let name = expectFieldName(after: frames[index].layoutColumn, role: .member)
             frames[index].appendOperand(RawSyntax(.expression(.memberAccess), [base, dot, name]))
             continue
           }
@@ -856,14 +856,26 @@ extension Parser {
       startFunctionConstructorBinding(in: &frame)
       return
     }
-    guard at(.identifier), currentToken.column > frame.layoutColumn else { return }
+    guard currentToken.column > frame.layoutColumn else { return }
+    if let field = lookaheadRecordFieldName(), field.following.tokenKind == .punctuation,
+      field.following.column > frame.layoutColumn
+    {
+      switch field.following.text {
+      case "|->", "↦":
+        startRecordField(in: &frame, kind: .recordLiteral, allowingContextual: true)
+        return
+      case ":" where !field.name.requiresContext:
+        startRecordField(in: &frame, kind: .recordSet)
+        return
+      default:
+        break
+      }
+    }
+
+    guard at(.identifier) else { return }
     let separator = peek()
     guard separator.tokenKind == .punctuation, separator.column > frame.layoutColumn else { return }
     switch separator.text {
-    case "|->", "↦":
-      startRecordField(in: &frame, kind: .recordLiteral)
-    case ":":
-      startRecordField(in: &frame, kind: .recordSet)
     case "\\in", "∈":
       startFunctionConstructorBinding(in: &frame)
     case "," where hasGroupedConstructorMembership(after: frame.layoutColumn):
@@ -915,16 +927,49 @@ extension Parser {
     return false
   }
 
-  private mutating func expectFieldName(after layoutColumn: Int) -> RawSyntax {
-    guard currentToken.column > layoutColumn, !atDefinitionStart, !atParameterizedDefinitionStart else {
+  private func lookaheadRecordFieldName() -> (name: RecordFieldNameSyntax, following: Lexer.Lexeme, isCompound: Bool)? {
+    guard at(.identifier) || at(.keyword) || at(.punctuation, "_") || at(.punctuation, "[]") || at(.punctuation, "@")
+    else { return nil }
+    let text = currentToken.text
+    let next = peek()
+    // The pinned grammar lexes the adjacent boxed proof keywords as one token.
+    if text == "[]", next.leadingTrivia.isEmpty, next.text == "ASSUME" || next.text == "PROVE",
+      let name = try? RecordFieldNameSyntax(validating: text + next.text)
+    {
+      var lookahead = lexemes
+      _ = lookahead.next()
+      return (name, lookahead.peek(), true)
+    }
+    guard let name = try? RecordFieldNameSyntax(validating: text) else { return nil }
+    return (name, next, false)
+  }
+
+  private mutating func expectFieldName(after layoutColumn: Int, role: FieldNameRole) -> RawSyntax {
+    guard currentToken.column > layoutColumn, !atDefinitionStart, !atParameterizedDefinitionStart,
+      let field = lookaheadRecordFieldName(), role != .ordinary || !field.name.requiresContext
+    else {
       diagnoseMissing("missingIdentifier", "Expected a field name.")
       return missingToken(.identifier)
     }
-    return expectIdentifier()
+    if role == .exceptPath, !field.name.allowsExceptPath {
+      diagnose("invalidExceptFieldName", "'@' cannot name a field in an EXCEPT path.")
+    }
+    let leadingTrivia = currentToken.leadingTrivia
+    var spelling = currentToken.spelling
+    _ = consumeAnyToken()
+    if field.isCompound {
+      spelling += currentToken.spelling
+      _ = consumeAnyToken()
+    }
+    return RawSyntax(RawTokenSyntax(kind: .identifier, spelling: spelling, leadingTrivia: leadingTrivia))
   }
 
-  private mutating func startRecordField(in frame: inout ExpressionSequence, kind: ExprSyntax.Kind) {
-    let name = expectFieldName(after: frame.layoutColumn)
+  private mutating func startRecordField(
+    in frame: inout ExpressionSequence,
+    kind: ExprSyntax.Kind,
+    allowingContextual: Bool = false
+  ) {
+    let name = expectFieldName(after: frame.layoutColumn, role: allowingContextual ? .firstLiteralField : .ordinary)
     let separator: RawSyntax
     if kind == .recordSet {
       separator = expect(.punctuation, ":", diagnostic: "missingRecordFieldSeparator")
@@ -950,7 +995,7 @@ extension Parser {
         abandonParsing("missingExceptPath", "Expected an EXCEPT path beginning with '!'.")
       }
     } else if let dot = consume(if: .punctuation, ".") {
-      let name = expectIdentifier()
+      let name = expectFieldName(after: frames[index].layoutColumn, role: .exceptPath)
       frames[index].exceptPath.append(RawSyntax(.exceptField, [dot, name]))
     } else if at(.punctuation, "[") {
       guard nestingLevel + index < maximumNestingLevel else {
@@ -1277,6 +1322,10 @@ extension Parser {
     guard at(.punctuation), ["\\X", "\\times", "×"].contains(currentToken.text) else { return nil }
     return .cartesianProduct
   }
+}
+
+private enum FieldNameRole {
+  case ordinary, firstLiteralField, member, exceptPath
 }
 
 private enum BracketPhase {

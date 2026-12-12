@@ -27,19 +27,26 @@ extension JunctionListExprSyntax {
 
   /// Construct a conjunction or disjunction with one or more aligned bullets.
   public init(junction: Junction, elements: [ExprSyntax]) throws {
+    try self.init(junction: junction, elements: elements, indentation: 2)
+  }
+
+  /// Obeys the requested bullet column and indents nested lists farther as needed.
+  public init(junction: Junction, elements: [ExprSyntax], indentation: Int) throws {
     guard !elements.isEmpty else { throw SyntaxError.emptyList }
+    guard indentation >= 0, indentation <= Int.max - 9 else { throw SyntaxError.invalidIndentation }
     let op = junction.operator
+    let leadingTrivia = [UInt8(10)] + [UInt8](repeating: 32, count: indentation)
     var fields: [RawSyntax] = []
     fields.reserveCapacity(elements.count * 2)
     for element in elements {
-      fields.append(.leaf(op.rawValue, space: "\n  "))
-      fields.append(try Self.placingElement(element))
+      fields.append(.leaf(op.rawValue).withLeadingTrivia(leadingTrivia))
+      fields.append(try Self.placingElement(element, below: indentation))
     }
     self.expression = ExprSyntax(node: RawSyntax(.expression(.junctionList(op)), fields))
     self.junction = op
   }
 
-  private static func placingElement(_ element: ExprSyntax) throws -> RawSyntax {
+  fileprivate static func placingElement(_ element: ExprSyntax, below indentation: Int) throws -> RawSyntax {
     let tokens = element.tokens()
     guard let first = tokens.first else { throw SyntaxError.expectedExpression }
     let firstStartsLine = first.leadingTrivia.contains(where: isLineBreak)
@@ -59,7 +66,7 @@ extension JunctionListExprSyntax {
       guard token.leadingTrivia.contains(where: isLineBreak) else { return smallest }
       return min(smallest, column(after: token.leadingTrivia))
     }
-    var shift = max(0, 4 - smallestColumn)
+    var shift = max(0, indentation + 2 - smallestColumn)
     if tokens.contains(where: { $0.leadingTrivia.contains(9) || $0.spelling.contains(9) }) {
       // A whole tab stop keeps tabs between tokens from changing relative column distances.
       shift = ((shift + 7) / 8) * 8
@@ -74,7 +81,7 @@ extension JunctionListExprSyntax {
     return shiftingLines(in: element.node, padding: padding, firstTrivia: firstTrivia)
   }
 
-  private static func isLineBreak(_ byte: UInt8) -> Bool { byte == 10 || byte == 13 }
+  fileprivate static func isLineBreak(_ byte: UInt8) -> Bool { byte == 10 || byte == 13 }
 
   fileprivate static func column(after bytes: some BidirectionalCollection<UInt8>) -> Int {
     let line = bytes.lastIndex(where: isLineBreak).map { bytes[bytes.index(after: $0)...] } ?? bytes[...]
@@ -127,32 +134,49 @@ extension JunctionListExprSyntax {
 }
 
 extension RawSyntax {
-  /// Junction bullets must share a column. Preserve the line break and
-  /// indentation of a constructed first bullet when grafting it into a tree.
+  /// Carry a multiline operand into a junction item as a block so that none of
+  /// its delimiters or nested bullets outdent past the enclosing bullet.
   func withExpressionTrivia(_ original: [UInt8], below parent: Syntax? = nil) -> RawSyntax {
-    guard case .expression(.junctionList) = kind, leadingTrivia.first == 10,
-      leadingTrivia.dropFirst().allSatisfy({ $0 == 32 })
-    else { return withLeadingTrivia(original) }
+    guard case .expression(let expressionKind) = kind else { return withLeadingTrivia(original) }
+    if children.count == 1, children[0].token != nil, !leadingTrivia.contains(where: JunctionListExprSyntax.isLineBreak) {
+      return withLeadingTrivia(original)
+    }
+    var enclosingColumn: Int?
     var ancestor = parent
     while let node = ancestor {
-      if case .expression(.junctionList) = node.kind, let bullet = node.children(viewMode: .all).first {
-        let start = bullet.positionAfterSkippingLeadingTrivia.utf8Offset - node.root.position.utf8Offset
-        let outer = JunctionListExprSyntax.column(after: node.root.syntaxTextBytes.prefix(start))
-        let shift = outer + 2 - (leadingTrivia.count - 1)
-        if shift > 0 {
-          let padding = [UInt8](repeating: 32, count: shift)
-          return JunctionListExprSyntax.shiftingLines(in: self, padding: padding, firstTrivia: leadingTrivia + padding)
-            .withExpressionTrivia(original)
+      if case .expression(.junctionList) = node.kind {
+        let leadingTrivia = node.raw.leadingTrivia
+        if leadingTrivia.contains(where: JunctionListExprSyntax.isLineBreak) {
+          enclosingColumn = JunctionListExprSyntax.column(after: leadingTrivia)
+        } else if let bullet = node.children(viewMode: .all).first {
+          let start = bullet.positionAfterSkippingLeadingTrivia.utf8Offset - node.root.position.utf8Offset
+          enclosingColumn = JunctionListExprSyntax.column(after: node.root.syntaxTextBytes.prefix(start))
         }
         break
       }
       ancestor = node.parent
     }
-    if original.suffix(leadingTrivia.count).elementsEqual(leadingTrivia) {
-      return withLeadingTrivia(original)
+    if enclosingColumn == nil, case .junctionList = expressionKind {
+      // A junction at the root may start at column zero.
+      enclosingColumn = -2
     }
+    guard let enclosingColumn,
+      let layout = try? JunctionListExprSyntax.placingElement(ExprSyntax(node: self), below: enclosingColumn),
+      layout.leadingTrivia.contains(where: JunctionListExprSyntax.isLineBreak)
+    else { return withLeadingTrivia(original) }
+
+    let column = JunctionListExprSyntax.column(after: layout.leadingTrivia)
     let prefix = original.dropLast(original.reversed().prefix { $0 == 32 || $0 == 9 }.count)
-    let indent = prefix.last == 10 ? leadingTrivia.dropFirst() : leadingTrivia[...]
-    return withLeadingTrivia(Array(prefix) + indent)
+    let lineBreak: [UInt8]
+    if let last = prefix.last, JunctionListExprSyntax.isLineBreak(last) {
+      lineBreak = []
+    } else {
+      let context = layout.leadingTrivia
+      let last = context.lastIndex(where: JunctionListExprSyntax.isLineBreak)!
+      let start = context[last] == 10 && last > 0 && context[last - 1] == 13 ? last - 1 : last
+      lineBreak = Array(context[start...last])
+    }
+    let spaces = [UInt8](repeating: 32, count: column)
+    return layout.withLeadingTrivia(Array(prefix) + lineBreak + spaces)
   }
 }

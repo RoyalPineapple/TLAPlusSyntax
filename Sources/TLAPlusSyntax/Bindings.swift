@@ -52,12 +52,16 @@ public struct PrefixOperatorExprSyntax: SyntaxProtocol {
   }
 
   public init(operator op: ExprSyntax.PrefixOperator, operand: ExprSyntax) {
+    self.init(operator: op, operand: operand, grouping: .conservative)
+  }
+
+  public init(operator op: ExprSyntax.PrefixOperator, operand: ExprSyntax, grouping: ExprSyntax.Grouping) {
     let kind = ExprSyntax.Kind.prefix(op)
     let keyword = IdentifierSyntax.reserved.contains(op.rawValue)
     let spelling = RawSyntax.leaf(op.rawValue, keyword ? .keyword : .punctuation)
     let space = keyword || operand.expressionKind == .prefix(.negative) ? " " : ""
     expression = ExprSyntax(
-      node: RawSyntax(.expression(kind), [spelling, operand.grouped(under: kind).node.prefixed(space)])
+      node: RawSyntax(.expression(kind), [spelling, operand.grouped(under: kind, grouping: grouping).node.prefixed(space)])
     )
   }
 
@@ -75,14 +79,7 @@ public struct LetInExprSyntax: SyntaxProtocol {
   }
 
   public init(definitions: [OperatorDeclSyntax], body: ExprSyntax) throws {
-    guard !definitions.isEmpty else { throw SyntaxError.emptyList }
-    var fields: [RawSyntax] = [.leaf("LET", .keyword)]
-    for definition in definitions {
-      fields.append(DeclSyntax.definition(definition).node.prefixed(" "))
-    }
-    fields.append(.leaf("IN", .keyword, space: " "))
-    fields.append(body.node.prefixed(" "))
-    expression = ExprSyntax(node: RawSyntax(.expression(.letIn), fields))
+    try self.init(declarations: definitions.map { .definition($0) }, body: body)
   }
 
   public var functionDefinitions: [FunctionDeclSyntax] {
@@ -93,12 +90,7 @@ public struct LetInExprSyntax: SyntaxProtocol {
   }
 
   public init(functionDefinitions: [FunctionDeclSyntax], body: ExprSyntax) throws {
-    guard !functionDefinitions.isEmpty else { throw SyntaxError.emptyList }
-    var fields: [RawSyntax] = [.leaf("LET", .keyword)]
-    fields += functionDefinitions.map { DeclSyntax.function($0).node.prefixed(" ") }
-    fields.append(.leaf("IN", .keyword, space: " "))
-    fields.append(body.node.prefixed(" "))
-    expression = ExprSyntax(node: RawSyntax(.expression(.letIn), fields))
+    try self.init(declarations: functionDefinitions.map { .function($0) }, body: body)
   }
 
   public var definitions: [OperatorDeclSyntax] {
@@ -191,6 +183,13 @@ public struct QuantifiedExprSyntax: SyntaxProtocol {
   }
 
   public init(_ quantifier: Quantifier, bindings: [QuantifierBindingSyntax], body: ExprSyntax) throws {
+    try self.init(quantifier, bindings: bindings, body: body, colonTrivia: [])
+  }
+
+  public init(
+    _ quantifier: Quantifier, bindings: [QuantifierBindingSyntax], body: ExprSyntax, colonTrivia: Trivia,
+    bodyTrivia: Trivia = .space
+  ) throws {
     guard let first = bindings.first else { throw SyntaxError.emptyList }
     if quantifier == .temporalUniversal || quantifier == .temporalExistential {
       guard bindings.count == 1, first.domain == nil else { throw SyntaxError.invalidQuantifierBindings }
@@ -204,8 +203,8 @@ public struct QuantifiedExprSyntax: SyntaxProtocol {
       if index > 0 { fields.append(.leaf(",")) }
       fields.append(binding._syntaxNode.raw.prefixed(" "))
     }
-    fields.append(.leaf(":"))
-    fields.append(body.node.prefixed(" "))
+    fields.append(.leaf(":").withLeadingTrivia(try checkedExpressionTrivia(colonTrivia)))
+    fields.append(body.node.withLeadingTrivia(try checkedExpressionTrivia(bodyTrivia) + body.node.leadingTrivia))
     expression = ExprSyntax(node: RawSyntax(.expression(.quantified), fields))
   }
 }
@@ -273,13 +272,26 @@ public struct LambdaExprSyntax: SyntaxProtocol {
   }
 
   public init(parameters: [IdentifierSyntax], body: ExprSyntax) throws {
+    try self.init(parameters: parameters, body: body, colonTrivia: [])
+  }
+
+  public init(
+    parameters: [IdentifierSyntax], body: ExprSyntax, colonTrivia: Trivia, bodyTrivia: Trivia = .space
+  ) throws {
     guard !parameters.isEmpty else { throw SyntaxError.emptyList }
     var fields: [RawSyntax] = [.leaf("LAMBDA", .keyword)]
     for (index, parameter) in parameters.enumerated() {
       if index > 0 { fields.append(.leaf(",")) }
       fields.append(parameter.node.prefixed(" "))
     }
-    fields += [.leaf(":"), body.node.prefixed(" ")]
+    fields.append(.leaf(":").withLeadingTrivia(try checkedExpressionTrivia(colonTrivia)))
+    fields.append(body.node.withLeadingTrivia(try checkedExpressionTrivia(bodyTrivia) + body.node.leadingTrivia))
     expression = ExprSyntax(node: RawSyntax(.expression(.lambda), fields))
   }
+}
+
+func checkedExpressionTrivia(_ trivia: Trivia) throws -> [UInt8] {
+  let bytes = trivia.syntaxTextBytes
+  guard ModuleSyntax.acceptsLeadingTrivia(bytes) else { throw SyntaxError.invalidTrivia }
+  return bytes
 }

@@ -1,0 +1,108 @@
+import TLAPlusParser
+import TLAPlusSyntax
+import Testing
+
+@Test func fragmentExpressionEditKeepsGroupingAndOuterTrivia() throws {
+  let head = "\u{FEFF}\r\n(* leading λ *)\r\n"
+  let tail = "\r\n\\* EOF trivia"
+  let original = Parser.parseExpression(source: head + "a - (* operand *) b" + tail)
+  let expression = try original.requireCompleteSyntax()
+  let operation = try #require(expression.as(InfixOperatorExprSyntax.self))
+  let b = try IdentifierSyntax(validating: "b")
+  let c = try IdentifierSyntax(validating: "c")
+  let changed = try original.replacing(operation.rightOperand.id, with: .binary(.reference(b), .subtract, .reference(c)))
+  let expected = head + "a - (* operand *) (b - c)" + tail
+  #expect(changed.syntaxTextBytes == Array(expected.utf8))
+  #expect(changed.endOfFileToken.leadingTrivia == original.endOfFileToken.leadingTrivia)
+  #expect(changed.endOfFileToken.positionAfterSkippingLeadingTrivia.utf8Offset == expected.utf8.count)
+  let positioned = try changed.requireCompleteSyntax()
+  #expect(positioned.parent?.id == changed.root.id)
+  #expect(positioned.id != expression.id)
+  #expect(changed.root.node(at: original.endOfFileToken.id) == nil)
+
+  let reread = try Parser.parseExpression(source: changed.syntaxTextBytes).requireCompleteSyntax()
+  let right = try #require(reread.as(InfixOperatorExprSyntax.self)?.rightOperand)
+  #expect(right.expressionKind == .parentheses)
+  #expect(right.operands.first?.as(InfixOperatorExprSyntax.self)?.operator.text == "-")
+}
+
+@Test func fragmentEditReplacesOnlyTheSelectedIdenticalOccurrence() throws {
+  let original = Parser.parseExpression(source: "<<1, (* second *) 1>>\t")
+  let tuple = try original.requireCompleteSyntax()
+  let first = try #require(tuple.operands.first)
+  let second = try #require(tuple.operands.last)
+  #expect(first.id != second.id)
+  let changed = try original.replacing(second.id, with: .integer(9))
+  #expect(changed.root.description == "<<1, (* second *) 9>>\t")
+  #expect(original.root.description == "<<1, (* second *) 1>>\t")
+  #expect(throws: SyntaxError.staleOccurrence) { try changed.replacing(second.id, with: .integer(2)) }
+  #expect(throws: SyntaxError.staleOccurrence) { try changed.replacing(tuple.id, with: .integer(2)) }
+  #expect(throws: SyntaxError.expectedExpression) { try original.replacing(original.endOfFileToken.id, with: .integer(2)) }
+  let updated = try changed.requireCompleteSyntax()
+  let currentFirst = try #require(updated.operands.first)
+  let next = try changed.replacing(currentFirst.id, with: .integer(2))
+  #expect(next.root.description == "<<2, (* second *) 9>>\t")
+}
+
+@Test func expressionFragmentCanReplaceItsRootWithoutTouchingItsTrivia() throws {
+  let original = Parser.parseExpression(source: "(* head *)\r\n\t0 (* tail *)\r\n")
+  let expression = try original.requireCompleteSyntax()
+  let changed = try original.replacing(expression.id, with: .boolean(true))
+  #expect(changed.root.description == "(* head *)\r\n\tTRUE (* tail *)\r\n")
+  #expect(try changed.requireCompleteSyntax().expressionKind == .booleanLiteral)
+}
+
+@Test func fragmentEditGroupsAConditionalBeforeAnInfixOperator() throws {
+  let original = Parser.parseExpression(source: "a + b")
+  let infix = try #require(try original.requireCompleteSyntax().as(InfixOperatorExprSyntax.self))
+  let conditional = try Parser.parseExpression(source: "IF p THEN x ELSE y").requireCompleteSyntax()
+  let changed = try original.replacing(infix.leftOperand.id, with: conditional)
+  #expect(changed.root.description == "(IF p THEN x ELSE y) + b")
+  let reparsed = try Parser.parseExpression(source: changed.syntaxTextBytes).requireCompleteSyntax()
+  let left = try #require(reparsed.as(InfixOperatorExprSyntax.self)?.leftOperand)
+  #expect(left.expressionKind == .parentheses)
+  #expect(left.operands.first?.expressionKind == .conditional)
+}
+
+@Test func expressionFragmentEditUsesLambdaOnlyAsAnEntireOperatorArgument() throws {
+  let x = try IdentifierSyntax(validating: "x")
+  let lambda = try LambdaExprSyntax(parameters: [x], body: .reference(x)).expression
+
+  let scalar = Parser.parseExpression(source: "1")
+  let root = try scalar.requireCompleteSyntax()
+  #expect(throws: SyntaxError.expectedExpression) { try scalar.replacing(root.id, with: lambda) }
+
+  let original = Parser.parseExpression(source: "F(1)")
+  let call = try #require(try original.requireCompleteSyntax().as(OperatorApplicationExprSyntax.self))
+  let argument = try #require(call.arguments.first)
+  let changed = try original.replacing(argument.id, with: lambda)
+  #expect(changed.root.description == "F(LAMBDA x: x)")
+  let reparsed = try Parser.parseExpression(source: changed.syntaxTextBytes).requireCompleteSyntax()
+  #expect(reparsed.as(OperatorApplicationExprSyntax.self)?.arguments.first?.expressionKind == .lambda)
+}
+
+@Test func fragmentEditSupportsExplicitGroupingAtACompactTokenBoundary() throws {
+  let original = Parser.parseExpression(source: "DOMAIN(x)")
+  let expression = try original.requireCompleteSyntax()
+  let operand = try #require(expression.operands.first)
+  #expect(throws: FragmentParseError.unseparatedTokens) { try original.replacing(operand.id, with: .integer(1)) }
+  let changed = try original.replacing(operand.id, with: .parentheses(.integer(1)))
+  #expect(changed.root.description == "DOMAIN(1)")
+  #expect(try Parser.parseExpression(source: changed.syntaxTextBytes).requireCompleteSyntax().operands.first?.expressionKind == .parentheses)
+}
+
+@Test func fragmentEditChecksCompletenessRolesAndCommentSafety() throws {
+  let incomplete = Parser.parseExpression(source: "a + \r\n")
+  let recovered = try #require(incomplete.syntax)
+  #expect(throws: ParseDiagnostic.self) { try incomplete.replacing(recovered.id, with: .integer(0)) }
+
+  let original = Parser.parseExpression(source: "F((1 (* inside *) + 2))\t")
+  let complete = try original.requireCompleteSyntax()
+  let call = try #require(complete.as(OperatorApplicationExprSyntax.self))
+  let argument = try #require(call.arguments.first)
+  #expect(throws: SyntaxError.expectedOperatorName) { try original.replacing(call.base.id, with: .integer(4)) }
+  #expect(throws: FragmentParseError.incompleteSyntax) { try original.replacing(argument.id, with: recovered) }
+  #expect(throws: SyntaxError.wouldDiscardComments) { try original.replacing(argument.id, with: .integer(4)) }
+  let changed = try original.replacing(argument.id, with: .integer(4), discardingInternalComments: true)
+  #expect(changed.root.description == "F(4)\t")
+}

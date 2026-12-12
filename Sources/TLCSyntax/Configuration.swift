@@ -20,6 +20,8 @@ public enum ConfigurationSyntaxError: Error, Equatable, Sendable {
   case invalidDirectivePayload
   case invalidSubstitution
   case expectedValue
+  case expectedBinding
+  case expectedDirective
   case incompleteConfiguration
 }
 
@@ -57,15 +59,9 @@ public struct ConfigurationSyntax: SyntaxProtocol {
   public func replacing(
     _ id: SyntaxIdentifier, with value: ConfigValueSyntax, discardingInternalComments: Bool = false
   ) throws -> Self {
-    if let first = diagnostics.first { throw first }
-    guard let occurrence = node(at: id) else { throw SyntaxError.staleOccurrence }
-    guard let current = ConfigValueSyntax(occurrence) else { throw ConfigurationSyntaxError.expectedValue }
-    let replacementRange = value.position.utf8Offset..<value.endPosition.utf8Offset
-    guard !value._syntaxNode.parseDiagnostics.contains(where: { $0.range.overlaps(replacementRange) }),
-      !Self.containsRecovery(in: self), !Self.containsRecovery(in: value)
-    else {
-      throw ConfigurationSyntaxError.incompleteConfiguration
-    }
+    let occurrence = try editableOccurrence(at: id)
+    guard ConfigValueSyntax(occurrence) != nil else { throw ConfigurationSyntaxError.expectedValue }
+    try requireCompleteReplacement(value)
     if let directive = occurrence.parent?.as(DirectiveSyntax.self), !DirectiveSyntax.accepts(value, for: directive.directiveKind) {
       throw ConfigurationSyntaxError.invalidDirectivePayload
     }
@@ -74,21 +70,65 @@ public struct ConfigurationSyntax: SyntaxProtocol {
     {
       throw ConfigurationSyntaxError.invalidSubstitution
     }
-    let leadingTrivia = current._syntaxNode.raw.leadingTrivia
-    let replacement = value._syntaxNode.raw.withLeadingTrivia(leadingTrivia)
-    let before = current.syntaxTextBytes.dropFirst(leadingTrivia.count)
-    let after = value.syntaxTextBytes.dropFirst(value._syntaxNode.raw.leadingTrivia.count)
+    return try replacingOccurrence(occurrence, with: value, discardingInternalComments: discardingInternalComments)
+  }
+
+  /// Replace one constant binding, retaining the leading trivia of the occurrence.
+  /// Internal comments on the original occurrence require explicit permission to discard.
+  public func replacingBinding(
+    _ id: SyntaxIdentifier, with binding: ConstantBindingSyntax, discardingInternalComments: Bool = false
+  ) throws -> Self {
+    let occurrence = try editableOccurrence(at: id)
+    guard ConstantBindingSyntax(occurrence) != nil,
+      occurrence.parent?.as(DirectiveSyntax.self)?.directiveKind.isConstantList == true
+    else { throw ConfigurationSyntaxError.expectedBinding }
+    try requireCompleteReplacement(binding)
+    return try replacingOccurrence(occurrence, with: binding, discardingInternalComments: discardingInternalComments)
+  }
+
+  /// Replace one top-level directive, retaining the leading trivia of the occurrence.
+  /// Internal comments on the original occurrence require explicit permission to discard.
+  public func replacingDirective(
+    _ id: SyntaxIdentifier, with directive: DirectiveSyntax, discardingInternalComments: Bool = false
+  ) throws -> Self {
+    let occurrence = try editableOccurrence(at: id)
+    guard DirectiveSyntax(occurrence) != nil, occurrence.parent?.id == self.id
+    else { throw ConfigurationSyntaxError.expectedDirective }
+    try requireCompleteReplacement(directive)
+    return try replacingOccurrence(occurrence, with: directive, discardingInternalComments: discardingInternalComments)
+  }
+
+  private func editableOccurrence(at id: SyntaxIdentifier) throws -> Syntax {
+    if let first = diagnostics.first { throw first }
+    guard let occurrence = node(at: id) else { throw SyntaxError.staleOccurrence }
+    return occurrence
+  }
+
+  private func requireCompleteReplacement(_ replacement: some SyntaxProtocol) throws {
+    let replacementRange = replacement.position.utf8Offset..<replacement.endPosition.utf8Offset
+    guard !replacement._syntaxNode.parseDiagnostics.contains(where: { $0.range.overlaps(replacementRange) }),
+      !Self.containsRecovery(in: self), !Self.containsRecovery(in: replacement)
+    else { throw ConfigurationSyntaxError.incompleteConfiguration }
+  }
+
+  private func replacingOccurrence(
+    _ occurrence: Syntax, with replacement: some SyntaxProtocol, discardingInternalComments: Bool
+  ) throws -> Self {
+    let leadingTrivia = occurrence.raw.leadingTrivia
+    let before = occurrence.syntaxTextBytes.dropFirst(leadingTrivia.count)
+    let after = replacement.syntaxTextBytes.dropFirst(replacement._syntaxNode.raw.leadingTrivia.count)
     if before.elementsEqual(after) { return self }
-    if !discardingInternalComments, current.tokens().dropFirst().contains(where: { token in
+    if !discardingInternalComments, occurrence.tokens().dropFirst().contains(where: { token in
       token.leadingTrivia.contains(40) || token.leadingTrivia.contains(92)
     }) {
       throw SyntaxError.wouldDiscardComments
     }
-    guard let edited = _syntaxNode.replacingRawDescendant(occurrence, with: replacement) else {
+    let raw = replacement._syntaxNode.raw.withLeadingTrivia(leadingTrivia)
+    guard let edited = _syntaxNode.replacingRawDescendant(occurrence, with: raw) else {
       throw ConfigurationSyntaxError.incompleteConfiguration
     }
     var result = Syntax(root: edited, offset: position.utf8Offset)
-    if needsFollowingSpace(after: occurrence, with: value) {
+    if needsFollowingSpace(after: occurrence, with: replacement) {
       let nextOffset = occurrence.position.utf8Offset + leadingTrivia.count + after.count
       guard let following = result.tokens().first(where: { $0.position.utf8Offset == nextOffset }),
         let separated = result.replacingRawDescendant(Syntax(following), with: following._syntaxNode.raw.prefixed(" "))
@@ -99,12 +139,15 @@ public struct ConfigurationSyntax: SyntaxProtocol {
     return configuration
   }
 
-  private func needsFollowingSpace(after occurrence: Syntax, with value: ConfigValueSyntax) -> Bool {
-    guard value.valueKind != .set, value.valueKind != .string else { return false }
+  private func needsFollowingSpace(after occurrence: Syntax, with replacement: some SyntaxProtocol) -> Bool {
     let nextIndex = occurrence.endPosition.utf8Offset - position.utf8Offset
     guard let byte = syntaxTextBytes.dropFirst(nextIndex).first else { return false }
     switch byte {
-    case 48...57, 65...90, 95, 97...122: return true
+    case 48...57, 65...90, 95, 97...122:
+      switch replacement.tokens().last?.tokenKind {
+      case .identifier, .keyword, .integer: return true
+      default: return false
+      }
     default: return false
     }
   }
