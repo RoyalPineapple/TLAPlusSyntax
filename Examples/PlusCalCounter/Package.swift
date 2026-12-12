@@ -3,6 +3,7 @@ import PackageDescription
 
 let package = Package(
   name: "PlusCalCounter",
+  platforms: [.macOS(.v11)],
   dependencies: [.package(name: "TLAPlusSyntax", path: "../..")],
   targets: [
     .executableTarget(

@@ -1,7 +1,7 @@
 name: Swift
 on:
   push:
-    branches: [main, 'development/**']
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -27,6 +27,7 @@ jobs:
       - run: swift --version
       - run: swift test --jobs 2
       - run: swift test --jobs 2 -c release
+      - run: swift test --package-path Tools/ExamplesCorpus --jobs 2
       - run: swift build --package-path Examples/Reader
       - run: swift build --package-path Examples/PlusCalCounter
       - name: Check generated source
