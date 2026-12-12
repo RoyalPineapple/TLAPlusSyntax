@@ -15,6 +15,39 @@ extension Syntax {
     }
     return grouped.node.withExpressionTrivia(raw.leadingTrivia, below: parent)
   }
+
+  func preservesTokenBoundaries(
+    of replacement: RawSyntax, replacing index: Int, among siblings: [RawSyntax], within root: SyntaxIdentifier
+  ) -> Bool {
+    if let first = replacement.boundaryToken(fromStart: true), first.leadingTrivia.isEmpty,
+      ModuleSyntax.merges(neighboringToken(before: true, at: index, among: siblings, within: root), with: first)
+    {
+      return false
+    }
+    let last = replacement.boundaryToken(fromStart: false)
+    let following = neighboringToken(before: false, at: index, among: siblings, within: root)
+    return !ModuleSyntax.merges(last, with: following)
+  }
+
+  private func neighboringToken(
+    before: Bool, at index: Int, among siblings: [RawSyntax], within root: SyntaxIdentifier
+  ) -> RawTokenSyntax? {
+    var parent = self
+    var childIndex = index
+    var layout = siblings
+    while true {
+      let token: RawTokenSyntax? = if before {
+        layout.prefix(childIndex).reversed().lazy.compactMap { $0.boundaryToken(fromStart: false) }.first
+      } else {
+        layout.dropFirst(childIndex + 1).lazy.compactMap { $0.boundaryToken(fromStart: true) }.first
+      }
+      if let token { return token }
+      guard parent.id != root, let enclosing = parent.parent else { return nil }
+      childIndex = parent.layoutIndexInParent
+      parent = enclosing
+      layout = enclosing.raw.children
+    }
+  }
 }
 
 extension ExprSyntax {
@@ -48,5 +81,21 @@ extension ExprSyntax {
       owner = ancestor.parent
     }
     return grouped
+  }
+}
+
+private extension RawSyntax {
+  func boundaryToken(fromStart: Bool) -> RawTokenSyntax? {
+    var pending = [self]
+    while let node = pending.popLast() {
+      guard node.byteLength > 0 else { continue }
+      if let token = node.token { return token }
+      if fromStart {
+        pending.append(contentsOf: node.children.reversed())
+      } else {
+        pending.append(contentsOf: node.children)
+      }
+    }
+    return nil
   }
 }
