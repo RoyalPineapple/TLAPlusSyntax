@@ -17,7 +17,7 @@ import TLAPlusSyntax
 
 extension Lexer {
   /// A sequence of ``Lexer/Lexeme`` tokens starting from a ``Lexer/Cursor``.
-  struct LexemeSequence: IteratorProtocol, Sequence {
+  package struct LexemeSequence: IteratorProtocol, Sequence {
     private var cursor: Lexer.Cursor
     private var nextToken: Lexer.Lexeme
     private var consumedEOF = false
@@ -27,7 +27,7 @@ extension Lexer {
       self.nextToken = self.cursor.nextToken()
     }
 
-    mutating func next() -> Lexer.Lexeme? {
+    package mutating func next() -> Lexer.Lexeme? {
       guard !self.consumedEOF else {
         return nil
       }
@@ -41,12 +41,12 @@ extension Lexer {
       return token
     }
 
-    func peek() -> Lexer.Lexeme {
+    package func peek() -> Lexer.Lexeme {
       return self.nextToken
     }
   }
 
-  static func tokenize(_ source: [UInt8], startingAt offset: Int = 0, endingBefore upperBound: Int? = nil) -> LexemeSequence {
+  package static func tokenize(_ source: [UInt8], startingAt offset: Int = 0, endingBefore upperBound: Int? = nil) -> LexemeSequence {
     return LexemeSequence(cursor: Cursor(input: source, startingAt: offset, endingBefore: upperBound))
   }
 }

@@ -8,12 +8,18 @@ let package = Package(
     .library(name: "TLAPlusParser", targets: ["TLAPlusParser"]),
     .library(name: "PlusCalSyntax", targets: ["PlusCalSyntax"]),
     .library(name: "PlusCalParser", targets: ["PlusCalParser"]),
+    .library(name: "TLCSyntax", targets: ["TLCSyntax"]),
+    .library(name: "TLCParser", targets: ["TLCParser"]),
   ],
   targets: [
     .target(name: "TLAPlusSyntax"),
     .target(name: "TLAPlusParser", dependencies: ["TLAPlusSyntax"]),
     .target(name: "PlusCalSyntax", dependencies: ["TLAPlusSyntax"]),
     .target(name: "PlusCalParser", dependencies: ["PlusCalSyntax", "TLAPlusParser", "TLAPlusSyntax"]),
+    .target(name: "TLCSyntax", dependencies: ["TLAPlusSyntax"]),
+    .target(name: "TLCParser", dependencies: ["TLCSyntax", "TLAPlusParser", "TLAPlusSyntax"]),
+    .testTarget(name: "TLCSyntaxTests", dependencies: ["TLCSyntax", "TLAPlusSyntax"]),
+    .testTarget(name: "TLCParserTests", dependencies: ["TLCParser", "TLCSyntax", "TLAPlusSyntax"]),
     .testTarget(name: "PlusCalSyntaxTests", dependencies: ["PlusCalSyntax", "TLAPlusSyntax"]),
     .testTarget(
       name: "PlusCalParserTests",
