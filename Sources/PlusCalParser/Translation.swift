@@ -1,9 +1,14 @@
-/// The official translator encloses its output in standalone line comments.
-/// The enclosing ranges come from TLA+ lexing, so marker-shaped lines inside a
-/// block comment are ignored. Checksums remain unverified.
-func translationRange(
-  in source: [UInt8], after algorithmEnd: Int, excluding blockComments: [Range<Int>]
-) -> Range<Int>? {
+import PlusCalSyntax
+import TLAPlusParser
+
+/// A translation belongs to the innermost module enclosing the algorithm.
+/// Standalone headerless inputs use the first footer or the end of the source.
+func translationRegion(
+  in source: [UInt8], owning algorithm: Range<Int>, blockComments: [Range<Int>],
+  moduleBoundaries: [TLAPlusParser.Parser.ModuleBoundary]
+) -> PlusCalSyntax.SourceFileSyntax.TranslationRegion? {
+  guard let sections = owningSections(of: algorithm, in: moduleBoundaries, sourceEnd: source.count) else { return nil }
+
   let begin = Array("BEGIN TRANSLATION".utf8)
   let end = Array("END TRANSLATION".utf8)
 
@@ -17,34 +22,93 @@ func translationRange(
     return words.starts(with: marker) && (words.dropFirst(marker.count).first.map(isSpace) ?? true)
   }
 
-  // The text immediately after the physical closer can still be on its line.
-  guard var lineStart = source[algorithmEnd...].firstIndex(where: isNewline) else { return nil }
-  var nextBlock = blockComments.firstIndex { $0.upperBound > algorithmEnd } ?? blockComments.endIndex
-  var translationStart: Int?
+  var nextBlock = blockComments.startIndex
+  var result: PlusCalSyntax.SourceFileSyntax.TranslationRegion?
+  for section in sections {
+    var lineStart = section.lowerBound
+    // A resumed section can begin immediately after a nested module's footer.
+    // Marker-shaped text on the rest of that line is not a standalone marker.
+    if lineStart > 0, !isNewline(source[lineStart - 1]) {
+      lineStart = source[section].firstIndex(where: isNewline) ?? section.upperBound
+    }
 
-  while lineStart < source.count {
-    let lineEnd = source[lineStart...].firstIndex(where: isNewline) ?? source.count
-    var nextLine = lineEnd
-    if nextLine < source.count {
-      nextLine += 1
-      if source[lineEnd] == 13, nextLine < source.count, source[nextLine] == 10 {
+    var opening: Range<Int>?
+    while lineStart < section.upperBound {
+      let lineEnd = source[lineStart..<section.upperBound].firstIndex(where: isNewline) ?? section.upperBound
+      var nextLine = lineEnd
+      if nextLine < section.upperBound {
         nextLine += 1
+        if source[lineEnd] == 13, nextLine < section.upperBound, source[nextLine] == 10 {
+          nextLine += 1
+        }
       }
-    }
 
-    let line = source[lineStart..<lineEnd].drop(while: isSpace)
-    while nextBlock < blockComments.endIndex, blockComments[nextBlock].upperBound <= line.startIndex {
-      nextBlock += 1
+      let line = source[lineStart..<lineEnd].drop(while: isSpace)
+      while nextBlock < blockComments.endIndex, blockComments[nextBlock].upperBound <= line.startIndex {
+        nextBlock += 1
+      }
+      if nextBlock == blockComments.endIndex || !blockComments[nextBlock].contains(line.startIndex) {
+        if hasMarker(begin, in: line) {
+          guard opening == nil, result == nil else { return nil }
+          opening = lineStart..<nextLine
+        } else if hasMarker(end, in: line) {
+          guard let marker = opening else { return nil }
+          result = PlusCalSyntax.SourceFileSyntax.TranslationRegion(
+            openingMarkerRange: marker, closingMarkerRange: lineStart..<nextLine
+          )
+          opening = nil
+        }
+      }
+      lineStart = nextLine
     }
-    if nextBlock == blockComments.endIndex || !blockComments[nextBlock].contains(line.startIndex) {
-      if hasMarker(begin, in: line) {
-        guard translationStart == nil else { return nil }
-        translationStart = lineStart
-      } else if hasMarker(end, in: line), let start = translationStart {
-        return start..<nextLine
+    // A valid translation cannot span a nested module's declaration.
+    guard opening == nil else { return nil }
+  }
+  guard let result, result.range.lowerBound >= algorithm.upperBound else { return nil }
+  return result
+}
+
+private struct ModuleSections {
+  let opening: Int
+  var sectionStart: Int
+  var sections: [Range<Int>] = []
+
+  init(opening: Int) {
+    self.opening = opening
+    self.sectionStart = opening
+  }
+
+  mutating func excludeNestedModule(from opening: Int, through end: Int) {
+    sections.append(sectionStart..<opening)
+    sectionStart = end
+  }
+}
+
+private func owningSections(
+  of algorithm: Range<Int>, in boundaries: [TLAPlusParser.Parser.ModuleBoundary], sourceEnd: Int
+) -> [Range<Int>]? {
+  var modules: [ModuleSections] = []
+  var hasModuleHeader = false
+  var headerlessEnd = sourceEnd
+  for boundary in boundaries {
+    switch boundary {
+    case .opening(let offset):
+      hasModuleHeader = true
+      modules.append(ModuleSections(opening: offset))
+    case .closing(let footer):
+      guard let module = modules.popLast() else {
+        headerlessEnd = min(headerlessEnd, footer.lowerBound)
+        continue
+      }
+      if module.opening <= algorithm.lowerBound, algorithm.upperBound <= footer.lowerBound {
+        return module.sections + [module.sectionStart..<footer.lowerBound]
+      }
+      if !modules.isEmpty {
+        modules[modules.count - 1].excludeNestedModule(from: module.opening, through: footer.upperBound)
       }
     }
-    lineStart = nextLine
   }
-  return nil
+
+  guard !hasModuleHeader, algorithm.upperBound <= headerlessEnd else { return nil }
+  return [0..<headerlessEnd]
 }

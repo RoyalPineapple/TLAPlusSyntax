@@ -142,6 +142,12 @@ Use [the SwiftSyntax port notes](Documentation/SwiftSyntax.md) before extending 
 
 ## PlusCal
 
+For a parsed algorithm, `translationRegion` identifies the opening marker,
+body and closing marker in UTF-8 bytes. The marker ranges include checksums
+and line endings. A missing, ambiguous or cross-module pair gives no editable
+range. The source remains available byte for byte. The library leaves
+checksums unverified and marks retained translations stale after an edit.
+
 The [PlusCalCounter client](Examples/PlusCalCounter) builds a C-style algorithm and embeds it in one TLA+ block comment. Read the file with `PlusCalParser.Parser.parse(source: bytes)` and call `try file.requireSingleCompleteAlgorithm()`. For a comment with prose after the final brace, `parseDocument(source:algorithmEnd:)` checks an independently known UTF-8 end position and retains the prose on the comment closer.
 
 The C-style subset includes global and process-local declarations, optional `define` blocks, macros, guards, assertions, `goto`, label modifiers, grouped `with` bindings, bare and braced conditionals, `else if` chains, `either/or` alternatives, and sequential or process bodies. Use `algorithm.statements` for the whole sequential body. The optional `loop` projects a single while statement. Bindings can omit an initializer. Use the optional `initialValue` and `initializerOperator` to distinguish that case from an explicit initializer. The algorithm marker and process fairness modifiers are distinct. Indexed writes can refer to their previous value with `@`. The [Examples inventory](Tools/ExamplesCorpus/PlusCal.md) lists the supported forms and remaining gaps.
