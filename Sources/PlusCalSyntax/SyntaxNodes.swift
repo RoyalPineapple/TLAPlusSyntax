@@ -10,8 +10,8 @@
 //
 //===----------------------------------------------------------------------===//
 
-// Adapted from SwiftSyntax's SyntaxNodesFile.swift at 51d9b4a7 for the
-// PlusCal C-syntax subset and the shared value cursor.
+// Adapted from SwiftSyntax's SyntaxNodesFile.swift and SyntaxCollectionsFile.swift
+// at 51d9b4a7 for the PlusCal C-syntax subset and the shared value cursor.
 
 import TLAPlusSyntax
 
@@ -55,33 +55,150 @@ public struct AlgorithmSyntax: SyntaxProtocol {
   public var loop: WhileStmtSyntax { WhileStmtSyntax(children(viewMode: .all)[6])! }
 }
 
+/// A shared declaration keyword followed by one or more initialized bindings.
 public struct VariableDeclSyntax: SyntaxProtocol {
+  public enum Keyword: String, Sendable {
+    case variable, variables
+  }
+
   public let _syntaxNode: Syntax
-  public let name: IdentifierSyntax
+  public let keyword: TokenSyntax
+  public let bindings: VariableBindingListSyntax
 
   public init?(_ node: some SyntaxProtocol) {
     guard node.kind == .plusCalVariableDecl else { return nil }
     let children = node.children(viewMode: .all)
-    guard children.count == 5, let name = identifier(children[1]), children[3].is(ExprSyntax.self)
+    guard children.count == 2,
+      let keyword = TokenSyntax(children[0]), keyword.tokenKind == .keyword,
+      Keyword(rawValue: keyword.text) != nil,
+      let bindings = VariableBindingListSyntax(children[1]), !bindings.isEmpty
     else { return nil }
+    self._syntaxNode = node._syntaxNode
+    self.keyword = keyword
+    self.bindings = bindings
+  }
+
+  public init(name: IdentifierSyntax, initialValue: ExprSyntax) {
+    self.init(
+      nonemptyBindings: [VariableBindingSyntax(name: name, initialValue: initialValue)],
+      keyword: .variables,
+      terminatingSemicolon: true
+    )
+  }
+
+  /// Supply commas between bindings and a final semicolon where the bindings leave them absent.
+  /// An explicitly supplied separator is preserved.
+  public init(
+    bindings: [VariableBindingSyntax], keyword: Keyword = .variables, terminatingSemicolon: Bool = true
+  ) throws {
+    guard !bindings.isEmpty else { throw SyntaxError.emptyList }
+    self.init(nonemptyBindings: bindings, keyword: keyword, terminatingSemicolon: terminatingSemicolon)
+  }
+
+  private init(nonemptyBindings: [VariableBindingSyntax], keyword: Keyword, terminatingSemicolon: Bool) {
+    let elements = nonemptyBindings.enumerated().map { index, binding -> RawSyntax in
+      var raw = binding._syntaxNode.raw
+      if binding.trailingSeparator == nil {
+        if index < nonemptyBindings.count - 1 {
+          raw = RawSyntax(.plusCalVariableBinding, raw.children + [.leaf(",")])
+        } else if terminatingSemicolon {
+          raw = RawSyntax(.plusCalVariableBinding, raw.children + [.leaf(";")])
+        }
+      }
+      return raw.leadingTrivia.isEmpty ? raw.prefixed(" ") : raw
+    }
+    self = Self(Syntax(root: RawSyntax(.plusCalVariableDecl, [
+      .leaf(keyword.rawValue, .keyword), RawSyntax(.plusCalVariableBindingList, elements),
+    ])))!
+  }
+
+  /// The final semicolon, when present.
+  public var semicolon: TokenSyntax? {
+    guard let separator = bindings.last?.trailingSeparator, separator.text == ";" else { return nil }
+    return separator
+  }
+
+  /// The first binding's name.
+  public var name: IdentifierSyntax { bindings[0].name }
+  /// The first binding's initial value.
+  public var initialValue: ExprSyntax { bindings[0].initialValue }
+}
+
+/// The positioned collection of bindings under one declaration keyword.
+public struct VariableBindingListSyntax: SyntaxProtocol, RandomAccessCollection {
+  public let _syntaxNode: Syntax
+  private let elements: [VariableBindingSyntax]
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .plusCalVariableBindingList else { return nil }
+    var elements: [VariableBindingSyntax] = []
+    for child in node.children(viewMode: .all) {
+      guard let binding = VariableBindingSyntax(child) else { return nil }
+      elements.append(binding)
+    }
+    self._syntaxNode = node._syntaxNode
+    self.elements = elements
+  }
+
+  public init(_ elements: [VariableBindingSyntax]) {
+    self = Self(Syntax(root: RawSyntax(.plusCalVariableBindingList, elements.map { $0._syntaxNode.raw })))!
+  }
+
+  public var startIndex: Int { elements.startIndex }
+  public var endIndex: Int { elements.endIndex }
+  public subscript(index: Int) -> VariableBindingSyntax { elements[index] }
+}
+
+/// An initialized variable and the separator that follows it, when present.
+public struct VariableBindingSyntax: SyntaxProtocol {
+  public enum Initializer: String, Sendable {
+    case equals = "="
+    case membership = "\\in"
+  }
+
+  public enum Separator: String, Sendable {
+    case comma = ","
+    case semicolon = ";"
+  }
+
+  public let _syntaxNode: Syntax
+  public let name: IdentifierSyntax
+  public var nameToken: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+  public var initializerOperator: TokenSyntax { TokenSyntax(children(viewMode: .all)[1])! }
+  public var initialValue: ExprSyntax { ExprSyntax(children(viewMode: .all)[2])! }
+  public var trailingSeparator: TokenSyntax? {
+    let children = children(viewMode: .all)
+    return children.count == 4 ? TokenSyntax(children[3]) : nil
+  }
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .plusCalVariableBinding else { return nil }
+    let children = node.children(viewMode: .all)
+    guard (3...4).contains(children.count), let name = identifier(children[0]),
+      let op = TokenSyntax(children[1]), op.tokenKind == .punctuation, Initializer(rawValue: op.text) != nil,
+      children[2].is(ExprSyntax.self)
+    else { return nil }
+    if children.count == 4 {
+      guard let separator = TokenSyntax(children[3]), separator.tokenKind == .punctuation,
+        Separator(rawValue: separator.text) != nil
+      else { return nil }
+    }
     self._syntaxNode = node._syntaxNode
     self.name = name
   }
 
-  public init(name: IdentifierSyntax, initialValue: ExprSyntax) {
-    self._syntaxNode = Syntax(
-      root: RawSyntax(
-        .plusCalVariableDecl,
-        [
-          .leaf("variables", .keyword), .leaf(name.text, .identifier, space: " "),
-          .leaf("=", space: " "), initialValue._syntaxNode.raw.prefixed(" "), .leaf(";"),
-        ]
-      )
-    )
+  public init(
+    name: IdentifierSyntax, initialValue: ExprSyntax, initializer: Initializer = .equals,
+    trailingSeparator: Separator? = nil
+  ) {
+    var fields: [RawSyntax] = [
+      .leaf(name.text, .identifier), .leaf(initializer.rawValue, space: " "),
+      initialValue._syntaxNode.raw.prefixed(" "),
+    ]
+    if let trailingSeparator { fields.append(.leaf(trailingSeparator.rawValue)) }
+    self._syntaxNode = Syntax(root: RawSyntax(.plusCalVariableBinding, fields))
     self.name = name
   }
-
-  public var initialValue: ExprSyntax { ExprSyntax(children(viewMode: .all)[3])! }
 }
 
 public struct WhileStmtSyntax: SyntaxProtocol {

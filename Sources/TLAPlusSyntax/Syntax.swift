@@ -28,7 +28,8 @@ public enum SyntaxKind: Sendable, Equatable {
   case useOrHideDeclaration, caseArm, proofUseBody, proofFactList, proofDefinitionList, proofModuleReference, proofOperatorReference
   case moduleSeparator, unnamedInstanceDeclaration, quantifierBinding
   case exceptUpdate, exceptPath, exceptField, exceptIndex
-  case plusCalSourceFile, plusCalAlgorithm, plusCalVariableDecl, plusCalWhileStmt, plusCalAssignmentStmt
+  case plusCalSourceFile, plusCalAlgorithm, plusCalVariableDecl, plusCalVariableBindingList, plusCalVariableBinding
+  case plusCalWhileStmt, plusCalAssignmentStmt
   case expression(ExprSyntax.Kind)
   case token(TokenKind)
 }

@@ -3,6 +3,8 @@ import TLAPlusSyntax
 public enum PlusCalSyntaxError: Error, Equatable, Sendable {
   case incompleteAlgorithm
   case expectedLabel
+  case expectedVariableInitializer
+  case invalidPhysicalComment
 }
 
 /// A TLA+ document with an optional typed PlusCal view of one physical comment.
@@ -105,17 +107,23 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
 
   public func requireSingleCompleteAlgorithm() throws -> AlgorithmSyntax {
     if let first = self.diagnostics.first { throw first }
-    guard let algorithm = self.algorithm else { throw PlusCalSyntaxError.incompleteAlgorithm }
-    var pending = [Syntax(algorithm)]
+    guard let algorithm = self.algorithm, !Self.containsRecoverySyntax(Syntax(algorithm)) else {
+      throw PlusCalSyntaxError.incompleteAlgorithm
+    }
+    return algorithm
+  }
+
+  private static func containsRecoverySyntax(_ syntax: Syntax) -> Bool {
+    var pending = [syntax]
     while let node = pending.popLast() {
       if node.kind == .unexpectedNodes || node.kind == .expression(.missing)
         || TokenSyntax(node)?.presence == .missing || node.kind == .token(.unexpected)
       {
-        throw PlusCalSyntaxError.incompleteAlgorithm
+        return true
       }
       pending.append(contentsOf: node.children(viewMode: .all).reversed())
     }
-    return algorithm
+    return false
   }
 
   /// Replace one label spelling and invalidate any retained translation.
@@ -138,18 +146,73 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     loopChildren[0] = replacement
     var algorithmChildren = algorithm._syntaxNode.raw.children
     algorithmChildren[6] = RawSyntax(.plusCalWhileStmt, loopChildren)
-    var documentChildren = self.root.raw.children
-    documentChildren[1] = RawSyntax(.plusCalAlgorithm, algorithmChildren)
+    return self.replacingAlgorithm(
+      with: RawSyntax(.plusCalAlgorithm, algorithmChildren),
+      editedNode: labelToken,
+      byteDelta: label.text.utf8.count - labelToken.spelling.count
+    )
+  }
 
-    let delta = label.text.utf8.count - labelToken.spelling.count
+  /// Replace the expression at one variable initializer occurrence and invalidate any retained translation.
+  /// Use the identifier of the binding's `initialValue` in this file revision.
+  /// Leading trivia is preserved. Replacing an expression with internal comments requires opting in to their removal.
+  public func replacingVariableInitializer(
+    _ id: SyntaxIdentifier, with initialValue: ExprSyntax, discardingInternalComments: Bool = false
+  ) throws -> Self {
+    let algorithm = try self.requireSingleCompleteAlgorithm()
+    let declaration = algorithm.variable
+    let bindings = declaration.bindings
+    guard let index = bindings.firstIndex(where: { $0.initialValue.id == id }) else {
+      guard self.root.node(at: id) != nil else { throw SyntaxError.staleOccurrence }
+      throw PlusCalSyntaxError.expectedVariableInitializer
+    }
+    guard !Self.containsRecoverySyntax(Syntax(initialValue)) else { throw PlusCalSyntaxError.incompleteAlgorithm }
+
+    let binding = bindings[index]
+    let current = binding.initialValue
+    let currentRaw = current._syntaxNode.raw
+    let newRaw = initialValue._syntaxNode.raw
+    let currentSpelling = current.syntaxTextBytes.dropFirst(currentRaw.leadingTrivia.count)
+    let newSpelling = initialValue.syntaxTextBytes.dropFirst(newRaw.leadingTrivia.count)
+    if currentSpelling.elementsEqual(newSpelling) { return self }
+    if !discardingInternalComments,
+      current.tokens().dropFirst().contains(where: { $0.leadingTrivia.contains(40) || $0.leadingTrivia.contains(92) })
+    {
+      throw SyntaxError.wouldDiscardComments
+    }
+
+    let replacement = newRaw.withLeadingTrivia(currentRaw.leadingTrivia)
+    var bindingChildren = binding._syntaxNode.raw.children
+    bindingChildren[2] = replacement
+    var listChildren = bindings._syntaxNode.raw.children
+    listChildren[index] = RawSyntax(.plusCalVariableBinding, bindingChildren)
+    var declarationChildren = declaration._syntaxNode.raw.children
+    declarationChildren[1] = RawSyntax(.plusCalVariableBindingList, listChildren)
+    var algorithmChildren = algorithm._syntaxNode.raw.children
+    algorithmChildren[4] = RawSyntax(.plusCalVariableDecl, declarationChildren)
+    let editedAlgorithm = RawSyntax(.plusCalAlgorithm, algorithmChildren)
+    guard AlgorithmSyntax.isSinglePhysicalComment(Syntax(root: editedAlgorithm).syntaxTextBytes) else {
+      throw PlusCalSyntaxError.invalidPhysicalComment
+    }
+    return self.replacingAlgorithm(
+      with: editedAlgorithm,
+      editedNode: current,
+      byteDelta: newSpelling.count - currentSpelling.count
+    )
+  }
+
+  private func replacingAlgorithm(with algorithm: RawSyntax, editedNode: some SyntaxProtocol, byteDelta: Int) -> Self {
+    var documentChildren = self.root.raw.children
+    documentChildren[1] = algorithm
+
     let translationRange = self.translationRange.map { range in
-      guard range.lowerBound >= labelToken.endPosition.utf8Offset else { return range }
-      return (range.lowerBound + delta)..<(range.upperBound + delta)
+      guard range.lowerBound >= editedNode.endPosition.utf8Offset else { return range }
+      return (range.lowerBound + byteDelta)..<(range.upperBound + byteDelta)
     }
     return Self(
       root: Syntax(root: RawSyntax(.plusCalSourceFile, documentChildren)),
       diagnostics: self.diagnostics,
-      algorithmRange: self.algorithmRange.map { $0.lowerBound..<($0.upperBound + delta) },
+      algorithmRange: self.algorithmRange.map { $0.lowerBound..<($0.upperBound + byteDelta) },
       dialect: self.dialect,
       translationRange: translationRange,
       translationStatus: translationRange == nil ? .absent : .stale
@@ -194,7 +257,7 @@ extension AlgorithmSyntax {
     )
   }
 
-  private static func isSinglePhysicalComment(_ bytes: [UInt8]) -> Bool {
+  fileprivate static func isSinglePhysicalComment(_ bytes: [UInt8]) -> Bool {
     let open = (UInt8(ascii: "("), UInt8(ascii: "*"))
     let close = (UInt8(ascii: "*"), UInt8(ascii: ")"))
     guard bytes.count >= 4, (bytes[0], bytes[1]) == open else { return false }
