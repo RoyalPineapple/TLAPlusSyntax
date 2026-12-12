@@ -1,6 +1,8 @@
 extension InfixOperatorDeclSyntax {
-  public var leftParameter: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
-  public var `operator`: TokenSyntax { TokenSyntax(children(viewMode: .all)[1])! }
-  public var rightParameter: TokenSyntax { TokenSyntax(children(viewMode: .all)[2])! }
-  public var body: ExprSyntax { ExprSyntax(children(viewMode: .all)[4])! }
+  public init(leftParameter: IdentifierSyntax, operator op: ExprSyntax.Operator, rightParameter: IdentifierSyntax, body: ExprSyntax) {
+    _syntaxNode = Syntax(root: RawSyntax(.infixOperatorDeclaration, [
+      leftParameter.node, .leaf(op.rawValue, space: " "), rightParameter.node.prefixed(" "),
+      .leaf("==", space: " "), body.node.prefixed(" "),
+    ]))
+  }
 }
