@@ -28,6 +28,7 @@ public enum SyntaxKind: Sendable, Equatable {
   case useOrHideDeclaration, caseArm, proofUseBody, proofFactList, proofDefinitionList, proofModuleReference, proofOperatorReference
   case moduleSeparator, unnamedInstanceDeclaration, quantifierBinding
   case exceptUpdate, exceptPath, exceptField, exceptIndex
+  case tlcConfiguration, tlcDirective, tlcConstantBinding, tlcValue
   case plusCalSourceFile, plusCalAlgorithm, plusCalVariableDecl, plusCalVariableBindingList, plusCalVariableBinding
   case plusCalDefinitionBlock, plusCalDefinitionList
   case plusCalMacroDeclList, plusCalMacroDecl, plusCalMacroParameterList, plusCalMacroArgumentList, plusCalMacroCallStmt
@@ -102,6 +103,7 @@ public struct Syntax: SyntaxProtocol {
   public init(_ node: some SyntaxProtocol) { self = node._syntaxNode }
   public var _syntaxNode: Syntax { self }
   package var raw: RawSyntax { data.raw }
+  package var parseDiagnostics: [ParseDiagnostic] { arena.diagnostics }
   var absoluteInfo: AbsoluteSyntaxInfo { data.absoluteInfo }
   var layoutIndexInParent: Int { absoluteInfo.layoutIndexInParent }
 
