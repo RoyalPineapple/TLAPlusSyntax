@@ -4,6 +4,7 @@ public enum PlusCalSyntaxError: Error, Equatable, Sendable {
   case incompleteAlgorithm
   case expectedLabel
   case expectedVariableInitializer
+  case expectedDefinitionBody
   case invalidPhysicalComment
 }
 
@@ -142,12 +143,11 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     let replacement = RawSyntax(
       RawTokenSyntax(kind: .identifier, spelling: Array(label.text.utf8), leadingTrivia: labelToken.leadingTrivia)
     )
-    var loopChildren = loop._syntaxNode.raw.children
-    loopChildren[0] = replacement
-    var algorithmChildren = algorithm._syntaxNode.raw.children
-    algorithmChildren[6] = RawSyntax(.plusCalWhileStmt, loopChildren)
+    guard let editedAlgorithm = algorithm._syntaxNode.replacingRawDescendant(Syntax(labelToken), with: replacement) else {
+      throw SyntaxError.staleOccurrence
+    }
     return self.replacingAlgorithm(
-      with: RawSyntax(.plusCalAlgorithm, algorithmChildren),
+      with: editedAlgorithm,
       editedNode: labelToken,
       byteDelta: label.text.utf8.count - labelToken.spelling.count
     )
@@ -160,20 +160,38 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     _ id: SyntaxIdentifier, with initialValue: ExprSyntax, discardingInternalComments: Bool = false
   ) throws -> Self {
     let algorithm = try self.requireSingleCompleteAlgorithm()
-    let declaration = algorithm.variable
-    let bindings = declaration.bindings
-    guard let index = bindings.firstIndex(where: { $0.initialValue.id == id }) else {
+    guard let binding = algorithm.variable.bindings.first(where: { $0.initialValue.id == id }) else {
       guard self.root.node(at: id) != nil else { throw SyntaxError.staleOccurrence }
       throw PlusCalSyntaxError.expectedVariableInitializer
     }
-    guard !Self.containsRecoverySyntax(Syntax(initialValue)) else { throw PlusCalSyntaxError.incompleteAlgorithm }
+    return try self.replacingExpression(
+      binding.initialValue, with: initialValue, in: algorithm, discardingInternalComments: discardingInternalComments
+    )
+  }
 
-    let binding = bindings[index]
-    let current = binding.initialValue
+  /// Replace the expression at one definition's `body` occurrence and invalidate any retained translation.
+  /// Use an identifier from this file revision. Leading trivia is preserved, and removing internal comments requires opting in.
+  public func replacingDefinitionBody(
+    _ id: SyntaxIdentifier, with body: ExprSyntax, discardingInternalComments: Bool = false
+  ) throws -> Self {
+    let algorithm = try self.requireSingleCompleteAlgorithm()
+    guard let definition = algorithm.definitionBlock?.definitions.first(where: { $0.body.id == id }) else {
+      guard self.root.node(at: id) != nil else { throw SyntaxError.staleOccurrence }
+      throw PlusCalSyntaxError.expectedDefinitionBody
+    }
+    return try self.replacingExpression(
+      definition.body, with: body, in: algorithm, discardingInternalComments: discardingInternalComments
+    )
+  }
+
+  private func replacingExpression(
+    _ current: ExprSyntax, with expression: ExprSyntax, in algorithm: AlgorithmSyntax, discardingInternalComments: Bool
+  ) throws -> Self {
+    guard !Self.containsRecoverySyntax(Syntax(expression)) else { throw PlusCalSyntaxError.incompleteAlgorithm }
     let currentRaw = current._syntaxNode.raw
-    let newRaw = initialValue._syntaxNode.raw
+    let newRaw = expression._syntaxNode.raw
     let currentSpelling = current.syntaxTextBytes.dropFirst(currentRaw.leadingTrivia.count)
-    let newSpelling = initialValue.syntaxTextBytes.dropFirst(newRaw.leadingTrivia.count)
+    let newSpelling = expression.syntaxTextBytes.dropFirst(newRaw.leadingTrivia.count)
     if currentSpelling.elementsEqual(newSpelling) { return self }
     if !discardingInternalComments,
       current.tokens().dropFirst().contains(where: { $0.leadingTrivia.contains(40) || $0.leadingTrivia.contains(92) })
@@ -182,15 +200,9 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     }
 
     let replacement = newRaw.withLeadingTrivia(currentRaw.leadingTrivia)
-    var bindingChildren = binding._syntaxNode.raw.children
-    bindingChildren[2] = replacement
-    var listChildren = bindings._syntaxNode.raw.children
-    listChildren[index] = RawSyntax(.plusCalVariableBinding, bindingChildren)
-    var declarationChildren = declaration._syntaxNode.raw.children
-    declarationChildren[1] = RawSyntax(.plusCalVariableBindingList, listChildren)
-    var algorithmChildren = algorithm._syntaxNode.raw.children
-    algorithmChildren[4] = RawSyntax(.plusCalVariableDecl, declarationChildren)
-    let editedAlgorithm = RawSyntax(.plusCalAlgorithm, algorithmChildren)
+    guard let editedAlgorithm = algorithm._syntaxNode.replacingRawDescendant(Syntax(current), with: replacement) else {
+      throw SyntaxError.staleOccurrence
+    }
     guard AlgorithmSyntax.isSinglePhysicalComment(Syntax(root: editedAlgorithm).syntaxTextBytes) else {
       throw PlusCalSyntaxError.invalidPhysicalComment
     }

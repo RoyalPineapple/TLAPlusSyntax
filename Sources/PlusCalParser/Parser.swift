@@ -188,6 +188,12 @@ public struct Parser {
     }
     let open = try expect("{")
     let variable = try parseVariableDecl()
+    let definitionBlock: RawSyntax?
+    if at("define", kind: .identifier) {
+      definitionBlock = try parseDefinitionBlock()
+    } else {
+      definitionBlock = nil
+    }
     let bodyOpen = try expect("{", code: "plusCal.unsupportedStatement")
     let loop = try parseWhileStmt()
     let bodyClose = try expect("}", code: "plusCal.unsupportedStatement")
@@ -198,7 +204,10 @@ public struct Parser {
     _ = tla.consumeAnyToken()
     let opener = RawSyntax(RawTokenSyntax(kind: .delimiter, spelling: [40, 42]))
     let closer = RawSyntax(RawTokenSyntax(kind: .delimiter, spelling: [42, 41], leadingTrivia: trailingTrivia))
-    return RawSyntax(.plusCalAlgorithm, [opener, marker, name, open, variable, bodyOpen, loop, bodyClose, close, closer])
+    var fields = [opener, marker, name, open, variable]
+    if let definitionBlock { fields.append(definitionBlock) }
+    fields.append(contentsOf: [bodyOpen, loop, bodyClose, close, closer])
+    return RawSyntax(.plusCalAlgorithm, fields)
   }
 
   private func trailingCommentTrivia() throws(ParseDiagnostic) -> [UInt8] {
@@ -254,6 +263,25 @@ public struct Parser {
       fields.append(tla.consumeAnyToken())
     }
     return RawSyntax(.plusCalVariableBinding, fields)
+  }
+
+  private mutating func parseDefinitionBlock() throws(ParseDiagnostic) -> RawSyntax {
+    let keyword = consumeKeyword()
+    let leftBrace = try expect("{", code: "plusCal.missingDefinitionBlockOpen")
+    var definitions: [RawSyntax] = []
+    while !at("}"), tla.currentToken.tokenKind != .endOfFile {
+      let unsupported = diagnostic(
+        "plusCal.unsupportedDefinition", "Expected a named TLA+ operator definition with an expression body."
+      )
+      guard let definition = tla.parseEmbeddedOperatorDefinition(), definition.kind == .operatorDeclaration else {
+        throw unsupported
+      }
+      definitions.append(definition)
+    }
+    let rightBrace = try expect("}", code: "plusCal.missingDefinitionBlockClose")
+    var fields = [keyword, leftBrace, RawSyntax(.plusCalDefinitionList, definitions), rightBrace]
+    if at(";") { fields.append(tla.consumeAnyToken()) }
+    return RawSyntax(.plusCalDefinitionBlock, fields)
   }
 
   private mutating func parseWhileStmt() throws(ParseDiagnostic) -> RawSyntax {

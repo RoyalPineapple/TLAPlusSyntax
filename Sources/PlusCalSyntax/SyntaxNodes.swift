@@ -23,36 +23,147 @@ public struct AlgorithmSyntax: SyntaxProtocol {
 
   public let _syntaxNode: Syntax
   public let name: IdentifierSyntax
+  public let definitionBlock: DefinitionBlockSyntax?
+  public let loop: WhileStmtSyntax
   public var dialect: Dialect { .c }
 
   public init?(_ node: some SyntaxProtocol) {
     guard node.kind == .plusCalAlgorithm else { return nil }
     let children = node.children(viewMode: .all)
-    guard children.count == 10, let name = identifier(children[2]),
-      children[4].is(VariableDeclSyntax.self), children[6].is(WhileStmtSyntax.self)
+    guard (10...11).contains(children.count), let name = identifier(children[2]),
+      children[4].is(VariableDeclSyntax.self), let loop = WhileStmtSyntax(children[children.count - 4])
     else { return nil }
+    if children.count == 11 {
+      guard let block = DefinitionBlockSyntax(children[5]) else { return nil }
+      self.definitionBlock = block
+    } else {
+      self.definitionBlock = nil
+    }
     self._syntaxNode = node._syntaxNode
     self.name = name
+    self.loop = loop
   }
 
   public init(name: IdentifierSyntax, variable: VariableDeclSyntax, loop: WhileStmtSyntax) {
-    self._syntaxNode = Syntax(
-      root: RawSyntax(
-        .plusCalAlgorithm,
-        [
-          .leaf("(*", .delimiter), .leaf("--algorithm", .keyword),
-          .leaf(name.text, .identifier, space: " "), .leaf("{", space: " "),
-          variable._syntaxNode.raw.prefixed("\n  "), .leaf("{", space: "\n  "),
-          loop._syntaxNode.raw.prefixed("\n    "), .leaf("}", space: "\n  "),
-          .leaf("}", space: "\n"), .leaf("*)", .delimiter, space: " "),
-        ]
-      )
-    )
-    self.name = name
+    self.init(name: name, variable: variable, definitionBlock: nil, loop: loop)
+  }
+
+  public init(
+    name: IdentifierSyntax, variable: VariableDeclSyntax, definitionBlock: DefinitionBlockSyntax?, loop: WhileStmtSyntax
+  ) {
+    var children: [RawSyntax] = [
+      .leaf("(*", .delimiter), .leaf("--algorithm", .keyword),
+      .leaf(name.text, .identifier, space: " "), .leaf("{", space: " "),
+      variable._syntaxNode.raw.prefixed("\n  "),
+    ]
+    if let definitionBlock { children.append(definitionBlock._syntaxNode.raw.prefixed("\n  ")) }
+    children += [
+      .leaf("{", space: "\n  "), loop._syntaxNode.raw.prefixed("\n    "), .leaf("}", space: "\n  "),
+      .leaf("}", space: "\n"), .leaf("*)", .delimiter, space: " "),
+    ]
+    self = Self(Syntax(root: RawSyntax(.plusCalAlgorithm, children)))!
   }
 
   public var variable: VariableDeclSyntax { VariableDeclSyntax(children(viewMode: .all)[4])! }
-  public var loop: WhileStmtSyntax { WhileStmtSyntax(children(viewMode: .all)[6])! }
+}
+
+/// A C-style PlusCal `define` block containing TLA+ operator definitions.
+public struct DefinitionBlockSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+  public let keyword: TokenSyntax
+  public let leftBrace: TokenSyntax
+  public let definitions: DefinitionListSyntax
+  public let rightBrace: TokenSyntax
+  public let trailingSemicolon: TokenSyntax?
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .plusCalDefinitionBlock else { return nil }
+    let children = node.children(viewMode: .all)
+    guard (4...5).contains(children.count), let keyword = TokenSyntax(children[0]),
+      keyword.tokenKind == .keyword, keyword.text == "define",
+      let leftBrace = TokenSyntax(children[1]), leftBrace.tokenKind == .punctuation, leftBrace.text == "{",
+      let definitions = DefinitionListSyntax(children[2]),
+      let rightBrace = TokenSyntax(children[3]), rightBrace.tokenKind == .punctuation, rightBrace.text == "}"
+    else { return nil }
+    if children.count == 5 {
+      guard let semicolon = TokenSyntax(children[4]), semicolon.tokenKind == .punctuation, semicolon.text == ";"
+      else { return nil }
+      self.trailingSemicolon = semicolon
+    } else {
+      self.trailingSemicolon = nil
+    }
+    self._syntaxNode = node._syntaxNode
+    self.keyword = keyword
+    self.leftBrace = leftBrace
+    self.definitions = definitions
+    self.rightBrace = rightBrace
+  }
+
+  public init(definitions: [OperatorDeclSyntax], trailingSemicolon: Bool = false) {
+    self.init(rawDefinitions: definitions.map(\.rawSyntax), trailingSemicolon: trailingSemicolon)
+  }
+
+  public init(definitions: DefinitionListSyntax, trailingSemicolon: Bool = false) {
+    self.init(rawDefinitions: definitions._syntaxNode.raw.children, trailingSemicolon: trailingSemicolon)
+  }
+
+  private init(rawDefinitions: [RawSyntax], trailingSemicolon: Bool) {
+    let elements = rawDefinitions.map { $0.leadingTrivia.isEmpty ? $0.prefixed("\n    ") : $0 }
+    var children: [RawSyntax] = [
+      .leaf("define", .keyword), .leaf("{", space: " "),
+      RawSyntax(.plusCalDefinitionList, elements), .leaf("}", space: elements.isEmpty ? "" : "\n  "),
+    ]
+    if trailingSemicolon { children.append(.leaf(";")) }
+    self = Self(Syntax(root: RawSyntax(.plusCalDefinitionBlock, children)))!
+  }
+}
+
+/// The positioned TLA+ operator definitions under a PlusCal `define` block.
+public struct DefinitionListSyntax: SyntaxProtocol, RandomAccessCollection {
+  public let _syntaxNode: Syntax
+  private let elements: [DefinitionSyntax]
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .plusCalDefinitionList else { return nil }
+    var elements: [DefinitionSyntax] = []
+    for child in node.children(viewMode: .all) {
+      guard let definition = DefinitionSyntax(child) else { return nil }
+      elements.append(definition)
+    }
+    self._syntaxNode = node._syntaxNode
+    self.elements = elements
+  }
+
+  public init(_ elements: [DefinitionSyntax]) {
+    self = Self(Syntax(root: RawSyntax(.plusCalDefinitionList, elements.map { $0._syntaxNode.raw })))!
+  }
+
+  public var startIndex: Int { elements.startIndex }
+  public var endIndex: Int { elements.endIndex }
+  public subscript(index: Int) -> DefinitionSyntax { elements[index] }
+}
+
+/// A TLA+ operator definition occupying one position in a PlusCal definition list.
+public struct DefinitionSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+  public let declaration: OperatorDeclSyntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .operatorDeclaration, let declaration = OperatorDeclSyntax(positioned: Syntax(node))
+    else { return nil }
+    self._syntaxNode = node._syntaxNode
+    self.declaration = declaration
+  }
+
+  public init(_ declaration: OperatorDeclSyntax) {
+    self = Self(Syntax(root: declaration.rawSyntax))!
+  }
+
+  public var name: IdentifierSyntax { declaration.name }
+  public var nameToken: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+  public var parameters: [IdentifierSyntax] { declaration.parameters }
+  public var parameterSignatures: [OperatorSignatureSyntax] { declaration.parameterSignatures }
+  public var body: ExprSyntax { declaration.body }
 }
 
 /// A shared declaration keyword followed by one or more initialized bindings.
