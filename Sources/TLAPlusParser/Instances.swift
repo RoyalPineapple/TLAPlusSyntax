@@ -21,7 +21,7 @@ extension Parser {
         }
         let target = expectIdentifier()
         let arrow = expect(.punctuation, "<-", diagnostic: "missingSubstitutionArrow")
-        let value = parseSequenceExpression(stoppingBefore: { $0.text == "," }, allowingLambda: true)
+        let value = parseSequenceExpression(stoppingBefore: { $0.text == "," }, allowingOperatorArgument: true)
         fields.append(RawSyntax(.substitution, [target, arrow, value]))
         guard !hasAbandonedParsing, let comma = consume(if: .punctuation, ",") else { break }
         fields.append(comma)

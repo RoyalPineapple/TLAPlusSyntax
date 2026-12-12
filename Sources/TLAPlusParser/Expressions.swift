@@ -24,10 +24,10 @@ extension Parser {
   /// parenthesized expression has its own terminator at the next nesting level.
   mutating func parseSequenceExpression(
     stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool = { _ in false },
-    allowingLambda: Bool = false,
+    allowingOperatorArgument: Bool = false,
     nestingLevel: Int = 0
   ) -> RawSyntax {
-    var frames = [ExpressionSequence(usesCallerTerminator: true, allowsLambda: allowingLambda)]
+    var frames = [ExpressionSequence(usesCallerTerminator: true, allowsOperatorArgument: allowingOperatorArgument)]
 
     // Each iteration consumes a token, fills an operand slot, or closes a
     // frame. Closing a frame can synthesize its delimiter at the same offset.
@@ -85,6 +85,12 @@ extension Parser {
           frames[index].appendOperand(RawSyntax(.expression(.missing), []))
           continue
         }
+        if !hasAbandonedParsing, !atCallerTerminator, frames[index].canStartOperatorArgument,
+          atBareOperatorArgument(stoppingBefore: { usesCallerTerminator && isTerminator($0) })
+        {
+          frames[index].appendOperand(RawSyntax(.expression(.operatorReference), [consumeAnyToken()]))
+          continue
+        }
         if !hasAbandonedParsing, !atCallerTerminator,
           atLabelStart(after: frames[index].layoutColumn, stoppingBefore: { usesCallerTerminator && isTerminator($0) })
         {
@@ -118,7 +124,7 @@ extension Parser {
           continue
         }
         if !hasAbandonedParsing, !atCallerTerminator,
-          let kind = currentExpressionGroup(allowingLambda: frames[index].canStartLambda)
+          let kind = currentExpressionGroup(allowingLambda: frames[index].canStartOperatorArgument)
         {
           if nestingLevel + index < maximumNestingLevel {
             let isChoose = at(.keyword, "CHOOSE")
@@ -200,19 +206,39 @@ extension Parser {
         } else if at(.punctuation, "::") {
           abandonParsing("unsupportedLabel", "Expected a bare identifier before '::'.")
         } else if at(.punctuation, "!"), frames[index].hasQualifiedReferenceBase {
-          let base = frames[index].takeOperand()
-          let qualifier = base.kind == .expression(.reference) ? base.children[0] : base
-          let bang = consumeAnyToken()
-          let member: RawSyntax
-          if currentToken.column <= frames[index].layoutColumn || atExpressionDefinitionStart
-            || (usesCallerTerminator && isTerminator(currentToken))
-          {
-            diagnoseMissing("missingIdentifier", "Expected a qualified member name.")
-            member = missingToken(.identifier)
-          } else {
-            member = expectIdentifier()
+          let next = peek()
+          let layoutColumn = frames[index].layoutColumn
+          let atSuffixBoundary = next.column <= layoutColumn || (usesCallerTerminator && isTerminator(next))
+          let hasArguments = !atSuffixBoundary && next.tokenKind == .punctuation && next.text == "("
+          if hasArguments, nestingLevel + index >= maximumNestingLevel {
+            abandonParsing("maximumNestingLevel", "Expression nesting exceeds the parser limit.")
+            continue
           }
-          frames[index].appendOperand(RawSyntax(.expression(.qualifiedReference), [qualifier, bang, member]))
+
+          let base = frames[index].takeOperand()
+          let bang = consumeAnyToken()
+          if hasArguments {
+            let open = consumeAnyToken()
+            frames.append(
+              ExpressionSequence(
+                group: .subexpressionApplication, fields: [base, bang, open], layoutColumn: layoutColumn,
+                inheritedPreviousValue: frames[index].allowsPreviousValue
+              )
+            )
+          } else if !atSuffixBoundary, at(.integer), currentToken.spelling.allSatisfy({ (48...57).contains($0) }) {
+            let indexToken = consumeAnyToken()
+            frames[index].appendOperand(RawSyntax(.expression(.subexpressionIndex), [base, bang, indexToken]))
+          } else {
+            let qualifier = base.kind == .expression(.reference) ? base.children[0] : base
+            let member: RawSyntax
+            if atSuffixBoundary || atExpressionDefinitionStart {
+              diagnoseMissing("missingIdentifier", "Expected a qualified member name.")
+              member = missingToken(.identifier)
+            } else {
+              member = expectIdentifier()
+            }
+            frames[index].appendOperand(RawSyntax(.expression(.qualifiedReference), [qualifier, bang, member]))
+          }
           continue
         } else if at(.punctuation, ".") {
           if frames[index].endsInInteger, peek().tokenKind == .integer {
@@ -414,20 +440,7 @@ extension Parser {
     if hasAbandonedParsing {
       return RawSyntax(.expression(.missing), [])
     }
-    // Inside a local function domain, allow an expression immediately before
-    // == so the declaration can insert a missing right bracket at that point.
-    let atDefinitionBoundary = !isParsingLocalFunctionDomain && atExpressionDefinitionStart
-    if atCallerTerminator || at(.endOfFile) || at(.delimiter) || at(.punctuation, ")")
-      || atDefinitionBoundary || at(.keyword, "INSTANCE")
-      || atConstantsKeyword || atAssumptionKeyword || atUseOrHideKeyword
-      || at(.keyword, "VARIABLE") || at(.keyword, "VARIABLES") || at(.keyword, "EXTENDS")
-      || atTheoremKeyword || at(.keyword, "LOCAL") || atProofStart
-      || at(.keyword, "THEN") || at(.keyword, "ELSE") || at(.keyword, "IN") || at(.keyword, "EXCEPT")
-      || at(.punctuation, "]") || at(.punctuation, "]_") || at(.punctuation, ">>") || at(.punctuation, ">>_")
-      || at(.punctuation, "}")
-      || at(.punctuation, ",")
-      || at(.punctuation, ":") || atMapsto || atRightArrow
-    {
+    if atCallerTerminator || atExpressionBoundary(isParsingLocalFunctionDomain: isParsingLocalFunctionDomain) {
       diagnoseMissing("missingExpression", "Expected an expression.")
       return RawSyntax(.expression(.missing), [])
     }
@@ -453,6 +466,33 @@ extension Parser {
       abandonParsing("unsupportedExpression", "This expression is outside the supported grammar.")
       return RawSyntax(.expression(.missing), [])
     }
+  }
+
+  private func atExpressionBoundary(isParsingLocalFunctionDomain: Bool = false) -> Bool {
+    // Inside a local function domain, allow an expression immediately before
+    // == so the declaration can insert a missing right bracket at that point.
+    let atDefinitionBoundary = !isParsingLocalFunctionDomain && atExpressionDefinitionStart
+    return at(.endOfFile) || at(.delimiter) || at(.punctuation, ")")
+      || atDefinitionBoundary || at(.keyword, "INSTANCE")
+      || atConstantsKeyword || atAssumptionKeyword || atUseOrHideKeyword
+      || at(.keyword, "VARIABLE") || at(.keyword, "VARIABLES") || at(.keyword, "EXTENDS")
+      || atTheoremKeyword || at(.keyword, "LOCAL") || atProofStart
+      || at(.keyword, "THEN") || at(.keyword, "ELSE") || at(.keyword, "IN") || at(.keyword, "EXCEPT")
+      || at(.punctuation, "]") || at(.punctuation, "]_") || at(.punctuation, ">>") || at(.punctuation, ">>_")
+      || at(.punctuation, "}") || at(.punctuation, ",") || at(.punctuation, ":") || atMapsto || atRightArrow
+  }
+
+  private func atBareOperatorArgument(stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool) -> Bool {
+    guard at(.punctuation) || at(.keyword) else { return false }
+    guard currentInfixOperator != nil || currentPrefixOperator != nil
+      || [".", "-.", "^+", "^*", "^#", "'", "′"].contains(currentToken.text)
+    else { return false }
+
+    // Prefix and junction spellings can also start a complete expression.
+    var lookahead = self
+    guard let next = lookahead.lexemes.next() else { return false }
+    lookahead.currentToken = next
+    return isTerminator(next) || lookahead.atExpressionBoundary()
   }
 
   private mutating func parseActionFrameName(after layoutColumn: Int) -> RawSyntax {
@@ -1112,7 +1152,7 @@ private struct ExpressionSequence {
   let layoutColumn: Int
   let inheritedPreviousValue: Bool
   let usesCallerTerminator: Bool
-  let allowsLambda: Bool
+  let allowsOperatorArgument: Bool
   var fields: [RawSyntax]
   var labelRange: Range<Int>?
   var localDefinition: LocalDefinitionPhase?
@@ -1130,14 +1170,14 @@ private struct ExpressionSequence {
 
   init(
     group: ExprSyntax.Kind? = nil, fields: [RawSyntax] = [], layoutColumn: Int = -1,
-    inheritedPreviousValue: Bool = false, usesCallerTerminator: Bool = false, allowsLambda: Bool = false
+    inheritedPreviousValue: Bool = false, usesCallerTerminator: Bool = false, allowsOperatorArgument: Bool = false
   ) {
     self.group = group
     self.fields = fields
     self.layoutColumn = layoutColumn
     self.inheritedPreviousValue = inheritedPreviousValue
     self.usesCallerTerminator = usesCallerTerminator
-    self.allowsLambda = allowsLambda
+    self.allowsOperatorArgument = allowsOperatorArgument
   }
 
   var allowsPreviousValue: Bool {
@@ -1150,9 +1190,10 @@ private struct ExpressionSequence {
     return usesCallerTerminator && quantifierBinding == nil && localDefinition == nil
   }
 
-  /// Only a whole operator argument or substitution may introduce a LAMBDA.
-  var canStartLambda: Bool {
-    (allowsLambda || group == .operatorApplication) && operands.isEmpty && operators.isEmpty
+  /// Bare operators and LAMBDA can occupy an entire argument or substitution value.
+  var canStartOperatorArgument: Bool {
+    (allowsOperatorArgument || group == .operatorApplication || group == .subexpressionApplication)
+      && operands.isEmpty && operators.isEmpty
   }
 
   var isParsingLocalFunctionDomain: Bool {
@@ -1187,6 +1228,8 @@ private struct ExpressionSequence {
 
   var hasQualifiedReferenceBase: Bool {
     hasOperatorApplicationBase || operands.last?.kind == .expression(.operatorApplication)
+      || operands.last?.kind == .expression(.subexpressionIndex)
+      || operands.last?.kind == .expression(.subexpressionApplication)
   }
 
   /// SANY requires the label to annotate a subexpression that would have
@@ -1287,7 +1330,7 @@ private extension ExprSyntax.Kind {
   }
 
   var containsCommaSeparatedExpressions: Bool {
-    allowsEmptyContents || self == .functionEvaluation || self == .operatorApplication
+    allowsEmptyContents || self == .functionEvaluation || self == .operatorApplication || self == .subexpressionApplication
   }
 
   var closingDelimiter: (spelling: String, diagnostic: String) {

@@ -64,6 +64,9 @@ func project(_ node: Syntax) throws -> String {
     }
   case .expression(.qualifiedReference):
     return try projectQualifiedReference(node, operation: "(identifier_ref)")
+  case .expression(.subexpressionIndex), .expression(.subexpressionApplication):
+    let (base, navigation) = try projectSubexpressionNavigation(node)
+    return try tree("subexpression", [projectQualifiedPrefix(base), navigation])
   case .expression(.letIn):
     guard let letIn = LetInExprSyntax(node) else {
       throw ConformanceError("Invalid LET expression layout")
@@ -151,21 +154,47 @@ private func projectDefinition(_ item: OperatorDeclSyntax) throws -> String {
 }
 
 private func projectQualifiedReference(_ node: Syntax, operation: String) throws -> String {
-  var current = node
-  var components: [String] = []
-  while let qualified = current.as(QualifiedReferenceExprSyntax.self) {
-    current = qualified.qualifier
-    if let application = current.as(OperatorApplicationExprSyntax.self) {
-      components.append(try tree("subexpr_component", [projectBoundOperator(application)]))
-      current = Syntax(application.base)
-    } else {
-      components.append("(subexpr_component (identifier_ref))")
-    }
-  }
-  guard !components.isEmpty, current.kind == .token(.identifier) || current.kind == .expression(.reference) else {
+  guard let qualified = node.as(QualifiedReferenceExprSyntax.self) else {
     throw ConformanceError("Invalid qualified reference layout")
   }
-  return tree("prefixed_op", ["prefix: " + tree("subexpr_prefix", Array(components.reversed())), "op: " + operation])
+  return try tree("prefixed_op", ["prefix: " + projectQualifiedPrefix(qualified.qualifier), "op: " + operation])
+}
+
+private func projectQualifiedPrefix(_ qualifier: Syntax) throws -> String {
+  let identifier = "(subexpr_component (identifier_ref))"
+  var current = qualifier
+  var components: [String] = []
+  while true {
+    if current.kind == .token(.identifier) || current.kind == .expression(.reference) {
+      components.append(identifier)
+      return tree("subexpr_prefix", Array(components.reversed()))
+    } else if let qualified = current.as(QualifiedReferenceExprSyntax.self) {
+      components.append(identifier)
+      current = qualified.qualifier
+    } else if let application = current.as(OperatorApplicationExprSyntax.self) {
+      components.append(try tree("subexpr_component", [projectBoundOperator(application)]))
+      // The bound operator already includes its own name. Only its prefix remains.
+      guard let base = application.base.as(QualifiedReferenceExprSyntax.self) else {
+        return tree("subexpr_prefix", Array(components.reversed()))
+      }
+      current = base.qualifier
+    } else {
+      let (base, navigation) = try projectSubexpressionNavigation(current)
+      components.append(navigation)
+      current = base
+    }
+  }
+}
+
+private func projectSubexpressionNavigation(_ node: Syntax) throws -> (Syntax, String) {
+  if let selection = node.as(SubexpressionIndexExprSyntax.self) {
+    return (Syntax(selection.base), "(subexpr_tree_nav (child_id))")
+  }
+  if let selection = node.as(SubexpressionApplicationExprSyntax.self) {
+    let arguments = try selection.arguments.map { try project(Syntax($0)) }
+    return (Syntax(selection.base), tree("subexpr_tree_nav", [tree("operator_args", arguments)]))
+  }
+  throw ConformanceError("Invalid subexpression selector layout")
 }
 
 private func projectBoundOperator(_ application: OperatorApplicationExprSyntax) throws -> String {

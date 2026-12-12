@@ -50,3 +50,13 @@ The script checks the JAR digest, invokes SANY separately on each temporary copy
 | ProofWitness | Accepted | A comma-separated list and a single membership expression serve as witnesses. |
 | ProofWitnessMissingTerm | Syntax rejection at line 6 | A comma requires another witness expression. |
 | ProofWitnessWithSubproof | Syntax rejection at line 5 | WITNESS cannot own a numbered subproof. |
+| ProofHave | Accepted | A numbered HAVE with a conjunction and no attached proof. |
+| ProofHaveMissingExpression | Syntax rejection at line 5 | HAVE needs a statement before QED. |
+| ProofBareInstance | Accepted | A bare INSTANCE in a proof imports Naturals for a subsequent assertion. |
+| ProofBareInstanceMissingModule | Syntax rejection at line 5 | INSTANCE needs a module name before QED. |
+| GroupedFunction | Accepted | Grouped and multiple indexed binders, grouped LET function, and indexed evaluation. |
+| GroupedFunctionMissingDomain | Syntax rejection at line 4 | Membership in a binder requires a domain. |
+| NumericSelector | Accepted | One numeric selector and consecutive numeric selectors. |
+| NumericSelectorDanglingBang | Syntax rejection at line 7 | A dangling `!` after a numeric selector needs another selector. |
+| ArgumentSelector | Accepted | An argument selector with two arguments and one following a numeric selector. |
+| ArgumentSelectorMissingTerm | Syntax rejection at line 5 | A comma requires another selector argument. |

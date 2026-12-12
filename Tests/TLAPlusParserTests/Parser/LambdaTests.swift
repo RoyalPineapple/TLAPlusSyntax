@@ -53,7 +53,7 @@ import Testing
 
 @Test func parserRespectsCallerTerminatorAfterStandaloneLambda() {
   var parser = Parser(Array("LAMBDA x, y : x + y, Tail".utf8))
-  let expression = parser.parseSequenceExpression(stoppingBefore: { $0.text == "," }, allowingLambda: true)
+  let expression = parser.parseSequenceExpression(stoppingBefore: { $0.text == "," }, allowingOperatorArgument: true)
   #expect(expression.kind == .expression(.lambda))
   #expect(parser.currentToken.text == ",")
   #expect(parser.diagnostics.isEmpty)

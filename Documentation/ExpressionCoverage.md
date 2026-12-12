@@ -10,11 +10,12 @@ The inventory follows the RFC's expression alternatives and their supporting pro
 |---|---|---|---|---|---|---|---|
 | Plain reference, one-segment qualification, named operator application | ASCII | Reference, instance member, nonempty args | Bytes | `DeclReferenceExprSyntax`, `QualifiedReferenceExprSyntax`, `OperatorApplicationExprSyntax` | Expression and arguments | Missing name or closer | Counter, refinement, call projections |
 | Chained qualification and arguments on intermediate components, such as `Root!P(2)!Member(3)` | ASCII | — | Bytes | `QualifiedReferenceExprSyntax` with nested references and applications | Qualifying arguments and final arguments | Missing member name or argument-list closer | SANY `QualifiedApplication` and `QualifiedApplicationMissingMember`, Tree-sitter call projection |
-| Subexpression selection through qualified names, operators, proof references, numbers, `<<`, `>>`, `:`, `@`, or selector arguments | Partial, no proof-shaped token | — | Opaque | — | — | Generic | — |
+| Subexpression selection from named references with decimal `!n` and `!(args)` | ASCII | — | Bytes | `SubexpressionIndexExprSyntax`, `SubexpressionApplicationExprSyntax` | Base and selector arguments | Missing argument, closer or following member | SANY accepted `NumericSelector` and `ArgumentSelector` and reported syntax errors for `NumericSelectorDanglingBang` and `ArgumentSelectorMissingTerm`. Tree-sitter selector projections. |
+| Subexpression selection through operator symbols, proof references, `<<`, `>>`, `:`, or `@` | Partial, no proof-shaped token | — | Opaque | — | — | Generic | — |
 | Standalone proof step reference | Split punctuation and names | — | Opaque | — | — | Generic | — |
 | Nonfix invocation of prefix, infix or postfix operator symbols | ASCII tokens | — | Opaque | — | — | Generic | — |
 | `LAMBDA` as a direct operator argument or `WITH` substitution value | Keyword, parameter commas and colon | Nonempty identifier parameters | Bytes | `LambdaExprSyntax` | Body expression | Missing parameter, colon or body | SANY HigherOrder and Standalone controls |
-| Bare operator symbols as higher-order arguments or `WITH` values | ASCII and selected Unicode | — | Opaque | — | — | Generic | — |
+| Bare operator symbols as direct operator arguments, selector arguments or `WITH` values | ASCII and selected Unicode | — | Bytes | `OperatorReferenceExprSyntax` | Argument or substitution value expression | Missing argument-list closer and following declaration retained | SANY accepted `BareOperatorArguments`. See the separate semantic rejection below. |
 | Parentheses | Yes | Yes | Bytes | `ParenthesizedExprSyntax` | Expression | Missing expression or closer | Explicit grouping fixtures |
 | Prefix operators | RFC expression spellings and four Unicode aliases | Nine identities | Bytes | `PrefixOperatorExprSyntax` | Operand | Missing operand or precedence conflict | Negation projection, translated Counter |
 | Infix operators | All RFC ASCII and 61 generated Unicode spellings | 85 identities | Bytes | `InfixOperatorExprSyntax`; period is member access | Operands | Missing operand or precedence conflict | Counter, GH87 and precedence controls |
@@ -62,6 +63,8 @@ Bounded declarations also appear in function-definition heads, proof `TAKE` and 
 
 `LAMBDA` enters through SANY's operator-or-expression production. Its body reads an ordinary expression and leaves the next argument or substitution comma to the caller. Standalone expressions, function subscripts and parenthesized wrappers follow ordinary expression grammar. Native controls exercise rejection of LAMBDA in each of those positions. [SANY substitution grammar](https://github.com/tlaplus/tlaplus/blob/308bdb6df1b3f4e3cea97d274c9624d41c70d884/tlatools/org.lamport.tlatools/javacc/tla%2B.jj#L2220-L2243) · [SANY operator arguments](https://github.com/tlaplus/tlaplus/blob/308bdb6df1b3f4e3cea97d274c9624d41c70d884/tlatools/org.lamport.tlatools/javacc/tla%2B.jj#L3230-L3280).
 
+The bare-operator fixture passes `+`, `\intersect` and `UNION` directly and supplies bare operators in `WITH` substitutions. SANY parsed `BareOperatorOutsideArgument` and rejected it during semantic processing because `+` requires two arguments. The native reader reports `unsupportedExpression` for the bare symbol in a definition body and preserves every byte.
+
 Action frames use a name, qualified reference or ASCII tuple. SANY's reduced-expression subscript also permits additional forms, including parenthesized expressions and bracket constructors. Those forms and the Unicode angle-subscript delimiter `⟩_` remain gaps. [SANY action and subscript grammar](https://github.com/tlaplus/tlaplus/blob/308bdb6df1b3f4e3cea97d274c9624d41c70d884/tlatools/org.lamport.tlatools/javacc/tla%2B.jj#L3636-L3713).
 
 ## Lexical productions and operator inventory
@@ -85,7 +88,7 @@ RFC token forms and the SANY lexer differ at several boundaries. SANY splits `WF
 | Fixity and vocabulary | Typed inventory or gap |
 |---|---|
 | Bound prefix | Nine identities. Aliases are `~` → `\lnot`, `\neg`, `¬` · `-` → `−` · `[]` → `□` · `<>` → `◇`. `DOMAIN`, `ENABLED`, `SUBSET`, `UNCHANGED` and `UNION` use their keyword spellings. |
-| Standalone prefix | RFC uses `-.` for negation here. All ASCII spellings tokenize. Higher-order references and nonfix calls remain unsupported. |
+| Standalone prefix | RFC uses `-.` for negation here. All ASCII spellings tokenize. Direct arguments and `WITH` values have typed references. Nonfix calls remain open. |
 | Arithmetic, comparisons and logical aliases | `..` → `‥` · `\cap` → `\intersect`, `∩` · `\cup` → `\union`, `∪` · `:=` → `≔` · `::=` → `⩴` · `/=` → `#`, `≠` · `<=` → `=<`, `\leq`, `≤` · `>=` → `\geq`, `≥` · `\in` → `∈` · `\notin` → `∉` · `\subseteq` → `⊆` · `\cdot` → `⋅` · `/\` → `\land`, `∧` · `\/` → `\lor`, `∨` · `<=>` → `\equiv`, `⇔`, `≡` · `~>` → `↝` · `=>` → `⇒` |
 | Symbolic aliases | `-+->` → `⇸` · `...` → `…` · `\|\|` → `‖` · `??` → `⁇` · `!!` → `‼` · `\|-` → `⊢` · `\|=` → `⊨` · `-\|` → `⊣` · `=\|` → `⫤` |
 | Named infix aliases | `\oplus` → `(+)`, `⊕` · `\ominus` → `(-)`, `⊖` · `\odot` → `(.)`, `⊙` · `\oslash` → `(/)`, `⊘` · `\otimes` → `(\X)`, `⊗` · `\uplus` → `⊎` · `\sqcap` → `⊓` · `\sqcup` → `⊔` · `\div` → `÷` · `\wr` → `≀` · `\star` → `⋆` · `\o` → `\circ`, `∘` · `\bigcirc` → `◯` · `\bullet` → `●` · `\prec` → `≺` · `\succ` → `≻` · `\preceq` → `⪯` · `\succeq` → `⪰` · `\sim` → `∼` · `\simeq` → `≃` · `\ll` → `≪` · `\gg` → `≫` · `\asymp` → `≍` · `\subset` → `⊂` · `\supset` → `⊃` · `\supseteq` → `⊇` · `\approx` → `≈` · `\cong` → `≅` · `\sqsubset` → `⊏` · `\sqsubseteq` → `⊑` · `\sqsupset` → `⊐` · `\sqsupseteq` → `⊒` · `\doteq` → `≐` · `\propto` → `∝` |
@@ -95,7 +98,7 @@ The lexer recognizes all 101 RFC ASCII infix spellings. The generated table cove
 
 ## Porting opportunities and evidence
 
-1. Extend the operator-or-expression entry to bare operator symbols. `KeyValueStore/Util.tla` now reaches a standalone `\intersect` argument. Qualified operators need their own controls.
+1. Extend qualification to symbolic operators with independent controls for qualified nonfix calls and higher-order arguments. Cover the remaining subexpression navigation tokens separately.
 2. Extend fairness to the remaining reduced-expression subscripts. The lexer now separates `WF_` and `SF_` before reading the frame and action. `InnerSerial.tla` and `ACP_SB.tla` exercise weak fairness with tuple subscripts. `SimplifiedFastPaxos/Paxos.tla` exercises strong fairness.
 3. Reuse the indexed LET binding frames for multiple binders in module function heads and bracket function constructors. Extend tuple introductions and multi-expression `EXCEPT` path indices with their own delimiter and recovery controls.
 4. Cover local `RECURSIVE` and fixity declarations. Remaining local-definition failures include the recursive declaration in `Hanoi_anim.tla` and symbolic parameter in `ProtoReals.tla`.

@@ -87,6 +87,10 @@ struct ExpressionView {
 }
 
 let simpleExpressions = [
+  ExpressionView(name: "OperatorReferenceExprSyntax", kind: "operatorReference", fields: [("`operator`", "TokenSyntax")]),
+  ExpressionView(name: "SubexpressionIndexExprSyntax", kind: "subexpressionIndex", fields: [
+    ("base", "ExprSyntax"), ("exclamationMark", "TokenSyntax"), ("index", "TokenSyntax"),
+  ]),
   ExpressionView(name: "QualifiedReferenceExprSyntax", kind: "qualifiedReference", fields: [
     ("qualifier", "Syntax"), ("exclamationMark", "TokenSyntax"), ("member", "TokenSyntax"),
   ]),
@@ -196,7 +200,7 @@ for view in applications {
 let expressionTypes =
   applications.map(\.name) + simpleExpressions.map(\.name) + layouts.map(\.name) + [
     "InfixOperatorExprSyntax", "IntegerLiteralExprSyntax", "JunctionListExprSyntax", "PrefixOperatorExprSyntax",
-    "LetInExprSyntax", "ExceptExprSyntax", "SetEnumerationExprSyntax", "QuantifiedExprSyntax", "RecordExprSyntax", "SetMapExprSyntax", "CartesianProductExprSyntax", "CaseExprSyntax", "LambdaExprSyntax", "ActionFrameExprSyntax", "FairnessExprSyntax",
+    "LetInExprSyntax", "ExceptExprSyntax", "SetEnumerationExprSyntax", "QuantifiedExprSyntax", "RecordExprSyntax", "SetMapExprSyntax", "CartesianProductExprSyntax", "CaseExprSyntax", "LambdaExprSyntax", "ActionFrameExprSyntax", "FairnessExprSyntax", "SubexpressionApplicationExprSyntax",
   ]
 print(
   """

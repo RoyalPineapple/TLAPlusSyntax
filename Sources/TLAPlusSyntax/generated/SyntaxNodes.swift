@@ -38,6 +38,36 @@ public struct IfThenElseExprSyntax: SyntaxProtocol {
   public var elseExpression: ExprSyntax { expression.operands[2] }
 }
 
+public struct OperatorReferenceExprSyntax: SyntaxProtocol {
+  public let expression: ExprSyntax
+  public var _syntaxNode: Syntax { expression._syntaxNode }
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard let expression = ExprSyntax(node), expression.expressionKind == .operatorReference else { return nil }
+    let children = node.children(viewMode: .all)
+    guard children.count == 1, children[0].is(TokenSyntax.self) else { return nil }
+    self.expression = expression
+  }
+  public var `operator`: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+}
+
+public struct SubexpressionIndexExprSyntax: SyntaxProtocol {
+  public let expression: ExprSyntax
+  public var _syntaxNode: Syntax { expression._syntaxNode }
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard let expression = ExprSyntax(node), expression.expressionKind == .subexpressionIndex else { return nil }
+    let children = node.children(viewMode: .all)
+    guard children.count == 3, children[0].is(ExprSyntax.self), children[1].is(TokenSyntax.self),
+      children[2].is(TokenSyntax.self)
+    else { return nil }
+    self.expression = expression
+  }
+  public var base: ExprSyntax { ExprSyntax(children(viewMode: .all)[0])! }
+  public var exclamationMark: TokenSyntax { TokenSyntax(children(viewMode: .all)[1])! }
+  public var index: TokenSyntax { TokenSyntax(children(viewMode: .all)[2])! }
+}
+
 public struct QualifiedReferenceExprSyntax: SyntaxProtocol {
   public let expression: ExprSyntax
   public var _syntaxNode: Syntax { expression._syntaxNode }
@@ -331,6 +361,10 @@ open class SyntaxVisitor {
   open func visitPost(_ node: FunctionEvaluationExprSyntax) { visitPost(node.expression) }
   open func visit(_ node: OperatorApplicationExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
   open func visitPost(_ node: OperatorApplicationExprSyntax) { visitPost(node.expression) }
+  open func visit(_ node: OperatorReferenceExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
+  open func visitPost(_ node: OperatorReferenceExprSyntax) { visitPost(node.expression) }
+  open func visit(_ node: SubexpressionIndexExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
+  open func visitPost(_ node: SubexpressionIndexExprSyntax) { visitPost(node.expression) }
   open func visit(_ node: QualifiedReferenceExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
   open func visitPost(_ node: QualifiedReferenceExprSyntax) { visitPost(node.expression) }
   open func visit(_ node: BuiltinSetExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
@@ -391,10 +425,14 @@ open class SyntaxVisitor {
   open func visitPost(_ node: ActionFrameExprSyntax) { visitPost(node.expression) }
   open func visit(_ node: FairnessExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
   open func visitPost(_ node: FairnessExprSyntax) { visitPost(node.expression) }
+  open func visit(_ node: SubexpressionApplicationExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
+  open func visitPost(_ node: SubexpressionApplicationExprSyntax) { visitPost(node.expression) }
 
   func enter(_ node: ExprSyntax) -> SyntaxVisitorContinueKind {
     if let typed = FunctionEvaluationExprSyntax(node) { return visit(typed) }
     if let typed = OperatorApplicationExprSyntax(node) { return visit(typed) }
+    if let typed = OperatorReferenceExprSyntax(node) { return visit(typed) }
+    if let typed = SubexpressionIndexExprSyntax(node) { return visit(typed) }
     if let typed = QualifiedReferenceExprSyntax(node) { return visit(typed) }
     if let typed = BuiltinSetExprSyntax(node) { return visit(typed) }
     if let typed = SetFilterExprSyntax(node) { return visit(typed) }
@@ -425,12 +463,15 @@ open class SyntaxVisitor {
     if let typed = LambdaExprSyntax(node) { return visit(typed) }
     if let typed = ActionFrameExprSyntax(node) { return visit(typed) }
     if let typed = FairnessExprSyntax(node) { return visit(typed) }
+    if let typed = SubexpressionApplicationExprSyntax(node) { return visit(typed) }
     return visit(node)
   }
 
   func leave(_ node: ExprSyntax) {
     if let typed = FunctionEvaluationExprSyntax(node) { return visitPost(typed) }
     if let typed = OperatorApplicationExprSyntax(node) { return visitPost(typed) }
+    if let typed = OperatorReferenceExprSyntax(node) { return visitPost(typed) }
+    if let typed = SubexpressionIndexExprSyntax(node) { return visitPost(typed) }
     if let typed = QualifiedReferenceExprSyntax(node) { return visitPost(typed) }
     if let typed = BuiltinSetExprSyntax(node) { return visitPost(typed) }
     if let typed = SetFilterExprSyntax(node) { return visitPost(typed) }
@@ -461,6 +502,7 @@ open class SyntaxVisitor {
     if let typed = LambdaExprSyntax(node) { return visitPost(typed) }
     if let typed = ActionFrameExprSyntax(node) { return visitPost(typed) }
     if let typed = FairnessExprSyntax(node) { return visitPost(typed) }
+    if let typed = SubexpressionApplicationExprSyntax(node) { return visitPost(typed) }
     visitPost(node)
   }
 }
@@ -472,6 +514,8 @@ open class SyntaxRewriter {
   open func visit(_ node: ExprSyntax) -> ExprSyntax { node }
   open func visit(_ node: FunctionEvaluationExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: OperatorApplicationExprSyntax) -> ExprSyntax { visit(node.expression) }
+  open func visit(_ node: OperatorReferenceExprSyntax) -> ExprSyntax { visit(node.expression) }
+  open func visit(_ node: SubexpressionIndexExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: QualifiedReferenceExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: BuiltinSetExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: SetFilterExprSyntax) -> ExprSyntax { visit(node.expression) }
@@ -502,10 +546,13 @@ open class SyntaxRewriter {
   open func visit(_ node: LambdaExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: ActionFrameExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: FairnessExprSyntax) -> ExprSyntax { visit(node.expression) }
+  open func visit(_ node: SubexpressionApplicationExprSyntax) -> ExprSyntax { visit(node.expression) }
 
   func transform(_ node: ExprSyntax) -> ExprSyntax {
     if let typed = FunctionEvaluationExprSyntax(node) { return visit(typed) }
     if let typed = OperatorApplicationExprSyntax(node) { return visit(typed) }
+    if let typed = OperatorReferenceExprSyntax(node) { return visit(typed) }
+    if let typed = SubexpressionIndexExprSyntax(node) { return visit(typed) }
     if let typed = QualifiedReferenceExprSyntax(node) { return visit(typed) }
     if let typed = BuiltinSetExprSyntax(node) { return visit(typed) }
     if let typed = SetFilterExprSyntax(node) { return visit(typed) }
@@ -536,6 +583,7 @@ open class SyntaxRewriter {
     if let typed = LambdaExprSyntax(node) { return visit(typed) }
     if let typed = ActionFrameExprSyntax(node) { return visit(typed) }
     if let typed = FairnessExprSyntax(node) { return visit(typed) }
+    if let typed = SubexpressionApplicationExprSyntax(node) { return visit(typed) }
     return visit(node)
   }
 }

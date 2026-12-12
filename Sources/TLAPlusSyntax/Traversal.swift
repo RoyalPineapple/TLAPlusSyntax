@@ -51,12 +51,7 @@ extension SyntaxRewriter {
           guard result.changed else { continue }
           var replacement = result.node.raw
           if result.replaced, case .expression(let parent) = raw.kind, let expr = ExprSyntax(result.node) {
-            if parent == .qualifiedReference, index == 0,
-              ![.operatorApplication, .qualifiedReference].contains(expr.expressionKind)
-            { continue }
-            if parent == .operatorApplication, index == 0,
-              ![.reference, .qualifiedReference].contains(expr.expressionKind)
-            { continue }
+            if index == 0, !parent.acceptsBase(expr.expressionKind) { continue }
             replacement = expr.grouped(under: parent, at: index).node
           } else if result.replaced, raw.kind == .caseArm, let expr = ExprSyntax(result.node) {
             replacement = expr.grouped(under: .caseExpression).node
