@@ -96,11 +96,20 @@ extension ExprSyntax {
 
   /// The temporal form `[][Action]_frame`, with a named frame.
   public static func alwaysStuttering(action: IdentifierSyntax, frame: IdentifierSyntax) -> Self {
+    makeAlwaysStuttering(action: .reference(action), frame: .reference(frame))
+  }
+
+  public static func alwaysStuttering(action: Self, frame: Self) throws -> Self {
+    guard frame.expressionKind.isActionFrameSubscript else { throw SyntaxError.invalidActionFrame }
+    return makeAlwaysStuttering(action: action, frame: frame)
+  }
+
+  private static func makeAlwaysStuttering(action: Self, frame: Self) -> Self {
     Self(
       node: RawSyntax(
         .expression(.alwaysStuttering),
         [
-          .leaf("[]"), .leaf("["), Self.reference(action).node, .leaf("]_"), Self.reference(frame).node,
+          .leaf("[]"), .leaf("["), action.node, .leaf("]_"), frame.node,
         ]
       )
     )

@@ -25,9 +25,14 @@ extension Parser {
   mutating func parseSequenceExpression(
     stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool = { _ in false },
     allowingOperatorArgument: Bool = false,
+    allowingPreviousFact: Bool = false,
+    allowingProofStepReferences: Bool = false,
     nestingLevel: Int = 0
   ) -> RawSyntax {
     var frames = [ExpressionSequence(usesCallerTerminator: true, allowsOperatorArgument: allowingOperatorArgument)]
+    if allowingPreviousFact, let token = consume(if: .punctuation, "@") {
+      frames[0].appendOperand(RawSyntax(.expression(.previousFact), [token]))
+    }
 
     // Each iteration consumes a token, fills an operand slot, or closes a
     // frame. Closing a frame can synthesize its delimiter at the same offset.
@@ -44,7 +49,13 @@ extension Parser {
       }
 
       if frames[index].expectsOperand {
-        if frames[index].isParsingActionFrame, hasAbandonedParsing || outdented || !at(.punctuation, "<<") {
+        if allowingProofStepReferences, !hasAbandonedParsing, !atCallerTerminator, !outdented, atProofStepReference {
+          frames[index].appendOperand(RawSyntax(.expression(.proofStepReference), [parseProofStepReference()]))
+          continue
+        }
+        if frames[index].isParsingActionFrame,
+          hasAbandonedParsing || outdented || (!at(.punctuation, "<<") && !at(.punctuation, "("))
+        {
           let subscriptExpression = parseActionFrameName(after: frames[index].layoutColumn)
           frames[index].appendOperand(subscriptExpression)
           continue
@@ -542,7 +553,7 @@ extension Parser {
         }
         return RawSyntax(.expression(.reference), [name])
       }
-      diagnoseMissing("missingActionFrameExpression", "Expected a name or tuple for the action subscript.")
+      diagnoseMissing("missingActionFrameExpression", "Expected a name, tuple or parenthesized action subscript.")
     }
     return RawSyntax(.expression(.missing), [])
   }
@@ -1135,12 +1146,14 @@ extension Parser {
   }
 
   private mutating func startLocalDefinitionOrBody(in frame: inout ExpressionSequence) {
-    while !hasAbandonedParsing, currentToken.column > frame.layoutColumn, at(.keyword, "RECURSIVE") {
-      frame.fields.append(parseRecursiveDeclaration(after: frame.layoutColumn))
-    }
-    if !hasAbandonedParsing, currentToken.column > frame.layoutColumn, let kind = currentLocalDefinitionKind() {
+    while !hasAbandonedParsing, currentToken.column > frame.layoutColumn {
+      if at(.keyword, "RECURSIVE") {
+        frame.fields.append(parseRecursiveDeclaration(after: frame.layoutColumn))
+        continue
+      }
+      guard let kind = currentLocalDefinitionKind() else { break }
       startLocalDefinition(kind, in: &frame)
-      return
+      if frame.localDefinition != nil { return }
     }
 
     let hasDeclaration = frame.fields.count > 1
@@ -1173,7 +1186,19 @@ extension Parser {
         ? missingToken(.punctuation, "==")
         : expect(.punctuation, "==", diagnostic: "missingDefiningOperator")
       frame.localDefinitionHeader = [name] + parameters + [equals]
-      frame.localDefinition = .body(kind)
+      if !hasAbandonedParsing, at(.keyword, "INSTANCE") {
+        frame.localDefinitionHeader.append(contentsOf: parseInstantiationHeader())
+        if let keyword = consume(if: .keyword, "WITH") {
+          frame.localDefinitionHeader.append(keyword)
+          var names: Set<String> = []
+          let header = parseInstanceSubstitutionHeader(seenNames: &names)
+          frame.localDefinition = .instanceSubstitution(header, names)
+        } else {
+          finishLocalDeclaration(.instanceDeclaration, in: &frame)
+        }
+      } else {
+        frame.localDefinition = .body(kind)
+      }
     }
   }
 
@@ -1202,10 +1227,25 @@ extension Parser {
       }
     case .body(let kind):
       frame.localDefinitionHeader.append(expression)
-      frame.fields.append(RawSyntax(kind, frame.localDefinitionHeader))
-      frame.localDefinitionHeader = []
+      finishLocalDeclaration(kind, in: &frame)
       startLocalDefinitionOrBody(in: &frame)
+    case .instanceSubstitution(let header, var names):
+      frame.localDefinitionHeader.append(RawSyntax(.substitution, header + [expression]))
+      if !hasAbandonedParsing, !outdented, let comma = consume(if: .punctuation, ",") {
+        frame.localDefinitionHeader.append(comma)
+        let next = parseInstanceSubstitutionHeader(seenNames: &names)
+        frame.localDefinition = .instanceSubstitution(next, names)
+      } else {
+        finishLocalDeclaration(.instanceDeclaration, in: &frame)
+        startLocalDefinitionOrBody(in: &frame)
+      }
     }
+  }
+
+  private func finishLocalDeclaration(_ kind: SyntaxKind, in frame: inout ExpressionSequence) {
+    frame.fields.append(RawSyntax(kind, frame.localDefinitionHeader))
+    frame.localDefinitionHeader = []
+    frame.localDefinition = nil
   }
 
   private mutating func abandonPrecedenceConflict(_ pending: SequenceOperator, in frame: inout ExpressionSequence) {
@@ -1255,6 +1295,7 @@ private enum ActionPhase {
 private enum LocalDefinitionPhase {
   case functionDomain([RawSyntax])
   case body(SyntaxKind)
+  case instanceSubstitution([RawSyntax], Set<String>)
 }
 
 private enum SequenceOperator: Equatable {
@@ -1332,8 +1373,13 @@ private struct ExpressionSequence {
 
   /// Bare operators and LAMBDA can occupy an entire argument or substitution value.
   var canStartOperatorArgument: Bool {
-    (allowsOperatorArgument || group == .operatorApplication || group == .subexpressionApplication)
+    (allowsOperatorArgument || group == .operatorApplication || group == .subexpressionApplication || isLocalSubstitution)
       && operands.isEmpty && operators.isEmpty
+  }
+
+  private var isLocalSubstitution: Bool {
+    if case .instanceSubstitution = localDefinition { return true }
+    return false
   }
 
   var isParsingLocalFunctionDomain: Bool {
