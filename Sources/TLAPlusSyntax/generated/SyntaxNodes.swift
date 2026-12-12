@@ -173,6 +173,59 @@ public struct RecursiveDeclSyntax: SyntaxProtocol {
   }
 }
 
+public struct ConstantsDeclSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+
+  public enum Spelling: String, Sendable {
+    case constant = "CONSTANT"
+    case constants = "CONSTANTS"
+  }
+
+  public var spelling: Spelling { Spelling(rawValue: keyword.text)! }
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .constantsDeclaration else { return nil }
+    let fields = node.children(viewMode: .all)
+    guard let keyword = fields.first.flatMap({ TokenSyntax($0) }), keyword.tokenKind == .keyword,
+      Spelling(rawValue: keyword.text) != nil,
+      fields.dropFirst().contains(where: { OperatorSignatureSyntax.forDeclarationField($0) != nil })
+    else { return nil }
+    _syntaxNode = node._syntaxNode
+  }
+
+  public init(_ names: [IdentifierSyntax]) throws {
+    try self.init(names, spelling: .constants)
+  }
+
+  public init(_ names: [IdentifierSyntax], spelling: Spelling) throws {
+    try self.init(signatures: names.map { OperatorSignatureSyntax(name: $0, arity: 0) }, spelling: spelling)
+  }
+
+  public init(signatures: [OperatorSignatureSyntax]) throws {
+    try self.init(signatures: signatures, spelling: .constants)
+  }
+
+  public init(signatures: [OperatorSignatureSyntax], spelling: Spelling) throws {
+    guard !signatures.isEmpty else { throw SyntaxError.emptyList }
+    var fields: [RawSyntax] = [.leaf(spelling.rawValue, .keyword)]
+    for (index, signature) in signatures.enumerated() {
+      if index > 0 { fields.append(.leaf(",")) }
+      fields.append(signature.declarationNode.withLeadingTrivia([32]))
+    }
+    _syntaxNode = Syntax(root: RawSyntax(.constantsDeclaration, fields))
+  }
+
+  public var keyword: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+  /// Bare identifier tokens and higher-order signatures in their source positions.
+  public var positionedSignatures: [Syntax] {
+    children(viewMode: .all).dropFirst().filter(OperatorSignatureSyntax.isDeclarationField)
+  }
+  public var signatures: [OperatorSignatureSyntax] {
+    positionedSignatures.compactMap(OperatorSignatureSyntax.forDeclarationField)
+  }
+  public var names: [IdentifierSyntax] { signatures.compactMap(\.identifier) }
+}
+
 public struct IfThenElseExprSyntax: SyntaxProtocol {
   public let expression: ExprSyntax
 
@@ -656,6 +709,8 @@ open class SyntaxVisitor {
   open func visitPost(_ node: VariablesDeclSyntax) {}
   open func visit(_ node: RecursiveDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
   open func visitPost(_ node: RecursiveDeclSyntax) {}
+  open func visit(_ node: ConstantsDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: ConstantsDeclSyntax) {}
   open func visit(_ node: InfixOperatorDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
   open func visitPost(_ node: InfixOperatorDeclSyntax) {}
   open func visit(_ node: PrefixOperatorDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
@@ -703,6 +758,7 @@ open class SyntaxVisitor {
     case .extendsDeclaration: return ExtendsDeclSyntax(node).map { visit($0) } ?? .visitChildren
     case .variablesDeclaration: return VariablesDeclSyntax(node).map { visit($0) } ?? .visitChildren
     case .recursiveDeclaration: return RecursiveDeclSyntax(node).map { visit($0) } ?? .visitChildren
+    case .constantsDeclaration: return ConstantsDeclSyntax(node).map { visit($0) } ?? .visitChildren
     case .infixOperatorDeclaration: return InfixOperatorDeclSyntax(node).map { visit($0) } ?? .visitChildren
     case .prefixOperatorDeclaration: return PrefixOperatorDeclSyntax(node).map { visit($0) } ?? .visitChildren
     case .postfixOperatorDeclaration: return PostfixOperatorDeclSyntax(node).map { visit($0) } ?? .visitChildren
@@ -746,6 +802,7 @@ open class SyntaxVisitor {
     case .extendsDeclaration: if let typed = ExtendsDeclSyntax(node) { visitPost(typed) }
     case .variablesDeclaration: if let typed = VariablesDeclSyntax(node) { visitPost(typed) }
     case .recursiveDeclaration: if let typed = RecursiveDeclSyntax(node) { visitPost(typed) }
+    case .constantsDeclaration: if let typed = ConstantsDeclSyntax(node) { visitPost(typed) }
     case .infixOperatorDeclaration: if let typed = InfixOperatorDeclSyntax(node) { visitPost(typed) }
     case .prefixOperatorDeclaration: if let typed = PrefixOperatorDeclSyntax(node) { visitPost(typed) }
     case .postfixOperatorDeclaration: if let typed = PostfixOperatorDeclSyntax(node) { visitPost(typed) }
