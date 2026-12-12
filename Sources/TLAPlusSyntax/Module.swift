@@ -153,6 +153,13 @@ public enum DeclSyntax: Sendable {
       // The enclosing file owns the single EOF.
       return RawSyntax(.module, Array(module._syntaxNode.raw.children.prefix(6)))
     case .local(let declaration):
+      // The public case carries the definition. A parsed definition still
+      // has its positioned LOCAL wrapper, including the qualifier's trivia.
+      if let child = declaration.positionedLocalDefinition, let parent = child.parent,
+        parent.kind == .localDeclaration, child.layoutIndexInParent == 1
+      {
+        return parent.raw
+      }
       return RawSyntax(.localDeclaration, [.leaf("LOCAL", .keyword), declaration.node.prefixed(" ")])
     case .theorem(let item): return item._syntaxNode.raw
     case .useOrHide(let item): return item._syntaxNode.raw
@@ -164,6 +171,18 @@ public enum DeclSyntax: Sendable {
     case .postfixDefinition(let item): return item._syntaxNode.raw
     case .infixDefinition(let item): return item._syntaxNode.raw
     case .definition(let item): return item._syntaxNode.raw
+    }
+  }
+  private var positionedLocalDefinition: Syntax? {
+    switch self {
+    case .definition(let item): return item._syntaxNode
+    case .prefixDefinition(let item): return item._syntaxNode
+    case .postfixDefinition(let item): return item._syntaxNode
+    case .infixDefinition(let item): return item._syntaxNode
+    case .function(let item): return item._syntaxNode
+    case .instance(let item): return item._syntaxNode
+    case .unnamedInstance(let item): return item._syntaxNode
+    default: return nil
     }
   }
 }
