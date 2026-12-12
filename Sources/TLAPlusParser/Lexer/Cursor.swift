@@ -32,12 +32,16 @@ extension Lexer {
       }
     }
 
-    init(input: [UInt8], startingAt offset: Int = 0, endingBefore upperBound: Int? = nil) {
+    init(input: [UInt8], startingAt offset: Int = 0, endingBefore upperBound: Int? = nil, startingColumn: Int? = nil) {
       self.offset = offset
       self.input = input[..<(upperBound ?? input.count)]
       precondition(offset >= 0 && offset <= self.input.endIndex)
-      let lineStart = self.input[..<offset].lastIndex { $0 == 10 || $0 == 13 }.map { $0 + 1 } ?? 0
-      self.advanceColumn(over: lineStart..<offset)
+      if let startingColumn {
+        self.column = startingColumn
+      } else {
+        let lineStart = self.input[..<offset].lastIndex { $0 == 10 || $0 == 13 }.map { $0 + 1 } ?? 0
+        self.advanceColumn(over: lineStart..<offset)
+      }
     }
 
     /// Layout uses Unicode scalars and eight-column tabs. Source spans remain byte offsets.
