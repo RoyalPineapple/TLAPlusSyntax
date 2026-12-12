@@ -98,33 +98,6 @@ extension TerminalProofSyntax {
   }
 }
 
-public struct TheoremDeclSyntax: Sendable {
-  public let keyword: TokenSyntax
-  public let name: IdentifierSyntax?
-  public let statement: ExprSyntax
-  public let proof: TerminalProofSyntax?
-  public let structuredProof: StructuredProofSyntax?
-
-  public enum Kind: String, Sendable {
-    case theorem = "THEOREM"
-    case lemma = "LEMMA"
-    case corollary = "COROLLARY"
-    case proposition = "PROPOSITION"
-  }
-
-  public init(_ kind: Kind = .theorem, name: IdentifierSyntax? = nil, statement: ExprSyntax, proof: TerminalProofSyntax? = nil) {
-    self.init(keyword: TokenSyntax(.keyword, text: kind.rawValue), name: name, statement: statement, proof: proof)
-  }
-
-  init(keyword: TokenSyntax, name: IdentifierSyntax?, statement: ExprSyntax, proof: TerminalProofSyntax?, structuredProof: StructuredProofSyntax? = nil) {
-    self.keyword = keyword
-    self.name = name
-    self.statement = statement
-    self.proof = proof
-    self.structuredProof = structuredProof
-  }
-}
-
 extension UseOrHideDeclSyntax {
   public var keyword: TokenSyntax { TokenSyntax(children(viewMode: .all).first!)! }
   public var useBody: ProofUseBodySyntax { ProofUseBodySyntax(children(viewMode: .all).last!)! }
@@ -151,10 +124,6 @@ public enum DeclSyntax: Sendable {
 
   package init?(_ syntax: Syntax) {
     let fields = syntax.children(viewMode: .all)
-    func name(_ field: Syntax) -> IdentifierSyntax? {
-      guard let token = TokenSyntax(field) else { return nil }
-      return try? IdentifierSyntax(validating: token.text)
-    }
     switch syntax.kind {
     case .extendsDeclaration:
       guard let decl = ExtendsDeclSyntax(syntax) else { return nil }
@@ -178,14 +147,8 @@ public enum DeclSyntax: Sendable {
       guard fields.count == 2, let child = DeclSyntax(fields[1]) else { return nil }
       self = .local(child)
     case .theoremDeclaration:
-      guard fields.count >= 2, let keyword = TokenSyntax(fields[0]) else { return nil }
-      let proof = fields.last.flatMap { TerminalProofSyntax($0) }
-      let structuredProof = fields.last.flatMap { StructuredProofSyntax($0) }
-      let index = fields.count - (proof == nil && structuredProof == nil ? 1 : 2)
-      guard index == 1 || index == 3, let statement = ExprSyntax(fields[index]) else { return nil }
-      let identifier = index == 3 ? name(fields[1]) : nil
-      guard index == 1 || identifier != nil else { return nil }
-      self = .theorem(TheoremDeclSyntax(keyword: keyword, name: identifier, statement: statement, proof: proof, structuredProof: structuredProof))
+      guard let decl = TheoremDeclSyntax(syntax) else { return nil }
+      self = .theorem(decl)
     case .useOrHideDeclaration:
       guard let decl = UseOrHideDeclSyntax(syntax) else { return nil }
       self = .useOrHide(decl)
@@ -229,16 +192,7 @@ public enum DeclSyntax: Sendable {
       return RawSyntax(.module, Array(module._syntaxNode.raw.children.prefix(6)))
     case .local(let declaration):
       return RawSyntax(.localDeclaration, [.leaf("LOCAL", .keyword), declaration.node.prefixed(" ")])
-    case .theorem(let item):
-      var fields: [RawSyntax] = [.leaf(item.keyword.text, .keyword)]
-      if let name = item.name {
-        fields.append(name.node.prefixed(" "))
-        fields.append(.leaf("==", space: " "))
-      }
-      fields.append(item.statement.node.withExpressionTrivia([32]))
-      if let proof = item.proof { fields.append(proof._syntaxNode.raw.prefixed(" ")) }
-      if let proof = item.structuredProof { fields.append(proof._syntaxNode.raw.prefixed("\n")) }
-      return RawSyntax(.theoremDeclaration, fields)
+    case .theorem(let item): return item._syntaxNode.raw
     case .useOrHide(let item): return item._syntaxNode.raw
     case .function(let item): return item._syntaxNode.raw
     case .instance(let item): return item.node
