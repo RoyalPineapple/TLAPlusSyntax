@@ -3,6 +3,7 @@ public enum SyntaxError: Error, Equatable, Sendable {
   case reservedIdentifier(String)
   case emptyList
   case invalidQuantifierBindings, invalidCaseArms, invalidActionFrame
+  case invalidRecordFieldPosition(String)
   case invalidTrivia, invalidIndentation
   case invalidLetDeclaration, invalidLetLayout
   case misplacedExtends
