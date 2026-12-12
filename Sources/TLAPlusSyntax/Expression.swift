@@ -158,14 +158,18 @@ public struct ExprSyntax: SyntaxProtocol {
   }
 
   public static func binary(_ lhs: Self, _ op: Operator, _ rhs: Self, grouping: Grouping) -> Self {
+    binary(lhs, op, rhs, grouping: grouping, spelling: op.rawValue)
+  }
+
+  fileprivate static func binary(_ lhs: Self, _ op: Operator, _ rhs: Self, grouping: Grouping, spelling: String) -> Self {
     let kind = Kind.infix(op)
     let space = op == .range ? "" : " "
     return Self(
       node: RawSyntax(
         .expression(kind),
         [
-          lhs.grouped(under: kind, grouping: grouping).node, .leaf(op.rawValue, space: space),
-          rhs.grouped(under: kind, grouping: grouping).node.prefixed(space),
+          lhs.grouped(under: kind, at: 0, grouping: grouping).node, .leaf(spelling, space: space),
+          rhs.grouped(under: kind, at: 2, grouping: grouping).node.prefixed(space),
         ]
       )
     )
@@ -205,6 +209,20 @@ public struct InfixOperatorExprSyntax: SyntaxProtocol {
     leftOperand: ExprSyntax, operator op: ExprSyntax.Operator, rightOperand: ExprSyntax, grouping: ExprSyntax.Grouping
   ) {
     expression = .binary(leftOperand, op, rightOperand, grouping: grouping)
+  }
+
+  /// Constructs an infix expression with a checked operator spelling such as
+  /// '#' or '\union'. Parenthesization uses the operator's usual precedence.
+  public init(
+    leftOperand: ExprSyntax, operator op: OperatorReferenceExprSyntax,
+    rightOperand: ExprSyntax, grouping: ExprSyntax.Grouping = .conservative
+  ) throws {
+    let token = op.operator
+    guard token.presence == .present, token.tokenKind == .punctuation,
+      OperatorReferenceExprSyntax.acceptsSpelling(token.spelling),
+      let infix = ExprSyntax.Operator(spelling: token.text)
+    else { throw SyntaxError.expectedOperatorName }
+    expression = ExprSyntax.binary(leftOperand, infix, rightOperand, grouping: grouping, spelling: token.text)
   }
 
   public var leftOperand: ExprSyntax { expression.operands[0] }

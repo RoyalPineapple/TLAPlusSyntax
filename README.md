@@ -59,6 +59,32 @@ Every interpolation takes an `ExprSyntax`. The builder puts parentheses around i
 
 The same list builder works with `OperatorApplicationExprSyntax(base:)` and `FunctionEvaluationExprSyntax(base:)`. Tuples can be empty. Calls and function evaluations require at least one argument.
 
+### Choosing a written spelling
+
+When building new declarations, choose the singular keyword with
+`spelling: .variable` or `spelling: .constant`. The default is plural.
+When rebuilding parsed declarations, pass their `spelling` property to
+retain the keyword. A checked operator reference selects an infix alias.
+
+```swift
+import TLAPlusSyntax
+
+let x = try IdentifierSyntax(validating: "x")
+let variables = try VariablesDeclSyntax([x], spelling: .variable)
+let domain = PrefixOperatorExprSyntax(operator: .domain, operand: .reference(x))
+let comparison = try InfixOperatorExprSyntax(
+  leftOperand: domain.expression,
+  operator: OperatorReferenceExprSyntax(validatingSpelling: "#"),
+  rightOperand: .integer(1),
+  grouping: .byPrecedence
+)
+print(variables)   // VARIABLE x
+print(comparison)  // DOMAIN x # 1
+```
+
+The grouping option uses the grammar's precedence rules. Explicit
+parentheses in the supplied operands remain part of the tree.
+
 ## Reading and editing
 
 ```swift

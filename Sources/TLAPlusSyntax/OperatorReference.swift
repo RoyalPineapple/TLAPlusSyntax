@@ -15,8 +15,12 @@ extension OperatorReferenceExprSyntax {
 
   /// Constructs a reference with a specific spelling, such as `=<` or `\union`.
   public init(validatingSpelling spelling: String) throws {
-    guard Self.spellings.contains(Array(spelling.utf8)) else { throw SyntaxError.expectedOperatorName }
+    guard Self.acceptsSpelling(Array(spelling.utf8)) else { throw SyntaxError.expectedOperatorName }
     self.init(spelling: spelling)
+  }
+
+  static func acceptsSpelling(_ bytes: [UInt8]) -> Bool {
+    spellings.contains(bytes)
   }
 
   // Match the exact lexemes. Swift String equality also accepts canonically
