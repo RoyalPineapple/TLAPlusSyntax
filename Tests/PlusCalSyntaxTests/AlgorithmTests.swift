@@ -52,8 +52,8 @@ private func makeCounterAlgorithm(initialValue: ExprSyntax = .integer(0)) throws
   #expect(overlay.tokens().flatMap(\.syntaxTextBytes) == Array(counterComment.utf8))
   #expect(overlay.id != algorithm.id)
   #expect(overlay.name.text == "CounterPCal")
-  #expect(overlay.variable.name.text == "count")
-  #expect(overlay.variable.initialValue?.as(IntegerLiteralExprSyntax.self)?.literal.text == "0")
+  #expect(overlay.variable?.name.text == "count")
+  #expect(overlay.variable?.initialValue?.as(IntegerLiteralExprSyntax.self)?.literal.text == "0")
   let overlayLoop = try #require(overlay.loop)
   #expect(overlayLoop.label?.text == "Advance")
   let condition = try #require(overlayLoop.condition.as(InfixOperatorExprSyntax.self))
@@ -233,7 +233,7 @@ private func makeCounterAlgorithm(initialValue: ExprSyntax = .integer(0)) throws
     let file = algorithm.embedded(in: module)
     #expect(file.syntaxTextBytes == Array(prefix.utf8) + algorithm.syntaxTextBytes + Array("\n====\n".utf8))
     if isComplete {
-      #expect(try file.requireSingleCompleteAlgorithm().variable.initialValue?.trimmedDescription == spelling)
+      #expect(try file.requireSingleCompleteAlgorithm().variable?.initialValue?.trimmedDescription == spelling)
     } else {
       #expect(file.algorithm == nil)
       let diagnostic = try #require(file.diagnostics.first)

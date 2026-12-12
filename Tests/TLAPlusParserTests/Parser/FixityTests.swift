@@ -109,3 +109,46 @@ private final class PositionedVisitor: SyntaxVisitor {
   #expect(visitor.entryID == definition.id)
   #expect(visitor.exitID == visitor.entryID)
 }
+
+@Test(arguments: ExprSyntax.Operator.allCases)
+func constructsPositionedInfixDefinition(_ op: ExprSyntax.Operator) throws {
+  let left = try IdentifierSyntax(validating: "a")
+  let right = try IdentifierSyntax(validating: "b")
+  let definition = InfixOperatorDeclSyntax(leftParameter: left, operator: op, rightParameter: right, body: .reference(left))
+  let module = try ModuleSyntax(name: IdentifierSyntax(validating: "Declared"), declarations: [.infixDefinition(definition)])
+  let parsed = try Parser.parse(source: module.syntaxTextBytes).requireSingleCompleteModule()
+  guard case .infixDefinition(let head)? = parsed.declarations.first else {
+    Issue.record("Expected an infix declaration")
+    return
+  }
+  #expect(head.trimmedDescription == "a \(op.rawValue) b == a")
+  #expect(head.leftParameter.text == "a")
+  #expect(head.rightParameter.text == "b")
+  #expect(head.operator.text == op.rawValue)
+  #expect(head.equalEqual.text == "==")
+  #expect(head.equalEqual.parent?.id == head.id)
+  let changed = try parsed.replacing(head.body.id, with: .reference(right))
+  #expect(changed.description.contains("a \(op.rawValue) b == b"))
+  _ = try Parser.parse(source: changed.syntaxTextBytes).requireSingleCompleteModule()
+}
+
+@Test(arguments: ExprSyntax.PrefixOperator.allCases)
+func constructsPositionedPrefixDefinition(_ op: ExprSyntax.PrefixOperator) throws {
+  let parameter = try IdentifierSyntax(validating: "a")
+  let definition = PrefixOperatorDeclSyntax(operator: op, parameter: parameter, body: .reference(parameter))
+  let module = try ModuleSyntax(name: IdentifierSyntax(validating: "Declared"), declarations: [.prefixDefinition(definition)])
+  let parsed = try Parser.parse(source: module.syntaxTextBytes).requireSingleCompleteModule()
+  guard case .prefixDefinition(let head)? = parsed.declarations.first else {
+    Issue.record("Expected a prefix declaration")
+    return
+  }
+  let spelling = op == .negative ? "-." : op.rawValue
+  #expect(head.trimmedDescription == "\(spelling) a == a")
+  #expect(head.operator.text == spelling)
+  #expect(head.parameter.text == "a")
+  #expect(head.equalEqual.text == "==")
+  #expect(head.body.parent?.id == head.id)
+  let changed = try parsed.replacing(head.body.id, with: .integer(2))
+  #expect(changed.description.contains("\(spelling) a == 2"))
+  _ = try Parser.parse(source: changed.syntaxTextBytes).requireSingleCompleteModule()
+}

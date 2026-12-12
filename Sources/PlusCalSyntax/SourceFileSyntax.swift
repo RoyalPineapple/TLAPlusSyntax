@@ -17,7 +17,12 @@ public enum PlusCalSyntaxError: Error, Equatable, Sendable {
   case expectedSingleBareStatement
   case unsupportedPStyleConstruction
   case inconsistentStatementDialect
+  case invalidProcedureBinding
+  case invalidThenSemicolon
+  case expectedCallArgument
   case invalidPhysicalComment
+  case unscopedPreviousValue
+  case unexpectedExpressionDelimiter
 }
 
 /// A TLA+ document with an optional typed PlusCal view of one physical comment.
@@ -187,7 +192,7 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     )
   }
 
-  /// Replace one global or process-local initializer and invalidate any retained translation.
+  /// Replace one global, process-local or procedure-local initializer and invalidate any retained translation.
   /// Use the identifier of the binding's `initialValue` in this file revision.
   /// Leading trivia is preserved. Replacing an expression with internal comments requires opting in to their removal.
   public func replacingVariableInitializer(
@@ -234,7 +239,9 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
       throw PlusCalSyntaxError.expectedAssignmentValue
     }
     return try self.replacingExpression(
-      assignment.value, with: value, in: algorithm, protecting: "||", discardingInternalComments: discardingInternalComments
+      assignment.value, with: value, in: algorithm, protecting: "||",
+      allowingPreviousValue: assignment.indexedTarget != nil || assignment.path != nil,
+      discardingInternalComments: discardingInternalComments
     )
   }
 
@@ -250,7 +257,22 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     guard let current = legacyIndex ?? pathIndex, current.id == id else { throw PlusCalSyntaxError.expectedAssignmentIndex }
     return try self.replacingExpression(
       current, with: groupEmbeddedExpression(index, protecting: ","), in: algorithm, protecting: ":=",
-      discardingInternalComments: discardingInternalComments
+      afterIndexSeparator: true, discardingInternalComments: discardingInternalComments
+    )
+  }
+
+  /// Replace one procedure call argument and invalidate any retained translation.
+  /// Use an identifier from this file revision.
+  public func replacingCallArgument(
+    _ id: SyntaxIdentifier, with argument: ExprSyntax, discardingInternalComments: Bool = false
+  ) throws -> Self {
+    let algorithm = try self.requireSingleCompleteAlgorithm()
+    guard let target = self.root.node(at: id) else { throw SyntaxError.staleOccurrence }
+    guard let call = target.parent?.parent?.as(CallStmtSyntax.self),
+      let current = call.arguments.first(where: { $0.id == id })
+    else { throw PlusCalSyntaxError.expectedCallArgument }
+    return try self.replacingExpression(
+      current, with: argument, in: algorithm, protecting: ",", discardingInternalComments: discardingInternalComments
     )
   }
 
@@ -285,7 +307,6 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     let thenKeyword = statement?.thenKeyword ?? elsif?.thenKeyword
     return try self.replacingExpression(
       current, with: condition, in: algorithm, separatingFromWord: thenKeyword != nil,
-      separatingFromFollowingWord: thenKeyword?.leadingTrivia.isEmpty == true,
       discardingInternalComments: discardingInternalComments
     )
   }
@@ -299,13 +320,11 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     guard let target = self.root.node(at: id) else { throw SyntaxError.staleOccurrence }
     guard let binding = target.parent?.as(VariableBindingSyntax.self), let value = binding.initialValue, value.id == id,
       let op = binding.initializerOperator,
-      let statement = binding.parent?.parent?.as(WithStmtSyntax.self)
+      binding.parent?.parent?.kind == .plusCalWithStmt
     else { throw PlusCalSyntaxError.expectedWithDomain }
-    let beforeDo = binding.id == statement.bindings.last?.id && binding.trailingSeparator == nil
     return try self.replacingExpression(
       value, with: expression, in: algorithm,
       separatingFromWord: op.text == #"\in"#,
-      separatingFromFollowingWord: beforeDo && statement.doKeyword?.leadingTrivia.isEmpty == true,
       discardingInternalComments: discardingInternalComments
     )
   }
@@ -329,17 +348,23 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
   private func replacingExpression(
     _ current: ExprSyntax, with expression: ExprSyntax, in algorithm: AlgorithmSyntax,
     protecting delimiter: String? = nil, separatingFromWord: Bool = false,
-    separatingFromFollowingWord: Bool = false, discardingInternalComments: Bool
+    allowingPreviousValue: Bool = false, afterIndexSeparator: Bool = false, discardingInternalComments: Bool
   ) throws -> Self {
     guard !Self.containsRecoverySyntax(Syntax(expression)) else { throw PlusCalSyntaxError.incompleteAlgorithm }
+    guard allowingPreviousValue || !Self.containsUnscopedPreviousValue(expression) else {
+      throw PlusCalSyntaxError.unscopedPreviousValue
+    }
     let currentRaw = current._syntaxNode.raw
     let protectedExpression = delimiter.map { groupEmbeddedExpression(expression.trimmed, protecting: $0) } ?? expression
     let checkFirstToken = separatingFromWord && currentRaw.leadingTrivia.isEmpty
-    let tokens = checkFirstToken || separatingFromFollowingWord ? protectedExpression.tokens() : []
-    let adjoiningWordKinds: [TokenKind] = [.identifier, .keyword, .integer]
-    let joinsPreviousWord = checkFirstToken && tokens.first.map { adjoiningWordKinds.contains($0.tokenKind) } == true
-    let joinsFollowingWord = separatingFromFollowingWord && tokens.last.map { adjoiningWordKinds.contains($0.tokenKind) } == true
+    let checkLastToken = Self.hasAdjacentFollowingWord(after: Syntax(current), in: algorithm)
+    let tokens = checkFirstToken || checkLastToken ? protectedExpression.tokens() : []
+    let joinsPreviousWord = checkFirstToken && tokens.first.map(Self.isWordToken) == true
+    let joinsFollowingWord = checkLastToken && tokens.last.map(Self.isWordToken) == true
     let expression = joinsPreviousWord || joinsFollowingWord ? .parentheses(protectedExpression.trimmed) : protectedExpression
+    guard PlusCalExpressionBoundary.firstDelimiter(in: expression, afterIndexSeparator: afterIndexSeparator) == nil else {
+      throw PlusCalSyntaxError.unexpectedExpressionDelimiter
+    }
     let newRaw = expression._syntaxNode.raw
     let currentSpelling = current.syntaxTextBytes.dropFirst(currentRaw.leadingTrivia.count)
     let newSpelling = expression.syntaxTextBytes.dropFirst(newRaw.leadingTrivia.count)
@@ -362,6 +387,45 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
       editedNode: current,
       byteDelta: newSpelling.count - currentSpelling.count
     )
+  }
+
+  private static func containsUnscopedPreviousValue(_ expression: ExprSyntax) -> Bool {
+    var pending = [expression._syntaxNode.raw]
+    while let node = pending.popLast() {
+      if node.kind == .expression(.previousValue) { return true }
+      if node.kind == .exceptUpdate {
+        // EXCEPT binds @ only in the update value, after the path and equals sign.
+        pending.append(contentsOf: node.children.dropLast())
+      } else {
+        pending.append(contentsOf: node.children)
+      }
+    }
+    return false
+  }
+
+  private static func hasAdjacentFollowingWord(after occurrence: Syntax, in algorithm: AlgorithmSyntax) -> Bool {
+    var cursor = occurrence
+    while cursor.id != algorithm.id, let parent = cursor.parent {
+      let children = parent.children(viewMode: .sourceAccurate)
+      guard let offset = children.firstIndex(where: { $0.id == cursor.id }) else { return false }
+      if var following = children.dropFirst(offset + 1).first(where: { $0.totalLength.utf8Length > 0 }) {
+        while true {
+          if let token = TokenSyntax(following) { return token.leadingTrivia.isEmpty && Self.isWordToken(token) }
+          guard let child = following.children(viewMode: .sourceAccurate).first(where: { $0.totalLength.utf8Length > 0 })
+          else { return false }
+          following = child
+        }
+      }
+      cursor = parent
+    }
+    return false
+  }
+
+  private static func isWordToken(_ token: TokenSyntax) -> Bool {
+    switch token.tokenKind {
+    case .identifier, .keyword, .integer: true
+    default: false
+    }
   }
 
   private func replacingAlgorithm(with algorithm: RawSyntax, editedNode: some SyntaxProtocol, byteDelta: Int) -> Self {

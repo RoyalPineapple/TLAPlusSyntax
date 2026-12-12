@@ -100,7 +100,11 @@ The C-style subset includes global and process-local declarations, optional `def
 
 P-style bodies retain their `begin`, `do`, `then`, `elsif` and matching `end` keywords. Use `algorithm.dialect` to distinguish the two spellings. Delimiters specific to one dialect are optional. Both styles support simultaneous assignments. Match `.multipleAssignment` and inspect its `assignments` to distinguish parallel writes from a sequence of separate statements. A compound target such as `node[r].insts[s].status` exposes its ordered selectors through `path.components`.
 
-**Client migration**  `algorithm.loop` is optional because a process algorithm has `algorithm.processes` instead. A loop containing only a macro call has no direct assignment, so `loop.assignment` is optional too. Use `loop.statements` for all direct statements or `loop.assignments` for the assignment projection. Edits to labels, initializers, definition bodies, guard conditions, assignment indexes or values retain the previous translation and mark it stale. The [translator harness](Tools/Conformance/PlusCal) refreshes translations on disposable copies.
+A procedure exposes its parameters, optional local declarations and statement list. In a tail call, the `call` and following `return` each have their own position. Use `file.replacingCallArgument(_:with:)` to change one argument by occurrence ID. The [procedure fixtures](Tools/Conformance/PlusCal/Procedures/README.md) include a C-style call with tuple arguments and a P-style algorithm with no global variables.
+
+To visit calls and embedded TLA+ expressions in one pass, subclass `PlusCalSyntaxVisitor` and call `walk(algorithm)`. Returning `.skipChildren` suppresses visits to the call arguments and still invokes `visitPost` on the call.
+
+**Client migration**  The initializer that accepts both `macros:` and `loop:` now throws on mismatched dialects. `algorithm.variable` is optional because the global declaration can be absent. `algorithm.loop` is optional because a process algorithm has `algorithm.processes` instead. A loop containing only a macro call has no direct assignment, so `loop.assignment` is optional too. Use `loop.statements` for all direct statements or `loop.assignments` for the assignment projection. Edits to labels, initializers, definition bodies, guard conditions, assignment indexes or values retain the previous translation and mark it stale. The [translator harness](Tools/Conformance/PlusCal) refreshes translations on disposable copies.
 
 ## License
 

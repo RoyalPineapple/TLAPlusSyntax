@@ -21,14 +21,15 @@ extension PostfixOperatorDeclSyntax {
       parameter.node, .leaf(op.rawValue), .leaf("==", space: " "), body.node.prefixed(" "),
     ]))
   }
-
-  public var parameter: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
-  public var `operator`: TokenSyntax { TokenSyntax(children(viewMode: .all)[1])! }
-  public var body: ExprSyntax { ExprSyntax(children(viewMode: .all)[3])! }
 }
 
 extension PrefixOperatorDeclSyntax {
-  public var `operator`: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
-  public var parameter: TokenSyntax { TokenSyntax(children(viewMode: .all)[1])! }
-  public var body: ExprSyntax { ExprSyntax(children(viewMode: .all)[3])! }
+  public init(operator op: ExprSyntax.PrefixOperator, parameter: IdentifierSyntax, body: ExprSyntax) {
+    // A definition spells unary minus as "-." to distinguish it from binary subtraction.
+    let spelling = op == .negative ? "-." : op.rawValue
+    let token = RawSyntax.leaf(spelling, IdentifierSyntax.reserved.contains(spelling) ? .keyword : .punctuation)
+    _syntaxNode = Syntax(root: RawSyntax(.prefixOperatorDeclaration, [
+      token, parameter.node.prefixed(" "), .leaf("==", space: " "), body.node.prefixed(" "),
+    ]))
+  }
 }
