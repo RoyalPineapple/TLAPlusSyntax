@@ -10,11 +10,13 @@ private struct ControlError: Error, CustomStringConvertible {
 
 private final class StatementVisitor: SyntaxVisitor {
   var ids: [SyntaxIdentifier] = []
+  var conditions: [SyntaxIdentifier] = []
 
   override func visit(_ node: ExprSyntax) -> SyntaxVisitorContinueKind {
     if node.parent?.kind == .plusCalAssignmentStmt || node.parent?.kind == .plusCalGuardStmt {
       ids.append(node.id)
     }
+    if node.parent?.kind == .plusCalIfStmt { conditions.append(node.id) }
     return .visitChildren
   }
 }
@@ -24,6 +26,11 @@ private enum Fixture: String {
   case increase = "AddTwo.tla", highest = "FindHighest.tla", consensus = "Consensus.tla"
   case simple = "Simple.tla", simpleRegular = "SimpleRegular.tla"
   case sum = "SumSequence.tla", lock = "Lock.tla", peterson = "Peterson.tla"
+  case reachable = "Reachable.tla", barriers = "Barriers.tla", quicksort = "Quicksort.tla"
+  case binarySearch = "BinarySearch.tla"
+
+  var editsCondition: Bool { self == .reachable || self == .barriers || self == .quicksort || self == .binarySearch }
+  var isFair: Bool { self == .sum || self == .reachable || self == .quicksort || self == .binarySearch }
 
   var name: String {
     switch self {
@@ -35,6 +42,10 @@ private enum Fixture: String {
     case .sum: "SumSequence"
     case .lock: "Lock"
     case .peterson: "Peterson"
+    case .reachable: "Reachable"
+    case .barriers: "Barriers"
+    case .quicksort: "Quicksort"
+    case .binarySearch: "BinarySearch"
     }
   }
 
@@ -46,6 +57,10 @@ private enum Fixture: String {
     case .simple: ("a: x[self] := ", "1")
     case .simpleRegular: ("a1: x[self] := ", "{0,1}")
     case .sum: ("n := ", "n+1")
+    case .reachable: ("if (", #"v \notin marked"#)
+    case .barriers: ("if (", "rdv = N")
+    case .quicksort: ("if (", "Cardinality(I) = 1")
+    case .binarySearch: ("if (", "mval = val")
     case .lock: ("await ", "l = 1")
     case .peterson: ("await ", #"~c[Other(self)] \/ turn = self"#)
     }
@@ -54,7 +69,8 @@ private enum Fixture: String {
   var originalKind: ExprSyntax.Kind {
     switch self {
     case .increase, .highest, .sum: .infix(.add)
-    case .consensus, .lock: .infix(.equal)
+    case .consensus, .lock, .barriers, .quicksort, .binarySearch: .infix(.equal)
+    case .reachable: .infix(.notMember)
     case .peterson: .infix(.or)
     case .simple: .integer
     case .simpleRegular: .setEnumeration
@@ -121,9 +137,58 @@ private enum Fixture: String {
     return (wait.condition, [start.value.id, turn.value.id, wait.condition.id, end.value.id])
   }
 
+  private func conditions(_ algorithm: AlgorithmSyntax) throws -> [ExprSyntax] {
+    if self == .barriers {
+      guard case .labeled(let first)? = algorithm.processes?.first?.statements.first,
+        case .whileLoop(let loop) = first.statement
+      else { throw ControlError("Expected the process loop") }
+      let branches = loop.statements.compactMap { statement -> LabeledStmtSyntax? in
+        guard case .labeled(let label) = statement, case .ifStatement = label.statement else { return nil }
+        return label
+      }
+      guard branches.map(\.label.text) == ["a3", "a9"] else { throw ControlError("Missing conditional labels") }
+      return try zip(branches, ["a4", "a10"]).map { label, inner in
+        guard case .ifStatement(let branch) = label.statement, branch.elseStatements == nil,
+          branch.trailingSemicolon != nil, branch.thenStatements.count == 1,
+          case .labeled(let signal) = branch.thenStatements[0], signal.label.text == inner,
+          case .macroCall(let call) = signal.statement, call.name.text == "Signal"
+        else { throw ControlError("Missing labeled Signal call") }
+        return branch.condition
+      }
+    }
+    if self == .binarySearch {
+      guard case .with(let group)? = algorithm.loop?.statements.first,
+        group.bindings.map(\.name.text) == ["mid", "mval"],
+        group.bindings.last?.initialValue.trimmedDescription == "seq[mid]",
+        case .ifStatement(let first)? = group.statements.first,
+        let second = first.elseIf, first.elseStatements == nil,
+        second.condition.trimmedDescription == "val < mval",
+        case .assignment(let low)? = second.elseStatements?.first, low.target.text == "low"
+      else { throw ControlError("Expected grouped bindings and BinarySearch else-if chain") }
+      return [first.condition, second.condition]
+    }
+    guard case .with(let outer)? = algorithm.loop?.statements.first, outer.bindings.count == 1,
+      case .ifStatement(let branch)? = outer.statements.first, let alternative = branch.elseStatements
+    else { throw ControlError("Expected both arms inside a with statement") }
+    if self == .quicksort {
+      guard case .with(let group)? = alternative.first,
+        group.bindings.map(\.name.text) == ["p", "I1", "I2", "newseq"],
+        group.bindings.map(\.initializerOperator.text) == [#"\in"#, "=", "=", #"\in"#],
+        group.bindings.map(\.trailingSeparator?.text) == [",", ",", ",", nil],
+        group.bindings.last?.initialValue.trimmedDescription == "Partitions(I, p, seq)",
+        group.statements.count == 2, branch.thenStatements.count == 1
+      else { throw ControlError("Unexpected Quicksort binding order, separators or branch statements") }
+    } else {
+      guard branch.thenStatements.count == 2, alternative.count == 1,
+        case .assignment(let update) = alternative[0], update.target.text == "vroot"
+      else { throw ControlError("Unexpected Reachable branch statements") }
+    }
+    return [branch.condition]
+  }
+
   func parse(_ data: Data, edited: Bool) throws -> (PlusCalSyntax.SourceFileSyntax, ExprSyntax, Range<Int>) {
     let spelling = edited ? "(\(anchor.expression))" : anchor.expression
-    let directive = self == .sum ? "--fair algorithm" : "--algorithm"
+    let directive = isFair ? "--fair algorithm" : "--algorithm"
     guard let marker = data.range(of: Data("\(directive) \(name)".utf8)),
       let opener = data.range(of: Data("(*".utf8), options: .backwards, in: 0..<marker.lowerBound),
       let closer = data.range(of: Data("*)".utf8), in: marker.upperBound..<data.count),
@@ -144,7 +209,7 @@ private enum Fixture: String {
     }
     let algorithm = try file.requireSingleCompleteAlgorithm()
     guard file.syntaxTextBytes == bytes, algorithm.name.text == name, file.algorithmRange == region,
-      algorithm.marker.text == directive, algorithm.isFair == (self == .sum),
+      algorithm.marker.text == directive, algorithm.isFair == isFair,
       bytes[region].elementsEqual(algorithm.syntaxTextBytes), file.translationRange != nil
     else { throw ControlError("Physical comment, translation or file bytes differ for \(name)") }
     var offset = region.lowerBound
@@ -158,7 +223,12 @@ private enum Fixture: String {
 
     let target: ExprSyntax
     let expectedIDs: [SyntaxIdentifier]
-    if self == .lock || self == .peterson {
+    if editsCondition {
+      let selected = try conditions(algorithm)
+      guard let first = selected.first else { throw ControlError("Missing condition") }
+      target = first
+      expectedIDs = selected.map(\.id)
+    } else if self == .lock || self == .peterson {
       (target, expectedIDs) = try processLoop(algorithm)
     } else if self == .simple || self == .simpleRegular {
       let writes = try processWrites(algorithm)
@@ -189,7 +259,7 @@ private enum Fixture: String {
     }
     let visitor = StatementVisitor()
     visitor.walk(algorithm)
-    guard visitor.ids == expectedIDs, Set(expectedIDs).count == expectedIDs.count,
+    guard (editsCondition ? visitor.conditions : visitor.ids) == expectedIDs, Set(expectedIDs).count == expectedIDs.count,
       algorithm.root.node(at: target.id) == Syntax(target), target.trimmedDescription == spelling,
       target.trimmedRange.lowerBound.utf8Offset == range.lowerBound,
       target.trimmedRange.upperBound.utf8Offset == range.upperBound,
@@ -203,6 +273,7 @@ private enum Fixture: String {
   func edit(_ file: PlusCalSyntax.SourceFileSyntax, at target: ExprSyntax) throws -> PlusCalSyntax.SourceFileSyntax {
     let id = target.id
     let replacement = ExprSyntax.parentheses(target.trimmed)
+    if editsCondition { return try file.replacingIfCondition(id, with: replacement) }
     if self == .consensus || self == .lock || self == .peterson {
       return try file.replacingGuardCondition(id, with: replacement)
     }
