@@ -574,7 +574,7 @@ extension Parser {
     }
   }
 
-  private mutating func parseBindingPrefix(
+  mutating func parseBindingPrefix(
     after layoutColumn: Int, allowsMultipleNames: Bool, requiresDomain: Bool, allowsDomain: Bool = true
   ) -> (fields: [RawSyntax], hasDomain: Bool) {
     var binding: [RawSyntax] = []
