@@ -76,6 +76,32 @@ Use `file.syntaxTextBytes` for exact recovery, including malformed UTF-8. A stri
 
 The [Reader](Examples/Reader) client inspects the typed guard and invariant, reconstructs the source from token bytes, replaces the guard occurrence and reparses the result. The [comparison tool](Tools/Conformance) checks independent syntax trees and named errors. See [coverage](Documentation/Coverage.md) for precise limitations.
 
+### Previewing a delimiter fix
+
+`ParseDiagnosticsGenerator` pairs diagnostics from a file or fragment with
+optional edits. Each range uses UTF-8 byte offsets in the original input.
+For example, the missing parenthesis belongs before the trailing comment.
+
+```swift
+import TLAPlusParser
+import TLAPlusSyntax
+
+var bytes = Array("F(\"λ\" \\* keep this comment\r\n".utf8)
+let fragment = Parser.parseExpression(source: bytes)
+let reports = ParseDiagnosticsGenerator.diagnostics(for: fragment)
+if let edit = reports.first?.fixIts.first?.edits.first {
+  let range = edit.range.lowerBound.utf8Offset..<edit.range.upperBound.utf8Offset
+  bytes.replaceSubrange(range, with: edit.replacementBytes)
+  let repaired = Parser.parseExpression(source: bytes)
+  _ = try repaired.requireCompleteSyntax()
+  print(String(decoding: bytes, as: UTF8.self))
+}
+```
+
+The generator offers a closing `)`, `]` or `}` only when the recovered
+tree identifies a single insertion site with a complete interior.
+Ambiguous cases retain their diagnostics with an empty `fixIts` array.
+
 ### Building and editing modules
 
 Use the syntax product alone to build a module with comments and edit its imports.

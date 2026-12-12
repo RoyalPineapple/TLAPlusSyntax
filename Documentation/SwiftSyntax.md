@@ -37,6 +37,15 @@ lives in the parser product. TLA+ fragments use a separate result root so
 the end-of-file token, remaining trivia, unexpected source and diagnostics
 can survive independently of the typed expression or declaration.
 
+## Delimiter fix-its
+
+`TLAPlusParser/ParseDiagnosticsGenerator.swift` adapts the tree walk in
+[`SwiftParserDiagnostics/ParseDiagnosticsGenerator.swift`](https://github.com/swiftlang/swift-syntax/blob/51d9b4a7d007e6e63c95ab1ce9e34c3cced6ffee/Sources/SwiftParserDiagnostics/ParseDiagnosticsGenerator.swift).
+The parser already produces diagnostics. An optional second pass pairs a
+diagnostic with a recovered closing delimiter and suggests a UTF-8 insertion
+only when the position and enclosing syntax are unambiguous. The original
+diagnostics and source bytes remain available. Callers choose which edits to apply.
+
 ## Current differences to keep visible
 
 - `RawSyntaxArena` holds contiguous Swift child records rather than upstream's pointer allocator and C shims. The original individually nested array prototype crashed in `swift_arrayDestroy` at 10,000 levels. The current version drains uniquely owned child layouts iteratively. Preserve that test and the shared-child lifetime test in any allocator port.
