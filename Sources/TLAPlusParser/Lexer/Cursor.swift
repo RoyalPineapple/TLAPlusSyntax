@@ -237,7 +237,7 @@ extension Lexer.Cursor {
     if byte == UInt8(ascii: "\\"), self.lexBasedNatural(diagnostics: &diagnostics) {
       return .integer
     }
-    if let punctuation = Self.punctuation[byte]?.first(where: {
+    if let punctuation = FixedPunctuation.spellingsByFirstByte[byte]?.first(where: {
       self.input[self.offset...].starts(with: $0)
     }) {
       self.offset += punctuation.count
@@ -302,27 +302,14 @@ extension Lexer.Cursor {
   }
 
   private mutating func lexBasedNatural(diagnostics: inout DiagnosticBuffer) -> Bool {
-    let isDigitInBase: (UInt8) -> Bool
-    switch self.peek(at: 1) {
-    case "b", "B":
-      isDigitInBase = { (48...49).contains($0) }
-    case "o", "O":
-      isDigitInBase = { (48...55).contains($0) }
-    case "h", "H":
-      isDigitInBase = { Self.isDigit($0) || (65...70).contains($0) || (97...102).contains($0) }
-    default:
-      return false
-    }
-    // A numeric-looking suffix distinguishes these literals from punctuation
-    // such as \o and \odot, as well as an unspaced set difference.
-    guard let firstDigit = self.peek(at: 2), Self.isDigit(firstDigit) || isDigitInBase(firstDigit) else {
-      return false
-    }
+    guard let letter = self.peek(at: 1), let digit = self.peek(at: 2),
+      let prefix = BasedNaturalPrefix(letter: letter, firstDigit: digit)
+    else { return false }
 
     self.offset += 2
     var invalidStart: Int?
     while let byte = self.peek(), Self.isIdentifierByte(byte) {
-      if invalidStart == nil && !isDigitInBase(byte) {
+      if invalidStart == nil && !prefix.accepts(byte) {
         invalidStart = self.offset
       }
       self.advance()
@@ -377,24 +364,6 @@ extension Lexer.Cursor {
       )
     )
   }
-
-  /// Fixed spellings from the SANY token vocabulary, in descending byte length
-  /// within each leading-byte bucket. Parsing assigns their role and identity.
-  private static let punctuation: [UInt8: [[UInt8]]] = {
-    let spellings = #"""
-      = == => =< =| # ## ' ^ ^^ ^+ ^* ^# ~ ~> - -- -. -| -|- -+-> ---> -> * ** + ++
-      < <= <: <=> <> << <- > >= >> >>_ . .. ... | || |- |= |-> |} & && $ $$ ?? % %% @ @@
-      ! !! : :: :> := ::= ( (+) (-) (.) (/) (\X) ) [ [] ] ]_ { {| } , ;
-      / // /\ /= \ \/ \A \AA \E \EE \X \approx \asymp \bigcirc \bullet \cap \cdot \circ
-      \cong \cup \div \doteq \equiv \geq \gg \in \intersect \land \leq \ll \lnot \lor
-      \neg \notin \o \odot \ominus \oplus \oslash \otimes \prec \preceq \propto \sim
-      \simeq \sqcap \sqcup \sqsubset \sqsubseteq \sqsupset \sqsupseteq \star
-      \subset \subseteq \succ \succeq \supset \supseteq \times \union \uplus \wr
-      """#.split(whereSeparator: \.isWhitespace).map { Array($0.utf8) }
-    return Dictionary(grouping: spellings, by: { $0[0] }).mapValues { bucket in
-      bucket.sorted { $0.count > $1.count }
-    }
-  }()
 
   private static let unicodePunctuation = Set(ExprSyntax.Operator.spellings.flatMap(\.unicodeScalars).filter { !$0.isASCII }).union(
     "×¬∀∃≜⟨⟩«»′−□◇→←↦".unicodeScalars

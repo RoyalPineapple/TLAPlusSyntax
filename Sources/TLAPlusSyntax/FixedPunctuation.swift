@@ -1,0 +1,46 @@
+package enum FixedPunctuation {
+  /// Fixed spellings from the SANY token vocabulary, in descending byte length
+  /// within each leading-byte bucket. Parsing assigns their role and identity.
+  package static let spellingsByFirstByte: [UInt8: [[UInt8]]] = {
+    let spellings = #"""
+      = == => =< =| # ## ' ^ ^^ ^+ ^* ^# ~ ~> - -- -. -| -|- -+-> ---> -> * ** + ++
+      < <= <: <=> <> << <- > >= >> >>_ . .. ... | || |- |= |-> |} & && $ $$ ?? % %% @ @@
+      ! !! : :: :> := ::= ( (+) (-) (.) (/) (\X) ) [ [] ] ]_ { {| } , ;
+      / // /\ /= \ \/ \A \AA \E \EE \X \approx \asymp \bigcirc \bullet \cap \cdot \circ
+      \cong \cup \div \doteq \equiv \geq \gg \in \intersect \land \leq \ll \lnot \lor
+      \neg \notin \o \odot \ominus \oplus \oslash \otimes \prec \preceq \propto \sim
+      \simeq \sqcap \sqcup \sqsubset \sqsubseteq \sqsupset \sqsupseteq \star
+      \subset \subseteq \succ \succeq \supset \supseteq \times \union \uplus \wr
+      """#.split(whereSeparator: \.isWhitespace).map { Array($0.utf8) }
+    return Dictionary(grouping: spellings, by: { $0[0] }).mapValues { bucket in
+      bucket.sorted { $0.count > $1.count }
+    }
+  }()
+
+  static let maximumLength = spellingsByFirstByte.values.reduce(0) { max($0, $1.first?.count ?? 0) }
+}
+
+/// A numeral can consume a compact operator such as the composition
+/// symbol in the source spelling `\o1`. The first digit selects the token
+/// even if a later digit requires a diagnostic.
+package enum BasedNaturalPrefix {
+  case binary, octal, hexadecimal
+
+  package init?(letter: UInt8, firstDigit: UInt8) {
+    switch letter {
+    case UInt8(ascii: "b"), UInt8(ascii: "B"): self = .binary
+    case UInt8(ascii: "o"), UInt8(ascii: "O"): self = .octal
+    case UInt8(ascii: "h"), UInt8(ascii: "H"): self = .hexadecimal
+    default: return nil
+    }
+    guard (48...57).contains(firstDigit) || accepts(firstDigit) else { return nil }
+  }
+
+  package func accepts(_ digit: UInt8) -> Bool {
+    switch self {
+    case .binary: return (48...49).contains(digit)
+    case .octal: return (48...55).contains(digit)
+    case .hexadecimal: return (48...57).contains(digit) || (65...70).contains(digit) || (97...102).contains(digit)
+    }
+  }
+}

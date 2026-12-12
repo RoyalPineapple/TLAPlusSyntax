@@ -4,6 +4,11 @@ extension LetInExprSyntax {
     children(viewMode: .all).compactMap { DeclSyntax($0) }
   }
 
+  /// The direct local declarations at their original source positions.
+  public var positionedDeclarations: [Syntax] {
+    children(viewMode: .all).filter { Self.isLocalDeclaration($0.kind) }
+  }
+
   /// Constructs the supported mixture of local definitions with inline separators.
   public init(declarations: [DeclSyntax], body: ExprSyntax) throws {
     try self.init(
@@ -21,15 +26,10 @@ extension LetInExprSyntax {
     guard declarations.count == declarationTrivia.count else { throw SyntaxError.invalidLetLayout }
     var fields: [RawSyntax] = [.leaf("LET", .keyword)]
     for (declaration, trivia) in zip(declarations, declarationTrivia) {
-      switch declaration {
-      case .definition, .function, .infixDefinition, .recursive, .instance:
-        let declaration = declaration.node
-        let trivia = try checkedExpressionTrivia(trivia) + declaration.leadingTrivia
-        guard !trivia.isEmpty else { throw SyntaxError.invalidLetLayout }
-        fields.append(declaration.withLeadingTrivia(trivia))
-      default:
-        throw SyntaxError.invalidLetDeclaration
-      }
+      let declaration = try Self.localDeclaration(declaration)
+      let trivia = try checkedExpressionTrivia(trivia) + declaration.leadingTrivia
+      guard !trivia.isEmpty else { throw SyntaxError.invalidLetLayout }
+      fields.append(declaration.withLeadingTrivia(trivia))
     }
     let beforeIn = try checkedExpressionTrivia(inTrivia)
     let afterIn = try checkedExpressionTrivia(bodyTrivia) + body.node.leadingTrivia
@@ -37,5 +37,38 @@ extension LetInExprSyntax {
     fields.append(.leaf("IN", .keyword).withLeadingTrivia(beforeIn))
     fields.append(body.node.withLeadingTrivia(afterIn))
     expression = ExprSyntax(node: RawSyntax(.expression(.letIn), fields))
+  }
+
+  package func insertingDeclaration(
+    _ declaration: DeclSyntax, before target: Syntax, leadingTrivia: Trivia
+  ) throws -> RawSyntax {
+    guard target.parent?.id == id, Self.isLocalDeclaration(target.kind), DeclSyntax(target) != nil else {
+      throw SyntaxError.invalidLetDeclaration
+    }
+    let declaration = try Self.localDeclaration(declaration)
+    let explicitTrivia = try checkedExpressionTrivia(leadingTrivia)
+    let combinedTrivia = Trivia(bytes: explicitTrivia + declaration.leadingTrivia)
+    let inserted = declaration.withLeadingTrivia(try checkedExpressionTrivia(combinedTrivia))
+    var result = _syntaxNode.raw
+    result.children.insert(inserted, at: target.layoutIndexInParent)
+    return result
+  }
+
+  private static func localDeclaration(_ declaration: DeclSyntax) throws -> RawSyntax {
+    switch declaration {
+    case .definition, .function, .infixDefinition, .recursive, .instance:
+      declaration.node
+    default:
+      throw SyntaxError.invalidLetDeclaration
+    }
+  }
+
+  private static func isLocalDeclaration(_ kind: SyntaxKind) -> Bool {
+    switch kind {
+    case .operatorDeclaration, .functionDeclaration, .infixOperatorDeclaration, .recursiveDeclaration, .instanceDeclaration:
+      true
+    default:
+      false
+    }
   }
 }
