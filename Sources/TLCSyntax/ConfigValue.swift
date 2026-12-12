@@ -70,7 +70,9 @@ public struct ConfigValueSyntax: SyntaxProtocol {
     self.init(kind: .identifier, fields: [.leaf(spelling, .identifier)])
   }
 
-  init(overrideTarget spelling: String) throws {
+  /// Build a model-value word for a constant value position.
+  /// A directive spelling is permitted in this role.
+  public init(modelValue spelling: String) throws {
     guard Self.isIdentifier(spelling, allowingDirectiveName: true) else { throw ConfigurationSyntaxError.invalidIdentifier(spelling) }
     self.init(kind: .identifier, fields: [.leaf(spelling, .identifier)])
   }

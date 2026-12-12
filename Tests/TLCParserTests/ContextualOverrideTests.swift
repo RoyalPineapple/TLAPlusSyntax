@@ -126,7 +126,7 @@ func directiveSpellingsRoundTripInModuleOverrides(_ spaced: Bool) throws {
   #expect(throws: ConfigurationSyntaxError.invalidSubstitution) { try parsed.replacingOverrideTarget(module.id, with: "NEXT") }
 }
 
-@Test func namesFromContextualOverridesCannotBecomeOrdinaryValuesOrDirectivePayloads() throws {
+@Test func contextualNamesFromOverridesCanBeReusedInEqualityValuePositions() throws {
   #expect(throws: ConfigurationSyntaxError.invalidIdentifier("INVARIANT")) {
     try ConfigValueSyntax(identifier: "INVARIANT")
   }
@@ -134,11 +134,22 @@ func directiveSpellingsRoundTripInModuleOverrides(_ spaced: Bool) throws {
   let contextual = try #require(original.directives.first?.bindings.first?.value)
   #expect(throws: ConfigurationSyntaxError.invalidDirectivePayload) { try DirectiveSyntax(.invariant, values: [contextual]) }
   let nat = try IdentifierSyntax(validating: "Nat")
-  #expect(throws: ConfigurationSyntaxError.invalidIdentifier("INVARIANT")) {
-    try ConstantBindingSyntax(name: nat, value: ConfigValueSyntax(elements: [contextual]))
-  }
+  let equality = try ConstantBindingSyntax(name: nat, value: ConfigValueSyntax(elements: [contextual]))
+  #expect(equality.description == "Nat = {INVARIANT}")
+  let built = try ConfigurationSyntax(directives: [DirectiveSyntax(.constant, bindings: [equality])])
+  let rebuilt = TLCParser.Parser.parse(source: built.syntaxTextBytes)
+  #expect(rebuilt.diagnostics.isEmpty)
+  #expect(rebuilt.directives.first?.bindings.first?.value.elements.first?.literal?.text == "INVARIANT")
+
   let standard = TLCParser.Parser.parse(source: "CONSTANT Nat = 1\nINVARIANT Safe\n")
   let target = try #require(standard.directives.first?.bindings.first?.value)
-  #expect(throws: ConfigurationSyntaxError.invalidIdentifier("INVARIANT")) { try standard.replacing(target.id, with: contextual) }
+  let changed = try standard.replacing(target.id, with: contextual)
+  #expect(changed.description == "CONSTANT Nat = INVARIANT\nINVARIANT Safe\n")
+  let reread = TLCParser.Parser.parse(source: changed.syntaxTextBytes)
+  #expect(reread.diagnostics.isEmpty)
+  #expect(reread.directives.map(\.directiveKind) == [.constant, .invariant])
+  #expect(throws: ConfigurationSyntaxError.invalidIdentifier("INVARIANT")) {
+    try ConstantBindingSyntax(name: nat, arguments: [contextual], value: .init(integer: 1))
+  }
   #expect(throws: ConfigurationSyntaxError.invalidSubstitution) { try standard.replacingOverrideTarget(target.id, with: "NEXT") }
 }

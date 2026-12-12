@@ -88,6 +88,7 @@ public struct Parser {
       fields.append(contentsOf: parseArguments())
     }
     let isOverride = at("<-")
+    let isEquality = at("=")
     if atAssignmentOperator {
       if hasArguments && isOverride {
         diagnose("tlc.invalidOverrideOperator", "Expected '=' after the constant arguments.")
@@ -120,11 +121,11 @@ public struct Parser {
       fields.append(missingValue(preserving: consumeOpaqueSet()))
     } else if isOverride, directiveKind != nil, !lexer.currentToken.leadingTrivia.contains(where: { $0 == 10 || $0 == 13 }) {
       // The override takes one token. A directive on the next line remains a recovery boundary.
-      fields.append(RawSyntax(.tlcValue, [consume(as: .identifier)]))
+      fields.append(consumeDirectiveAsValue())
     } else if isOverride {
       fields.append(parseScalarValue(allowNegative: false))
     } else {
-      fields.append(parseValue())
+      fields.append(parseValue(allowingModelValueNames: isEquality))
     }
     return RawSyntax(.tlcConstantBinding, fields)
   }
@@ -146,12 +147,17 @@ public struct Parser {
     return fields
   }
 
-  private mutating func parseValue() -> RawSyntax {
-    guard at("{") else { return parseScalarValue() }
+  private mutating func parseValue(allowingModelValueNames: Bool = false) -> RawSyntax {
+    guard at("{") else {
+      if allowingModelValueNames, atContextualEqualityName { return consumeDirectiveAsValue() }
+      return parseScalarValue()
+    }
     var frames = [[consume()]]
     var expectsElement = true
     while let last = frames.indices.last {
-      if expectsElement && !(atValueBoundary && frames[last].count == 1) {
+      if expectsElement && allowingModelValueNames && atContextualSetElement {
+        frames[last].append(consumeDirectiveAsValue())
+      } else if expectsElement && !(atValueBoundary && frames[last].count == 1) {
         if at("{") {
           if frames.count == Self.maximumSetDepth {
             diagnose("tlc.maximumSetDepth", "Set nesting exceeds the parser limit.")
@@ -164,7 +170,8 @@ public struct Parser {
           frames[last].append(parseScalarValue())
         }
       }
-      if at("}") || atValueBoundary {
+      let nextIsModelValue = allowingModelValueNames && atContextualSetElement
+      if at("}") || (atValueBoundary && !nextIsModelValue) {
         var fields = frames.removeLast()
         fields.append(expect("}", code: "tlc.missingRightBrace"))
         let value = RawSyntax(.tlcValue, fields)
@@ -174,7 +181,7 @@ public struct Parser {
       } else if at(",") {
         frames[last].append(consume())
         expectsElement = true
-      } else if canStartValue {
+      } else if canStartValue || nextIsModelValue {
         diagnoseMissing("tlc.missingComma", "Expected ',' between set elements.")
         frames[last].append(missing(.punctuation, ","))
         expectsElement = true
@@ -184,6 +191,31 @@ public struct Parser {
       }
     }
     preconditionFailure("Incomplete set frame")
+  }
+
+  private var atContextualEqualityName: Bool {
+    guard directiveKind != nil, !lexer.currentToken.leadingTrivia.contains(where: { $0 == 10 || $0 == 13 }) else {
+      return false
+    }
+    let following = lexer.peek()
+    if following.tokenKind == .endOfFile || DirectiveKind(rawValue: following.text) != nil { return true }
+    // A word with its own assignment punctuation can start the next binding.
+    // A plain payload word instead gives the directive its own recovery role.
+    guard following.tokenKind == .identifier || following.tokenKind == .keyword,
+      following.text != "TRUE", following.text != "FALSE"
+    else { return false }
+    let afterWord = lexer.peekAfterNext()
+    return afterWord.tokenKind == .punctuation && ["=", "<-", "!", "("].contains(afterWord.text)
+  }
+
+  private var atContextualSetElement: Bool {
+    guard directiveKind != nil else { return false }
+    let following = lexer.peek()
+    return following.tokenKind == .punctuation && (following.text == "," || following.text == "}")
+  }
+
+  private mutating func consumeDirectiveAsValue() -> RawSyntax {
+    RawSyntax(.tlcValue, [consume(as: .identifier)])
   }
 
   private mutating func consumeOpaqueSet() -> [RawSyntax] {

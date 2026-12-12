@@ -101,7 +101,7 @@ public struct ConfigurationSyntax: SyntaxProtocol {
   public func replacingOverrideTarget(_ id: SyntaxIdentifier, with spelling: String) throws -> Self {
     let occurrence = try editableOccurrence(at: id)
     guard overrideBinding(containing: occurrence)?.value.id == id else { throw ConfigurationSyntaxError.invalidSubstitution }
-    return try replacingValue(occurrence, with: ConfigValueSyntax(overrideTarget: spelling), discardingInternalComments: false)
+    return try replacingValue(occurrence, with: ConfigValueSyntax(modelValue: spelling), discardingInternalComments: false)
   }
 
   /// Replace the named qualifier token inside an override's module brackets.
@@ -130,9 +130,23 @@ public struct ConfigurationSyntax: SyntaxProtocol {
         throw ConfigurationSyntaxError.invalidSubstitution
       }
     } else if let contextual = value.contextualDirectiveName {
-      throw ConfigurationSyntaxError.invalidIdentifier(contextual)
+      guard let equalityValue = equalityValue(containing: occurrence),
+        equalityValue.id != occurrence.id || value.valueKind != .identifier
+          || !occurrence.raw.leadingTrivia.contains(where: { $0 == 10 || $0 == 13 })
+      else { throw ConfigurationSyntaxError.invalidIdentifier(contextual) }
     }
     return try replacingOccurrence(occurrence, with: value, discardingInternalComments: discardingInternalComments)
+  }
+
+  private func equalityValue(containing occurrence: Syntax) -> Syntax? {
+    var value = occurrence
+    while let parent = value.parent, parent.as(ConfigValueSyntax.self)?.valueKind == .set {
+      value = parent
+    }
+    guard let binding = value.parent?.as(ConstantBindingSyntax.self), binding.operation == .equals,
+      binding.value.id == value.id
+    else { return nil }
+    return value
   }
 
   private func overrideBinding(containing occurrence: Syntax) -> ConstantBindingSyntax? {

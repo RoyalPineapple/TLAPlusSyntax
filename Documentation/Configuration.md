@@ -39,6 +39,14 @@ for binding in parsed.directives.flatMap(\.bindings) {
   Parsed bindings retain their original spacing.
   Values include words, signed decimal integers, booleans, strings and
   nested sets. A substitution target is a single scalar token.
+  Use `ConfigValueSyntax(modelValue:)` for a word such as `NEXT` on an
+  equality's right side or in one of its set elements. A scalar with a
+  directive spelling stays on the equality's line. In
+  `CONSTANT X = CONSTANTS` followed by `Y = 2` on the next line,
+  `CONSTANTS` is the value of `X` and `Y` is another binding in the
+  same directive. A line break before `CONSTANTS` preserves it as a new
+  directive and reports the missing value. Delimited set elements
+  may span lines.
 - List directives may be empty. Sections are delimited by directive
   spellings, independently of physical lines. Repeated directives and
   assignments remain separate occurrences.
