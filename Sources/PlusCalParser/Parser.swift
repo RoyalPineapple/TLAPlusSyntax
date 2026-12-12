@@ -26,6 +26,7 @@ public struct Parser {
   private let commentRange: Range<Int>
   private let commentContent: ArraySlice<UInt8>
   private let markerRange: Range<Int>
+  private var diagnostics: [ParseDiagnostic] = []
   private var dialect: AlgorithmSyntax.Dialect?
 
   /// Retains the complete file even when the algorithm is missing or unsupported.
@@ -55,8 +56,9 @@ public struct Parser {
       do throws(ParseDiagnostic) {
         algorithm = try parser.parseAlgorithm()
       } catch {
-        diagnostics.append(error)
+        parser.diagnostics.append(error)
       }
+      diagnostics.append(contentsOf: parser.diagnostics)
       diagnostics.append(contentsOf: parser.tla.diagnostics)
       dialect = parser.dialect
     }
@@ -212,17 +214,46 @@ public struct Parser {
     return token.leadingTrivia + decoration
   }
 
+  private static let variableDeclarationBoundaries: Set<String> = [
+    "begin", "define", "macro", "procedure", "process", "fair",
+  ]
+  // The translator requires a separator before a C body or a macro. In
+  // particular, a left brace can begin a set anywhere an operand is expected.
+  private static let variableInitializerTerminators = variableDeclarationBoundaries.subtracting(["macro"])
+    .union([",", ";", "}"])
+
   private mutating func parseVariableDecl() throws(ParseDiagnostic) -> RawSyntax {
-    let code = "plusCal.unsupportedVariableDeclaration"
     guard at("variable", kind: .identifier) || at("variables", kind: .identifier) else {
-      throw diagnostic(code, "Expected one initialized variable.")
+      throw diagnostic("plusCal.unsupportedVariableDeclaration", "Expected an initialized variable declaration.")
     }
     let keyword = consumeKeyword()
+    var bindings: [RawSyntax] = []
+    repeat {
+      bindings.append(try parseVariableBinding())
+    } while !at("{") && !at("}") && tla.currentToken.tokenKind != .endOfFile
+      && !Self.variableDeclarationBoundaries.contains(tla.currentToken.text)
+    return RawSyntax(.plusCalVariableDecl, [keyword, RawSyntax(.plusCalVariableBindingList, bindings)])
+  }
+
+  private mutating func parseVariableBinding() throws(ParseDiagnostic) -> RawSyntax {
     let name = try expectIdentifier()
-    let equals = try expect("=", code: code)
-    let initial = try parseExpression(stoppingBefore: [";", ","])
-    let semicolon = try expect(";", code: code)
-    return RawSyntax(.plusCalVariableDecl, [keyword, name, equals, initial, semicolon])
+    guard at("=") || at("\\in") else {
+      throw diagnostic("plusCal.unsupportedVariableDeclaration", "Expected '=' or '\\in' to initialize the variable.")
+    }
+    let initializerOperator = tla.consumeAnyToken()
+    let initialValue: RawSyntax
+    if Self.variableInitializerTerminators.contains(tla.currentToken.text) {
+      diagnostics.append(diagnostic("plusCal.invalidExpression", "Expected a TLA+ expression to initialize the variable."))
+      initialValue = RawSyntax(.expression(.missing), [])
+    } else {
+      initialValue = try parseExpression(stoppingBefore: Self.variableInitializerTerminators)
+    }
+
+    var fields = [name, initializerOperator, initialValue]
+    if at(",") || at(";") {
+      fields.append(tla.consumeAnyToken())
+    }
+    return RawSyntax(.plusCalVariableBinding, fields)
   }
 
   private mutating func parseWhileStmt() throws(ParseDiagnostic) -> RawSyntax {
