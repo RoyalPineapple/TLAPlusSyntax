@@ -116,7 +116,7 @@ extension Parser {
       return parseRecursiveDeclaration()
     }
     if atUseOrHideKeyword {
-      return parseModuleUseOrHide()
+      return parseUseOrHide()
     }
     if atAssumptionKeyword {
       var fields = [consumeAnyToken()]
@@ -237,15 +237,21 @@ extension Parser {
     return RawSyntax(.terminalProof, fields)
   }
 
-  private mutating func parseModuleUseOrHide() -> RawSyntax {
-    let keyword = consumeAnyToken()
+  mutating func parseUseOrHide(inProof: Bool = false) -> RawSyntax {
+    let allowsOnly = inProof && at(.keyword, "USE")
+    var fields = [consumeAnyToken()]
+    var unexpected: RawSyntax?
     if at(.keyword, "ONLY") {
-      diagnose("unexpectedOnly", "Unexpected 'ONLY' in a module-level USE or HIDE.")
-      let unexpected = RawSyntax(.unexpectedNodes, [consumeAnyToken()])
-      let body = parseProofUseBody()
-      return RawSyntax(.useOrHideDeclaration, [keyword, RawSyntax(.proofUseBody, [unexpected] + body.children)])
+      if allowsOnly {
+        fields.append(consumeAnyToken())
+      } else {
+        diagnose("unexpectedOnly", "Unexpected 'ONLY' in this USE or HIDE declaration.")
+        unexpected = RawSyntax(.unexpectedNodes, [consumeAnyToken()])
+      }
     }
-    return RawSyntax(.useOrHideDeclaration, [keyword, parseProofUseBody()])
+    let body = parseProofUseBody(allowingStepReferences: inProof)
+    fields.append(unexpected.map { RawSyntax(.proofUseBody, [$0] + body.children) } ?? body)
+    return RawSyntax(.useOrHideDeclaration, fields)
   }
 
   /// As in SANY's UseOrHideOrBy, the optional fact list precedes a DEF list.

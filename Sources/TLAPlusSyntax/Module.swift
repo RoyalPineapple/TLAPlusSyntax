@@ -558,3 +558,18 @@ extension ProofUseBodySyntax {
   public var facts: [Syntax] { factList?.children(viewMode: .all).filter { TokenSyntax($0) == nil } ?? [] }
   public var definitions: [Syntax] { definitionList?.children(viewMode: .all).filter { TokenSyntax($0) == nil } ?? [] }
 }
+extension ModuleSyntax {
+  /// Insert a member before the closing delimiter, retaining all original
+  /// trivia. As in SwiftSyntax's SyntaxCollection.appending, reuse the old
+  /// children in a new list layout and give the result a fresh identity.
+  public func appending(_ declaration: DeclSyntax) throws -> ModuleSyntax {
+    if case .extends = declaration, !declarations.isEmpty { throw SyntaxError.misplacedExtends }
+    var module = _syntaxNode.raw
+    var list = module.children[4]
+    list.children.append(declaration.node.prefixed("\n"))
+    module.children[4] = list
+    module.children[5] = module.children[5].prefixed("\n")
+    guard let result = ModuleSyntax(Syntax(root: module)) else { throw SyntaxError.incompleteModule }
+    return result
+  }
+}

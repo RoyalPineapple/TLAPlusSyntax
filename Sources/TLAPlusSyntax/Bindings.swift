@@ -138,6 +138,8 @@ public struct QuantifiedExprSyntax: SyntaxProtocol {
   public enum Quantifier: String, Sendable {
     case universal = "\\A"
     case existential = "\\E"
+    case temporalUniversal = "\\AA"
+    case temporalExistential = "\\EE"
     case choose = "CHOOSE"
   }
 
@@ -158,6 +160,9 @@ public struct QuantifiedExprSyntax: SyntaxProtocol {
 
   public init(_ quantifier: Quantifier, bindings: [QuantifierBindingSyntax], body: ExprSyntax) throws {
     guard let first = bindings.first else { throw SyntaxError.emptyList }
+    if quantifier == .temporalUniversal || quantifier == .temporalExistential {
+      guard bindings.count == 1, first.domain == nil else { throw SyntaxError.invalidQuantifierBindings }
+    }
     guard bindings.allSatisfy({ ($0.domain == nil) == (first.domain == nil) }),
       quantifier != .choose || (bindings.count == 1 && first.names.count == 1)
     else { throw SyntaxError.invalidQuantifierBindings }

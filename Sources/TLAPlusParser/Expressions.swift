@@ -122,6 +122,7 @@ extension Parser {
         {
           if nestingLevel + index < maximumNestingLevel {
             let isChoose = at(.keyword, "CHOOSE")
+            let isTemporalQuantifier = kind == .quantified && (at(.punctuation, "\\AA") || at(.punctuation, "\\EE"))
             let open = consumeAnyToken()
             if kind.allowsEmptyContents, currentToken.column > frames[index].layoutColumn,
               let close = consume(if: .punctuation, kind.closingDelimiter.spelling)
@@ -156,7 +157,7 @@ extension Parser {
               }
               if kind == .quantified {
                 frame.quantifierAllowsMultipleBindings = !isChoose
-                parseQuantifierBinding(into: &frame, requiresDomain: false)
+                parseQuantifierBinding(into: &frame, requiresDomain: false, allowsDomain: !isTemporalQuantifier)
               }
               if kind == .lambda {
                 parseLambdaSignature(in: &frame)
@@ -495,7 +496,7 @@ extension Parser {
     if at(.keyword, "CASE") { return .caseExpression }
     if at(.keyword, "LET") { return .letIn }
     if allowingLambda, at(.keyword, "LAMBDA") { return .lambda }
-    if at(.keyword, "CHOOSE") || at(.punctuation) && ["\\A", "\\E", "∀", "∃"].contains(currentToken.text) {
+    if at(.keyword, "CHOOSE") || at(.punctuation) && ["\\A", "\\E", "\\AA", "\\EE", "∀", "∃"].contains(currentToken.text) {
       return .quantified
     }
     return nil
@@ -522,9 +523,12 @@ extension Parser {
 
   /// Read the names before a domain. A comma in the domain's frame instead
   /// separates two bindings. CHOOSE takes a single name.
-  private mutating func parseQuantifierBinding(into frame: inout ExpressionSequence, requiresDomain: Bool) {
+  private mutating func parseQuantifierBinding(
+    into frame: inout ExpressionSequence, requiresDomain: Bool, allowsDomain: Bool = true
+  ) {
     let binding = parseBindingPrefix(
-      after: frame.layoutColumn, allowsMultipleNames: frame.quantifierAllowsMultipleBindings, requiresDomain: requiresDomain
+      after: frame.layoutColumn, allowsMultipleNames: frame.quantifierAllowsMultipleBindings,
+      requiresDomain: requiresDomain, allowsDomain: allowsDomain
     )
     if binding.hasDomain {
       frame.quantifierBinding = binding.fields
@@ -535,7 +539,7 @@ extension Parser {
   }
 
   private mutating func parseBindingPrefix(
-    after layoutColumn: Int, allowsMultipleNames: Bool, requiresDomain: Bool
+    after layoutColumn: Int, allowsMultipleNames: Bool, requiresDomain: Bool, allowsDomain: Bool = true
   ) -> (fields: [RawSyntax], hasDomain: Bool) {
     var binding: [RawSyntax] = []
     if currentToken.column > layoutColumn, at(.punctuation, "<<") {
@@ -558,6 +562,9 @@ extension Parser {
 
     if !hasAbandonedParsing, currentToken.column > layoutColumn {
       if at(.punctuation, "\\in") || at(.punctuation, "∈") {
+        if !allowsDomain {
+          diagnose("boundedTemporalQuantifier", "Temporal quantifiers take unbounded identifier lists.")
+        }
         binding.append(consumeAnyToken())
         return (binding, true)
       } else if requiresDomain {

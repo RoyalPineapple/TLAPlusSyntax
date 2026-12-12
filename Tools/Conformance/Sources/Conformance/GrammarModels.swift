@@ -21,6 +21,11 @@ func checkGrammarModels() -> Int {
     ("NumberedProof", .typed("numbered proof steps", hasNumberedProof)),
     ("ProofMissingMarkerEnd", .rejected("missingProofMarkerEnd")),
     ("ProofMissingQED", .rejected("missingProofQed")),
+    ("NumberedUseHide", .typed("numbered USE and HIDE steps", hasNumberedUseHide)),
+    ("RootLevelTwo", .typed("level-two root proof", hasLevelTwoProof)),
+    ("ProofHideOnly", .rejected("unexpectedOnly")),
+    ("ProofUseMissingFact", .rejected("missingProofFact")),
+    ("ProofUseWithSubproof", .rejected("unexpectedStepProof")),
   ]
 
   var typed = 0
@@ -115,4 +120,43 @@ private func hasNumberedProof(_ module: ModuleSyntax) -> Bool {
     && steps.map { $0.terminalProof?.terminator.text } == ["BY", "OBVIOUS", "BY"]
     && references.map(\.level.text) == ["1", "1"] && references.map(\.name.text) == ["1", "2"]
     && qedBody.definitions.map(\.trimmedDescription) == ["InRange"]
+}
+
+private func hasNumberedUseHide(_ module: ModuleSyntax) -> Bool {
+  guard let proof = module.theoremDeclarations.first(where: { $0.name?.text == "Visible" })?.structuredProof,
+    proof.steps.count == 5
+  else { return false }
+  let steps = proof.steps
+  guard let use = steps[1].useOrHide, let useOnly = steps[2].useOrHide, let hide = steps[3].useOrHide,
+    let qed = steps[4].terminalProof?.useBody
+  else { return false }
+  let clauses = [use.useBody, useOnly.useBody, hide.useBody, qed]
+  return steps.map(\.marker.level.text) == ["1", "1", "1", "1", "1"]
+    && steps.map(\.isQed) == [false, false, false, false, true]
+    && steps[0].terminalProof?.terminator.text == "OBVIOUS"
+    && [use.keyword.text, useOnly.keyword.text, hide.keyword.text] == ["USE", "USE", "HIDE"]
+    && [use.onlyKeyword?.text, useOnly.onlyKeyword?.text, hide.onlyKeyword?.text] == [nil, "ONLY", nil]
+    && steps[1...3].allSatisfy { $0.terminalProof == nil }
+    && clauses.allSatisfy { $0.definitions.map(\.trimmedDescription) == ["Flag"] }
+    && hasStepReference(use.useBody, level: "1", name: "1")
+    && hasStepReference(useOnly.useBody, level: "1", name: "1")
+    && hide.useBody.facts.isEmpty
+    && hasStepReference(qed, level: "1", name: "1")
+}
+
+private func hasLevelTwoProof(_ module: ModuleSyntax) -> Bool {
+  guard let proof = module.theoremDeclarations.first(where: { $0.name?.text == "Visible" })?.structuredProof,
+    proof.steps.count == 2, let qed = proof.steps[1].terminalProof?.useBody
+  else { return false }
+  return proof.steps.map(\.marker.level.text) == ["2", "2"]
+    && proof.steps.map { $0.marker.name?.text } == ["fact", nil]
+    && proof.steps.map(\.isQed) == [false, true]
+    && hasStepReference(qed, level: "2", name: "fact")
+}
+
+private func hasStepReference(_ body: ProofUseBodySyntax, level: String, name: String) -> Bool {
+  guard body.facts.count == 1, let reference = body.facts.first?.as(ProofStepReferenceSyntax.self) else {
+    return false
+  }
+  return reference.level.text == level && reference.name.text == name
 }
