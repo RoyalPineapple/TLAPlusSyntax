@@ -11,6 +11,7 @@ public enum PlusCalSyntaxError: Error, Equatable, Sendable {
   case expectedIfCondition
   case expectedWithDomain
   case expectedMultipleEitherClauses
+  case expectedAssertCondition
   case invalidPhysicalComment
 }
 
@@ -161,19 +162,23 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     )
   }
 
-  /// Replace the expression at one variable initializer occurrence and invalidate any retained translation.
+  /// Replace one global or process-local initializer and invalidate any retained translation.
   /// Use the identifier of the binding's `initialValue` in this file revision.
   /// Leading trivia is preserved. Replacing an expression with internal comments requires opting in to their removal.
   public func replacingVariableInitializer(
     _ id: SyntaxIdentifier, with initialValue: ExprSyntax, discardingInternalComments: Bool = false
   ) throws -> Self {
     let algorithm = try self.requireSingleCompleteAlgorithm()
-    guard let binding = algorithm.variable.bindings.first(where: { $0.initialValue.id == id }) else {
-      guard self.root.node(at: id) != nil else { throw SyntaxError.staleOccurrence }
+    guard let target = self.root.node(at: id) else { throw SyntaxError.staleOccurrence }
+    guard let binding = target.parent?.as(VariableBindingSyntax.self), binding.initialValue.id == id,
+      binding.parent?.parent?.kind == .plusCalVariableDecl
+    else {
       throw PlusCalSyntaxError.expectedVariableInitializer
     }
     return try self.replacingExpression(
-      binding.initialValue, with: initialValue, in: algorithm, discardingInternalComments: discardingInternalComments
+      binding.initialValue, with: initialValue, in: algorithm,
+      separatingFromWord: binding.initializerOperator.text == #"\in"#,
+      discardingInternalComments: discardingInternalComments
     )
   }
 
@@ -233,7 +238,8 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
       throw PlusCalSyntaxError.expectedGuardCondition
     }
     return try self.replacingExpression(
-      statement.condition, with: condition, in: algorithm, discardingInternalComments: discardingInternalComments
+      statement.condition, with: condition, in: algorithm, separatingFromWord: true,
+      discardingInternalComments: discardingInternalComments
     )
   }
 
@@ -263,17 +269,43 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
       binding.parent?.parent?.kind == .plusCalWithStmt
     else { throw PlusCalSyntaxError.expectedWithDomain }
     return try self.replacingExpression(
-      binding.initialValue, with: expression, in: algorithm, discardingInternalComments: discardingInternalComments
+      binding.initialValue, with: expression, in: algorithm,
+      separatingFromWord: binding.initializerOperator.text == #"\in"#,
+      discardingInternalComments: discardingInternalComments
+    )
+  }
+
+  /// Replace one assertion condition and invalidate any retained translation.
+  /// Use the identifier of the condition in this file revision.
+  public func replacingAssertCondition(
+    _ id: SyntaxIdentifier, with condition: ExprSyntax, discardingInternalComments: Bool = false
+  ) throws -> Self {
+    let algorithm = try self.requireSingleCompleteAlgorithm()
+    guard let target = self.root.node(at: id) else { throw SyntaxError.staleOccurrence }
+    guard let statement = target.parent?.as(AssertStmtSyntax.self), statement.condition.id == id else {
+      throw PlusCalSyntaxError.expectedAssertCondition
+    }
+    return try self.replacingExpression(
+      statement.condition, with: condition, in: algorithm, separatingFromWord: true,
+      discardingInternalComments: discardingInternalComments
     )
   }
 
   private func replacingExpression(
     _ current: ExprSyntax, with expression: ExprSyntax, in algorithm: AlgorithmSyntax,
-    protecting delimiter: String? = nil, discardingInternalComments: Bool
+    protecting delimiter: String? = nil, separatingFromWord: Bool = false, discardingInternalComments: Bool
   ) throws -> Self {
     guard !Self.containsRecoverySyntax(Syntax(expression)) else { throw PlusCalSyntaxError.incompleteAlgorithm }
-    let expression = delimiter.map { groupEmbeddedExpression(expression.trimmed, protecting: $0) } ?? expression
     let currentRaw = current._syntaxNode.raw
+    let protectedExpression = delimiter.map { groupEmbeddedExpression(expression.trimmed, protecting: $0) } ?? expression
+    let expression: ExprSyntax = if separatingFromWord, currentRaw.leadingTrivia.isEmpty,
+      let firstKind = protectedExpression.tokens().first?.tokenKind,
+      [.identifier, .keyword, .integer].contains(firstKind)
+    {
+      .parentheses(protectedExpression.trimmed)
+    } else {
+      protectedExpression
+    }
     let newRaw = expression._syntaxNode.raw
     let currentSpelling = current.syntaxTextBytes.dropFirst(currentRaw.leadingTrivia.count)
     let newSpelling = expression.syntaxTextBytes.dropFirst(newRaw.leadingTrivia.count)

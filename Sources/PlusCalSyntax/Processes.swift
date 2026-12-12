@@ -22,57 +22,101 @@ public struct ProcessDeclSyntax: SyntaxProtocol {
     case membership = "\\in"
   }
 
+  public enum Fairness: Equatable, Sendable {
+    case weak, strong
+  }
+
   public let _syntaxNode: Syntax
+  public let fairKeyword: TokenSyntax?
+  public let plusToken: TokenSyntax?
+  public let fairness: Fairness?
   public let keyword: TokenSyntax
   public let name: IdentifierSyntax
   public let nameToken: TokenSyntax
   public let bindingOperator: TokenSyntax
   public let domain: ExprSyntax
+  public let localVariables: VariableDeclSyntax?
   public let statements: StatementListSyntax
   public let trailingSemicolon: TokenSyntax?
+  public let leftParen: TokenSyntax
+  public let rightParen: TokenSyntax
+  public let leftBrace: TokenSyntax
+  public let rightBrace: TokenSyntax
 
   public init?(_ node: some SyntaxProtocol) {
     guard node.kind == .plusCalProcessDecl else { return nil }
     let children = node.children(viewMode: .all)
-    guard (9...10).contains(children.count), let keyword = TokenSyntax(children[0]),
-      keyword.tokenKind == .keyword, keyword.text == "process", punctuation(children[1], "(") != nil,
-      let name = identifier(children[2]), let nameToken = TokenSyntax(children[2]),
-      let op = TokenSyntax(children[3]), op.tokenKind == .punctuation, BindingOperator(rawValue: op.text) != nil,
-      let domain = ExprSyntax(children[4]), punctuation(children[5], ")") != nil,
-      punctuation(children[6], "{") != nil, let statements = StatementListSyntax(children[7]), !statements.isEmpty,
-      punctuation(children[8], "}") != nil
+    guard (9...13).contains(children.count) else { return nil }
+    let first = TokenSyntax(children[0])
+    let fairKeyword = first.flatMap { $0.tokenKind == .keyword && $0.text == "fair" ? $0 : nil }
+    let plusToken = fairKeyword == nil ? nil : punctuation(children[1], "+")
+    let offset = fairKeyword == nil ? 0 : (plusToken == nil ? 1 : 2)
+    guard children.count >= offset + 9, let keyword = TokenSyntax(children[offset]),
+      keyword.tokenKind == .keyword, keyword.text == "process", let leftParen = punctuation(children[offset + 1], "("),
+      let name = identifier(children[offset + 2]), let nameToken = TokenSyntax(children[offset + 2]),
+      let op = TokenSyntax(children[offset + 3]), op.tokenKind == .punctuation, BindingOperator(rawValue: op.text) != nil,
+      let domain = ExprSyntax(children[offset + 4]), let rightParen = punctuation(children[offset + 5], ")")
     else { return nil }
-    let semicolon = children.count == 10 ? punctuation(children[9], ";") : nil
-    guard children.count == 9 || semicolon != nil else { return nil }
+    let localVariables = VariableDeclSyntax(children[offset + 6])
+    let bodyIndex = offset + (localVariables == nil ? 6 : 7)
+    guard (3...4).contains(children.count - bodyIndex), let leftBrace = punctuation(children[bodyIndex], "{"),
+      let statements = StatementListSyntax(children[bodyIndex + 1]), !statements.isEmpty,
+      let rightBrace = punctuation(children[bodyIndex + 2], "}")
+    else { return nil }
+    let semicolon = children.count == bodyIndex + 4 ? punctuation(children[bodyIndex + 3], ";") : nil
+    guard children.count == bodyIndex + 3 || semicolon != nil else { return nil }
     self._syntaxNode = node._syntaxNode
+    self.fairKeyword = fairKeyword
+    self.plusToken = plusToken
+    self.fairness = fairKeyword == nil ? nil : (plusToken == nil ? .weak : .strong)
     self.keyword = keyword
     self.name = name
     self.nameToken = nameToken
     self.bindingOperator = op
     self.domain = domain
+    self.localVariables = localVariables
     self.statements = statements
     self.trailingSemicolon = semicolon
+    self.leftParen = leftParen
+    self.rightParen = rightParen
+    self.leftBrace = leftBrace
+    self.rightBrace = rightBrace
   }
 
   public init(
     name: IdentifierSyntax, bindingOperator: BindingOperator, domain: ExprSyntax,
+    fairness: Fairness? = nil, localVariables: VariableDeclSyntax? = nil,
     statements: [StatementSyntax], trailingSemicolon: Bool = false
   ) throws {
     guard !statements.isEmpty else { throw SyntaxError.emptyList }
-    var children: [RawSyntax] = [
-      .leaf("process", .keyword), .leaf("(", space: " "), .leaf(name.text, .identifier),
+    var children: [RawSyntax] = []
+    if let fairness {
+      children.append(.leaf("fair", .keyword))
+      if fairness == .strong { children.append(.leaf("+")) }
+    }
+    children += [
+      .leaf("process", .keyword, space: fairness == nil ? "" : " "), .leaf("(", space: " "), .leaf(name.text, .identifier),
       .leaf(bindingOperator.rawValue, space: " "), domain._syntaxNode.raw.prefixed(" "), .leaf(")"),
-      .leaf("{", space: " "), StatementListSyntax.formattedBody(statements, prefix: "\n    "),
+    ]
+    if let localVariables { children.append(Self.terminatedLocalDeclaration(localVariables).prefixed("\n    ")) }
+    children += [
+      .leaf("{", space: localVariables == nil ? " " : "\n  "),
+      StatementListSyntax.formattedBody(statements, prefix: "\n    "),
       .leaf("}", space: "\n  "),
     ]
     if trailingSemicolon { children.append(.leaf(";")) }
     self = Self(Syntax(root: RawSyntax(.plusCalProcessDecl, children)))!
   }
 
-  public var leftParen: TokenSyntax { TokenSyntax(children(viewMode: .all)[1])! }
-  public var rightParen: TokenSyntax { TokenSyntax(children(viewMode: .all)[5])! }
-  public var leftBrace: TokenSyntax { TokenSyntax(children(viewMode: .all)[6])! }
-  public var rightBrace: TokenSyntax { TokenSyntax(children(viewMode: .all)[8])! }
+  private static func terminatedLocalDeclaration(_ declaration: VariableDeclSyntax) -> RawSyntax {
+    let raw = declaration._syntaxNode.raw
+    guard declaration.bindings.last?.trailingSeparator == nil else { return raw }
+    let fields = raw.children
+    var bindings = fields[1].children
+    let last = bindings.removeLast()
+    bindings.append(RawSyntax(.plusCalVariableBinding, last.children + [.leaf(";")]))
+    return RawSyntax(.plusCalVariableDecl, [fields[0], RawSyntax(.plusCalVariableBindingList, bindings)])
+  }
 }
 
 /// The positioned process declarations of a C-style algorithm.
