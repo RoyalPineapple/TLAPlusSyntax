@@ -173,7 +173,7 @@ public enum DeclSyntax: Sendable {
     case .definition(let item): return item._syntaxNode.raw
     }
   }
-  private var positionedLocalDefinition: Syntax? {
+  package var positionedLocalDefinition: Syntax? {
     switch self {
     case .definition(let item): return item._syntaxNode
     case .prefixDefinition(let item): return item._syntaxNode
