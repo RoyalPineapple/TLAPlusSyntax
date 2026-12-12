@@ -531,6 +531,12 @@ public struct OperatorApplicationExprSyntax: SyntaxProtocol {
   public var arguments: [ExprSyntax] { Array(expression.operands.dropFirst()) }
 }
 
+// Keep the shared walker independent of the PlusCal product.
+package protocol OverlaySyntaxVisitor {
+  func enterOverlay(_ node: Syntax) -> SyntaxVisitorContinueKind
+  func leaveOverlay(_ node: Syntax)
+}
+
 open class SyntaxVisitor {
   public let viewMode: SyntaxTreeViewMode
 
@@ -577,12 +583,6 @@ open class SyntaxVisitor {
   open func visitPost(_ node: WitnessProofStepSyntax) {}
   open func visit(_ node: HaveProofStepSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
   open func visitPost(_ node: HaveProofStepSyntax) {}
-  open func visit(_ node: InfixOperatorDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
-  open func visitPost(_ node: InfixOperatorDeclSyntax) {}
-  open func visit(_ node: PrefixOperatorDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
-  open func visitPost(_ node: PrefixOperatorDeclSyntax) {}
-  open func visit(_ node: PostfixOperatorDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
-  open func visitPost(_ node: PostfixOperatorDeclSyntax) {}
   open func visit(_ node: NewProofSymbolSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
   open func visitPost(_ node: NewProofSymbolSyntax) {}
   open func visit(_ node: UseOrHideDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
@@ -605,6 +605,12 @@ open class SyntaxVisitor {
   open func visitPost(_ node: ExtendsDeclSyntax) {}
   open func visit(_ node: VariablesDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
   open func visitPost(_ node: VariablesDeclSyntax) {}
+  open func visit(_ node: InfixOperatorDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: InfixOperatorDeclSyntax) {}
+  open func visit(_ node: PrefixOperatorDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: PrefixOperatorDeclSyntax) {}
+  open func visit(_ node: PostfixOperatorDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: PostfixOperatorDeclSyntax) {}
   open func visit(_ node: RecordFieldSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
   open func visitPost(_ node: RecordFieldSyntax) {}
   open func visit(_ node: ExceptUpdateSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
@@ -634,9 +640,6 @@ open class SyntaxVisitor {
     case .proofTake: return TakeProofStepSyntax(node).map { visit($0) } ?? .visitChildren
     case .proofWitness: return WitnessProofStepSyntax(node).map { visit($0) } ?? .visitChildren
     case .proofHave: return HaveProofStepSyntax(node).map { visit($0) } ?? .visitChildren
-    case .infixOperatorDeclaration: return InfixOperatorDeclSyntax(node).map { visit($0) } ?? .visitChildren
-    case .prefixOperatorDeclaration: return PrefixOperatorDeclSyntax(node).map { visit($0) } ?? .visitChildren
-    case .postfixOperatorDeclaration: return PostfixOperatorDeclSyntax(node).map { visit($0) } ?? .visitChildren
     case .newProofSymbol: return NewProofSymbolSyntax(node).map { visit($0) } ?? .visitChildren
     case .useOrHideDeclaration: return UseOrHideDeclSyntax(node).map { visit($0) } ?? .visitChildren
     case .caseArm: return CaseArmSyntax(node).map { visit($0) } ?? .visitChildren
@@ -648,11 +651,14 @@ open class SyntaxVisitor {
     case .quantifierBinding: return QuantifierBindingSyntax(node).map { visit($0) } ?? .visitChildren
     case .extendsDeclaration: return ExtendsDeclSyntax(node).map { visit($0) } ?? .visitChildren
     case .variablesDeclaration: return VariablesDeclSyntax(node).map { visit($0) } ?? .visitChildren
+    case .infixOperatorDeclaration: return InfixOperatorDeclSyntax(node).map { visit($0) } ?? .visitChildren
+    case .prefixOperatorDeclaration: return PrefixOperatorDeclSyntax(node).map { visit($0) } ?? .visitChildren
+    case .postfixOperatorDeclaration: return PostfixOperatorDeclSyntax(node).map { visit($0) } ?? .visitChildren
     case .recordField: return RecordFieldSyntax(node).map { visit($0) } ?? .visitChildren
     case .exceptUpdate: return ExceptUpdateSyntax(node).map { visit($0) } ?? .visitChildren
     case .exceptField: return ExceptFieldSyntax(node).map { visit($0) } ?? .visitChildren
     case .exceptPath: return ExceptPathSyntax(node).map { visit($0) } ?? .visitChildren
-    default: return .visitChildren
+    default: return (self as? any OverlaySyntaxVisitor)?.enterOverlay(node) ?? .visitChildren
     }
   }
 
@@ -676,9 +682,6 @@ open class SyntaxVisitor {
     case .proofTake: if let typed = TakeProofStepSyntax(node) { visitPost(typed) }
     case .proofWitness: if let typed = WitnessProofStepSyntax(node) { visitPost(typed) }
     case .proofHave: if let typed = HaveProofStepSyntax(node) { visitPost(typed) }
-    case .infixOperatorDeclaration: if let typed = InfixOperatorDeclSyntax(node) { visitPost(typed) }
-    case .prefixOperatorDeclaration: if let typed = PrefixOperatorDeclSyntax(node) { visitPost(typed) }
-    case .postfixOperatorDeclaration: if let typed = PostfixOperatorDeclSyntax(node) { visitPost(typed) }
     case .newProofSymbol: if let typed = NewProofSymbolSyntax(node) { visitPost(typed) }
     case .useOrHideDeclaration: if let typed = UseOrHideDeclSyntax(node) { visitPost(typed) }
     case .caseArm: if let typed = CaseArmSyntax(node) { visitPost(typed) }
@@ -690,11 +693,14 @@ open class SyntaxVisitor {
     case .quantifierBinding: if let typed = QuantifierBindingSyntax(node) { visitPost(typed) }
     case .extendsDeclaration: if let typed = ExtendsDeclSyntax(node) { visitPost(typed) }
     case .variablesDeclaration: if let typed = VariablesDeclSyntax(node) { visitPost(typed) }
+    case .infixOperatorDeclaration: if let typed = InfixOperatorDeclSyntax(node) { visitPost(typed) }
+    case .prefixOperatorDeclaration: if let typed = PrefixOperatorDeclSyntax(node) { visitPost(typed) }
+    case .postfixOperatorDeclaration: if let typed = PostfixOperatorDeclSyntax(node) { visitPost(typed) }
     case .recordField: if let typed = RecordFieldSyntax(node) { visitPost(typed) }
     case .exceptUpdate: if let typed = ExceptUpdateSyntax(node) { visitPost(typed) }
     case .exceptField: if let typed = ExceptFieldSyntax(node) { visitPost(typed) }
     case .exceptPath: if let typed = ExceptPathSyntax(node) { visitPost(typed) }
-    default: break
+    default: (self as? any OverlaySyntaxVisitor)?.leaveOverlay(node)
     }
   }
   open func visit(_ node: FunctionEvaluationExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
@@ -1114,33 +1120,6 @@ public struct HaveProofStepSyntax: SyntaxProtocol {
   }
 }
 
-public struct InfixOperatorDeclSyntax: SyntaxProtocol {
-  public let _syntaxNode: Syntax
-
-  public init?(_ node: some SyntaxProtocol) {
-    guard node.kind == .infixOperatorDeclaration else { return nil }
-    self._syntaxNode = node._syntaxNode
-  }
-}
-
-public struct PrefixOperatorDeclSyntax: SyntaxProtocol {
-  public let _syntaxNode: Syntax
-
-  public init?(_ node: some SyntaxProtocol) {
-    guard node.kind == .prefixOperatorDeclaration else { return nil }
-    self._syntaxNode = node._syntaxNode
-  }
-}
-
-public struct PostfixOperatorDeclSyntax: SyntaxProtocol {
-  public let _syntaxNode: Syntax
-
-  public init?(_ node: some SyntaxProtocol) {
-    guard node.kind == .postfixOperatorDeclaration else { return nil }
-    self._syntaxNode = node._syntaxNode
-  }
-}
-
 public struct NewProofSymbolSyntax: SyntaxProtocol {
   public let _syntaxNode: Syntax
 
@@ -1511,6 +1490,55 @@ extension ExprSyntax {
       }
     }
   }
+}
+
+public struct InfixOperatorDeclSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .infixOperatorDeclaration else { return nil }
+    let children = node.children(viewMode: .all)
+    guard children.count == 5, children[0].is(TokenSyntax.self), children[1].is(TokenSyntax.self),
+      children[2].is(TokenSyntax.self), children[3].is(TokenSyntax.self), children[4].is(ExprSyntax.self)
+    else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+  public var leftParameter: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+  public var `operator`: TokenSyntax { TokenSyntax(children(viewMode: .all)[1])! }
+  public var rightParameter: TokenSyntax { TokenSyntax(children(viewMode: .all)[2])! }
+  public var equalEqual: TokenSyntax { TokenSyntax(children(viewMode: .all)[3])! }
+  public var body: ExprSyntax { ExprSyntax(children(viewMode: .all)[4])! }
+}
+
+public struct PrefixOperatorDeclSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .prefixOperatorDeclaration else { return nil }
+    let children = node.children(viewMode: .all)
+    guard children.count == 4, children[0].is(TokenSyntax.self), children[1].is(TokenSyntax.self),
+      children[2].is(TokenSyntax.self), children[3].is(ExprSyntax.self)
+    else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+  public var `operator`: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+  public var parameter: TokenSyntax { TokenSyntax(children(viewMode: .all)[1])! }
+  public var equalEqual: TokenSyntax { TokenSyntax(children(viewMode: .all)[2])! }
+  public var body: ExprSyntax { ExprSyntax(children(viewMode: .all)[3])! }
+}
+
+public struct PostfixOperatorDeclSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .postfixOperatorDeclaration else { return nil }
+    let children = node.children(viewMode: .all)
+    guard children.count == 4, children[0].is(TokenSyntax.self), children[1].is(TokenSyntax.self),
+      children[2].is(TokenSyntax.self), children[3].is(ExprSyntax.self)
+    else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+  public var parameter: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+  public var `operator`: TokenSyntax { TokenSyntax(children(viewMode: .all)[1])! }
+  public var equalEqual: TokenSyntax { TokenSyntax(children(viewMode: .all)[2])! }
+  public var body: ExprSyntax { ExprSyntax(children(viewMode: .all)[3])! }
 }
 
 public struct RecordFieldSyntax: SyntaxProtocol {

@@ -114,7 +114,7 @@ import Testing
   #expect(throws: SyntaxError.staleOccurrence) {
     try changed.replacingWithDomain(selected.id, with: .integer(4))
   }
-  let global = try #require(overlay.variable.bindings[0].initialValue)
+  let global = try #require(overlay.variable?.bindings[0].initialValue)
   #expect(throws: PlusCalSyntaxError.expectedWithDomain) {
     try file.replacingWithDomain(global.id, with: .integer(4))
   }
