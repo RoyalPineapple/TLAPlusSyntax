@@ -124,6 +124,42 @@ public struct VariablesDeclSyntax: SyntaxProtocol {
   }
 }
 
+public struct RecursiveDeclSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .recursiveDeclaration else { return nil }
+    let fields = node.children(viewMode: .all)
+    guard fields.count >= 2, fields.count.isMultiple(of: 2), fields.first?.kind == .token(.keyword) else { return nil }
+    for (index, field) in fields.enumerated().dropFirst() {
+      if index.isMultiple(of: 2) {
+        guard TokenSyntax(field)?.text == "," else { return nil }
+      } else {
+        guard field.kind == .operatorSignature else { return nil }
+      }
+    }
+    _syntaxNode = node._syntaxNode
+  }
+
+  public init(_ signatures: [OperatorSignatureSyntax]) throws {
+    guard !signatures.isEmpty else { throw SyntaxError.emptyList }
+    var fields: [RawSyntax] = [.leaf("RECURSIVE", .keyword)]
+    for (index, signature) in signatures.enumerated() {
+      if index > 0 { fields.append(.leaf(",")) }
+      fields.append(signature._syntaxNode.raw.prefixed(" "))
+    }
+    _syntaxNode = Syntax(root: RawSyntax(.recursiveDeclaration, fields))
+  }
+
+  public var keyword: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+  public var signatures: [OperatorSignatureSyntax] {
+    children(viewMode: .all).compactMap { OperatorSignatureSyntax($0) }
+  }
+  public var commas: [TokenSyntax] {
+    children(viewMode: .all).dropFirst().compactMap { TokenSyntax($0) }
+  }
+}
+
 public struct IfThenElseExprSyntax: SyntaxProtocol {
   public let expression: ExprSyntax
 
@@ -605,6 +641,8 @@ open class SyntaxVisitor {
   open func visitPost(_ node: ExtendsDeclSyntax) {}
   open func visit(_ node: VariablesDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
   open func visitPost(_ node: VariablesDeclSyntax) {}
+  open func visit(_ node: RecursiveDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: RecursiveDeclSyntax) {}
   open func visit(_ node: InfixOperatorDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
   open func visitPost(_ node: InfixOperatorDeclSyntax) {}
   open func visit(_ node: PrefixOperatorDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
@@ -651,6 +689,7 @@ open class SyntaxVisitor {
     case .quantifierBinding: return QuantifierBindingSyntax(node).map { visit($0) } ?? .visitChildren
     case .extendsDeclaration: return ExtendsDeclSyntax(node).map { visit($0) } ?? .visitChildren
     case .variablesDeclaration: return VariablesDeclSyntax(node).map { visit($0) } ?? .visitChildren
+    case .recursiveDeclaration: return RecursiveDeclSyntax(node).map { visit($0) } ?? .visitChildren
     case .infixOperatorDeclaration: return InfixOperatorDeclSyntax(node).map { visit($0) } ?? .visitChildren
     case .prefixOperatorDeclaration: return PrefixOperatorDeclSyntax(node).map { visit($0) } ?? .visitChildren
     case .postfixOperatorDeclaration: return PostfixOperatorDeclSyntax(node).map { visit($0) } ?? .visitChildren
@@ -693,6 +732,7 @@ open class SyntaxVisitor {
     case .quantifierBinding: if let typed = QuantifierBindingSyntax(node) { visitPost(typed) }
     case .extendsDeclaration: if let typed = ExtendsDeclSyntax(node) { visitPost(typed) }
     case .variablesDeclaration: if let typed = VariablesDeclSyntax(node) { visitPost(typed) }
+    case .recursiveDeclaration: if let typed = RecursiveDeclSyntax(node) { visitPost(typed) }
     case .infixOperatorDeclaration: if let typed = InfixOperatorDeclSyntax(node) { visitPost(typed) }
     case .prefixOperatorDeclaration: if let typed = PrefixOperatorDeclSyntax(node) { visitPost(typed) }
     case .postfixOperatorDeclaration: if let typed = PostfixOperatorDeclSyntax(node) { visitPost(typed) }
