@@ -22,36 +22,27 @@ The [expression matrix](ExpressionCoverage.md) and [module and proof matrix](Mod
 | 23 | 344 | 344 | 328 |
 | 24 | 357 | 357 | 341 |
 | 26 | 363 | 363 | 347 |
+| 31 | 391 | 391 | 374 |
 
-All 420 files reproduced the original bytes and passed token position and traversal checks. Of 81 manifest projects, 52 passed in full, 24 in part and five had no strict reads. The reader accepted 139 of 162 modules associated with a TLC model, all 46 symbolic-only modules, 178 of 212 without models and 67 of 73 with proof metadata.
+The [document reader](../Tools/ExamplesCorpus/Documents.md) read all 420 files and exposed 422 typed outer modules. All files reproduced the original bytes and passed token position and traversal checks. Of 81 manifest projects, 65 passed the strict single-module check in full, 15 in part and one had no strict reads. The strict reader accepted 149 of 162 modules associated with a TLC model, all 46 symbolic-only modules, 196 of 212 without models and 70 of 73 with proof metadata.
 
-Each strict file passed a structural edit and reparse. The runner wraps an eligible typed expression in parentheses or appends a typed separator to the module member list. SANY rejected 16 originals, including seven unresolved imports (Apalache, TLCExt, SequencesExtTheorems, FunctionTheorems and GraphTheorems) and nine semantic failures. Every accepted original retained acceptance. The increase in accepted pairs includes improved dependency resolution with pinned CommunityModules and TLAPS sources. SANY acceptance does not verify proofs.
+Each strict file passed a structural edit and reparse. The runner wraps an eligible typed expression in parentheses or appends a typed separator to the module member list. SANY rejected 17 originals, including eight unresolved imports and nine semantic failures.
 
-## First blockers
+## Document boundaries
 
-Only the earliest diagnostic counts. A later blocker may surface after fixing the first. The strict reader rejects 57 files. The [document reader](../Tools/ExamplesCorpus/Documents.md) separately reads 391 of 420 files, including 27 with exterior text and one containing three sibling modules. All 420 pass document layout, printing, token positions and traversal. The additional 28 documents have no structural edit or paired SANY claim. Of the [remaining 29 documents](DocumentBlockers.md), eight first fail on binders, constructors or indices, six on operator fixity and six in LET expressions. The earlier [boundary audit](ModuleBoundaries.md) covers the original 21 exterior-text examples.
+The remaining 29 files have leading or trailing text or multiple outer modules. The [boundary audit](DocumentBlockers.md) identifies nine files with TLA+ fragments after the module footer. The reader preserves those fragments as exterior text. The [document edit check](../Tools/ExamplesCorpus/DocumentEdits.tsv) verified 31 independent typed edits in these files, including one per sibling. It checked the full file with SANY before and after the first module edit where the original passed. This added 23 accepted pairs. Six originals had unresolved imports, including the sibling file where SANY could not resolve Common.
+
+In total, the native runner verified 422 edits. SANY accepted 397 original/edit pairs. Every accepted original retained acceptance. The other 23 originals had 14 unresolved imports and nine semantic failures. SANY acceptance does not verify proofs.
 
 | First blocker | Files | Example |
 |---|---:|---|
-| unexpectedAfterModule | 21 | specifications/Bakery-Boulangerie/Bakery.tla |
+| unexpectedAfterModule | 22 | specifications/Bakery-Boulangerie/Bakery.tla |
 | unexpectedBeforeModule | 6 | specifications/DieHard/APADieHardest.tla |
-| unexpectedModuleMember | 6 | specifications/SpecifyingSystems/AdvancedExamples/BNFGrammars.tla |
-| missingIdentifier | 4 | specifications/Paxos/MCVoting.tla |
-| precedenceConflict | 3 | specifications/KeyValueStore/KVsnap.tla |
-| unsupportedExpression | 3 | specifications/btree/btree.tla |
-| unsupportedLetDefinition | 3 | specifications/LeastCircularSubstring/ZSequences.tla |
-| unsupportedQuantifierBinding | 3 | specifications/SingleLaneBridge/SingleLaneBridge.tla |
-| missingExpression | 2 | specifications/CheckpointCoordination/MCCheckpointCoordination.tla |
 | extraModule | 1 | specifications/braf/BufferedRandomAccessFile.tla |
-| functionDefinitionBinders | 1 | specifications/GameOfLife/GameOfLife.tla |
-| missingActionFrameExpression | 1 | specifications/ewd998/EWD998_proof.tla |
-| missingRightBracket | 1 | specifications/CheckpointCoordination/CheckpointCoordination.tla |
-| operatorParameters | 1 | specifications/SpecifyingSystems/Standard/ProtoReals.tla |
-| unexpectedPreviousValue | 1 | specifications/byzpaxos/VoteProof.tla |
 
 ## PlusCal
 
-The C-style Counter reader recognizes one variable, a labeled while loop and a single assignment. It supports a label edit and validates the translated results separately. The P-style dialect, fair algorithms, multiple variables and general procedures remain outside this subset. The Examples manifest marks 35 modules as containing PlusCal. Twenty-nine pass the surrounding TLA+ module check. This says nothing about the algorithms inside their comments.
+The C-style Counter reader recognizes one variable, a labeled while loop and a single assignment. It supports a label edit and validates the translated results separately. The P-style dialect, fair algorithms, multiple variables and general procedures remain outside this subset. The Examples manifest marks 35 modules as containing PlusCal. Thirty-two pass the strict single-module check and all 35 pass the TLA+ document check. This says nothing about the algorithms inside their comments.
 
 ## Reproducing the checks
 
@@ -59,4 +50,4 @@ Run the root Debug and Release suites, then the [Counter reference check](../REA
 
 The Counter edit changed one byte at zero-based offset 94. SANY accepted both outputs. TLC exhausted 4 states before the edit and violated TypeOK at count 4 after it. Deadlock checking reported the original terminal state at count 3. Both builder and reader refinement runs held over 4 states and both shifted substitutions failed the initial property. The PlusCal label change from Advance to Step preserved the visible sequence 0, 1, 2, 3 followed by a control-only transition and terminal stuttering. Each translated module was also read by the Swift parser.
 
-Checkpoint 26 passed 288 tests in each of Debug and Release, 22 corpus tests and five document controls. Native comparison matched 36 typed structures and eight expected rejections. A [separate comparison](../Tools/Conformance/Models/README.md) agreed with SANY on 22 valid and 27 malformed modules. Tree-sitter disagreed on chained equality, trailing text, an unterminated comment and junction indentation. Local TLC used a non-listening RMI socket factory because the sandbox blocks listening sockets. CI runs the unmodified official tools separately from ordinary Swift tests.
+Checkpoint 31 passed 338 tests in each of Debug and Release, 28 corpus tests and five document controls. Native comparison matched 36 typed structures and eight expected rejections. A [separate comparison](../Tools/Conformance/Models/README.md) agreed with SANY on 34 valid and 35 malformed modules. Tree-sitter disagreed on chained equality, trailing text, an unterminated comment and junction indentation. Local TLC used a non-listening RMI socket factory because the sandbox blocks listening sockets. CI runs the unmodified official tools separately from ordinary Swift tests.
