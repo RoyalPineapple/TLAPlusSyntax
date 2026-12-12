@@ -61,6 +61,14 @@ jobs:
           swift run -c release --package-path Tools/ExamplesCorpus ExamplesCorpus \
             --document-edits --corpus .build/reference/Examples --sany --community-modules "$community" --tlaps-library "$tlaps" --java "$JAVA_HOME/bin/java" --jar "$jar" > .build/document-edits.tsv
           diff -u Tools/ExamplesCorpus/DocumentEdits.tsv .build/document-edits.tsv
+      - name: Check all pinned TLC configuration files
+        shell: bash
+        run: |
+          set -euo pipefail
+          root=.build/reference/Examples
+          mapfile -d '' -t paths < <(git -C "$root" ls-files -z -- '*.cfg')
+          test "${#paths[@]}" = 235
+          swift run -c release --package-path Tools/ExamplesCorpus ConfigCorpus "${paths[@]/#/$root/}" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Check document boundaries and sibling modules
         run: |
           set -eo pipefail
