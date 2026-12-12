@@ -102,7 +102,12 @@ extension Parser {
     return module
   }
 
-  private mutating func parseModuleDeclaration() -> RawSyntax? {
+  mutating func parseFragmentDeclaration(allowingExtends: Bool) -> RawSyntax? {
+    if atModuleHeader { return RawSyntax(.module, parseModule()) }
+    return parseModuleDeclaration(allowingExtends: allowingExtends)
+  }
+
+  private mutating func parseModuleDeclaration(allowingExtends: Bool = false) -> RawSyntax? {
     if atDelimiter(startingWith: 45) {
       return RawSyntax(.moduleSeparator, [consumeAnyToken()])
     }
@@ -141,7 +146,9 @@ extension Parser {
       return parseTheorem()
     }
     if at(.keyword, "EXTENDS") {
-      diagnose("misplacedExtends", "EXTENDS must precede the module declarations.")
+      if !allowingExtends {
+        diagnose("misplacedExtends", "EXTENDS must precede the module declarations.")
+      }
       return parseIdentifierList(.extendsDeclaration)
     }
     if at(.keyword) || at(.identifier) && peek().text == "[" {
@@ -453,6 +460,31 @@ extension Parser {
   package mutating func parseEmbeddedOperatorDefinition() -> RawSyntax? {
     guard !hasAbandonedParsing, atDefinitionStart || atOperatorParameterList else { return nil }
     return parseOperatorDefinition()
+  }
+
+  mutating func parseFragmentOperatorDefinition() -> RawSyntax? {
+    if at(.endOfFile) {
+      diagnoseMissing("missingOperatorDefinition", "Expected an operator definition.")
+      return nil
+    }
+    guard at(.identifier) else {
+      abandonParsing("expectedOperatorDefinition", "Expected a named operator definition.")
+      return nil
+    }
+    let start = currentToken.offset
+    let nameRange = start..<(start + currentToken.spelling.count)
+    let declaration = parseOperatorDefinition()
+    if declaration.kind == .instanceDeclaration {
+      recordDiagnostic(
+        ParseDiagnostic(
+          code: "expectedOperatorDefinition",
+          message: "Expected an operator definition with an expression body.",
+          range: nameRange
+        )
+      )
+      return RawSyntax(.unexpectedNodes, [declaration])
+    }
+    return declaration
   }
 
   /// Parse the parenthesized fields shared by module and LET operator definitions.

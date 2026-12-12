@@ -28,11 +28,40 @@ public enum PlusCalSyntaxError: Error, Equatable, Sendable {
 /// A TLA+ document with an optional typed PlusCal view of one physical comment.
 public struct SourceFileSyntax: CustomStringConvertible, Sendable {
   public enum TranslationStatus: Equatable, Sendable {
+    /// No complete, uniquely paired translation is available.
     case absent
     /// The input contains a translation whose correspondence has not been checked.
     case unverified
     /// The translation bytes were retained after an algorithm edit.
     case stale
+  }
+
+  /// The physical marker lines and body of a uniquely paired translation.
+  /// All ranges are half-open UTF-8 byte offsets in the current revision.
+  public struct TranslationRegion: Equatable, Sendable {
+    /// The entire opening line, including indentation, checksums and line ending.
+    public let openingMarkerRange: Range<Int>
+    /// The entire closing line, including indentation and line ending.
+    public let closingMarkerRange: Range<Int>
+
+    public var bodyRange: Range<Int> { openingMarkerRange.upperBound..<closingMarkerRange.lowerBound }
+    public var range: Range<Int> { openingMarkerRange.lowerBound..<closingMarkerRange.upperBound }
+
+    package init(openingMarkerRange: Range<Int>, closingMarkerRange: Range<Int>) {
+      precondition(
+        openingMarkerRange.lowerBound >= 0 && !openingMarkerRange.isEmpty && !closingMarkerRange.isEmpty
+          && openingMarkerRange.upperBound <= closingMarkerRange.lowerBound
+      )
+      self.openingMarkerRange = openingMarkerRange
+      self.closingMarkerRange = closingMarkerRange
+    }
+
+    fileprivate func shifted(by delta: Int) -> Self {
+      Self(
+        openingMarkerRange: (openingMarkerRange.lowerBound + delta)..<(openingMarkerRange.upperBound + delta),
+        closingMarkerRange: (closingMarkerRange.lowerBound + delta)..<(closingMarkerRange.upperBound + delta)
+      )
+    }
   }
 
   private let root: Syntax
@@ -42,6 +71,8 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
   public let dialect: AlgorithmSyntax.Dialect?
   /// The UTF-8 byte range of the retained translation in this revision.
   public let translationRange: Range<Int>?
+  /// The unique region after the algorithm in its module or in standalone headerless source.
+  public let translationRegion: TranslationRegion?
   public let translationStatus: TranslationStatus
 
   package init(
@@ -50,6 +81,7 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     algorithmRange: Range<Int>?,
     diagnostics: [ParseDiagnostic],
     translationRange: Range<Int>? = nil,
+    translationRegion: TranslationRegion? = nil,
     dialect: AlgorithmSyntax.Dialect? = nil
   ) {
     let children: [RawSyntax]
@@ -83,7 +115,7 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
       }
     }
 
-    let translationRange = translationRange.flatMap { range -> Range<Int>? in
+    let translationRange = (translationRegion?.range ?? translationRange).flatMap { range -> Range<Int>? in
       guard range.lowerBound >= 0, range.upperBound <= source.count, !range.isEmpty,
         algorithmRange?.overlaps(range) != true
       else { return nil }
@@ -95,6 +127,7 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
       algorithmRange: algorithmRange,
       dialect: typedDialect ?? dialect,
       translationRange: translationRange,
+      translationRegion: translationRange == nil ? nil : translationRegion,
       translationStatus: translationRange == nil ? .absent : .unverified
     )
   }
@@ -105,6 +138,7 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     algorithmRange: Range<Int>?,
     dialect: AlgorithmSyntax.Dialect?,
     translationRange: Range<Int>?,
+    translationRegion: TranslationRegion?,
     translationStatus: TranslationStatus
   ) {
     self.root = root
@@ -112,6 +146,7 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     self.algorithmRange = algorithmRange
     self.dialect = dialect
     self.translationRange = translationRange
+    self.translationRegion = translationRegion
     self.translationStatus = translationStatus
   }
 
@@ -436,12 +471,16 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
       guard range.lowerBound >= editedNode.endPosition.utf8Offset else { return range }
       return (range.lowerBound + byteDelta)..<(range.upperBound + byteDelta)
     }
+    let translationRegion = self.translationRegion.map { region in
+      region.range.lowerBound >= editedNode.endPosition.utf8Offset ? region.shifted(by: byteDelta) : region
+    }
     return Self(
       root: Syntax(root: RawSyntax(.plusCalSourceFile, documentChildren)),
       diagnostics: self.diagnostics,
       algorithmRange: self.algorithmRange.map { $0.lowerBound..<($0.upperBound + byteDelta) },
       dialect: self.dialect,
       translationRange: translationRange,
+      translationRegion: translationRegion,
       translationStatus: translationRange == nil ? .absent : .stale
     )
   }
