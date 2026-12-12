@@ -116,6 +116,7 @@ public struct ProcessDeclSyntax: SyntaxProtocol {
     statements: [StatementSyntax], trailingSemicolon: Bool = false
   ) throws {
     guard !statements.isEmpty else { throw SyntaxError.emptyList }
+    try StatementSyntax.checkDialect(dialect, in: statements)
     var children: [RawSyntax] = []
     if let fairness {
       children.append(.leaf("fair", .keyword))

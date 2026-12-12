@@ -72,6 +72,7 @@ public struct MacroDeclSyntax: SyntaxProtocol {
     dialect: AlgorithmSyntax.Dialect = .c, trailingSemicolon: Bool = false
   ) throws {
     guard !statements.isEmpty else { throw SyntaxError.emptyList }
+    try StatementSyntax.checkDialect(dialect, in: statements)
     var children: [RawSyntax] = [
       .leaf("macro", .keyword), .leaf(name.text, .identifier, space: " "), .leaf("("),
       MacroParameterListSyntax(parameters)._syntaxNode.raw, .leaf(")"),

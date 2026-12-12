@@ -32,6 +32,24 @@ public enum StatementSyntax: SyntaxProtocol {
   case assertStatement(AssertStmtSyntax)
   case gotoStatement(GotoStmtSyntax)
 
+  // Each compound constructor checks its direct children. A label inherits
+  // the dialect of its statement, while leaf statements work in either style.
+  static func checkDialect(_ dialect: AlgorithmSyntax.Dialect, in statements: some Sequence<StatementSyntax>) throws {
+    for statement in statements {
+      var child = statement
+      while case .labeled(let labeled) = child { child = labeled.statement }
+      let required: AlgorithmSyntax.Dialect
+      switch child {
+      case .whileLoop(let loop): required = loop.dialect
+      case .ifStatement(let branch): required = branch.dialect
+      case .with(let group): required = group.dialect
+      case .either(let choice): required = choice.dialect
+      default: continue
+      }
+      guard required == dialect else { throw PlusCalSyntaxError.inconsistentStatementDialect }
+    }
+  }
+
   public init?(_ node: some SyntaxProtocol) {
     switch node.kind {
     case .plusCalAssignmentStmt:
@@ -359,6 +377,7 @@ public struct WithStmtSyntax: SyntaxProtocol {
     dialect: AlgorithmSyntax.Dialect = .c, trailingSemicolon: Bool = false
   ) throws {
     guard !bindings.isEmpty, !statements.isEmpty else { throw SyntaxError.emptyList }
+    try StatementSyntax.checkDialect(dialect, in: statements)
     guard bindings.allSatisfy({ $0.initialValue != nil }) else { throw PlusCalSyntaxError.expectedInitializedWithBinding }
     guard dialect == .p || isBraced || statements.count == 1 else { throw PlusCalSyntaxError.expectedSingleBareStatement }
     let children: [RawSyntax]

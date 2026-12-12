@@ -15,7 +15,7 @@ import Testing
     .guardStatement(guardStatement), .macroCall(call),
     .assignment(AssignmentStmtSyntax(target: x, value: .integer(4), trailingSemicolon: false)),
   ])
-  let algorithm = AlgorithmSyntax(
+  let algorithm = try AlgorithmSyntax(
     name: try IdentifierSyntax(validating: "MacroExample"),
     variable: VariableDeclSyntax(name: x, initialValue: .integer(0)),
     definitionBlock: DefinitionBlockSyntax(definitions: []),
@@ -65,7 +65,7 @@ import Testing
     label: IdentifierSyntax(validating: "lbl"), condition: .boolean(true),
     statements: [.macroCall(MacroCallStmtSyntax(name: choiceName, trailingSemicolon: false))]
   )
-  let algorithm = AlgorithmSyntax(
+  let algorithm = try AlgorithmSyntax(
     name: try IdentifierSyntax(validating: "Example"),
     variable: VariableDeclSyntax(name: chosen, initialValue: .integer(0)), macros: [macro], loop: loop
   )
