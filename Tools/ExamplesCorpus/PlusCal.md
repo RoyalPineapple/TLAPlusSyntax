@@ -12,7 +12,7 @@ The reader finds all 35 markers and preserves every byte across 420 inputs. It a
 
 ## Native results
 
-The [strict baseline](CompleteAlgorithms.txt) protects 17 paths. The four byzpaxos document controls each supply the UTF-8 position after the final brace using a literal boundary in the pinned file. The document API verifies that position and checks for extra directives. The strict reader reports `plusCal.trailingAlgorithmSource` for the following prose.
+The [strict baseline](CompleteAlgorithms.txt) protects 17 paths. Nine document controls each supply the UTF-8 position after the final brace using a literal boundary in the pinned file. The document API verifies that position and checks for extra directives. The strict reader reports `plusCal.trailingAlgorithmSource` for the following prose.
 
 | Module | Reader | Selected expression | Typed context | Automated TLC states per version |
 |---|---|---|---|---:|
@@ -37,10 +37,15 @@ The [strict baseline](CompleteAlgorithms.txt) protects 17 paths. The four byzpax
 | BPConProof | Document | `Ballot` | Binding enclosing four choices | — |
 | PConProof | Document | `SUBSET Value` | Binding in the second leader alternative | — |
 | VoteProof | Document | `Value` | Binding in the alternative to IncreaseMaxBal | 6,962 |
+| Bakery | Document | `num[i] > max` | Conditional inside a loop with an excluded label | — |
+| Boulanger | Document | `~ flag[nxt]` | Guard in the waiting loop | — |
+| DijkstraMutex, canonical | Document | `k # self` | Conditional with a jump to Li1 | — |
+| DijkstraMutex, LSpec snapshot | Document | `k # self` | Independently checked copy | — |
+| DijkstraMutex, Safety snapshot | Document | `k # self` | Independently checked copy | — |
 
-For each row, the native control independently locates the physical comment and expression in the pinned bytes. It checks every token range, trivia, traversal and occurrence identity. It groups the expression, compares the full edited bytes, requires the old occurrence to be stale and verifies that the retained translation is unchanged. Reparsing must yield a parenthesized expression with the expected operand kind. The separate reference checks require fresh translations, preserved comment bytes, changed generated actions and successful SANY processing. The TLC column counts distinct states in the automated checks. See also the [sequential](../Conformance/PlusCal/StatementSequences/Findings.md), [macro](../Conformance/PlusCal/Macros/Findings.md), [process](../Conformance/PlusCal/Processes/Findings.md), [fair loop](../Conformance/PlusCal/FairLoops/Findings.md), [conditional](../Conformance/PlusCal/Conditionals/Findings.md), [choice](../Conformance/PlusCal/Choices/Findings.md), [fair process](../Conformance/PlusCal/FairProcesses/Findings.md) and [previous value](../Conformance/PlusCal/PreviousValue/Findings.md) reports. The Reachable model exceeded the 30-second check budget.
+For each row, the native control independently locates the physical comment and expression in the pinned bytes. It checks every token range, trivia, traversal and occurrence identity. It groups the expression, compares the full edited bytes, requires the old occurrence to be stale and verifies that the retained translation is unchanged. Reparsing must yield a parenthesized expression with the expected operand kind. The separate reference checks require fresh translations, preserved comment bytes, changed generated actions and successful SANY processing. The TLC column counts distinct states in the automated checks. See also the [sequential](../Conformance/PlusCal/StatementSequences/Findings.md), [macro](../Conformance/PlusCal/Macros/Findings.md), [process](../Conformance/PlusCal/Processes/Findings.md), [fair loop](../Conformance/PlusCal/FairLoops/Findings.md), [conditional](../Conformance/PlusCal/Conditionals/Findings.md), [choice](../Conformance/PlusCal/Choices/Findings.md), [fair process](../Conformance/PlusCal/FairProcesses/Findings.md), [previous value](../Conformance/PlusCal/PreviousValue/Findings.md) and [control transfer](../Conformance/PlusCal/ControlTransfer/Findings.md) reports. The Reachable model exceeded the 30-second check budget.
 
-Of the 18 remaining strict first failures, six stop at P syntax, four at prose epilogues, three at an uninitialized local, two at label modifiers and three at unsupported statements. Further constructs can occur behind these first failures. The table below counts all occurrences by file.
+Of the 18 remaining strict first failures, six stop at P syntax, nine at prose epilogues and three at unsupported statements. Further constructs can occur behind these first failures. The table below counts all occurrences by file.
 
 | Ranked body form | Paths | Representative source |
 |---|---:|---|
