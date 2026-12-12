@@ -448,6 +448,12 @@ extension Parser {
     return RawSyntax(.operatorDeclaration, fields)
   }
 
+  /// Reuse the module definition grammar inside a bounded embedded language region.
+  package mutating func parseEmbeddedOperatorDefinition() -> RawSyntax? {
+    guard !hasAbandonedParsing, atDefinitionStart || atOperatorParameterList else { return nil }
+    return parseOperatorDefinition()
+  }
+
   /// Parse the parenthesized fields shared by module and LET operator definitions.
   mutating func parseOperatorParameters() -> [RawSyntax] {
     guard let open = consume(if: .punctuation, "(") else { return [] }

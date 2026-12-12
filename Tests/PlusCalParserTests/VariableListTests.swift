@@ -82,11 +82,11 @@ func plusCalStopsVariablesBeforeADefinitionBlock(_ separator: String) throws {
     } *)
     """.utf8)
   let file = PlusCalParser.Parser.parse(source: source)
-  let diagnostic = try #require(file.diagnostics.first)
-  #expect(file.diagnostics.count == 1)
-  #expect(diagnostic.code == "plusCal.unsupportedStatement")
-  #expect(source[diagnostic.range].elementsEqual("define".utf8))
-  #expect(file.algorithm == nil)
+  let algorithm = try file.requireSingleCompleteAlgorithm()
+  let block = try #require(algorithm.definitionBlock)
+  #expect(block.definitions.map(\.name.text) == ["Limit"])
+  #expect(block.definitions[0].body.trimmedDescription == "bound")
+  #expect(algorithm.loop.label?.text == "Step")
   #expect(file.syntaxTextBytes == source)
 }
 

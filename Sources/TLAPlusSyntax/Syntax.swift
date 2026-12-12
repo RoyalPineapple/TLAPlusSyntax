@@ -29,6 +29,7 @@ public enum SyntaxKind: Sendable, Equatable {
   case moduleSeparator, unnamedInstanceDeclaration, quantifierBinding
   case exceptUpdate, exceptPath, exceptField, exceptIndex
   case plusCalSourceFile, plusCalAlgorithm, plusCalVariableDecl, plusCalVariableBindingList, plusCalVariableBinding
+  case plusCalDefinitionBlock, plusCalDefinitionList
   case plusCalWhileStmt, plusCalAssignmentStmt
   case expression(ExprSyntax.Kind)
   case token(TokenKind)
@@ -127,4 +128,34 @@ public struct Syntax: SyntaxProtocol {
     return current
   }
 
+  /// Rebuild the ancestor path through this node, retaining all other raw children.
+  package func replacingRawDescendant(_ target: Self, with replacement: RawSyntax) -> RawSyntax? {
+    let index = target.absoluteInfo.indexInTree
+    guard arena === target.arena, index >= absoluteInfo.indexInTree,
+      index < absoluteInfo.indexInTree + raw.totalNodes
+    else { return nil }
+
+    var cursor = self
+    var ancestors: [(RawSyntax, Int)] = []
+    while cursor.absoluteInfo.indexInTree < index {
+      guard let child = cursor.childNodes(.all).last(where: { $0.absoluteInfo.indexInTree <= index }) else { return nil }
+      ancestors.append((cursor.raw, child.layoutIndexInParent))
+      cursor = child
+    }
+    var result = replacement
+    for (var parent, childIndex) in ancestors.reversed() {
+      parent.children[childIndex] = result
+      result = parent
+    }
+    return result
+  }
+}
+
+extension OperatorDeclSyntax {
+  package init?(positioned syntax: Syntax) {
+    guard case .definition(let declaration)? = DeclSyntax(syntax) else { return nil }
+    self = declaration
+  }
+
+  package var rawSyntax: RawSyntax { DeclSyntax.definition(self).node }
 }
