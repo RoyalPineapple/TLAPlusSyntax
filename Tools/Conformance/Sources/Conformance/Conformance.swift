@@ -70,8 +70,12 @@ struct Conformance {
       }
     }
     for status in counts.keys.sorted() { print("Native \(status): \(counts[status, default: 0])") }
-    guard nativeFailures == 0, referenceFailures == 0 else {
-      throw ConformanceError("\(nativeFailures) native failures and \(referenceFailures) reference harness failures")
+    let modelFailures = checkGrammarModels()
+    guard nativeFailures == 0, referenceFailures == 0, modelFailures == 0 else {
+      throw ConformanceError(
+        "\(nativeFailures) native corpus failures, \(referenceFailures) reference harness failures, "
+          + "and \(modelFailures) grammar model failures"
+      )
     }
   }
 }
@@ -79,24 +83,8 @@ struct Conformance {
 private func checkNative(_ sample: Sample) throws -> (status: String, passed: Bool, details: [String]) {
   let input = Array(sample.input)
   let file = Parser.parse(source: input)
-  let tokens = file.tokens(viewMode: .sourceAccurate)
-  var cursor = 0
-  for token in tokens {
-    let expectedStart = cursor + token.leadingTrivia.count
-    let expectedEnd = expectedStart + token.spelling.count
-    guard token.position.utf8Offset == cursor,
-      token.trimmedRange.lowerBound.utf8Offset == expectedStart,
-      token.trimmedRange.upperBound.utf8Offset == expectedEnd
-    else {
-      return ("recovery mismatch", false, ["Token range mismatch at byte \(cursor)"])
-    }
-    cursor = expectedEnd
-  }
-  guard tokens.flatMap({ $0.leadingTrivia + $0.spelling }) == input,
-    file.syntaxTextBytes == input, cursor == input.count,
-    tokens.last?.tokenKind == .endOfFile, tokens.filter({ $0.tokenKind == .endOfFile }).count == 1
-  else {
-    return ("recovery mismatch", false, ["Token and printer bytes must both equal the input"])
+  if let issue = sourceFidelityIssue(in: file, input: input) {
+    return ("recovery mismatch", false, [issue])
   }
   let complete = (try? file.requireSingleCompleteModule()) != nil
   let diagnostics = file.diagnostics.map { "\($0.code) at bytes \($0.range)" }
@@ -116,6 +104,29 @@ private func checkNative(_ sample: Sample) throws -> (status: String, passed: Bo
     return ("wrong tree", false, ["observed \(projection)", "expected \(expected)"])
   }
   return ("correct structure", true, [])
+}
+
+func sourceFidelityIssue(in file: SourceFileSyntax, input: [UInt8]) -> String? {
+  let tokens = file.tokens(viewMode: .sourceAccurate)
+  var cursor = 0
+  for token in tokens {
+    let expectedStart = cursor + token.leadingTrivia.count
+    let expectedEnd = expectedStart + token.spelling.count
+    guard token.position.utf8Offset == cursor,
+      token.trimmedRange.lowerBound.utf8Offset == expectedStart,
+      token.trimmedRange.upperBound.utf8Offset == expectedEnd
+    else {
+      return "Token range mismatch at byte \(cursor)"
+    }
+    cursor = expectedEnd
+  }
+  guard tokens.flatMap({ $0.leadingTrivia + $0.spelling }) == input,
+    file.syntaxTextBytes == input, cursor == input.count,
+    tokens.last?.tokenKind == .endOfFile, tokens.filter({ $0.tokenKind == .endOfFile }).count == 1
+  else {
+    return "Token and printer bytes must both equal the input"
+  }
+  return nil
 }
 
 private func runReference(_ executable: URL, _ input: Data) throws -> ReferenceResult {

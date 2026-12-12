@@ -25,7 +25,7 @@ accepted	specifications/DieHard/DieHard.tla
 recovered	specifications/DieHard/DieHard_proof.tla
 accepted	specifications/DieHard/DieHarder.tla
 edited	specifications/DieHard/DieHardest.tla
-recovered	specifications/DieHard/MCDieHarder.tla
+accepted	specifications/DieHard/MCDieHarder.tla
 edited	specifications/DieHard/MCDieHardest.tla
 typed	specifications/DiningPhilosophers/APDiningPhilosophers.tla
 accepted	specifications/DiningPhilosophers/DiningPhilosophers.tla
@@ -116,7 +116,7 @@ accepted	specifications/N-Queens/QueensPluscal.tla
 accepted	specifications/N-Queens/QueensPluscal.toolbox/FourQueens/MC.tla
 accepted	specifications/N-Queens/QueensPluscal.toolbox/FourQueens/QueensPluscal.tla
 accepted	specifications/NanoBlockchain/MCNano.tla
-recovered	specifications/NanoBlockchain/Nano.tla
+accepted	specifications/NanoBlockchain/Nano.tla
 recovered	specifications/Paxos/Consensus.tla
 edited	specifications/Paxos/MCConsensus.tla
 recovered	specifications/Paxos/MCPaxos.tla
@@ -137,7 +137,7 @@ accepted	specifications/Prisoners_Single_Switch/APPrisoner.tla
 recovered	specifications/Prisoners_Single_Switch/Prisoner.tla
 edited	specifications/ReadersWriters/APReadersWriters.tla
 accepted	specifications/ReadersWriters/MC.tla
-recovered	specifications/ReadersWriters/ReadersWriters.tla
+accepted	specifications/ReadersWriters/ReadersWriters.tla
 recovered	specifications/ReadersWriters/ReadersWriters_proof.tla
 edited	specifications/SDP_Verification/SDP_Attack_New_Solution_Spec/MC.tla
 recovered	specifications/SDP_Verification/SDP_Attack_New_Solution_Spec/SPA_Attack_New.tla
@@ -149,8 +149,8 @@ accepted	specifications/SingleLaneBridge/APSingleLaneBridge.tla
 accepted	specifications/SingleLaneBridge/MC.tla
 recovered	specifications/SingleLaneBridge/SingleLaneBridge.tla
 recovered	specifications/SlidingPuzzles/SlidingPuzzles.tla
-recovered	specifications/SlidingPuzzles/SlidingPuzzles_anim.tla
-recovered	specifications/SlushProtocol/Slush.tla
+edited	specifications/SlidingPuzzles/SlidingPuzzles_anim.tla
+accepted	specifications/SlushProtocol/Slush.tla
 accepted	specifications/SpanningTree/APSpanTree.tla
 accepted	specifications/SpanningTree/SpanTree.tla
 accepted	specifications/SpanningTree/SpanTreeRandom.tla
@@ -256,7 +256,7 @@ recovered	specifications/SpecifyingSystems/TLC/ConfigFileGrammar.tla
 recovered	specifications/SpecifyingSystems/TLC/MCAlternatingBit.tla
 accepted	specifications/Stones/Stones.tla
 accepted	specifications/TLC/MCReachability.tla
-recovered	specifications/TLC/StateGraphs.tla
+edited	specifications/TLC/StateGraphs.tla
 recovered	specifications/TLC/TLCMC.tla
 recovered	specifications/TLC/TestGraphs.tla
 typed	specifications/TLC/TestMCReachability.tla
@@ -318,7 +318,7 @@ accepted	specifications/chang_roberts/APChangRoberts.tla
 accepted	specifications/chang_roberts/ChangRoberts.tla
 accepted	specifications/chang_roberts/MCChangRoberts.tla
 accepted	specifications/dag-consensus/BlockDag.tla
-recovered	specifications/dag-consensus/BlockDagTest.tla
+accepted	specifications/dag-consensus/BlockDagTest.tla
 accepted	specifications/dag-consensus/Digraph.tla
 accepted	specifications/dag-consensus/Sailfish.tla
 accepted	specifications/dag-consensus/TLCSailfish1.tla
@@ -372,7 +372,7 @@ recovered	specifications/ewd998/EWD998_optsSC.tla
 recovered	specifications/ewd998/EWD998_proof.tla
 recovered	specifications/ewd998/Folds.tla
 edited	specifications/ewd998/SmokeEWD998.tla
-recovered	specifications/ewd998/SmokeEWD998_SC.tla
+edited	specifications/ewd998/SmokeEWD998_SC.tla
 recovered	specifications/ewd998/Utils.tla
 typed	specifications/glowingRaccoon/APclean.tla
 typed	specifications/glowingRaccoon/APstages.tla
@@ -410,7 +410,7 @@ recovered	specifications/tower_of_hanoi/Hanoi.toolbox/Model_1/Hanoi.tla
 accepted	specifications/tower_of_hanoi/Hanoi.toolbox/Model_1/MC.tla
 accepted	specifications/tower_of_hanoi/HanoiSeq.tla
 recovered	specifications/tower_of_hanoi/Hanoi_anim.tla
-recovered	specifications/transaction_commit/2PCwithBTM.tla
+accepted	specifications/transaction_commit/2PCwithBTM.tla
 accepted	specifications/transaction_commit/APTCommit.tla
 recovered	specifications/transaction_commit/PaxosCommit.tla
 recovered	specifications/transaction_commit/PaxosCommit_proof.tla

@@ -115,6 +115,9 @@ extension Parser {
     if at(.keyword, "RECURSIVE") {
       return parseRecursiveDeclaration()
     }
+    if atUseOrHideKeyword {
+      return parseModuleUseOrHide()
+    }
     if atAssumptionKeyword {
       var fields = [consumeAnyToken()]
       if atDefinitionStart {
@@ -230,6 +233,17 @@ extension Parser {
     return RawSyntax(.terminalProof, fields)
   }
 
+  private mutating func parseModuleUseOrHide() -> RawSyntax {
+    let keyword = consumeAnyToken()
+    if at(.keyword, "ONLY") {
+      diagnose("unexpectedOnly", "Unexpected 'ONLY' in a module-level USE or HIDE.")
+      let unexpected = RawSyntax(.unexpectedNodes, [consumeAnyToken()])
+      let body = parseProofUseBody()
+      return RawSyntax(.useOrHideDeclaration, [keyword, RawSyntax(.proofUseBody, [unexpected] + body.children)])
+    }
+    return RawSyntax(.useOrHideDeclaration, [keyword, parseProofUseBody()])
+  }
+
   /// As in SANY's UseOrHideOrBy, the optional fact list precedes a DEF list.
   mutating func parseProofUseBody() -> RawSyntax {
     var fields: [RawSyntax] = []
@@ -290,9 +304,8 @@ extension Parser {
 
   private var atProofUseBodyBoundary: Bool {
     if at(.keyword) {
-      return atConstantsKeyword || atAssumptionKeyword || atTheoremKeyword || atProofStart
-        || ["EXTENDS", "VARIABLE", "VARIABLES", "RECURSIVE", "INSTANCE", "LOCAL", "USE", "HIDE"]
-          .contains(currentToken.text)
+      return atConstantsKeyword || atAssumptionKeyword || atTheoremKeyword || atProofStart || atUseOrHideKeyword
+        || ["EXTENDS", "VARIABLE", "VARIABLES", "RECURSIVE", "INSTANCE", "LOCAL"].contains(currentToken.text)
     }
     return at(.endOfFile) || at(.delimiter) || atDefinitionStart || atParameterizedDefinitionStart
       || atProofStepStart
@@ -354,6 +367,7 @@ extension Parser {
     let domain = parseSequenceExpression(stoppingBefore: {
       $0.tokenKind == .punctuation && ($0.text == "]" || $0.text == "==")
     })
+    let binding = RawSyntax(.quantifierBinding, [binder, membership, domain])
     if !hasAbandonedParsing, at(.punctuation, ",") {
       abandonParsing(
         "unsupportedDeclaration", "Function definitions with multiple binders are outside the supported grammar."
@@ -362,13 +376,13 @@ extension Parser {
     if hasAbandonedParsing {
       let body = RawSyntax(.expression(.missing), [])
       return RawSyntax(.functionDeclaration, [
-        name, open, binder, membership, domain, missingToken(.punctuation, "]"), missingToken(.punctuation, "=="), body,
+        name, open, binding, missingToken(.punctuation, "]"), missingToken(.punctuation, "=="), body,
       ])
     }
     let close = expect(.punctuation, "]", diagnostic: "missingRightBracket")
     let definingToken = expect(.punctuation, "==", diagnostic: "missingDefiningOperator")
     let body = parseSequenceExpression()
-    return RawSyntax(.functionDeclaration, [name, open, binder, membership, domain, close, definingToken, body])
+    return RawSyntax(.functionDeclaration, [name, open, binding, close, definingToken, body])
   }
 
   private mutating func parseIdentifierList(_ kind: SyntaxKind) -> RawSyntax {
@@ -438,6 +452,10 @@ extension Parser {
 
   var atAssumptionKeyword: Bool {
     at(.keyword, "ASSUME") || at(.keyword, "ASSUMPTION") || at(.keyword, "AXIOM")
+  }
+
+  var atUseOrHideKeyword: Bool {
+    at(.keyword, "USE") || at(.keyword, "HIDE")
   }
 
   private var atSymbolicOperatorDeclaration: Bool {

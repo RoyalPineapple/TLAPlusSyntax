@@ -80,7 +80,7 @@ import Testing
     let source = Data("---- MODULE Detail ----\n\(body)\n====\n".utf8)
     var file = FileRecord(path: path, sany: .disabled)
     _ = inspect(Array(source), record: &file)
-    if ["Case.tla", "ProofBy.tla", "ProofCommentBy.tla", "Strict.tla"].contains(path) {
+    if ["Case.tla", "ProofBy.tla", "ProofCommentBy.tla", "SetInLet.tla", "Strict.tla"].contains(path) {
       #expect(file.strictTypedModule)
     }
     #expect(file.byteEquality && file.tokenByteEquality && file.traversal)
@@ -88,15 +88,14 @@ import Testing
   }
 
   let report = summary.report
-  #expect(report.strictTypedModules == 4)
-  #expect(report.rankedFailureDetails.map(\.count).reduce(0, +) == fixtures.count - 4)
+  #expect(report.strictTypedModules == 5)
+  #expect(report.rankedFailureDetails.map(\.count).reduce(0, +) == fixtures.count - 5)
   let totalsByFamily = Dictionary(grouping: report.rankedFailureDetails, by: \.family)
     .mapValues { $0.reduce(0) { $0 + $1.count } }
   #expect(totalsByFamily == Dictionary(uniqueKeysWithValues: report.rankedFailureFamilies.map { ($0.family, $0.count) }))
 
   let details = Dictionary(uniqueKeysWithValues: report.rankedFailureDetails.map { ("\($0.family)/\($0.detail)", $0.count) })
   #expect(details == [
-    "functionDefinitionBinders/LET indexed definition": 1,
     "precedenceConflict/=": 1,
     "unsupportedExpression/LAMBDA": 1,
     "unsupportedProof/structured proof step": 2,
@@ -134,4 +133,13 @@ private struct ObservedFailure {
     summary.add(file, source: Data(token.utf8))
   }
   #expect(summary.report.rankedFailureDetails.map(\.detail) == ["CASE", "BY"])
+}
+
+@Test func corpusRecognizesHistoricalIndexedLocalBlockers() {
+  var summary = Summary()
+  var file = FileRecord(path: "Local.tla", sany: .disabled)
+  file.firstFailure = Failure(family: "unsupportedLetDefinition", offset: 4, tokenKind: "identifier", token: "F")
+  summary.add(file, source: Data("LET F[k \\in S] == k IN F[1]".utf8))
+  #expect(summary.report.rankedFailureDetails.first?.family == "functionDefinitionBinders")
+  #expect(summary.report.rankedFailureDetails.first?.detail == "LET indexed definition")
 }

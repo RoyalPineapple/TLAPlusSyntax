@@ -123,3 +123,21 @@ import Testing
   #expect(body.trimmedDescription == "CASE FALSE -> (CASE TRUE -> 1 [] OTHER -> 2) [] OTHER -> 2")
   #expect(throws: SyntaxError.invalidCaseArms) { try CaseExprSyntax(arms: [fallback, first]) }
 }
+
+@Test func indexedLocalConstructionRetainsBoundNamesAndDomains() throws {
+  let x = try IdentifierSyntax(validating: "x")
+  let y = try IdentifierSyntax(validating: "y")
+  let domain = SetEnumerationExprSyntax(elements: [.integer(1), .integer(2)]).expression
+  let binding = try QuantifierBindingSyntax(names: [x, y], domain: domain)
+  let f = try FunctionDeclSyntax(name: IdentifierSyntax(validating: "f"), bindings: [binding], body: .reference(y))
+  let local = try LetInExprSyntax(functionDefinitions: [f], body: .reference(f.name))
+  let module = try ModuleSyntax(name: "Scoped") {
+    try OperatorDeclSyntax("Value", body: local.expression)
+  }
+  let read = try Parser.parse(source: module.syntaxTextBytes).requireSingleCompleteModule()
+  let value = try #require(read.operatorDeclarations.first?.body.as(LetInExprSyntax.self))
+  let function = try #require(value.functionDefinitions.first)
+  #expect(function.bindings.first?.names.map(\.text) == ["x", "y"])
+  #expect(function.domain.trimmedDescription == "{1, 2}")
+  #expect(function.body.trimmedDescription == "y")
+}

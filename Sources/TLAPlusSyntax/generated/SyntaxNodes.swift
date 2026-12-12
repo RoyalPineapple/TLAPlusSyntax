@@ -535,6 +535,15 @@ public struct TerminalProofSyntax: SyntaxProtocol {
   }
 }
 
+public struct UseOrHideDeclSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .useOrHideDeclaration else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+}
+
 public struct CaseArmSyntax: SyntaxProtocol {
   public let _syntaxNode: Syntax
 

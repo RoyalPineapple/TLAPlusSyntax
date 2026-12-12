@@ -117,16 +117,33 @@ public struct TheoremDeclSyntax: Sendable {
 
 public struct FunctionDeclSyntax: Sendable {
   public let name: IdentifierSyntax
-  public let binder: IdentifierSyntax
-  public let domain: ExprSyntax
+  public let bindings: [QuantifierBindingSyntax]
   public let body: ExprSyntax
 
+  /// First bound name and domain for single-parameter callers.
+  public let binder: IdentifierSyntax
+  public let domain: ExprSyntax
+
   public init(name: IdentifierSyntax, binder: IdentifierSyntax, domain: ExprSyntax, body: ExprSyntax) {
+    // One named, bounded binding satisfies the general initializer's invariants.
+    try! self.init(name: name, bindings: [QuantifierBindingSyntax(names: [binder], domain: domain)], body: body)
+  }
+
+  public init(name: IdentifierSyntax, bindings: [QuantifierBindingSyntax], body: ExprSyntax) throws {
+    guard let first = bindings.first, let token = first.names.first, let domain = first.domain,
+      bindings.allSatisfy({ !$0.names.isEmpty && $0.domain != nil })
+    else { throw SyntaxError.invalidQuantifierBindings }
     self.name = name
-    self.binder = binder
+    self.bindings = bindings
+    self.binder = try IdentifierSyntax(validating: token.text)
     self.domain = domain
     self.body = body
   }
+}
+
+extension UseOrHideDeclSyntax {
+  public var keyword: TokenSyntax { TokenSyntax(children(viewMode: .all).first!)! }
+  public var useBody: ProofUseBodySyntax { ProofUseBodySyntax(children(viewMode: .all).last!)! }
 }
 
 public enum DeclSyntax: Sendable {
@@ -143,6 +160,7 @@ public enum DeclSyntax: Sendable {
   indirect case local(DeclSyntax)
   case theorem(TheoremDeclSyntax)
   case function(FunctionDeclSyntax)
+  case useOrHide(UseOrHideDeclSyntax)
 
   init?(_ syntax: Syntax) {
     let fields = syntax.children(viewMode: .all)
@@ -191,10 +209,14 @@ public enum DeclSyntax: Sendable {
       let identifier = index == 3 ? name(fields[1]) : nil
       guard index == 1 || identifier != nil else { return nil }
       self = .theorem(TheoremDeclSyntax(keyword: keyword, name: identifier, statement: statement, proof: proof))
+    case .useOrHideDeclaration:
+      guard let decl = UseOrHideDeclSyntax(syntax) else { return nil }
+      self = .useOrHide(decl)
     case .functionDeclaration:
-      guard fields.count == 8, let id = name(fields[0]), let binder = name(fields[2]),
-        let domain = ExprSyntax(fields[4]), let body = ExprSyntax(fields[7]) else { return nil }
-      self = .function(FunctionDeclSyntax(name: id, binder: binder, domain: domain, body: body))
+      let bindings = fields.compactMap { QuantifierBindingSyntax($0) }
+      guard fields.count >= 6, let id = name(fields[0]), let body = ExprSyntax(fields[fields.count - 1]),
+        let decl = try? FunctionDeclSyntax(name: id, bindings: bindings, body: body) else { return nil }
+      self = .function(decl)
     case .moduleSeparator:
       guard fields.count == 1, let token = TokenSyntax(fields[0]) else { return nil }
       self = .separator(token)
@@ -269,12 +291,15 @@ public enum DeclSyntax: Sendable {
       fields.append(item.statement.node.withLeadingTrivia([32]))
       if let proof = item.proof { fields.append(proof._syntaxNode.raw.prefixed(" ")) }
       return RawSyntax(.theoremDeclaration, fields)
+    case .useOrHide(let item): return item._syntaxNode.raw
     case .function(let item):
-      return RawSyntax(.functionDeclaration, [
-        item.name.node, .leaf("["), item.binder.node, .leaf("\\in", space: " "),
-        item.domain.node.withLeadingTrivia([32]), .leaf("]"), .leaf("==", space: " "),
-        item.body.node.withLeadingTrivia([32]),
-      ])
+      var fields = [item.name.node, .leaf("[")]
+      for (index, binding) in item.bindings.enumerated() {
+        if index > 0 { fields.append(.leaf(",")) }
+        fields.append(binding._syntaxNode.raw.withLeadingTrivia(index == 0 ? [] : [32]))
+      }
+      fields += [.leaf("]"), .leaf("==", space: " "), item.body.node.withLeadingTrivia([32])]
+      return RawSyntax(.functionDeclaration, fields)
     case .instance(let item): return item.node
     case .unnamedInstance(let item): return item.node
     case .separator(let token): return RawSyntax(.moduleSeparator, [token._syntaxNode.raw])
@@ -297,6 +322,7 @@ public enum DeclSyntax: Sendable {
 
 @resultBuilder
 public enum ModuleBuilder {
+  public static func buildExpression(_ decl: UseOrHideDeclSyntax) -> [DeclSyntax] { [.useOrHide(decl)] }
   public static func buildExpression(_ decl: RecursiveDeclSyntax) -> [DeclSyntax] { [.recursive(decl)] }
   public static func buildExpression(_ decl: UnnamedInstanceDeclSyntax) -> [DeclSyntax] { [.unnamedInstance(decl)] }
   public static func buildExpression(_ decl: ConstantsDeclSyntax) -> [DeclSyntax] { [.constants(decl)] }
@@ -389,6 +415,13 @@ public struct ModuleSyntax: SyntaxProtocol {
   public var theoremDeclarations: [TheoremDeclSyntax] {
     declarations.compactMap {
       if case .theorem(let item) = $0 { return item }
+      return nil
+    }
+  }
+
+  public var useOrHideDeclarations: [UseOrHideDeclSyntax] {
+    declarations.compactMap {
+      if case .useOrHide(let item) = $0 { return item }
       return nil
     }
   }
