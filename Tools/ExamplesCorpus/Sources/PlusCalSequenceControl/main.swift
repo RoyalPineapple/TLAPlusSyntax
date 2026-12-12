@@ -22,8 +22,8 @@ private final class StatementVisitor: SyntaxVisitor {
 /// Physical anchors in the pinned files, independent of the parser and its ranges.
 private enum Fixture: String {
   case increase = "AddTwo.tla", highest = "FindHighest.tla", consensus = "Consensus.tla"
-
   case simple = "Simple.tla", simpleRegular = "SimpleRegular.tla"
+  case sum = "SumSequence.tla", lock = "Lock.tla", peterson = "Peterson.tla"
 
   var name: String {
     switch self {
@@ -32,6 +32,9 @@ private enum Fixture: String {
     case .consensus: "Consensus"
     case .simple: "Simple"
     case .simpleRegular: "SimpleRegular"
+    case .sum: "SumSequence"
+    case .lock: "Lock"
+    case .peterson: "Peterson"
     }
   }
 
@@ -42,13 +45,17 @@ private enum Fixture: String {
     case .consensus: ("when ", "chosen = {}")
     case .simple: ("a: x[self] := ", "1")
     case .simpleRegular: ("a1: x[self] := ", "{0,1}")
+    case .sum: ("n := ", "n+1")
+    case .lock: ("await ", "l = 1")
+    case .peterson: ("await ", #"~c[Other(self)] \/ turn = self"#)
     }
   }
 
   var originalKind: ExprSyntax.Kind {
     switch self {
-    case .increase, .highest: .infix(.add)
-    case .consensus: .infix(.equal)
+    case .increase, .highest, .sum: .infix(.add)
+    case .consensus, .lock: .infix(.equal)
+    case .peterson: .infix(.or)
     case .simple: .integer
     case .simpleRegular: .setEnumeration
     }
@@ -83,9 +90,41 @@ private enum Fixture: String {
     return writes
   }
 
+  private func processLoop(_ algorithm: AlgorithmSyntax) throws -> (ExprSyntax, [SyntaxIdentifier]) {
+    guard algorithm.loop == nil, let processes = algorithm.processes, processes.count == 1,
+      processes[0].domain.trimmedDescription == "1..2", processes[0].statements.count == 1,
+      case .labeled(let head) = processes[0].statements[0], head.label.text == (self == .lock ? "l0" : "a0"),
+      case .whileLoop(let loop) = head.statement, loop.condition.trimmedDescription == "TRUE",
+      case .skip(let first)? = loop.statements.first
+    else { throw ControlError("Expected a labeled process loop beginning with skip") }
+    let labels = loop.statements.dropFirst().compactMap { $0.as(LabeledStmtSyntax.self) }
+    guard labels.count == loop.statements.count - 1 else { throw ControlError("Missing process label") }
+    if self == .lock {
+      guard labels.map(\.label.text) == ["l1", "cs", "l2"],
+        case .macroCall(let enter) = labels[0].statement, enter.name.text == "Lock",
+        case .skip(let second) = labels[1].statement, first.id != second.id,
+        case .macroCall(let leave) = labels[2].statement, leave.name.text == "Unlock",
+        let macros = algorithm.macros, macros.map(\.name.text) == ["Lock", "Unlock"],
+        macros[0].statements.count == 2, case .guardStatement(let wait) = macros[0].statements[0],
+        case .assignment(let take) = macros[0].statements[1],
+        case .assignment(let release)? = macros[1].statements.first
+      else { throw ControlError("Unexpected Lock macros or loop body") }
+      return (wait.condition, [wait.condition.id, take.value.id, release.value.id])
+    }
+    guard labels.map(\.label.text) == ["a1", "a2", "a3", "cs", "a4"],
+      case .assignment(let start) = labels[0].statement, start.index?.trimmedDescription == "self",
+      case .assignment(let turn) = labels[1].statement, turn.target.text == "turn",
+      case .guardStatement(let wait) = labels[2].statement, wait.keyword.text == "await",
+      case .skip(let second) = labels[3].statement, first.id != second.id,
+      case .assignment(let end) = labels[4].statement, end.index?.trimmedDescription == "self"
+    else { throw ControlError("Unexpected Peterson loop body") }
+    return (wait.condition, [start.value.id, turn.value.id, wait.condition.id, end.value.id])
+  }
+
   func parse(_ data: Data, edited: Bool) throws -> (PlusCalSyntax.SourceFileSyntax, ExprSyntax, Range<Int>) {
     let spelling = edited ? "(\(anchor.expression))" : anchor.expression
-    guard let marker = data.range(of: Data("--algorithm \(name) {".utf8)),
+    let directive = self == .sum ? "--fair algorithm" : "--algorithm"
+    guard let marker = data.range(of: Data("\(directive) \(name)".utf8)),
       let opener = data.range(of: Data("(*".utf8), options: .backwards, in: 0..<marker.lowerBound),
       let closer = data.range(of: Data("*)".utf8), in: marker.upperBound..<data.count),
       let site = data.range(of: Data((anchor.prefix + spelling).utf8), in: marker.upperBound..<closer.lowerBound)
@@ -105,6 +144,7 @@ private enum Fixture: String {
     }
     let algorithm = try file.requireSingleCompleteAlgorithm()
     guard file.syntaxTextBytes == bytes, algorithm.name.text == name, file.algorithmRange == region,
+      algorithm.marker.text == directive, algorithm.isFair == (self == .sum),
       bytes[region].elementsEqual(algorithm.syntaxTextBytes), file.translationRange != nil
     else { throw ControlError("Physical comment, translation or file bytes differ for \(name)") }
     var offset = region.lowerBound
@@ -118,7 +158,9 @@ private enum Fixture: String {
 
     let target: ExprSyntax
     let expectedIDs: [SyntaxIdentifier]
-    if self == .simple || self == .simpleRegular {
+    if self == .lock || self == .peterson {
+      (target, expectedIDs) = try processLoop(algorithm)
+    } else if self == .simple || self == .simpleRegular {
       let writes = try processWrites(algorithm)
       target = writes[0].value
       expectedIDs = writes.map(\.value.id)
@@ -138,7 +180,8 @@ private enum Fixture: String {
     } else {
       guard let loop = algorithm.loop else { throw ControlError("Missing loop") }
       let assignments = loop.assignments
-      guard assignments.map(\.target.text) == (self == .highest ? ["h", "i"] : ["x"]),
+      let targets = self == .sum ? ["sum", "n"] : (self == .highest ? ["h", "i"] : ["x"])
+      guard assignments.map(\.target.text) == targets,
         let last = assignments.last
       else { throw ControlError("Unexpected assignment list for \(name)") }
       target = last.value
@@ -160,7 +203,9 @@ private enum Fixture: String {
   func edit(_ file: PlusCalSyntax.SourceFileSyntax, at target: ExprSyntax) throws -> PlusCalSyntax.SourceFileSyntax {
     let id = target.id
     let replacement = ExprSyntax.parentheses(target.trimmed)
-    if self == .consensus { return try file.replacingGuardCondition(id, with: replacement) }
+    if self == .consensus || self == .lock || self == .peterson {
+      return try file.replacingGuardCondition(id, with: replacement)
+    }
     return try file.replacingAssignmentValue(id, with: replacement)
   }
 }

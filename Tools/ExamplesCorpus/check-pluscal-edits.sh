@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Run from the repository root with the pinned Examples, JAR and library inputs.
+set -euo pipefail
+
+if [[ $# != 6 ]]; then
+  echo "usage: $0 Examples tla2tools.jar java CommunityModules/modules community tlaps" >&2
+  exit 2
+fi
+corpus=$1
+jar=$2
+java=$3
+extra=$4
+community=$5
+tlaps=$6
+edits=$(mktemp -d)
+trap 'rm -rf "$edits"' EXIT
+
+swift build --package-path Tools/ExamplesCorpus -c release --product PlusCalSequenceControl
+bin=$(swift build --package-path Tools/ExamplesCorpus -c release --show-bin-path)
+for path in LearnProofs/AddTwo LearnProofs/FindHighest byzpaxos/Consensus \
+    TeachingConcurrency/Simple TeachingConcurrency/SimpleRegular \
+    LoopInvariance/SumSequence locks_auxiliary_vars/Lock locks_auxiliary_vars/Peterson; do
+  "$bin/PlusCalSequenceControl" "$corpus/specifications/$path.tla" "$edits/$(basename "$path").tla"
+done
+
+args=(--jar "$jar" --java "$java" --corpus "$corpus" --tlaps-library "$tlaps")
+controls=Tools/Conformance/PlusCal
+python3 "$controls/Macros/check.py" "${args[@]}" --community-modules "$community" --edited "$edits/Consensus.tla" --edited-learn-proofs "$edits"
+python3 "$controls/Processes/check.py" "${args[@]}" --edited-directory "$edits"
+python3 "$controls/FairLoops/check.py" "${args[@]}" --edited-directory "$edits" --community-modules "$community" --extra-library "$extra"
