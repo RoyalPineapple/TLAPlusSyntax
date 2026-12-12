@@ -338,7 +338,7 @@ public enum DeclSyntax: Sendable {
   }
 }
 
-func definitionHead(_ name: IdentifierSyntax, parameters: [OperatorSignatureSyntax]) -> [RawSyntax] {
+package func definitionHead(_ name: IdentifierSyntax, parameters: [OperatorSignatureSyntax]) -> [RawSyntax] {
   var fields = [name.node]
   if !parameters.isEmpty {
     fields.append(.leaf("("))
