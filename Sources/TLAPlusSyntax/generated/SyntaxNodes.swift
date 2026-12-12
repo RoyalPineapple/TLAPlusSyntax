@@ -4,13 +4,124 @@
 // Apache License v2.0 with Runtime Library Exception (LICENSES/SwiftSyntax.txt).
 // Operator data from SANY's Operators.java. See NOTICE and LICENSES/TLAPlus.txt.
 
-public struct DeclListSyntax: RandomAccessCollection, Sendable {
+public struct DeclListSyntax: SyntaxProtocol, RandomAccessCollection {
+  public let _syntaxNode: Syntax
   private let storage: [DeclSyntax]
 
-  public init(_ elements: [DeclSyntax]) { storage = elements }
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .declarationList else { return nil }
+    let children = node.children(viewMode: .all)
+    var elements: [DeclSyntax] = []
+    elements.reserveCapacity(children.count)
+    for child in children {
+      guard let element = DeclSyntax(child) else { return nil }
+      elements.append(element)
+    }
+    _syntaxNode = node._syntaxNode
+    storage = elements
+  }
+
+  public init(_ elements: [DeclSyntax]) {
+    let children = elements.enumerated().map { index, element in
+      index == 0 ? element.node : element.node.prefixed("\n")
+    }
+    self = Self(Syntax(root: RawSyntax(.declarationList, children)))!
+  }
   public var startIndex: Int { storage.startIndex }
   public var endIndex: Int { storage.endIndex }
   public subscript(index: Int) -> DeclSyntax { storage[index] }
+}
+
+public struct ExtendsDeclSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+  public let names: [IdentifierSyntax]
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .extendsDeclaration else { return nil }
+    let fields = node.children(viewMode: .all)
+    guard fields.count >= 2, fields.count.isMultiple(of: 2), fields.first?.kind == .token(.keyword) else { return nil }
+    var identifiers: [IdentifierSyntax] = []
+    for (index, field) in fields.enumerated().dropFirst() {
+      guard let token = TokenSyntax(field) else { return nil }
+      if index.isMultiple(of: 2) {
+        guard token.text == "," else { return nil }
+      } else {
+        guard token.tokenKind == .identifier else { return nil }
+        if token.presence == .present {
+          guard let name = try? IdentifierSyntax(validating: token.text) else { return nil }
+          identifiers.append(name)
+        }
+      }
+    }
+    guard !identifiers.isEmpty else { return nil }
+    _syntaxNode = node._syntaxNode
+    names = identifiers
+  }
+
+  public init(names: [IdentifierSyntax]) throws {
+    guard !names.isEmpty else { throw SyntaxError.emptyList }
+    var fields: [RawSyntax] = [.leaf("EXTENDS", .keyword)]
+    for (index, name) in names.enumerated() {
+      if index > 0 { fields.append(.leaf(",")) }
+      fields.append(name.node.prefixed(" "))
+    }
+    _syntaxNode = Syntax(root: RawSyntax(.extendsDeclaration, fields))
+    self.names = names
+  }
+
+  public var keyword: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+  public var nameTokens: [TokenSyntax] {
+    children(viewMode: .all).compactMap { $0.kind == .token(.identifier) ? TokenSyntax($0) : nil }
+  }
+  public var commas: [TokenSyntax] {
+    children(viewMode: .all).compactMap { $0.kind == .token(.punctuation) ? TokenSyntax($0) : nil }
+  }
+}
+
+public struct VariablesDeclSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+  public let names: [IdentifierSyntax]
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .variablesDeclaration else { return nil }
+    let fields = node.children(viewMode: .all)
+    guard fields.count >= 2, fields.count.isMultiple(of: 2), fields.first?.kind == .token(.keyword) else { return nil }
+    var identifiers: [IdentifierSyntax] = []
+    for (index, field) in fields.enumerated().dropFirst() {
+      guard let token = TokenSyntax(field) else { return nil }
+      if index.isMultiple(of: 2) {
+        guard token.text == "," else { return nil }
+      } else {
+        guard token.tokenKind == .identifier else { return nil }
+        if token.presence == .present {
+          guard let name = try? IdentifierSyntax(validating: token.text) else { return nil }
+          identifiers.append(name)
+        }
+      }
+    }
+    guard !identifiers.isEmpty else { return nil }
+    _syntaxNode = node._syntaxNode
+    names = identifiers
+  }
+
+  public init(_ names: [IdentifierSyntax]) throws {
+    guard !names.isEmpty else { throw SyntaxError.emptyList }
+    var fields: [RawSyntax] = [.leaf("VARIABLES", .keyword)]
+    for (index, name) in names.enumerated() {
+      if index > 0 { fields.append(.leaf(",")) }
+      fields.append(name.node.prefixed(" "))
+    }
+    _syntaxNode = Syntax(root: RawSyntax(.variablesDeclaration, fields))
+    self.names = names
+  }
+
+  public var keyword: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+  public var nameTokens: [TokenSyntax] {
+    children(viewMode: .all).compactMap { $0.kind == .token(.identifier) ? TokenSyntax($0) : nil }
+  }
+  public var commas: [TokenSyntax] {
+    children(viewMode: .all).compactMap { $0.kind == .token(.punctuation) ? TokenSyntax($0) : nil }
+  }
 }
 
 public struct IfThenElseExprSyntax: SyntaxProtocol {
@@ -490,6 +601,10 @@ open class SyntaxVisitor {
   open func visitPost(_ node: ProofOperatorReferenceSyntax) {}
   open func visit(_ node: QuantifierBindingSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
   open func visitPost(_ node: QuantifierBindingSyntax) {}
+  open func visit(_ node: ExtendsDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: ExtendsDeclSyntax) {}
+  open func visit(_ node: VariablesDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: VariablesDeclSyntax) {}
   open func visit(_ node: RecordFieldSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
   open func visitPost(_ node: RecordFieldSyntax) {}
   open func visit(_ node: ExceptUpdateSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
@@ -531,6 +646,8 @@ open class SyntaxVisitor {
     case .proofModuleReference: return ProofModuleReferenceSyntax(node).map { visit($0) } ?? .visitChildren
     case .proofOperatorReference: return ProofOperatorReferenceSyntax(node).map { visit($0) } ?? .visitChildren
     case .quantifierBinding: return QuantifierBindingSyntax(node).map { visit($0) } ?? .visitChildren
+    case .extendsDeclaration: return ExtendsDeclSyntax(node).map { visit($0) } ?? .visitChildren
+    case .variablesDeclaration: return VariablesDeclSyntax(node).map { visit($0) } ?? .visitChildren
     case .recordField: return RecordFieldSyntax(node).map { visit($0) } ?? .visitChildren
     case .exceptUpdate: return ExceptUpdateSyntax(node).map { visit($0) } ?? .visitChildren
     case .exceptField: return ExceptFieldSyntax(node).map { visit($0) } ?? .visitChildren
@@ -571,6 +688,8 @@ open class SyntaxVisitor {
     case .proofModuleReference: if let typed = ProofModuleReferenceSyntax(node) { visitPost(typed) }
     case .proofOperatorReference: if let typed = ProofOperatorReferenceSyntax(node) { visitPost(typed) }
     case .quantifierBinding: if let typed = QuantifierBindingSyntax(node) { visitPost(typed) }
+    case .extendsDeclaration: if let typed = ExtendsDeclSyntax(node) { visitPost(typed) }
+    case .variablesDeclaration: if let typed = VariablesDeclSyntax(node) { visitPost(typed) }
     case .recordField: if let typed = RecordFieldSyntax(node) { visitPost(typed) }
     case .exceptUpdate: if let typed = ExceptUpdateSyntax(node) { visitPost(typed) }
     case .exceptField: if let typed = ExceptFieldSyntax(node) { visitPost(typed) }

@@ -1,21 +1,5 @@
-public struct ExtendsDeclSyntax: Sendable {
-  public let names: [IdentifierSyntax]
-
-  public init(_ name: String) throws { self.names = [try IdentifierSyntax(validating: name)] }
-
-  public init(names: [IdentifierSyntax]) throws {
-    guard !names.isEmpty else { throw SyntaxError.emptyList }
-    self.names = names
-  }
-}
-
-public struct VariablesDeclSyntax: Sendable {
-  public let names: [IdentifierSyntax]
-
-  public init(_ names: [IdentifierSyntax]) throws {
-    guard !names.isEmpty else { throw SyntaxError.emptyList }
-    self.names = names
-  }
+extension ExtendsDeclSyntax {
+  public init(_ name: String) throws { try self.init(names: [IdentifierSyntax(validating: name)]) }
 }
 
 public struct OperatorDeclSyntax: Sendable {
@@ -179,15 +163,12 @@ public enum DeclSyntax: Sendable {
       return OperatorSignatureSyntax(name: identifier, arity: 0)
     }
     switch syntax.kind {
-    case .extendsDeclaration, .variablesDeclaration:
-      let names = fields.dropFirst().compactMap(name)
-      if syntax.kind == .extendsDeclaration {
-        guard let decl = try? ExtendsDeclSyntax(names: names) else { return nil }
-        self = .extends(decl)
-      } else {
-        guard let decl = try? VariablesDeclSyntax(names) else { return nil }
-        self = .variables(decl)
-      }
+    case .extendsDeclaration:
+      guard let decl = ExtendsDeclSyntax(syntax) else { return nil }
+      self = .extends(decl)
+    case .variablesDeclaration:
+      guard let decl = VariablesDeclSyntax(syntax) else { return nil }
+      self = .variables(decl)
     case .recursiveDeclaration:
       guard let decl = try? RecursiveDeclSyntax(fields.compactMap { OperatorSignatureSyntax($0) }) else { return nil }
       self = .recursive(decl)
@@ -269,17 +250,9 @@ public enum DeclSyntax: Sendable {
   }
 
   var node: RawSyntax {
-    func list(_ kind: SyntaxKind, _ keyword: String, _ names: [IdentifierSyntax]) -> RawSyntax {
-      var fields: [RawSyntax] = [.leaf(keyword, .keyword)]
-      for (index, name) in names.enumerated() {
-        if index > 0 { fields.append(.leaf(",")) }
-        fields.append(name.node.prefixed(" "))
-      }
-      return RawSyntax(kind, fields)
-    }
     switch self {
-    case .extends(let item): return list(.extendsDeclaration, "EXTENDS", item.names)
-    case .variables(let item): return list(.variablesDeclaration, "VARIABLES", item.names)
+    case .extends(let item): return item._syntaxNode.raw
+    case .variables(let item): return item._syntaxNode.raw
     case .recursive(let item): return item.node
     case .constants(let item):
       var fields: [RawSyntax] = [.leaf("CONSTANTS", .keyword)]
@@ -383,12 +356,8 @@ public struct ModuleSyntax: SyntaxProtocol {
       let name = try? IdentifierSyntax(validating: spelling)
     else { return nil }
     self.name = name
-    var members: [DeclSyntax] = []
-    for child in children[4].children(viewMode: .all) {
-      guard let declaration = DeclSyntax(child) else { return nil }
-      members.append(declaration)
-    }
-    declarations = DeclListSyntax(members)
+    guard let declarations = DeclListSyntax(children[4]) else { return nil }
+    self.declarations = declarations
     _syntaxNode = node._syntaxNode
   }
 
@@ -578,16 +547,28 @@ extension ProofUseBodySyntax {
   public var facts: [Syntax] { factList?.children(viewMode: .all).filter { TokenSyntax($0) == nil } ?? [] }
   public var definitions: [Syntax] { definitionList?.children(viewMode: .all).filter { TokenSyntax($0) == nil } ?? [] }
 }
+extension DeclListSyntax {
+  /// Return a new collection while preserving the original member layouts and trivia.
+  public func appending(_ declaration: DeclSyntax) throws -> Self {
+    guard let result = Self(Syntax(root: try appendingRaw(declaration))) else { throw SyntaxError.incompleteModule }
+    return result
+  }
+
+  fileprivate func appendingRaw(_ declaration: DeclSyntax) throws -> RawSyntax {
+    if case .extends = declaration, !isEmpty { throw SyntaxError.misplacedExtends }
+    var list = _syntaxNode.raw
+    list.children.append(declaration.node.prefixed("\n"))
+    return list
+  }
+}
+
 extension ModuleSyntax {
   /// Insert a member before the closing delimiter, retaining all original
   /// trivia. As in SwiftSyntax's SyntaxCollection.appending, reuse the old
   /// children in a new list layout and give the result a fresh identity.
   public func appending(_ declaration: DeclSyntax) throws -> ModuleSyntax {
-    if case .extends = declaration, !declarations.isEmpty { throw SyntaxError.misplacedExtends }
     var module = _syntaxNode.raw
-    var list = module.children[4]
-    list.children.append(declaration.node.prefixed("\n"))
-    module.children[4] = list
+    module.children[4] = try declarations.appendingRaw(declaration)
     module.children[5] = module.children[5].prefixed("\n")
     guard let result = ModuleSyntax(Syntax(root: module)) else { throw SyntaxError.incompleteModule }
     return result
