@@ -13,11 +13,12 @@
 // Adapted from SwiftSyntax's StmtNodes.swift and SyntaxNodesFile.swift at
 // 51d9b4a7. A PlusCal statement owns its optional semicolon.
 enum Operand {
-  case condition, target, none
+  case condition, value, target, none
 }
 
 let statements: [(name: String, keyword: String, operand: Operand)] = [
   ("Assert", "assert", .condition),
+  ("Print", "print", .value),
   ("Goto", "goto", .target),
   ("Skip", "skip", .none),
   ("Return", "return", .none),
@@ -37,11 +38,12 @@ for (name, keyword, operand) in statements {
   let validation: String
   let accessors: String
   switch operand {
-  case .condition:
-    parameter = "condition: ExprSyntax, "
-    field = ", condition._syntaxNode.raw.prefixed(\" \")"
+  case .condition, .value:
+    let fieldName = operand == .condition ? "condition" : "value"
+    parameter = "\(fieldName): ExprSyntax, "
+    field = ", \(fieldName)._syntaxNode.raw.prefixed(\" \")"
     validation = ", ExprSyntax(children[1]) != nil"
-    accessors = "public var condition: ExprSyntax { ExprSyntax(children(viewMode: .all)[1])! }"
+    accessors = "public var \(fieldName): ExprSyntax { ExprSyntax(children(viewMode: .all)[1])! }"
   case .target:
     parameter = "target: IdentifierSyntax, "
     field = ", .leaf(target.text, .identifier, space: \" \")"

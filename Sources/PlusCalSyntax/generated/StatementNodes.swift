@@ -33,6 +33,35 @@ public struct AssertStmtSyntax: SyntaxProtocol {
   }
 }
 
+/// A PlusCal print statement with an optional trailing semicolon.
+public struct PrintStmtSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .plusCalPrintStmt else { return nil }
+    let children = node.children(viewMode: .all)
+    guard (2...3).contains(children.count),
+      let keyword = TokenSyntax(children[0]), keyword.tokenKind == .keyword, keyword.text == "print",
+      ExprSyntax(children[1]) != nil,
+      children.count == 2 || punctuation(children[2], ";") != nil
+    else { return nil }
+    _syntaxNode = node._syntaxNode
+  }
+
+  public init(value: ExprSyntax, trailingSemicolon: Bool = true) {
+    var fields: [RawSyntax] = [.leaf("print", .keyword), value._syntaxNode.raw.prefixed(" ")]
+    if trailingSemicolon { fields.append(.leaf(";")) }
+    _syntaxNode = Syntax(root: RawSyntax(.plusCalPrintStmt, fields))
+  }
+
+  public var keyword: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+  public var value: ExprSyntax { ExprSyntax(children(viewMode: .all)[1])! }
+  public var trailingSemicolon: TokenSyntax? {
+    let children = children(viewMode: .all)
+    return children.count == 2 ? nil : TokenSyntax(children[2])
+  }
+}
+
 /// A PlusCal goto statement with an optional trailing semicolon.
 public struct GotoStmtSyntax: SyntaxProtocol {
   public let _syntaxNode: Syntax
@@ -188,6 +217,8 @@ open class PlusCalSyntaxVisitor: SyntaxVisitor, OverlaySyntaxVisitor {
   open func visitPost(_ node: CallStmtSyntax) {}
   open func visit(_ node: AssertStmtSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
   open func visitPost(_ node: AssertStmtSyntax) {}
+  open func visit(_ node: PrintStmtSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: PrintStmtSyntax) {}
   open func visit(_ node: GotoStmtSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
   open func visitPost(_ node: GotoStmtSyntax) {}
   open func visit(_ node: SkipStmtSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
@@ -229,6 +260,7 @@ open class PlusCalSyntaxVisitor: SyntaxVisitor, OverlaySyntaxVisitor {
     case .plusCalProcedureDecl: return ProcedureDeclSyntax(node).map { visit($0) } ?? .visitChildren
     case .plusCalCallStmt: return CallStmtSyntax(node).map { visit($0) } ?? .visitChildren
     case .plusCalAssertStmt: return AssertStmtSyntax(node).map { visit($0) } ?? .visitChildren
+    case .plusCalPrintStmt: return PrintStmtSyntax(node).map { visit($0) } ?? .visitChildren
     case .plusCalGotoStmt: return GotoStmtSyntax(node).map { visit($0) } ?? .visitChildren
     case .plusCalSkipStmt: return SkipStmtSyntax(node).map { visit($0) } ?? .visitChildren
     case .plusCalReturnStmt: return ReturnStmtSyntax(node).map { visit($0) } ?? .visitChildren
@@ -271,6 +303,7 @@ open class PlusCalSyntaxVisitor: SyntaxVisitor, OverlaySyntaxVisitor {
     case .plusCalProcedureDecl: if let typed = ProcedureDeclSyntax(node) { visitPost(typed) }
     case .plusCalCallStmt: if let typed = CallStmtSyntax(node) { visitPost(typed) }
     case .plusCalAssertStmt: if let typed = AssertStmtSyntax(node) { visitPost(typed) }
+    case .plusCalPrintStmt: if let typed = PrintStmtSyntax(node) { visitPost(typed) }
     case .plusCalGotoStmt: if let typed = GotoStmtSyntax(node) { visitPost(typed) }
     case .plusCalSkipStmt: if let typed = SkipStmtSyntax(node) { visitPost(typed) }
     case .plusCalReturnStmt: if let typed = ReturnStmtSyntax(node) { visitPost(typed) }
