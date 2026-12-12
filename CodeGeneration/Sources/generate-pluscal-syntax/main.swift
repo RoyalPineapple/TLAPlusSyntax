@@ -95,7 +95,7 @@ for (name, keyword, operand) in statements {
 let overlayNodes = [
   "Algorithm", "VariableDecl", "VariableBindingList", "VariableBinding",
   "DefinitionBlock", "DefinitionList", "MacroDeclList", "MacroDecl", "MacroParameterList",
-  "MacroArgumentList", "MacroCallStmt", "WhileStmt", "StatementList", "AssignmentStmt",
+  "MacroArgumentList", "MacroCallStmt", "WhileStmt", "StatementList", "BlockStmt", "AssignmentStmt",
   "GuardStmt", "WithStmt", "IfStmt", "EitherStmt", "EitherClauseList", "EitherClause",
   "ProcessList", "ProcessDecl", "LabeledStmt", "IndexedAssignmentTarget", "ElsifClause",
   "MultipleAssignmentStmt", "AssignmentPath", "AssignmentIndex", "AssignmentField",
