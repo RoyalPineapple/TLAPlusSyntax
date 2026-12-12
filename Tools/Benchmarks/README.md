@@ -97,6 +97,22 @@ separate parse and visitor phases follow the pinned SwiftSyntax
 and [visitor](https://github.com/swiftlang/swift-syntax/blob/51d9b4a7d007e6e63c95ab1ce9e34c3cced6ffee/Tests/PerformanceTest/VisitorPerformanceTests.swift)
 controls.
 
+### Positioned declaration traversal and signature editing
+
+```sh
+swift run --package-path Tools/Benchmarks -c release ModuleBenchmarks --positioned-declarations 3
+```
+
+This mode generates 1,000 or 10,000 mixed function and theorem declarations,
+with a three-member constant declaration in the middle. It measures parsing,
+typed traversal of function bindings and theorem proof positions, a checked
+signature edit, and exact printing. The checked edit changes one higher-order
+signature from arity one to two and includes the API's module validation.
+
+The mode has its own CSV and skips its first sample as a warm-up. It checks
+parent occurrences, counts, independently expected bytes with preserved
+separator comments, stale IDs, and a strict reparse outside the timed phases.
+
 Build separately from the measured process when collecting peak resident
 memory. Use a fresh build directory to record clean client build time on each
 host, and record the Swift version, architecture and revision with the CSV.
