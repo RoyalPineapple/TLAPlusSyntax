@@ -15,7 +15,7 @@
 import TLAPlusSyntax
 
 extension Parser {
-  func peek() -> Lexer.Lexeme {
+  package func peek() -> Lexer.Lexeme {
     lexemes.peek()
   }
 

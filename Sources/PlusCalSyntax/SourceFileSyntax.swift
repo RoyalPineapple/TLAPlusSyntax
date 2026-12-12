@@ -5,6 +5,7 @@ public enum PlusCalSyntaxError: Error, Equatable, Sendable {
   case expectedLabel
   case expectedVariableInitializer
   case expectedDefinitionBody
+  case expectedAssignmentValue
   case invalidPhysicalComment
 }
 
@@ -181,6 +182,21 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     }
     return try self.replacingExpression(
       definition.body, with: body, in: algorithm, discardingInternalComments: discardingInternalComments
+    )
+  }
+
+  /// Replace an assignment's `value` expression and invalidate any retained translation.
+  /// Use an identifier from this file revision. Leading trivia is preserved, and removing internal comments requires opting in.
+  public func replacingAssignmentValue(
+    _ id: SyntaxIdentifier, with value: ExprSyntax, discardingInternalComments: Bool = false
+  ) throws -> Self {
+    let algorithm = try self.requireSingleCompleteAlgorithm()
+    guard let assignment = algorithm.loop.assignments.first(where: { $0.value.id == id }) else {
+      guard self.root.node(at: id) != nil else { throw SyntaxError.staleOccurrence }
+      throw PlusCalSyntaxError.expectedAssignmentValue
+    }
+    return try self.replacingExpression(
+      assignment.value, with: value, in: algorithm, discardingInternalComments: discardingInternalComments
     )
   }
 
