@@ -114,6 +114,25 @@ if let binding = config.directives.last?.bindings.first {
 
 See [configuration syntax](Documentation/Configuration.md) for construction, traversal, recovery and the supported grammar.
 
+## Parsing source fragments
+
+Use the fragment's own UTF-8 positions to parse text that comes from outside a module.
+
+```swift
+import TLAPlusParser
+import TLAPlusSyntax
+
+let result = Parser.parseExpression(source: "a - (b - c)  ")
+let expression = try result.requireCompleteSyntax()
+print(expression.trimmedDescription)
+```
+
+`parseDeclaration`, `parseOperatorDefinition` and `parseDeclarationList`
+also accept strings and byte arrays. Use `result.syntaxTextBytes` for the
+entire input, including trailing trivia and unexpected source. Inspect
+`result.diagnostics` and `result.syntax` for recovery. Use
+`requireCompleteSyntax()` when every token must belong to the production.
+
 ## Reference checks
 
 The optional harness uses Python 3, Java and the [official TLA+ tools v1.7.4](https://github.com/tlaplus/tlaplus/releases/tag/v1.7.4). It checks the JAR digest before launch. The Swift library never invokes these programs.
