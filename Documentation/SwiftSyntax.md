@@ -10,6 +10,7 @@ The following files come from [Sources/SwiftSyntax](https://github.com/swiftlang
 |---|---|---|
 | AbsolutePosition.swift, SourceLength.swift, SourcePresence.swift, SyntaxHashable.swift | Same filenames in Sources/TLAPlusSyntax | Unchanged |
 | AbsoluteSyntaxInfo.swift | Same | Checked Int offsets and counts |
+| generated/syntaxNodes/SyntaxNodesJKLMN.swift, MemberAccessExprSyntax | QualifiedReference.swift | TLA+ qualification uses `!` and an identifier or a symbolic operator as its member. |
 | SyntaxIdentifier.swift | Same | Retained tree revision identity and Int index. Opaque reconstruction omitted. |
 | SyntaxTreeViewMode.swift | Same | Internal raw tokens and unexpected-token representation |
 | SourceEdit.swift | Same | Removed deprecated initializers. Standard Range construction. |
