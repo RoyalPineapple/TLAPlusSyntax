@@ -70,9 +70,9 @@ accepted	specifications/KeyValueStore/MCKVS.tla
 accepted	specifications/KeyValueStore/MCKVsnap.tla
 recovered	specifications/KeyValueStore/Util.tla
 accepted	specifications/KnuthYao/KnuthYao.tla
-recovered	specifications/KnuthYao/Prob.tla
+accepted	specifications/KnuthYao/Prob.tla
 recovered	specifications/KnuthYao/SimKnuthYao.tla
-recovered	specifications/LearnProofs/AddTwo.tla
+accepted	specifications/LearnProofs/AddTwo.tla
 accepted	specifications/LearnProofs/FindHighest.tla
 accepted	specifications/LearnProofs/MCFindHighest.tla
 accepted	specifications/LeastCircularSubstring/LeastCircularSubstring.tla
@@ -83,7 +83,7 @@ recovered	specifications/LoopInvariance/BinarySearch.tla
 accepted	specifications/LoopInvariance/MCBinarySearch.tla
 accepted	specifications/LoopInvariance/MCQuicksort.tla
 recovered	specifications/LoopInvariance/Quicksort.tla
-recovered	specifications/LoopInvariance/SumSequence.tla
+edited	specifications/LoopInvariance/SumSequence.tla
 accepted	specifications/Majority/APMajority.tla
 accepted	specifications/Majority/MCMajority.tla
 accepted	specifications/Majority/Majority.tla
@@ -106,7 +106,7 @@ recovered	specifications/MissionariesAndCannibals/MissionariesAndCannibals_proof
 accepted	specifications/Moving_Cat_Puzzle/APCat.tla
 recovered	specifications/Moving_Cat_Puzzle/Cat.tla
 recovered	specifications/MultiCarElevator/Elevator.tla
-recovered	specifications/MultiCarElevator/Elevator_proof.tla
+accepted	specifications/MultiCarElevator/Elevator_proof.tla
 accepted	specifications/MultiPaxos-SMR/MultiPaxos.tla
 accepted	specifications/MultiPaxos-SMR/MultiPaxos_MC.tla
 accepted	specifications/N-Queens/Queens.tla
@@ -138,7 +138,7 @@ recovered	specifications/Prisoners_Single_Switch/Prisoner.tla
 edited	specifications/ReadersWriters/APReadersWriters.tla
 accepted	specifications/ReadersWriters/MC.tla
 accepted	specifications/ReadersWriters/ReadersWriters.tla
-recovered	specifications/ReadersWriters/ReadersWriters_proof.tla
+accepted	specifications/ReadersWriters/ReadersWriters_proof.tla
 accepted	specifications/SDP_Verification/SDP_Attack_New_Solution_Spec/MC.tla
 accepted	specifications/SDP_Verification/SDP_Attack_New_Solution_Spec/SPA_Attack_New.tla
 accepted	specifications/SDP_Verification/SDP_Attack_Spec/MC.tla
@@ -238,14 +238,14 @@ recovered	specifications/SpecifyingSystems/RealTime/RealTimeHourClock.tla
 accepted	specifications/SpecifyingSystems/RealTime/RealTime_SS.tla
 accepted	specifications/SpecifyingSystems/RealTime/WriteThroughCache.tla
 accepted	specifications/SpecifyingSystems/SimpleMath/SimpleMath.tla
-recovered	specifications/SpecifyingSystems/Standard/Bags.tla
+accepted	specifications/SpecifyingSystems/Standard/Bags.tla
 accepted	specifications/SpecifyingSystems/Standard/FiniteSets.tla
 recovered	specifications/SpecifyingSystems/Standard/Integers.tla
 recovered	specifications/SpecifyingSystems/Standard/Naturals.tla
 accepted	specifications/SpecifyingSystems/Standard/Peano.tla
 recovered	specifications/SpecifyingSystems/Standard/ProtoReals.tla
 recovered	specifications/SpecifyingSystems/Standard/Reals.tla
-recovered	specifications/SpecifyingSystems/Standard/Sequences.tla
+accepted	specifications/SpecifyingSystems/Standard/Sequences.tla
 recovered	specifications/SpecifyingSystems/Syntax/BNFGrammars.tla
 recovered	specifications/SpecifyingSystems/Syntax/TLAPlusGrammar.tla
 accepted	specifications/SpecifyingSystems/TLC/ABCorrectness.tla
@@ -306,7 +306,7 @@ accepted	specifications/byihive/VoucherLifeCycle_proof.tla
 accepted	specifications/byihive/VoucherRedeem.tla
 accepted	specifications/byihive/VoucherTransfer.tla
 recovered	specifications/byzpaxos/BPConProof.tla
-recovered	specifications/byzpaxos/Consensus.tla
+accepted	specifications/byzpaxos/Consensus.tla
 recovered	specifications/byzpaxos/PConProof.tla
 recovered	specifications/byzpaxos/VoteProof.tla
 edited	specifications/c1cs/APc1cs.tla
@@ -354,9 +354,9 @@ recovered	specifications/ewd840/EWD840_anim.tla
 edited	specifications/ewd840/EWD840_json.tla
 recovered	specifications/ewd840/EWD840_proof.tla
 accepted	specifications/ewd840/SyncTerminationDetection.tla
-recovered	specifications/ewd840/SyncTerminationDetection_proof.tla
+accepted	specifications/ewd840/SyncTerminationDetection_proof.tla
 accepted	specifications/ewd998/AsyncTerminationDetection.tla
-recovered	specifications/ewd998/AsyncTerminationDetection_proof.tla
+accepted	specifications/ewd998/AsyncTerminationDetection_proof.tla
 recovered	specifications/ewd998/EWD998.tla
 accepted	specifications/ewd998/EWD998Chan.tla
 recovered	specifications/ewd998/EWD998ChanID.tla
@@ -386,7 +386,7 @@ accepted	specifications/lamport_mutex/LamportMutex.tla
 recovered	specifications/lamport_mutex/LamportMutex_proofs.tla
 accepted	specifications/lamport_mutex/MCLamportMutex.tla
 accepted	specifications/locks_auxiliary_vars/Lock.tla
-recovered	specifications/locks_auxiliary_vars/LockHS.tla
+accepted	specifications/locks_auxiliary_vars/LockHS.tla
 accepted	specifications/locks_auxiliary_vars/Peterson.tla
 accepted	specifications/locks_auxiliary_vars/Stuttering.tla
 accepted	specifications/nbacc_ray97/nbacc_ray97.tla
@@ -403,9 +403,9 @@ edited	specifications/tcp/IndInv_apa.tla
 accepted	specifications/tcp/MCtcp.tla
 recovered	specifications/tcp/tcp.tla
 recovered	specifications/tcp/tcp_proof.tla
-recovered	specifications/tower_of_hanoi/Bits.tla
+accepted	specifications/tower_of_hanoi/Bits.tla
 accepted	specifications/tower_of_hanoi/Hanoi.tla
-recovered	specifications/tower_of_hanoi/Hanoi.toolbox/Model_1/Bits.tla
+accepted	specifications/tower_of_hanoi/Hanoi.toolbox/Model_1/Bits.tla
 accepted	specifications/tower_of_hanoi/Hanoi.toolbox/Model_1/Hanoi.tla
 accepted	specifications/tower_of_hanoi/Hanoi.toolbox/Model_1/MC.tla
 accepted	specifications/tower_of_hanoi/HanoiSeq.tla
