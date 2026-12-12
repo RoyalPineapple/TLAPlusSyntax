@@ -39,6 +39,14 @@ for binding in parsed.directives.flatMap(\.bindings) {
   Parsed bindings retain their original spacing.
   Values include words, signed decimal integers, booleans, strings and
   nested sets. A substitution target is a single scalar token.
+  Use `ConfigValueSyntax(modelValue:)` for a word such as `NEXT` on an
+  equality's right side or in one of its set elements. A scalar with a
+  directive spelling stays on the equality's line. In
+  `CONSTANT X = CONSTANTS` followed by `Y = 2` on the next line,
+  `CONSTANTS` is the value of `X` and `Y` is another binding in the
+  same directive. A line break before `CONSTANTS` preserves it as a new
+  directive and reports the missing value. Delimited set elements
+  may span lines.
 - List directives may be empty. Sections are delimited by directive
   spellings, independently of physical lines. Repeated directives and
   assignments remain separate occurrences.
@@ -48,6 +56,36 @@ for missing tokens and `syntaxTextBytes` for the exact original bytes.
 `ConfigurationSyntax.replacing(_:with:)` changes one value by ID, checks
 its grammatical role, and protects internal comments by default. A change
 that creates a new revision invalidates old occurrence IDs.
+
+Insert a directive with `insertingDirective(_:before:leadingTrivia:)`.
+Use a directive's ID to insert before it or the EOF token's ID to append.
+The following directive retains its comments in the new revision.
+`removingDirective(_:discardingInternalComments:)` keeps the removed
+directive's leading trivia before the next directive or EOF. Removing an
+internal comment requires opting in.
+
+For exact composition, pass positioned directives to
+`ConfigurationSyntax(reusing:endOfFileToken:)`. Each directive keeps its
+written bytes and leading trivia, and the supplied EOF token keeps the
+final comments and line endings. Use `endOfFileTrivia:` when supplying
+new final trivia. Use `DirectiveSyntax.withLeadingTrivia(_:)` to place a
+new directive or to carry the trivia from a retained section's EOF
+into the middle of the combined file.
+
+```swift
+let keepDeadlock = try DirectiveSyntax(.checkDeadlock, values: [.init(boolean: false)])
+let positioned = try keepDeadlock.withLeadingTrivia(
+  prelude.endOfFileToken.leadingTriviaPieces + .carriageReturnLineFeed
+)
+let combined = try ConfigurationSyntax(
+  reusing: prelude.directives + [positioned] + postlude.directives,
+  endOfFileToken: postlude.endOfFileToken
+)
+```
+
+Choose the seam trivia explicitly, including the line ending after a
+line comment that moves from EOF. The exact initializer rejects recovery
+nodes, invalid trivia and seams that would merge directive tokens.
 
 ## Limits and validation
 

@@ -46,6 +46,40 @@ public struct ConfigurationSyntax: SyntaxProtocol {
     self.init(children: children + [.leaf("", .endOfFile, space: directives.isEmpty ? "" : "\n")], diagnostics: [])
   }
 
+  /// Assemble complete directives and an EOF token in the supplied order.
+  /// The existing spellings and trivia are reused exactly. Supply any
+  /// required separators as leading trivia on the following directives.
+  public init(reusing directives: [DirectiveSyntax], endOfFileToken: TokenSyntax) throws {
+    guard endOfFileToken.tokenKind == .endOfFile, endOfFileToken.presence == .present,
+      endOfFileToken.spelling.isEmpty
+    else { throw ConfigurationSyntaxError.incompleteConfiguration }
+
+    var previous: TokenSyntax?
+    var fields: [RawSyntax] = []
+    fields.reserveCapacity(directives.count + 1)
+    for (index, directive) in directives.enumerated() {
+      guard Self.isCompleteSubtree(directive) else {
+        throw ConfigurationSyntaxError.incompleteConfiguration
+      }
+      let raw = directive._syntaxNode.raw
+      guard Self.acceptsDirectiveTrivia(raw.leadingTrivia, atFileStart: index == 0),
+        !raw.leadingTrivia.isEmpty || !Self.mergesWithDirectiveKeyword(previous)
+      else { throw SyntaxError.invalidTrivia }
+      fields.append(raw)
+      previous = directive.tokens().last
+    }
+    guard Self.acceptsDirectiveTrivia(endOfFileToken.leadingTrivia, atFileStart: directives.isEmpty, beforeEOF: true)
+    else { throw SyntaxError.invalidTrivia }
+    fields.append(endOfFileToken._syntaxNode.raw)
+    self.init(children: fields, diagnostics: [])
+  }
+
+  /// Assemble complete directives with an explicit EOF trivia value.
+  public init(reusing directives: [DirectiveSyntax], endOfFileTrivia: Trivia = []) throws {
+    let eof = TokenSyntax(.endOfFile, text: "", leadingTrivia: endOfFileTrivia.syntaxTextBytes)
+    try self.init(reusing: directives, endOfFileToken: eof)
+  }
+
   public var directives: [DirectiveSyntax] {
     children(viewMode: .all).compactMap { DirectiveSyntax($0) }
   }
@@ -67,7 +101,7 @@ public struct ConfigurationSyntax: SyntaxProtocol {
   public func replacingOverrideTarget(_ id: SyntaxIdentifier, with spelling: String) throws -> Self {
     let occurrence = try editableOccurrence(at: id)
     guard overrideBinding(containing: occurrence)?.value.id == id else { throw ConfigurationSyntaxError.invalidSubstitution }
-    return try replacingValue(occurrence, with: ConfigValueSyntax(overrideTarget: spelling), discardingInternalComments: false)
+    return try replacingValue(occurrence, with: ConfigValueSyntax(modelValue: spelling), discardingInternalComments: false)
   }
 
   /// Replace the named qualifier token inside an override's module brackets.
@@ -96,9 +130,23 @@ public struct ConfigurationSyntax: SyntaxProtocol {
         throw ConfigurationSyntaxError.invalidSubstitution
       }
     } else if let contextual = value.contextualDirectiveName {
-      throw ConfigurationSyntaxError.invalidIdentifier(contextual)
+      guard let equalityValue = equalityValue(containing: occurrence),
+        equalityValue.id != occurrence.id || value.valueKind != .identifier
+          || !occurrence.raw.leadingTrivia.contains(where: { $0 == 10 || $0 == 13 })
+      else { throw ConfigurationSyntaxError.invalidIdentifier(contextual) }
     }
     return try replacingOccurrence(occurrence, with: value, discardingInternalComments: discardingInternalComments)
+  }
+
+  private func equalityValue(containing occurrence: Syntax) -> Syntax? {
+    var value = occurrence
+    while let parent = value.parent, parent.as(ConfigValueSyntax.self)?.valueKind == .set {
+      value = parent
+    }
+    guard let binding = value.parent?.as(ConstantBindingSyntax.self), binding.operation == .equals,
+      binding.value.id == value.id
+    else { return nil }
+    return value
   }
 
   private func overrideBinding(containing occurrence: Syntax) -> ConstantBindingSyntax? {
@@ -131,6 +179,100 @@ public struct ConfigurationSyntax: SyntaxProtocol {
     return try replacingOccurrence(occurrence, with: directive, discardingInternalComments: discardingInternalComments)
   }
 
+  /// Insert a directive before a direct directive occurrence or the EOF token.
+  /// The following directive keeps its comments. If necessary, add a line
+  /// break before it. The optional prefix is applied to the inserted directive.
+  public func insertingDirective(
+    _ directive: DirectiveSyntax, before id: SyntaxIdentifier, leadingTrivia: Trivia? = nil
+  ) throws -> Self {
+    let (anchor, index) = try directiveOccurrence(at: id, allowingEOF: true)
+    try requireCompleteReplacement(directive)
+    var fields = _syntaxNode.raw.children
+    let originalLeading = fields[index].leadingTrivia
+    let lineEnding = Self.firstLineEnding(in: originalLeading) ?? Self.firstLineEnding(in: syntaxTextBytes) ?? [10]
+    let bom: [UInt8] = [0xEF, 0xBB, 0xBF]
+    let filePrefix = index == 0 && originalLeading.starts(with: bom) ? bom : []
+    let followingTrivia = Array(originalLeading.dropFirst(filePrefix.count))
+    let incoming = directive._syntaxNode.raw
+    let prefix = leadingTrivia?.syntaxTextBytes
+      ?? (index > 0 && !Self.startsOnFollowingLine(incoming.leadingTrivia) ? lineEnding : [])
+    let insertedLeading = filePrefix + prefix + incoming.leadingTrivia
+    guard Self.acceptsDirectiveTrivia(insertedLeading, atFileStart: index == 0) else {
+      throw SyntaxError.invalidTrivia
+    }
+
+    if index > 0, insertedLeading.isEmpty,
+      Self.mergesWithDirectiveKeyword(children(viewMode: .all)[index - 1].tokens().last)
+    {
+      throw SyntaxError.invalidTrivia
+    }
+    let separator = anchor.kind != .token(.endOfFile) && !Self.startsOnFollowingLine(followingTrivia) ? lineEnding : []
+    fields[index] = fields[index].withLeadingTrivia(separator + followingTrivia)
+    fields.insert(incoming.withLeadingTrivia(insertedLeading), at: index)
+    return Self(Syntax(root: RawSyntax(.tlcConfiguration, fields), offset: position.utf8Offset))!
+  }
+
+  /// Remove a direct directive occurrence. Its leading trivia stays in the file
+  /// on the next directive or the EOF token.
+  public func removingDirective(_ id: SyntaxIdentifier, discardingInternalComments: Bool = false) throws -> Self {
+    let (occurrence, index) = try directiveOccurrence(at: id, allowingEOF: false)
+    try requireCompleteReplacement(occurrence)
+    if !discardingInternalComments, Self.hasInternalComment(in: occurrence) {
+      throw SyntaxError.wouldDiscardComments
+    }
+    var fields = _syntaxNode.raw.children
+    let removed = fields.remove(at: index)
+    fields[index] = fields[index].withLeadingTrivia(removed.leadingTrivia + fields[index].leadingTrivia)
+    return Self(Syntax(root: RawSyntax(.tlcConfiguration, fields), offset: position.utf8Offset))!
+  }
+
+  private func directiveOccurrence(at id: SyntaxIdentifier, allowingEOF: Bool) throws -> (Syntax, Int) {
+    let occurrence = try editableOccurrence(at: id)
+    guard occurrence.parent?.id == self.id,
+      DirectiveSyntax(occurrence) != nil || (allowingEOF && occurrence.kind == .token(.endOfFile)),
+      let index = children(viewMode: .all).firstIndex(where: { $0.id == id })
+    else { throw ConfigurationSyntaxError.expectedDirective }
+    return (occurrence, index)
+  }
+
+  private static func firstLineEnding(in bytes: [UInt8]) -> [UInt8]? {
+    guard let index = bytes.firstIndex(where: { $0 == 10 || $0 == 13 }) else { return nil }
+    if bytes[index] == 13, index + 1 < bytes.count, bytes[index + 1] == 10 { return [13, 10] }
+    return [bytes[index]]
+  }
+
+  private static func startsOnFollowingLine(_ trivia: [UInt8]) -> Bool {
+    guard let first = trivia.first(where: { $0 != 32 && $0 != 9 }) else { return false }
+    return first == 10 || first == 13
+  }
+
+  static func acceptsDirectiveTrivia(_ trivia: [UInt8], atFileStart: Bool, beforeEOF: Bool = false) -> Bool {
+    let pieces = Trivia(bytes: trivia).pieces
+    for (index, piece) in pieces.enumerated() {
+      if case .unexpectedBytes(let bytes) = piece {
+        guard atFileStart, index == 0, bytes == [0xEF, 0xBB, 0xBF] else { return false }
+      }
+    }
+    if case .lineComment = pieces.last, !beforeEOF { return false }
+    return true
+  }
+
+  private static func hasInternalComment(in node: Syntax) -> Bool {
+    node.tokens().dropFirst().contains(where: { token in
+      token.leadingTrivia.contains(40) || token.leadingTrivia.contains(92)
+    })
+  }
+
+  private static func mergesWithDirectiveKeyword(_ previous: TokenSyntax?) -> Bool {
+    guard let previous, Self.isWordToken(previous.tokenKind) else { return false }
+    // The lexer already splits fairness prefixes from following word bytes.
+    return previous.text != "WF_" && previous.text != "SF_"
+  }
+
+  private static func isWordToken(_ kind: TokenKind) -> Bool {
+    kind == .identifier || kind == .keyword || kind == .integer
+  }
+
   private func editableOccurrence(at id: SyntaxIdentifier) throws -> Syntax {
     if let first = diagnostics.first { throw first }
     guard let occurrence = node(at: id) else { throw SyntaxError.staleOccurrence }
@@ -138,10 +280,14 @@ public struct ConfigurationSyntax: SyntaxProtocol {
   }
 
   private func requireCompleteReplacement(_ replacement: some SyntaxProtocol) throws {
-    let replacementRange = replacement.position.utf8Offset..<replacement.endPosition.utf8Offset
-    guard !replacement._syntaxNode.parseDiagnostics.contains(where: { $0.range.overlaps(replacementRange) }),
-      !Self.containsRecovery(in: self), !Self.containsRecovery(in: replacement)
+    guard !Self.containsRecovery(in: self), Self.isCompleteSubtree(replacement)
     else { throw ConfigurationSyntaxError.incompleteConfiguration }
+  }
+
+  static func isCompleteSubtree(_ syntax: some SyntaxProtocol) -> Bool {
+    let range = syntax.position.utf8Offset..<syntax.endPosition.utf8Offset
+    return !syntax._syntaxNode.parseDiagnostics.contains(where: { $0.range.overlaps(range) })
+      && !Self.containsRecovery(in: syntax)
   }
 
   private func replacingOccurrence(
@@ -151,9 +297,7 @@ public struct ConfigurationSyntax: SyntaxProtocol {
     let before = occurrence.syntaxTextBytes.dropFirst(leadingTrivia.count)
     let after = replacement.syntaxTextBytes.dropFirst(replacement._syntaxNode.raw.leadingTrivia.count)
     if before.elementsEqual(after) { return self }
-    if !discardingInternalComments, occurrence.tokens().dropFirst().contains(where: { token in
-      token.leadingTrivia.contains(40) || token.leadingTrivia.contains(92)
-    }) {
+    if !discardingInternalComments, Self.hasInternalComment(in: occurrence) {
       throw SyntaxError.wouldDiscardComments
     }
     let raw = replacement._syntaxNode.raw.withLeadingTrivia(leadingTrivia)
@@ -177,10 +321,7 @@ public struct ConfigurationSyntax: SyntaxProtocol {
     guard let byte = syntaxTextBytes.dropFirst(nextIndex).first else { return false }
     switch byte {
     case 48...57, 65...90, 95, 97...122:
-      switch replacement.tokens().last?.tokenKind {
-      case .identifier, .keyword, .integer: return true
-      default: return false
-      }
+      return replacement.tokens().last.map { Self.isWordToken($0.tokenKind) } ?? false
     default: return false
     }
   }

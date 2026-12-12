@@ -94,7 +94,7 @@ public struct ConstantBindingSyntax: SyntaxProtocol {
     overrideTarget: String, spaceAfterModule: Bool = false
   ) throws {
     try self.init(name: name, nameSuffix: nameSuffix, arguments: [], operation: .substitution,
-      moduleName: overrideModule, spaceAfterModule: spaceAfterModule, value: ConfigValueSyntax(overrideTarget: overrideTarget))
+      moduleName: overrideModule, spaceAfterModule: spaceAfterModule, value: ConfigValueSyntax(modelValue: overrideTarget))
   }
 
   private init(
@@ -111,8 +111,11 @@ public struct ConstantBindingSyntax: SyntaxProtocol {
     guard operation == .equals || (arguments.isEmpty && Self.acceptsSubstitution(value)) else {
       throw ConfigurationSyntaxError.invalidSubstitution
     }
-    if let contextual = arguments.lazy.compactMap(\.contextualDirectiveName).first
-      ?? (operation == .equals ? value.contextualDirectiveName : nil)
+    if let contextual = arguments.lazy.compactMap(\.contextualDirectiveName).first {
+      throw ConfigurationSyntaxError.invalidIdentifier(contextual)
+    }
+    if value.valueKind == .identifier, let contextual = value.contextualDirectiveName,
+      value._syntaxNode.raw.leadingTrivia.contains(where: { $0 == 10 || $0 == 13 })
     {
       throw ConfigurationSyntaxError.invalidIdentifier(contextual)
     }
