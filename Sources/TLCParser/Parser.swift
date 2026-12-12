@@ -99,7 +99,12 @@ public struct Parser {
     }
     if at("[") {
       fields.append(consume())
-      fields.append(expectWord())
+      let closingBracket = lexer.peek()
+      if isOverride, directiveKind != nil, closingBracket.tokenKind == .punctuation, closingBracket.text == "]" {
+        fields.append(consume(as: .identifier))
+      } else {
+        fields.append(expectWord())
+      }
       fields.append(expect("]", code: "tlc.missingRightSquare"))
     } else if at("[]") {
       let brackets = lexer.currentToken
@@ -113,6 +118,9 @@ public struct Parser {
     if isOverride && at("{") {
       diagnose("tlc.expectedOverrideTarget", "Expected a single token as the override target.")
       fields.append(missingValue(preserving: consumeOpaqueSet()))
+    } else if isOverride, directiveKind != nil, !lexer.currentToken.leadingTrivia.contains(where: { $0 == 10 || $0 == 13 }) {
+      // The override takes one token. A directive on the next line remains a recovery boundary.
+      fields.append(RawSyntax(.tlcValue, [consume(as: .identifier)]))
     } else if isOverride {
       fields.append(parseScalarValue(allowNegative: false))
     } else {
@@ -234,9 +242,9 @@ public struct Parser {
     lexer.currentToken.tokenKind == .punctuation && lexer.currentToken.text == text
   }
 
-  private mutating func consume() -> RawSyntax {
+  private mutating func consume(as kind: TokenKind? = nil) -> RawSyntax {
     for diagnostic in lexer.currentToken.diagnostics { record(diagnostic) }
-    return lexer.consumeAnyToken()
+    return lexer.consumeAnyToken(as: kind)
   }
 
   private mutating func consumeUnexpected(_ code: String, _ message: String) -> RawSyntax {
