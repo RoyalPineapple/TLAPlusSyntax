@@ -34,5 +34,4 @@ jobs:
         if: runner.os == 'macOS'
         run: CodeGeneration/generate.sh --check
       - name: Compile a client importing both syntax and parser pairs
-        if: runner.os == 'macOS'
         run: Tools/Compatibility/check.sh
