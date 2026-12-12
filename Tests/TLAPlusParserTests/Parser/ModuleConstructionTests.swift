@@ -73,3 +73,19 @@ import Testing
   #expect(read.theoremDeclarations.first?.statement.trimmedDescription == #"F \in [{1} -> [x : {1}]]"#)
   #expect(read.theoremDeclarations.first?.proof?.terminator.text == "OMITTED")
 }
+
+@Test func buildRecursiveSignatureAndSetBindings() throws {
+  let x = try IdentifierSyntax(validating: "x")
+  let f = try IdentifierSyntax(validating: "F")
+  let domain = BuiltinSetExprSyntax(.boolean).expression
+  let filter = try SetFilterExprSyntax(name: x, domain: domain, predicate: .reference(x))
+  let binding = try QuantifierBindingSyntax(names: [x], domain: filter.expression)
+  let map = try SetMapExprSyntax(element: .reference(x), bindings: [binding])
+  let module = try ModuleSyntax(name: "Bindings") {
+    try RecursiveDeclSyntax([OperatorSignatureSyntax(name: f, arity: 1)])
+    try OperatorDeclSyntax("F", parameters: [x], body: map.expression)
+  }
+  let read = try Parser.parse(source: module.syntaxTextBytes).requireSingleCompleteModule()
+  #expect(read.recursiveDeclarations.first?.signatures.first?.arity == 1)
+  #expect(read.operatorDeclarations.first?.body.trimmedDescription == #"{x : x \in {x \in BOOLEAN : x}}"#)
+}

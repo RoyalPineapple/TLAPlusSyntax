@@ -136,7 +136,7 @@ private func projectModule(_ module: ModuleSyntax) throws -> String {
     case .assumption(let item):
       let name = item.name == nil ? [] : ["name: (identifier)", "(def_eq)"]
       return try tree("assumption", name + [project(Syntax(item.statement))])
-    case .function, .instance, .unnamedInstance, .separator, .local:
+    case .function, .instance, .unnamedInstance, .separator, .local, .recursive:
       throw ConformanceError("Missing native projection for a declaration in \(module.name.text)")
     }
   }

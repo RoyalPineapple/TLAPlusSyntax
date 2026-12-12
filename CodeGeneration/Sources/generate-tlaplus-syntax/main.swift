@@ -87,6 +87,15 @@ struct ExpressionView {
 }
 
 let simpleExpressions = [
+  ExpressionView(name: "BuiltinSetExprSyntax", kind: "builtinSet", fields: [("keyword", "TokenSyntax")]),
+  ExpressionView(name: "SetFilterExprSyntax", kind: "setFilter", fields: [
+    ("leftBrace", "TokenSyntax"), ("binding", "QuantifierBindingSyntax"), ("colon", "TokenSyntax"),
+    ("predicate", "ExprSyntax"), ("rightBrace", "TokenSyntax"),
+  ]),
+  ExpressionView(name: "AlwaysStutteringExprSyntax", kind: "alwaysStuttering", fields: [
+    ("box", "TokenSyntax"), ("leftSquare", "TokenSyntax"), ("action", "ExprSyntax"),
+    ("rightSquareUnderscore", "TokenSyntax"), ("frame", "ExprSyntax"),
+  ]),
   ExpressionView(name: "MemberAccessExprSyntax", kind: "memberAccess", fields: [
     ("base", "ExprSyntax"), ("period", "TokenSyntax"), ("name", "TokenSyntax"),
   ]),
@@ -180,7 +189,7 @@ for view in applications {
 let expressionTypes =
   applications.map(\.name) + simpleExpressions.map(\.name) + layouts.map(\.name) + [
     "InfixOperatorExprSyntax", "IntegerLiteralExprSyntax", "JunctionListExprSyntax", "PrefixOperatorExprSyntax",
-    "LetInExprSyntax", "ExceptExprSyntax", "SetEnumerationExprSyntax", "QuantifiedExprSyntax", "RecordExprSyntax",
+    "LetInExprSyntax", "ExceptExprSyntax", "SetEnumerationExprSyntax", "QuantifiedExprSyntax", "RecordExprSyntax", "SetMapExprSyntax",
   ]
 print(
   """
@@ -240,6 +249,7 @@ print("        return visit(node)\n    }\n}")
 let views = [
   (name: "SourceFileSyntax", kind: "sourceFile"),
   (name: "UnexpectedNodesSyntax", kind: "unexpectedNodes"),
+  (name: "OperatorSignatureSyntax", kind: "operatorSignature"),
   (name: "TerminalProofSyntax", kind: "terminalProof"),
   (name: "QuantifierBindingSyntax", kind: "quantifierBinding"),
 ]

@@ -48,6 +48,7 @@ public struct ExprSyntax: SyntaxProtocol {
   public enum Kind: Sendable, Equatable {
     case reference, integer, missing, stringLiteral, prime, parentheses, conditional, tuple, qualifiedReference,
       alwaysStuttering, booleanLiteral, labeled, setEnumeration, quantified
+    case setFilter, setMap, builtinSet
     case memberAccess, functionConstructor, functionSet, recordLiteral, recordSet
     case infix(Operator)
     case junctionList(Operator)

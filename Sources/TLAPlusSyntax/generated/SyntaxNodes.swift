@@ -38,6 +38,57 @@ public struct IfThenElseExprSyntax: SyntaxProtocol {
   public var elseExpression: ExprSyntax { expression.operands[2] }
 }
 
+public struct BuiltinSetExprSyntax: SyntaxProtocol {
+  public let expression: ExprSyntax
+  public var _syntaxNode: Syntax { expression._syntaxNode }
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard let expression = ExprSyntax(node), expression.expressionKind == .builtinSet else { return nil }
+    let children = node.children(viewMode: .all)
+    guard children.count == 1, children[0].is(TokenSyntax.self) else { return nil }
+    self.expression = expression
+  }
+  public var keyword: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+}
+
+public struct SetFilterExprSyntax: SyntaxProtocol {
+  public let expression: ExprSyntax
+  public var _syntaxNode: Syntax { expression._syntaxNode }
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard let expression = ExprSyntax(node), expression.expressionKind == .setFilter else { return nil }
+    let children = node.children(viewMode: .all)
+    guard children.count == 5, children[0].is(TokenSyntax.self), children[1].is(QuantifierBindingSyntax.self),
+      children[2].is(TokenSyntax.self), children[3].is(ExprSyntax.self), children[4].is(TokenSyntax.self)
+    else { return nil }
+    self.expression = expression
+  }
+  public var leftBrace: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+  public var binding: QuantifierBindingSyntax { QuantifierBindingSyntax(children(viewMode: .all)[1])! }
+  public var colon: TokenSyntax { TokenSyntax(children(viewMode: .all)[2])! }
+  public var predicate: ExprSyntax { ExprSyntax(children(viewMode: .all)[3])! }
+  public var rightBrace: TokenSyntax { TokenSyntax(children(viewMode: .all)[4])! }
+}
+
+public struct AlwaysStutteringExprSyntax: SyntaxProtocol {
+  public let expression: ExprSyntax
+  public var _syntaxNode: Syntax { expression._syntaxNode }
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard let expression = ExprSyntax(node), expression.expressionKind == .alwaysStuttering else { return nil }
+    let children = node.children(viewMode: .all)
+    guard children.count == 5, children[0].is(TokenSyntax.self), children[1].is(TokenSyntax.self),
+      children[2].is(ExprSyntax.self), children[3].is(TokenSyntax.self), children[4].is(ExprSyntax.self)
+    else { return nil }
+    self.expression = expression
+  }
+  public var box: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+  public var leftSquare: TokenSyntax { TokenSyntax(children(viewMode: .all)[1])! }
+  public var action: ExprSyntax { ExprSyntax(children(viewMode: .all)[2])! }
+  public var rightSquareUnderscore: TokenSyntax { TokenSyntax(children(viewMode: .all)[3])! }
+  public var frame: ExprSyntax { ExprSyntax(children(viewMode: .all)[4])! }
+}
+
 public struct MemberAccessExprSyntax: SyntaxProtocol {
   public let expression: ExprSyntax
   public var _syntaxNode: Syntax { expression._syntaxNode }
@@ -263,6 +314,12 @@ open class SyntaxVisitor {
   open func visitPost(_ node: FunctionEvaluationExprSyntax) { visitPost(node.expression) }
   open func visit(_ node: OperatorApplicationExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
   open func visitPost(_ node: OperatorApplicationExprSyntax) { visitPost(node.expression) }
+  open func visit(_ node: BuiltinSetExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
+  open func visitPost(_ node: BuiltinSetExprSyntax) { visitPost(node.expression) }
+  open func visit(_ node: SetFilterExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
+  open func visitPost(_ node: SetFilterExprSyntax) { visitPost(node.expression) }
+  open func visit(_ node: AlwaysStutteringExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
+  open func visitPost(_ node: AlwaysStutteringExprSyntax) { visitPost(node.expression) }
   open func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
   open func visitPost(_ node: MemberAccessExprSyntax) { visitPost(node.expression) }
   open func visit(_ node: FunctionSetExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
@@ -303,10 +360,15 @@ open class SyntaxVisitor {
   open func visitPost(_ node: QuantifiedExprSyntax) { visitPost(node.expression) }
   open func visit(_ node: RecordExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
   open func visitPost(_ node: RecordExprSyntax) { visitPost(node.expression) }
+  open func visit(_ node: SetMapExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
+  open func visitPost(_ node: SetMapExprSyntax) { visitPost(node.expression) }
 
   func enter(_ node: ExprSyntax) -> SyntaxVisitorContinueKind {
     if let typed = FunctionEvaluationExprSyntax(node) { return visit(typed) }
     if let typed = OperatorApplicationExprSyntax(node) { return visit(typed) }
+    if let typed = BuiltinSetExprSyntax(node) { return visit(typed) }
+    if let typed = SetFilterExprSyntax(node) { return visit(typed) }
+    if let typed = AlwaysStutteringExprSyntax(node) { return visit(typed) }
     if let typed = MemberAccessExprSyntax(node) { return visit(typed) }
     if let typed = FunctionSetExprSyntax(node) { return visit(typed) }
     if let typed = FunctionConstructorExprSyntax(node) { return visit(typed) }
@@ -327,12 +389,16 @@ open class SyntaxVisitor {
     if let typed = SetEnumerationExprSyntax(node) { return visit(typed) }
     if let typed = QuantifiedExprSyntax(node) { return visit(typed) }
     if let typed = RecordExprSyntax(node) { return visit(typed) }
+    if let typed = SetMapExprSyntax(node) { return visit(typed) }
     return visit(node)
   }
 
   func leave(_ node: ExprSyntax) {
     if let typed = FunctionEvaluationExprSyntax(node) { return visitPost(typed) }
     if let typed = OperatorApplicationExprSyntax(node) { return visitPost(typed) }
+    if let typed = BuiltinSetExprSyntax(node) { return visitPost(typed) }
+    if let typed = SetFilterExprSyntax(node) { return visitPost(typed) }
+    if let typed = AlwaysStutteringExprSyntax(node) { return visitPost(typed) }
     if let typed = MemberAccessExprSyntax(node) { return visitPost(typed) }
     if let typed = FunctionSetExprSyntax(node) { return visitPost(typed) }
     if let typed = FunctionConstructorExprSyntax(node) { return visitPost(typed) }
@@ -353,6 +419,7 @@ open class SyntaxVisitor {
     if let typed = SetEnumerationExprSyntax(node) { return visitPost(typed) }
     if let typed = QuantifiedExprSyntax(node) { return visitPost(typed) }
     if let typed = RecordExprSyntax(node) { return visitPost(typed) }
+    if let typed = SetMapExprSyntax(node) { return visitPost(typed) }
     visitPost(node)
   }
 }
@@ -364,6 +431,9 @@ open class SyntaxRewriter {
   open func visit(_ node: ExprSyntax) -> ExprSyntax { node }
   open func visit(_ node: FunctionEvaluationExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: OperatorApplicationExprSyntax) -> ExprSyntax { visit(node.expression) }
+  open func visit(_ node: BuiltinSetExprSyntax) -> ExprSyntax { visit(node.expression) }
+  open func visit(_ node: SetFilterExprSyntax) -> ExprSyntax { visit(node.expression) }
+  open func visit(_ node: AlwaysStutteringExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: MemberAccessExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: FunctionSetExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: FunctionConstructorExprSyntax) -> ExprSyntax { visit(node.expression) }
@@ -384,10 +454,14 @@ open class SyntaxRewriter {
   open func visit(_ node: SetEnumerationExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: QuantifiedExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: RecordExprSyntax) -> ExprSyntax { visit(node.expression) }
+  open func visit(_ node: SetMapExprSyntax) -> ExprSyntax { visit(node.expression) }
 
   func transform(_ node: ExprSyntax) -> ExprSyntax {
     if let typed = FunctionEvaluationExprSyntax(node) { return visit(typed) }
     if let typed = OperatorApplicationExprSyntax(node) { return visit(typed) }
+    if let typed = BuiltinSetExprSyntax(node) { return visit(typed) }
+    if let typed = SetFilterExprSyntax(node) { return visit(typed) }
+    if let typed = AlwaysStutteringExprSyntax(node) { return visit(typed) }
     if let typed = MemberAccessExprSyntax(node) { return visit(typed) }
     if let typed = FunctionSetExprSyntax(node) { return visit(typed) }
     if let typed = FunctionConstructorExprSyntax(node) { return visit(typed) }
@@ -408,6 +482,7 @@ open class SyntaxRewriter {
     if let typed = SetEnumerationExprSyntax(node) { return visit(typed) }
     if let typed = QuantifiedExprSyntax(node) { return visit(typed) }
     if let typed = RecordExprSyntax(node) { return visit(typed) }
+    if let typed = SetMapExprSyntax(node) { return visit(typed) }
     return visit(node)
   }
 }
@@ -426,6 +501,15 @@ public struct UnexpectedNodesSyntax: SyntaxProtocol {
 
   public init?(_ node: some SyntaxProtocol) {
     guard node.kind == .unexpectedNodes else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+}
+
+public struct OperatorSignatureSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .operatorSignature else { return nil }
     self._syntaxNode = node._syntaxNode
   }
 }

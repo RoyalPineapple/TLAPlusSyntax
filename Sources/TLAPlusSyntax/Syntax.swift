@@ -22,6 +22,7 @@ public enum SyntaxKind: Sendable, Equatable {
   case sourceFile, unexpectedNodes, module, declarationList, extendsDeclaration, variablesDeclaration,
     operatorDeclaration
   case instanceDeclaration, substitution, theoremDeclaration, functionDeclaration, constantsDeclaration, assumptionDeclaration
+  case recursiveDeclaration, operatorSignature
   case recordField, localDeclaration, terminalProof
   case moduleSeparator, unnamedInstanceDeclaration, quantifierBinding
   case exceptUpdate, exceptPath, exceptField, exceptIndex

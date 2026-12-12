@@ -97,7 +97,7 @@ extension ExprSyntax {
       node: RawSyntax(
         .expression(.alwaysStuttering),
         [
-          .leaf("[]"), .leaf("["), action.node, .leaf("]_"), frame.node,
+          .leaf("[]"), .leaf("["), Self.reference(action).node, .leaf("]_"), Self.reference(frame).node,
         ]
       )
     )

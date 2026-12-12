@@ -29,14 +29,4 @@ extension Parser {
     }
     return fields
   }
-
-  /// Matches the builder's named action and frame layout.
-  mutating func parseAlwaysStuttering() -> RawSyntax {
-    let box = consumeAnyToken()
-    let open = expect(.punctuation, "[", diagnostic: "missingActionOpening")
-    let action = expectIdentifier()
-    let close = expect(.punctuation, "]_", diagnostic: "missingActionFrame")
-    let frame = expectIdentifier()
-    return RawSyntax(.expression(.alwaysStuttering), [box, open, action, close, frame])
-  }
 }
