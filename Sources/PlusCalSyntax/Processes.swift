@@ -129,7 +129,7 @@ public struct ProcessDeclSyntax: SyntaxProtocol {
     ]
     if dialect == .c { children.append(.leaf(")")) }
     if let localVariables {
-      let declaration = dialect == .c ? Self.terminatedLocalDeclaration(localVariables) : localVariables._syntaxNode.raw
+      let declaration = dialect == .c ? localVariables.terminatedRaw : localVariables._syntaxNode.raw
       children.append(declaration.prefixed("\n    "))
     }
     let body = StatementListSyntax.formattedBody(statements, prefix: "\n    ")
@@ -143,15 +143,7 @@ public struct ProcessDeclSyntax: SyntaxProtocol {
     self = Self(Syntax(root: RawSyntax(.plusCalProcessDecl, children)))!
   }
 
-  private static func terminatedLocalDeclaration(_ declaration: VariableDeclSyntax) -> RawSyntax {
-    let raw = declaration._syntaxNode.raw
-    guard declaration.bindings.last?.trailingSeparator == nil else { return raw }
-    let fields = raw.children
-    var bindings = fields[1].children
-    let last = bindings.removeLast()
-    bindings.append(RawSyntax(.plusCalVariableBinding, last.children + [.leaf(";")]))
-    return RawSyntax(.plusCalVariableDecl, [fields[0], RawSyntax(.plusCalVariableBindingList, bindings)])
-  }
+
 }
 
 /// The positioned process declarations of a C-style algorithm.

@@ -17,6 +17,9 @@ public enum PlusCalSyntaxError: Error, Equatable, Sendable {
   case expectedSingleBareStatement
   case unsupportedPStyleConstruction
   case inconsistentStatementDialect
+  case invalidProcedureBinding
+  case invalidThenSemicolon
+  case expectedCallArgument
   case invalidPhysicalComment
 }
 
@@ -187,7 +190,7 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     )
   }
 
-  /// Replace one global or process-local initializer and invalidate any retained translation.
+  /// Replace one global, process-local or procedure-local initializer and invalidate any retained translation.
   /// Use the identifier of the binding's `initialValue` in this file revision.
   /// Leading trivia is preserved. Replacing an expression with internal comments requires opting in to their removal.
   public func replacingVariableInitializer(
@@ -251,6 +254,21 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     return try self.replacingExpression(
       current, with: groupEmbeddedExpression(index, protecting: ","), in: algorithm, protecting: ":=",
       discardingInternalComments: discardingInternalComments
+    )
+  }
+
+  /// Replace one procedure call argument and invalidate any retained translation.
+  /// Use an identifier from this file revision.
+  public func replacingCallArgument(
+    _ id: SyntaxIdentifier, with argument: ExprSyntax, discardingInternalComments: Bool = false
+  ) throws -> Self {
+    let algorithm = try self.requireSingleCompleteAlgorithm()
+    guard let target = self.root.node(at: id) else { throw SyntaxError.staleOccurrence }
+    guard let call = target.parent?.parent?.as(CallStmtSyntax.self),
+      let current = call.arguments.first(where: { $0.id == id })
+    else { throw PlusCalSyntaxError.expectedCallArgument }
+    return try self.replacingExpression(
+      current, with: argument, in: algorithm, protecting: ",", discardingInternalComments: discardingInternalComments
     )
   }
 

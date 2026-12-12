@@ -1,14 +1,20 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
-dest=Sources/TLAPlusSyntax/generated/SyntaxNodes.swift
 mkdir -p .build
 draft=$(mktemp .build/generate.XXXXXX)
 trap 'rm -f "$draft" "$draft.formatted"' EXIT
-swift CodeGeneration/Sources/generate-tlaplus-syntax/main.swift > "$draft"
-swift format --configuration .swift-format - < "$draft" > "$draft.formatted"
-case "${1:-}" in
-  --check) diff -u "$dest" "$draft.formatted" ;;
-  "") cp "$draft.formatted" "$dest" ;;
-  *) echo "usage: $0 [--check]" >&2; exit 2 ;;
-esac
+generate() {
+  schema=$1
+  dest=$2
+  swift "CodeGeneration/Sources/$schema/main.swift" > "$draft"
+  swift format --configuration .swift-format - < "$draft" > "$draft.formatted"
+  case "$mode" in
+    --check) diff -u "$dest" "$draft.formatted" ;;
+    "") mkdir -p "$(dirname "$dest")"; cp "$draft.formatted" "$dest" ;;
+    *) echo "usage: $0 [--check]" >&2; exit 2 ;;
+  esac
+}
+mode="${1:-}"
+generate generate-tlaplus-syntax Sources/TLAPlusSyntax/generated/SyntaxNodes.swift
+generate generate-pluscal-syntax Sources/PlusCalSyntax/generated/StatementNodes.swift
