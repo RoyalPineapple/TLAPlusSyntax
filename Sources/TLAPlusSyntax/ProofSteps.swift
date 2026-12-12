@@ -26,3 +26,13 @@ extension ProofStepReferenceSyntax {
   public var level: TokenSyntax { TokenSyntax(children(viewMode: .all)[1])! }
   public var name: TokenSyntax { TokenSyntax(children(viewMode: .all)[3])! }
 }
+
+extension ProofStepSyntax {
+  public var useOrHide: UseOrHideDeclSyntax? { UseOrHideDeclSyntax(children(viewMode: .all)[1]) }
+}
+
+extension UseOrHideDeclSyntax {
+  public var onlyKeyword: TokenSyntax? {
+    children(viewMode: .all).compactMap { TokenSyntax($0) }.first { $0.text == "ONLY" }
+  }
+}

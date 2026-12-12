@@ -1,6 +1,6 @@
 # SANY grammar controls
 
-Run the ten fixtures from the repository root with the pinned TLA+ tools v1.7.4 JAR. Use `--java` to select an executable and repeat `--java-arg` for JVM options.
+Run the fifteen fixtures from the repository root with the pinned TLA+ tools v1.7.4 JAR. Use `--java` to select an executable and repeat `--java-arg` for JVM options.
 
 ~~~sh
 swift Tools/Conformance/Models/check.swift .build/reference/tla2tools.jar \
@@ -21,3 +21,8 @@ The script checks the JAR digest, invokes SANY separately on each temporary copy
 | NumberedProof | Accepted | Numbered assertions with BY and OBVIOUS subproofs followed by QED with typed step references. |
 | ProofMissingMarkerEnd | Syntax rejection at line 12 | The QED marker omits its closing angle bracket. |
 | ProofMissingQED | Syntax rejection at line 13 | The module terminator arrives before QED. |
+| NumberedUseHide | Accepted | Numbered USE, USE ONLY, and HIDE steps with facts and DEF lists. |
+| RootLevelTwo | Accepted | A root proof starts at level two and cites its named step in QED. |
+| ProofHideOnly | Syntax rejection at line 7 | HIDE takes a DEF list without ONLY. |
+| ProofUseMissingFact | Syntax rejection at line 8 | The next step starts before the fact following a comma. |
+| ProofUseWithSubproof | Syntax rejection at line 7 | SANY reports “proof of step that does not take a proof.” |

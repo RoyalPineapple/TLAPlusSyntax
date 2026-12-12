@@ -21,7 +21,7 @@ private struct ConformanceError: Error, CustomStringConvertible {
 
 private enum Expectation {
   case accepted
-  case syntaxError(line: Int)
+  case syntaxError(line: Int, diagnostic: String? = nil)
 
   var label: String {
     switch self {
@@ -41,10 +41,14 @@ private enum Expectation {
       return result.exit == 0 && semantic && !parseError && !lines.contains {
         $0.hasPrefix("Semantic errors:") || $0.hasPrefix("*** Errors:") || $0.hasPrefix("Fatal errors")
       }
-    case .syntaxError(let line):
-      return result.exit == 255 && !semantic && parseError
-        && lines.contains("Could not parse module \(module) from file \(module).tla")
-        && lines.contains { $0.hasPrefix("Encountered ") && $0.contains("at line \(line),") }
+    case .syntaxError(let line, let diagnostic):
+      guard result.exit == 255, !semantic, parseError,
+        lines.contains("Could not parse module \(module) from file \(module).tla")
+      else { return false }
+      if let diagnostic {
+        return lines.contains { $0.hasPrefix("line \(line),") && $0.hasSuffix("of module \(module): \(diagnostic)") }
+      }
+      return lines.contains { $0.hasPrefix("Encountered ") && $0.contains("at line \(line),") }
     }
   }
 }
@@ -127,6 +131,11 @@ private func main(_ arguments: [String]) throws {
     ("NumberedProof", .accepted),
     ("ProofMissingMarkerEnd", .syntaxError(line: 12)),
     ("ProofMissingQED", .syntaxError(line: 13)),
+    ("NumberedUseHide", .accepted),
+    ("RootLevelTwo", .accepted),
+    ("ProofHideOnly", .syntaxError(line: 7)),
+    ("ProofUseMissingFact", .syntaxError(line: 8)),
+    ("ProofUseWithSubproof", .syntaxError(line: 7, diagnostic: "proof of step that does not take a proof.")),
   ]
   var failures = 0
   for (module, expected) in fixtures {

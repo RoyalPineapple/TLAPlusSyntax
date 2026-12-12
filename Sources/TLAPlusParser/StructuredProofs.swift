@@ -18,16 +18,22 @@ extension Parser {
       let marker = parseProofStepMarker()
       var fields = [marker]
       let qed = consume(if: .keyword, "QED")
+      let isUseOrHide = qed == nil && atUseOrHideKeyword
       if let qed {
         fields.append(RawSyntax(.proofQed, [qed]))
+      } else if isUseOrHide {
+        fields.append(parseUseOrHide(inProof: true))
       } else if atUnsupportedProofStep {
-        abandonParsing("unsupportedProofStep", "The supported proof steps are assertions and QED.")
+        abandonParsing("unsupportedProofStep", "Expected an assertion, USE, HIDE, or QED.")
         fields.append(RawSyntax(.expression(.missing), []))
       } else {
         fields.append(parseSequenceExpression())
       }
       if !hasAbandonedParsing {
         if atTerminalProofStart {
+          if isUseOrHide {
+            diagnose("unexpectedStepProof", "Expected the next proof step after USE or HIDE.")
+          }
           fields.append(parseTerminalProof(allowingStepReferences: true))
         } else if at(.keyword, "PROOF") {
           abandonParsing("unsupportedProof", "Nested proofs are outside the supported grammar.")
@@ -45,7 +51,7 @@ extension Parser {
   private var atUnsupportedProofStep: Bool {
     if atDefinitionStart || atParameterizedDefinitionStart { return true }
     return at(.keyword)
-      && ["USE", "HIDE", "INSTANCE", "DEFINE", "HAVE", "WITNESS", "TAKE", "SUFFICES", "CASE", "PICK", "ASSUME"]
+      && ["INSTANCE", "DEFINE", "HAVE", "WITNESS", "TAKE", "SUFFICES", "CASE", "PICK", "ASSUME"]
         .contains(currentToken.text)
   }
 

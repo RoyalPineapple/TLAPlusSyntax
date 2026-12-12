@@ -161,8 +161,7 @@ func inspect(_ bytes: [UInt8], record: inout FileRecord) -> [UInt8]? {
   else { return nil }
   let existingCandidate = visitor.integerCandidate ?? visitor.fallbackCandidate
   guard let candidate = existingCandidate ?? additionalCandidate(in: module, source: bytes) else {
-    record.edit = EditReport(status: .noCandidate)
-    return nil
+    return editInstanceWrapper(module, source: bytes, record: &record)
   }
   let range = candidate.original.trimmedRange
   let offsets = range.lowerBound.utf8Offset..<range.upperBound.utf8Offset
@@ -176,6 +175,74 @@ func inspect(_ bytes: [UInt8], record: inout FileRecord) -> [UInt8]? {
       failure: String(describing: error)
     )
     return nil
+  }
+}
+
+private func editInstanceWrapper(_ module: ModuleSyntax, source: [UInt8], record: inout FileRecord) -> [UInt8]? {
+  var instances = 0
+  for declaration in module.declarations {
+    switch declaration {
+    case .instance, .unnamedInstance:
+      instances += 1
+    case .extends, .constants, .variables:
+      break
+    default:
+      record.edit = EditReport(status: .noCandidate)
+      return nil
+    }
+  }
+  guard instances == 1 else {
+    record.edit = EditReport(status: .noCandidate)
+    return nil
+  }
+
+  var insertion: ByteRange?
+  do {
+    let children = module.children(viewMode: .sourceAccurate)
+    guard let declarations = children.first(where: { $0.kind == .declarationList }),
+      let closing = children.compactMap({ TokenSyntax($0) }).last(where: {
+        $0.tokenKind == .delimiter && $0.spelling.first == 61
+      })
+    else { throw CorpusError("Could not locate the wrapper's declarations and closing delimiter.") }
+    let earlier = declarations.children(viewMode: .sourceAccurate)
+    let offset = closing.position.utf8Offset
+    guard earlier.count == module.declarations.count, offset >= 0, offset <= source.count else {
+      throw CorpusError("The wrapper declarations did not match their source layout.")
+    }
+    insertion = ByteRange(offset..<offset)
+    var expected = source
+    expected.insert(contentsOf: "\n----\n".utf8, at: offset)
+
+    let changed = try module.appending(.separator(TokenSyntax(.delimiter, text: "----")))
+    let edited = changed.syntaxTextBytes
+    guard edited == expected, changed.tokens().flatMap({ $0.leadingTrivia + $0.spelling }) == expected,
+      changed.id != module.id, changed.node(at: closing.id) == nil,
+      hasAppendedSeparator(changed, after: earlier)
+    else { throw CorpusError("Appending a separator changed the wrapper outside its expected insertion.") }
+
+    let reparsed = try Parser.parse(source: edited).requireSingleCompleteModule()
+    guard reparsed.name.text == module.name.text, reparsed.syntaxTextBytes == expected,
+      hasAppendedSeparator(reparsed, after: earlier)
+    else { throw CorpusError("The appended wrapper separator did not survive strict reparsing.") }
+    record.edit = EditReport(status: .verified, originalRange: insertion, spelling: "----")
+    return edited
+  } catch {
+    record.edit = EditReport(
+      status: .failed, originalRange: insertion, spelling: "----", failure: String(describing: error)
+    )
+    return nil
+  }
+}
+
+private func hasAppendedSeparator(_ module: ModuleSyntax, after earlier: [Syntax]) -> Bool {
+  guard module.declarations.count == earlier.count + 1,
+    case .some(.separator(let separator)) = module.declarations.last,
+    separator.text == "----",
+    let list = module.children(viewMode: .sourceAccurate).first(where: { $0.kind == .declarationList })
+  else { return false }
+  let children = list.children(viewMode: .sourceAccurate)
+  return children.count == earlier.count + 1 && zip(earlier, children.dropLast()).allSatisfy { before, after in
+    before.kind == after.kind && before.syntaxTextBytes == after.syntaxTextBytes
   }
 }
 
