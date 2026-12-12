@@ -46,6 +46,12 @@ struct Lexer {
 
   func peek() -> TLAPlusParser.Lexer.Lexeme { lexemes.peek() }
 
+  func peekAfterNext() -> TLAPlusParser.Lexer.Lexeme {
+    var stream = lexemes
+    _ = stream.next()
+    return stream.peek()
+  }
+
   mutating func consumeAnyToken(as kind: TokenKind? = nil) -> RawSyntax {
     let token = RawTokenSyntax(kind: kind ?? tokenKind, spelling: currentToken.spelling, leadingTrivia: currentToken.leadingTrivia)
     if let next = lexemes.next() { currentToken = next }
