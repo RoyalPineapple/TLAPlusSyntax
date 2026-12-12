@@ -4,13 +4,17 @@
 func translationRange(
   in source: [UInt8], after algorithmEnd: Int, excluding blockComments: [Range<Int>]
 ) -> Range<Int>? {
-  let begin = Array(#"\* BEGIN TRANSLATION"#.utf8)
-  let end = Array(#"\* END TRANSLATION"#.utf8)
+  let begin = Array("BEGIN TRANSLATION".utf8)
+  let end = Array("END TRANSLATION".utf8)
 
   func isNewline(_ byte: UInt8) -> Bool { byte == 10 || byte == 13 }
   func isSpace(_ byte: UInt8) -> Bool { byte == 32 || byte == 9 }
   func hasMarker(_ marker: [UInt8], in line: ArraySlice<UInt8>) -> Bool {
-    line.starts(with: marker) && (line.dropFirst(marker.count).first.map(isSpace) ?? true)
+    guard line.starts(with: [92, 42]) else { return false }
+    let rest = line.dropFirst(2).drop(while: { $0 == 42 })
+    guard let first = rest.first, isSpace(first) else { return false }
+    let words = rest.drop(while: isSpace)
+    return words.starts(with: marker) && (words.dropFirst(marker.count).first.map(isSpace) ?? true)
   }
 
   // The text immediately after the physical closer can still be on its line.

@@ -219,3 +219,16 @@ private extension String {
     split(separator: "\n", omittingEmptySubsequences: false).joined(separator: "\r\n")
   }
 }
+
+
+@Test(arguments: [#"\**"#, #"\*****"#])
+func plusCalRecognizesDecoratedTranslationBoundaries(_ prefix: String) throws {
+  let before = counterComment + "\r\n\\*BEGIN TRANSLATION\r\n\\** BEGIN TRANSLATION_EXTRA\r\n"
+  let block = "\(prefix) BEGIN TRANSLATION\r\nNext == TRUE\r\n\(prefix) END TRANSLATION\r\n"
+  let source = Array((before + block + "====\r\n").utf8)
+  let file = PlusCalParser.Parser.parse(source: source)
+  _ = try file.requireSingleCompleteAlgorithm()
+  let range = try #require(file.translationRange)
+  #expect(source[range].elementsEqual(block.utf8))
+  #expect(file.syntaxTextBytes == source)
+}
