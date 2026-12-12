@@ -202,3 +202,20 @@ import Testing
   #expect(cursor.position.utf8Offset == 71)
   #expect(cursor.node(at: leaf.id) == leaf)
 }
+
+@Test func trimmedExpressionDetachesWithoutReformattingInternalTrivia() throws {
+  let left = RawSyntax.leaf("0", .integer, space: " (* before *)\r\n")
+  let right = RawSyntax.leaf("1", .integer, space: "(* λ *)")
+  let raw = RawSyntax(.expression(.setEnumeration), [
+    .leaf("{", space: "\t"), left, .leaf(","), right, .leaf("}"),
+  ])
+  let parent = Syntax(root: RawSyntax(.declarationList, [raw]))
+  let original = try #require(ExprSyntax(parent.children(viewMode: .all)[0]))
+  let trimmed = original.trimmed
+  #expect(trimmed.description == "{ (* before *)\r\n0,(* λ *)1}")
+  #expect(original.description == "\t" + trimmed.description)
+  #expect(!trimmed.hasParent)
+  #expect(trimmed.id != original.id)
+  #expect(trimmed.position.utf8Offset == 0)
+  #expect(ExprSyntax.parentheses(trimmed).description == "(" + trimmed.description + ")")
+}
