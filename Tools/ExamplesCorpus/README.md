@@ -15,6 +15,8 @@ The per-file record distinguishes diagnostic-free parsing, strict single-module 
 
 Corpus findings appear in the report. Command, inventory and output errors exit with a failure status.
 
+The strict scan is serial by default. Pass `--jobs 2` or `--jobs 3` to validate files concurrently, including when SANY is enabled. Both modes write the same ordered file records and summary for the same validation results. Each active SANY check has its own Java process and temporary module copies. Start with two jobs on a two-core runner and account for other reference checks that may also be running. `--document-edits` runs serially.
+
 ## Optional SANY
 
 Pass absolute paths to Java and the reference JAR and enable SANY explicitly.
