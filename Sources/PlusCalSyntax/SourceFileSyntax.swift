@@ -6,6 +6,7 @@ public enum PlusCalSyntaxError: Error, Equatable, Sendable {
   case expectedVariableInitializer
   case expectedDefinitionBody
   case expectedAssignmentValue
+  case expectedAssignmentIndex
   case expectedGuardCondition
   case invalidPhysicalComment
 }
@@ -132,9 +133,9 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
   /// Replace one label spelling and invalidate any retained translation.
   public func replacingLabel(_ id: SyntaxIdentifier, with label: IdentifierSyntax) throws -> Self {
     let algorithm = try self.requireSingleCompleteAlgorithm()
-    let loop = algorithm.loop
-    guard let labelToken = loop.labelToken, id == labelToken.id else {
-      guard self.root.node(at: id) != nil else { throw SyntaxError.staleOccurrence }
+    guard let target = self.root.node(at: id) else { throw SyntaxError.staleOccurrence }
+    let statementLabel = target.parent?.as(LabeledStmtSyntax.self)?.labelToken
+    guard let labelToken = statementLabel ?? algorithm.loop?.labelToken, id == labelToken.id else {
       throw PlusCalSyntaxError.expectedLabel
     }
     guard label.text != labelToken.text else { return self }
@@ -198,6 +199,21 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     }
     return try self.replacingExpression(
       assignment.value, with: value, in: algorithm, discardingInternalComments: discardingInternalComments
+    )
+  }
+
+  /// Replace an indexed assignment's index expression and invalidate any retained translation.
+  /// Use the identifier of the index in this file revision.
+  public func replacingAssignmentIndex(
+    _ id: SyntaxIdentifier, with index: ExprSyntax, discardingInternalComments: Bool = false
+  ) throws -> Self {
+    let algorithm = try self.requireSingleCompleteAlgorithm()
+    guard let target = self.root.node(at: id) else { throw SyntaxError.staleOccurrence }
+    guard let indexedTarget = target.parent?.as(IndexedAssignmentTargetSyntax.self), indexedTarget.index.id == id else {
+      throw PlusCalSyntaxError.expectedAssignmentIndex
+    }
+    return try self.replacingExpression(
+      indexedTarget.index, with: index, in: algorithm, discardingInternalComments: discardingInternalComments
     )
   }
 

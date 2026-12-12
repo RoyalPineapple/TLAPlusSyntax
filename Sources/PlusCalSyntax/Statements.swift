@@ -21,6 +21,7 @@ public enum StatementSyntax: SyntaxProtocol {
   case macroCall(MacroCallStmtSyntax)
   case guardStatement(GuardStmtSyntax)
   case with(WithStmtSyntax)
+  case labeled(LabeledStmtSyntax)
 
   public init?(_ node: some SyntaxProtocol) {
     switch node.kind {
@@ -36,6 +37,9 @@ public enum StatementSyntax: SyntaxProtocol {
     case .plusCalWithStmt:
       guard let statement = WithStmtSyntax(node) else { return nil }
       self = .with(statement)
+    case .plusCalLabeledStmt:
+      guard let statement = LabeledStmtSyntax(node) else { return nil }
+      self = .labeled(statement)
     default:
       return nil
     }
@@ -47,6 +51,7 @@ public enum StatementSyntax: SyntaxProtocol {
     case .macroCall(let statement): statement._syntaxNode
     case .guardStatement(let statement): statement._syntaxNode
     case .with(let statement): statement._syntaxNode
+    case .labeled(let statement): statement._syntaxNode
     }
   }
 
@@ -56,6 +61,14 @@ public enum StatementSyntax: SyntaxProtocol {
     case .macroCall(let statement): statement.trailingSemicolon
     case .guardStatement(let statement): statement.trailingSemicolon
     case .with(let statement): statement.trailingSemicolon
+    case .labeled(let statement): statement.trailingSemicolon
+    }
+  }
+
+  static func isStatementKind(_ kind: SyntaxKind) -> Bool {
+    switch kind {
+    case .plusCalAssignmentStmt, .plusCalMacroCallStmt, .plusCalGuardStmt, .plusCalWithStmt, .plusCalLabeledStmt: true
+    default: false
     }
   }
 
@@ -93,11 +106,28 @@ public struct StatementListSyntax: SyntaxProtocol, RandomAccessCollection {
     let elements = statements.enumerated().map { index, statement -> RawSyntax in
       var raw = statement._syntaxNode.raw
       if index < statements.count - 1 && statement.trailingSemicolon == nil {
-        raw = RawSyntax(raw.kind, raw.children + [.leaf(";")])
+        raw = appendingSemicolon(to: raw)
       }
       return raw.prefixed(prefix)
     }
     return RawSyntax(.plusCalStatementList, elements)
+  }
+
+  private static func appendingSemicolon(to statement: RawSyntax) -> RawSyntax {
+    // The label owns its colon. The wrapped statement owns its semicolon.
+    var labels: [[RawSyntax]] = []
+    var raw = statement
+    while raw.kind == .plusCalLabeledStmt {
+      let children = raw.children
+      labels.append(children)
+      raw = children[2]
+    }
+    raw = RawSyntax(raw.kind, raw.children + [.leaf(";")])
+    while var children = labels.popLast() {
+      children[2] = raw
+      raw = RawSyntax(.plusCalLabeledStmt, children)
+    }
+    return raw
   }
 }
 

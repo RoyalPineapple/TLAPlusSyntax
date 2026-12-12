@@ -102,7 +102,8 @@ private final class AssignmentValueVisitor: SyntaxVisitor {
     translationRange: translationStart..<source.count
   )
   let overlay = try file.requireSingleCompleteAlgorithm()
-  let oldAssignments = overlay.loop.assignments
+  let overlayLoop = try #require(overlay.loop)
+  let oldAssignments = overlayLoop.assignments
   let oldValue = oldAssignments[1].value
   let same = try file.replacingAssignmentValue(oldValue.id, with: .integer(2))
   #expect(same.algorithm?.id == overlay.id)
@@ -110,7 +111,8 @@ private final class AssignmentValueVisitor: SyntaxVisitor {
 
   let changed = try file.replacingAssignmentValue(oldValue.id, with: .integer(123))
   let updated = try changed.requireSingleCompleteAlgorithm()
-  let assignments = updated.loop.assignments
+  let updatedLoop = try #require(updated.loop)
+  let assignments = updatedLoop.assignments
   let newValue = assignments[1].value
   let oldSpellingRange = oldValue.trimmedRange.lowerBound.utf8Offset..<oldValue.endPosition.utf8Offset
   var expected = source
@@ -134,6 +136,6 @@ private final class AssignmentValueVisitor: SyntaxVisitor {
     try changed.replacingAssignmentValue(oldValue.id, with: .integer(3))
   }
   #expect(throws: PlusCalSyntaxError.expectedAssignmentValue) {
-    try file.replacingAssignmentValue(overlay.loop.condition.id, with: .integer(3))
+    try file.replacingAssignmentValue(overlayLoop.condition.id, with: .integer(3))
   }
 }

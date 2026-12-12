@@ -34,7 +34,7 @@ private let counterComment = """
   #expect(algorithm.variable.name.text == "count")
   #expect(algorithm.variable.initialValue.expressionKind == .integer)
 
-  let loop = algorithm.loop
+  let loop = try #require(algorithm.loop)
   #expect(loop.label?.text == "Advance")
   #expect(loop.assignment?.target.text == "count")
   #expect(loop.condition.expressionKind == .infix(.lessThan))
@@ -61,7 +61,7 @@ private let counterComment = """
   let source = Array((prefix + comment + "\r\n====\r\n").utf8)
   let file = PlusCalParser.Parser.parse(source: source)
   let algorithm = try file.requireSingleCompleteAlgorithm()
-  let loop = algorithm.loop
+  let loop = try #require(algorithm.loop)
   #expect(loop.label == nil)
   #expect(loop.labelToken == nil)
   #expect(loop.tokens().first?.text == "while")
@@ -91,9 +91,10 @@ private let counterComment = """
   let initial = algorithm.variable.initialValue
   #expect(initial.expressionKind == .tuple)
   #expect(initial.operands.map(\.expressionKind) == [.integer, .parentheses])
-  let condition = try #require(algorithm.loop.condition.as(InfixOperatorExprSyntax.self))
+  let algorithmLoop = try #require(algorithm.loop)
+  let condition = try #require(algorithmLoop.condition.as(InfixOperatorExprSyntax.self))
   #expect(condition.leftOperand.expressionKind == .parentheses)
-  #expect(algorithm.loop.assignment?.value.expressionKind == .stringLiteral)
+  #expect(algorithmLoop.assignment?.value.expressionKind == .stringLiteral)
   #expect(file.syntaxTextBytes == input)
 }
 

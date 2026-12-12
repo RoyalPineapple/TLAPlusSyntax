@@ -83,10 +83,12 @@ private final class InitializerVisitor: SyntaxVisitor {
   let (algorithm, module) = try makeVariableBindingAlgorithm()
   let file = algorithm.embedded(in: module)
   let overlay = try file.requireSingleCompleteAlgorithm()
-  let label = try #require(overlay.loop.labelToken)
+  let overlayLoop = try #require(overlay.loop)
+  let label = try #require(overlayLoop.labelToken)
   let changed = try file.replacingLabel(label.id, with: IdentifierSyntax(validating: "Advance"))
   let updated = try changed.requireSingleCompleteAlgorithm()
-  #expect(updated.loop.label?.text == "Advance")
+  let updatedLoop = try #require(updated.loop)
+  #expect(updatedLoop.label?.text == "Advance")
   #expect(updated.variable.syntaxTextBytes == overlay.variable.syntaxTextBytes)
   #expect(updated.variable.bindings.map(\.range) == overlay.variable.bindings.map(\.range))
   #expect(updated.variable.bindings.map(\.name.text) == ["x", "y"])
@@ -141,8 +143,9 @@ private final class InitializerVisitor: SyntaxVisitor {
   #expect(throws: SyntaxError.staleOccurrence) {
     try changed.replacingVariableInitializer(initializer.id, with: .integer(3))
   }
+  let overlayLoop = try #require(overlay.loop)
   #expect(throws: PlusCalSyntaxError.expectedVariableInitializer) {
-    try file.replacingVariableInitializer(overlay.loop.condition.id, with: .integer(3))
+    try file.replacingVariableInitializer(overlayLoop.condition.id, with: .integer(3))
   }
 }
 

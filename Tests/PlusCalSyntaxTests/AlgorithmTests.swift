@@ -54,18 +54,20 @@ private func makeCounterAlgorithm(initialValue: ExprSyntax = .integer(0)) throws
   #expect(overlay.name.text == "CounterPCal")
   #expect(overlay.variable.name.text == "count")
   #expect(overlay.variable.initialValue.as(IntegerLiteralExprSyntax.self)?.literal.text == "0")
-  #expect(overlay.loop.label?.text == "Advance")
-  let condition = try #require(overlay.loop.condition.as(InfixOperatorExprSyntax.self))
+  let overlayLoop = try #require(overlay.loop)
+  #expect(overlayLoop.label?.text == "Advance")
+  let condition = try #require(overlayLoop.condition.as(InfixOperatorExprSyntax.self))
   #expect(condition.operator.text == "<")
   #expect(condition.rightOperand.trimmedDescription == "3")
-  #expect(overlay.loop.assignment?.target.text == "count")
-  #expect(overlay.loop.assignment?.value.expressionKind == .infix(.add))
+  #expect(overlayLoop.assignment?.target.text == "count")
+  #expect(overlayLoop.assignment?.value.expressionKind == .infix(.add))
 }
 
 @Test func labelReplacementKeepsTriviaAndMarksRetainedTranslationStale() throws {
   let algorithm = try makeCounterAlgorithm()
   var algorithmChildren = algorithm._syntaxNode.raw.children
-  var loopChildren = algorithm.loop._syntaxNode.raw.children
+  let algorithmLoop = try #require(algorithm.loop)
+  var loopChildren = algorithmLoop._syntaxNode.raw.children
   loopChildren[0] = .leaf("Advance", .identifier, space: "\r\n\t(* λ *)\t")
   algorithmChildren[6] = RawSyntax(.plusCalWhileStmt, loopChildren)
   let raw = RawSyntax(.plusCalAlgorithm, algorithmChildren)
@@ -99,8 +101,9 @@ private func makeCounterAlgorithm(initialValue: ExprSyntax = .integer(0)) throws
   )
 
   let overlay = try file.requireSingleCompleteAlgorithm()
-  let label = try #require(overlay.loop.labelToken)
-  let originalLabel = try #require(overlay.loop.label)
+  let overlayLoop = try #require(overlay.loop)
+  let label = try #require(overlayLoop.labelToken)
+  let originalLabel = try #require(overlayLoop.label)
   let spellingStart = prefix.count + commentBeforeLabel.utf8.count
   #expect(label.positionAfterSkippingLeadingTrivia.utf8Offset == spellingStart)
   #expect(file.translationStatus == .unverified)
@@ -117,10 +120,11 @@ private func makeCounterAlgorithm(initialValue: ExprSyntax = .integer(0)) throws
   #expect(changed.syntaxTextBytes == prefix + expectedComment + newline + translation + tail)
   #expect(file.syntaxTextBytes == source)
   #expect(changed.translationStatus == .stale)
-  #expect(changedOverlay.loop.label?.text == "Step")
-  #expect(changedOverlay.loop.labelToken?.leadingTrivia == label.leadingTrivia)
-  #expect(changedOverlay.loop.condition.position.utf8Offset == overlay.loop.condition.position.utf8Offset - 3)
-  #expect(changedOverlay.loop.condition.trimmedDescription == overlay.loop.condition.trimmedDescription)
+  let changedOverlayLoop = try #require(changedOverlay.loop)
+  #expect(changedOverlayLoop.label?.text == "Step")
+  #expect(changedOverlayLoop.labelToken?.leadingTrivia == label.leadingTrivia)
+  #expect(changedOverlayLoop.condition.position.utf8Offset == overlayLoop.condition.position.utf8Offset - 3)
+  #expect(changedOverlayLoop.condition.trimmedDescription == overlayLoop.condition.trimmedDescription)
   #expect(changed.algorithmRange == prefix.count..<(prefix.count + expectedComment.count))
   let shiftedRange = try #require(changed.translationRange)
   #expect(shiftedRange.lowerBound == originalTranslationRange.lowerBound - 3)
@@ -130,7 +134,7 @@ private func makeCounterAlgorithm(initialValue: ExprSyntax = .integer(0)) throws
     try changed.replacingLabel(label.id, with: replacement)
   }
   #expect(throws: PlusCalSyntaxError.expectedLabel) {
-    try file.replacingLabel(overlay.loop.condition.id, with: replacement)
+    try file.replacingLabel(overlayLoop.condition.id, with: replacement)
   }
   #expect(throws: SyntaxError.reservedIdentifier("while")) {
     try file.replacingLabel(label.id, with: IdentifierSyntax(validating: "while"))
@@ -166,13 +170,14 @@ private func makeCounterAlgorithm(initialValue: ExprSyntax = .integer(0)) throws
   let module = try ModuleSyntax(name: algorithm.name, declarations: [])
   let file = algorithm.embedded(in: module)
   let overlay = try file.requireSingleCompleteAlgorithm()
-  #expect(overlay.loop.label == nil)
-  #expect(overlay.loop.labelToken == nil)
-  #expect(overlay.loop.condition.trimmedDescription == "count < 3")
-  #expect(overlay.loop.assignment?.value.trimmedDescription == "count + 1")
+  let overlayLoop = try #require(overlay.loop)
+  #expect(overlayLoop.label == nil)
+  #expect(overlayLoop.labelToken == nil)
+  #expect(overlayLoop.condition.trimmedDescription == "count < 3")
+  #expect(overlayLoop.assignment?.value.trimmedDescription == "count + 1")
   let replacement = try IdentifierSyntax(validating: "Step")
   #expect(throws: PlusCalSyntaxError.expectedLabel) {
-    try file.replacingLabel(overlay.loop.id, with: replacement)
+    try file.replacingLabel(overlayLoop.id, with: replacement)
   }
   #expect(file.syntaxTextBytes == Array(("---- MODULE CounterPCal ----\n" + expectedComment + "\n====\n").utf8))
 }

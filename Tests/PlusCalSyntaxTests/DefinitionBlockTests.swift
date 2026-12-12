@@ -100,7 +100,9 @@ func plusCalConstructsAnEmptyDefinitionBlockWithOptionalSemicolon(_ hasSemicolon
   #expect(newBody.trimmedDescription == "123")
   #expect(newBody.tokens().first?.leadingTrivia == oldBody.tokens().first?.leadingTrivia)
   #expect(editedBlock.definitions[1].syntaxTextBytes == block.definitions[1].syntaxTextBytes)
-  #expect(edited.loop.position.utf8Offset == overlay.loop.position.utf8Offset + 2)
+  let editedLoop = try #require(edited.loop)
+  let overlayLoop = try #require(overlay.loop)
+  #expect(editedLoop.position.utf8Offset == overlayLoop.position.utf8Offset + 2)
   #expect(changed.algorithmRange == prefix.count..<(algorithmEnd + 2))
   #expect(changed.translationStatus == .stale)
   let range = try #require(changed.translationRange)
@@ -111,7 +113,7 @@ func plusCalConstructsAnEmptyDefinitionBlockWithOptionalSemicolon(_ hasSemicolon
     try changed.replacingDefinitionBody(oldBody.id, with: .integer(2))
   }
   #expect(throws: PlusCalSyntaxError.expectedDefinitionBody) {
-    try file.replacingDefinitionBody(overlay.loop.condition.id, with: .integer(2))
+    try file.replacingDefinitionBody(overlayLoop.condition.id, with: .integer(2))
   }
 }
 
@@ -121,17 +123,20 @@ func plusCalConstructsAnEmptyDefinitionBlockWithOptionalSemicolon(_ hasSemicolon
   let file = algorithm.embedded(in: module)
   let overlay = try file.requireSingleCompleteAlgorithm()
   let block = try #require(overlay.definitionBlock)
-  let label = try #require(overlay.loop.labelToken)
+  let overlayLoop = try #require(overlay.loop)
+  let label = try #require(overlayLoop.labelToken)
   let relabeled = try file.replacingLabel(label.id, with: IdentifierSyntax(validating: "Advance"))
   let relabeledOverlay = try relabeled.requireSingleCompleteAlgorithm()
-  #expect(relabeledOverlay.loop.label?.text == "Advance")
+  let relabeledOverlayLoop = try #require(relabeledOverlay.loop)
+  #expect(relabeledOverlayLoop.label?.text == "Advance")
   #expect(relabeledOverlay.definitionBlock?.syntaxTextBytes == block.syntaxTextBytes)
 
   let edited = try relabeled.replacingVariableInitializer(relabeledOverlay.variable.initialValue.id, with: .integer(42))
   let editedOverlay = try edited.requireSingleCompleteAlgorithm()
   let editedBlock = try #require(editedOverlay.definitionBlock)
   #expect(editedOverlay.variable.initialValue.trimmedDescription == "42")
-  #expect(editedOverlay.loop.label?.text == "Advance")
+  let editedOverlayLoop = try #require(editedOverlay.loop)
+  #expect(editedOverlayLoop.label?.text == "Advance")
   #expect(editedBlock.syntaxTextBytes == block.syntaxTextBytes)
   #expect(editedBlock.position.utf8Offset == block.position.utf8Offset + 1)
 }
