@@ -14,6 +14,7 @@ See Documentation/SwiftSyntax.md for the source files and modifications.
 TLA+ tools (SANY)
 https://github.com/tlaplus/tlaplus/tree/308bdb6df1b3f4e3cea97d274c9624d41c70d884
 The generator and generated syntax use operator spellings, precedence and
-associativity from tla2sany/parser/Operators.java.
+associativity from tla2sany/parser/Operators.java. Configuration directive
+spellings follow tlc2/tool/impl/ModelConfig.java.
 Copyright (c) 2003 Compaq Corporation.  All rights reserved.
 The upstream MIT license and copyright notices are in LICENSES/TLAPlus.txt.
