@@ -16,5 +16,5 @@
 ///
 /// - Seealso: ``Lexer/Lexeme``
 /// - Seealso: ``Lexer/Cursor``
-enum Lexer {
+package enum Lexer {
 }

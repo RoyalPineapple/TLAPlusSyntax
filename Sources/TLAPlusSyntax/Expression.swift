@@ -42,39 +42,18 @@ public struct IdentifierSyntax: Hashable, Sendable {
 }
 
 public struct ExprSyntax: SyntaxProtocol {
-  public enum Operator: String, Sendable {
-    case add = "+"
-    case subtract = "-"
-    case multiply = "*"
-    case equal = "="
-    case lessThan = "<"
-    case member = "\\in"
-    case range = ".."
-    case and = "/\\"
-    case or = "\\/"
-
-    // Only the unambiguous single-rank subset exposed by the construction API.
-    package var rank: Int {
-      switch self {
-      case .multiply: 130
-      case .subtract: 110
-      case .add: 100
-      case .range: 90
-      case .equal, .lessThan, .member: 50
-      case .and, .or: 30
-      }
-    }
-  }
 
   public enum Kind: Sendable, Equatable {
-    case reference, integer, missing, stringLiteral, prime, parentheses, conditional, tuple, qualifiedReference, alwaysStuttering
+    case reference, integer, missing, stringLiteral, prime, parentheses, conditional, tuple, qualifiedReference,
+      alwaysStuttering
     case infix(Operator)
+    case junctionList(Operator)
   }
 
   public let _syntaxNode: Syntax
   var node: RawSyntax { _syntaxNode.raw }
 
-  init(node: RawSyntax) { _syntaxNode = Syntax(root: node) }
+  package init(node: RawSyntax, offset: Int = 0) { _syntaxNode = Syntax(root: node, offset: offset) }
   public init?(_ node: some SyntaxProtocol) {
     guard case .expression = node._syntaxNode.raw.kind else { return nil }
     _syntaxNode = node._syntaxNode
@@ -108,7 +87,7 @@ public struct ExprSyntax: SyntaxProtocol {
       (.prime, .alwaysStuttering), (.infix, .alwaysStuttering):
       return .parentheses(self)
     case (.infix(let outer), .infix(let inner)):
-      if outer == .and || outer == .or || inner.rank <= outer.rank {
+      if outer == .and || outer == .or || inner.binding.lowerBound <= outer.binding.upperBound {
         return .parentheses(self)
       }
       return self
@@ -177,4 +156,22 @@ public struct IntegerLiteralExprSyntax: SyntaxProtocol {
 
   public init(_ value: UInt) { expression = .integer(value) }
   public var literal: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+}
+
+/// Bullets and their operands are interleaved in lexical order.
+public struct JunctionListExprSyntax: SyntaxProtocol {
+  public let expression: ExprSyntax
+  public let junction: ExprSyntax.Operator
+  public var _syntaxNode: Syntax { expression._syntaxNode }
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard let expression = ExprSyntax(node), case .junctionList(let junction) = expression.expressionKind else {
+      return nil
+    }
+    self.expression = expression
+    self.junction = junction
+  }
+
+  public var bullets: [TokenSyntax] { children(viewMode: .all).compactMap { TokenSyntax($0) } }
+  public var elements: [ExprSyntax] { expression.operands }
 }

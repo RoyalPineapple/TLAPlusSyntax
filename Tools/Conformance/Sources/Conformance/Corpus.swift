@@ -42,7 +42,13 @@ func readCorpus(_ directory: URL) throws -> [Sample] {
       if family == "except" {
         nativeDiagnostic = "unsupportedExpression"
       } else if family == "jlist" {
-        nativeDiagnostic = "unsupportedJunctionList"
+        if name.hasPrefix("Jlists Containing") {
+          nativeDiagnostic = "unsupportedJunctionList"
+        } else if expectsError {
+          nativeDiagnostic = "invalidJunctionIndentation"
+        } else {
+          nativeDiagnostic = nil
+        }
       } else {
         switch name {
         case "Single module", "Module with EXTENDS":
@@ -60,8 +66,10 @@ func readCorpus(_ directory: URL) throws -> [Sample] {
       let input = source.isEmpty ? Data() : Data((source.joined(separator: "\n") + "\n").utf8)
       samples.append(
         Sample(
-          name: "\(family).txt · \(name)", input: input,
-          expectedTree: expectsError ? nil : expected, expectsSyntaxError: expectsError,
+          name: "\(family).txt · \(name)",
+          input: input,
+          expectedTree: expectsError ? nil : expected,
+          expectsSyntaxError: expectsError,
           supportedByNative: !(nativeDiagnostic?.hasPrefix("unsupported") ?? false),
           nativeDiagnostic: nativeDiagnostic
         )

@@ -17,14 +17,15 @@ import TLAPlusSyntax
 
 extension Lexer {
   /// A trivia-delimited region of source text.
-  struct Lexeme {
-    let tokenKind: TokenKind
-    let spelling: [UInt8]
-    let leadingTrivia: [UInt8]
+  package struct Lexeme {
+    package let tokenKind: TokenKind
+    package let spelling: [UInt8]
+    package let leadingTrivia: [UInt8]
     /// The absolute UTF-8 byte offset of the spelling, after leading trivia.
-    let offset: Int
-    let diagnostics: [ParseDiagnostic]
+    package let offset: Int
+    let column: Int
+    package let diagnostics: [ParseDiagnostic]
 
-    var text: String { String(decoding: self.spelling, as: UTF8.self) }
+    package var text: String { String(decoding: self.spelling, as: UTF8.self) }
   }
 }

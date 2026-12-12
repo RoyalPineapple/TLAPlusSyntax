@@ -46,7 +46,7 @@ extension Lexer {
     }
   }
 
-  static func tokenize(_ source: [UInt8]) -> LexemeSequence {
-    return LexemeSequence(cursor: Cursor(input: source))
+  static func tokenize(_ source: [UInt8], startingAt offset: Int = 0, endingBefore upperBound: Int? = nil) -> LexemeSequence {
+    return LexemeSequence(cursor: Cursor(input: source, startingAt: offset, endingBefore: upperBound))
   }
 }

@@ -32,6 +32,11 @@ func project(_ node: Syntax) throws -> String {
     return try tree("parentheses", [project(children[1])])
   case .expression(.prime):
     return try tree("bound_postfix_op", ["lhs: " + project(children[0]), "symbol: (prime)"])
+  case .expression(.junctionList(let op)):
+    let kind = op == .and ? "conj" : "disj"
+    return try tree(kind + "_list", stride(from: 0, to: children.count, by: 2).map { index in
+      try tree(kind + "_item", ["(bullet_" + kind + ")", project(children[index + 1])])
+    })
   case .expression(.infix(let op)):
     return try tree("bound_infix_op", [
       "lhs: " + project(children[0]), "symbol: (\(symbol(op)))", "rhs: " + project(children[2]),
@@ -52,6 +57,7 @@ private func symbol(_ op: ExprSyntax.Operator) -> String {
   case .range: "dots_2"
   case .and: "land"
   case .or: "lor"
+  default: "unmapped_operator"
   }
 }
 

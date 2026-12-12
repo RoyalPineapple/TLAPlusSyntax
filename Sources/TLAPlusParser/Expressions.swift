@@ -24,19 +24,42 @@ extension Parser {
     stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool = { _ in false },
     nestingLevel: Int = 0
   ) -> RawSyntax {
-    var frames = [ExpressionSequence(openingParen: nil)]
+    var frames = [ExpressionSequence()]
 
     // Each iteration consumes a token, fills an operand slot, or closes a
     // frame. Closing a frame can synthesize its delimiter at the same offset.
     while true {
       let index = frames.count - 1
       let atCallerTerminator = !hasAbandonedParsing && index == 0 && isTerminator(currentToken)
+      let column = currentToken.column
+      let outdented = column <= frames[index].layoutColumn
 
       if frames[index].expectsOperand {
-        if !hasAbandonedParsing, !atCallerTerminator, at(.punctuation, "(") {
+        if !hasAbandonedParsing, outdented {
+          abandonParsing("missingJunctionOperand", "Expected an expression to the right of the bullet.")
+        }
+        if !hasAbandonedParsing, !atCallerTerminator, let bullet = currentInfixOperator, bullet.isJunction {
+          guard nestingLevel + index < maximumNestingLevel else {
+            abandonParsing("maximumNestingLevel", "Expression nesting exceeds the parser limit.")
+            continue
+          }
+          frames.append(
+            ExpressionSequence(group: .junctionList(bullet), fields: [consumeAnyToken()], layoutColumn: column)
+          )
+          continue
+        }
+        if !hasAbandonedParsing, !atCallerTerminator,
+          at(.punctuation, "(") || at(.punctuation, "<<") || at(.keyword, "IF")
+        {
           if nestingLevel + index < maximumNestingLevel {
+            let kind: ExprSyntax.Kind =
+              at(.keyword, "IF") ? .conditional : at(.punctuation, "<<") ? .tuple : .parentheses
             let open = consumeAnyToken()
-            frames.append(ExpressionSequence(openingParen: open))
+            if kind == .tuple, let close = consume(if: .punctuation, ">>") {
+              frames[index].appendOperand(RawSyntax(.expression(.tuple), [open, close]))
+            } else {
+              frames.append(ExpressionSequence(group: kind, fields: [open], layoutColumn: frames[index].layoutColumn))
+            }
           } else {
             abandonParsing("maximumNestingLevel", "Expression nesting exceeds the parser limit.")
           }
@@ -48,15 +71,19 @@ extension Parser {
         continue
       }
 
-      if !hasAbandonedParsing, !atCallerTerminator, !frames[index].endsInMissingOperand {
+      if !hasAbandonedParsing, !atCallerTerminator, !outdented, !frames[index].endsInMissingOperand {
         if let prime = consume(if: .punctuation, "'") {
           frames[index].appendPrime(prime)
           continue
         }
-        if at(.punctuation), ["(", "[", ".", "!"].contains(currentToken.text) {
+        if frames[index].layoutColumn >= 0, at(.punctuation, "::") {
+          abandonParsing("unsupportedJunctionList", "Labeled junction items are outside the supported grammar.")
+        } else if at(.punctuation), ["(", "[", ".", "!"].contains(currentToken.text) {
           abandonParsing("unsupportedExpression", "This postfix expression is outside the supported grammar.")
         } else if let incoming = currentInfixOperator {
-          if incoming.isJunction && currentToken.leadingTrivia.contains(where: { $0 == 10 || $0 == 13 }) {
+          if incoming.isJunction && !frames[index].endsInJunction
+            && currentToken.leadingTrivia.contains(where: { $0 == 10 || $0 == 13 })
+          {
             abandonParsing("unsupportedJunctionList", "A junction at the beginning of a line requires layout parsing.")
           } else if let pending = frames[index].reduce(before: incoming) {
             abandonParsing(
@@ -74,11 +101,43 @@ extension Parser {
 
       var finished = frames.removeLast()
       let expression = finished.finish()
-      guard let open = finished.openingParen else { return expression }
-      let close = hasAbandonedParsing
-        ? missingToken(.punctuation, ")")
-        : expect(.punctuation, ")", diagnostic: "missingRightParen")
-      let group = RawSyntax(.expression(.parentheses), [open, expression, close])
+      guard let kind = finished.group else { return expression }
+      finished.fields.append(expression)
+      if case .junctionList(let bullet) = kind {
+        if !hasAbandonedParsing, column == finished.layoutColumn, currentInfixOperator == bullet {
+          finished.fields.append(consumeAnyToken())
+          finished.resetOperands()
+          frames.append(finished)
+          continue
+        }
+      } else if kind == .conditional {
+        if finished.fields.count < 6 {
+          let keyword = finished.fields.count == 2 ? "THEN" : "ELSE"
+          let separator =
+            hasAbandonedParsing
+            ? missingToken(.keyword, keyword)
+            : expect(.keyword, keyword, diagnostic: "missingConditionalKeyword")
+          finished.fields.append(separator)
+          frames.append(ExpressionSequence(group: kind, fields: finished.fields, layoutColumn: finished.layoutColumn))
+          continue
+        }
+      } else if kind == .tuple, !hasAbandonedParsing, let comma = consume(if: .punctuation, ",") {
+        finished.fields.append(comma)
+        finished.resetOperands()
+        frames.append(finished)
+        continue
+      } else {
+        if outdented && !hasAbandonedParsing {
+          abandonParsing("invalidJunctionIndentation", "Group delimiter falls outside the junction item.")
+        }
+        let delimiter = kind == .tuple ? ">>" : ")"
+        let close =
+          hasAbandonedParsing
+          ? missingToken(.punctuation, delimiter)
+          : expect(.punctuation, delimiter, diagnostic: kind == .tuple ? "missingRightAngle" : "missingRightParen")
+        finished.fields.append(close)
+      }
+      let group = RawSyntax(.expression(kind), finished.fields)
       frames[index - 1].appendOperand(group)
     }
   }
@@ -89,6 +148,7 @@ extension Parser {
     }
     if atCallerTerminator || at(.endOfFile) || at(.delimiter) || at(.punctuation, ")") || atDefinitionStart
       || at(.keyword, "VARIABLE") || at(.keyword, "VARIABLES") || at(.keyword, "EXTENDS")
+      || at(.keyword, "THEN") || at(.keyword, "ELSE")
     {
       diagnoseMissing("missingExpression", "Expected an expression.")
       return RawSyntax(.expression(.missing), [])
@@ -96,14 +156,23 @@ extension Parser {
 
     switch currentToken.tokenKind {
     case .identifier:
-      return RawSyntax(.expression(.reference), [consumeAnyToken()])
+      let name = consumeAnyToken()
+      if let bang = consume(if: .punctuation, "!") {
+        return RawSyntax(.expression(.qualifiedReference), [name, bang, expectIdentifier()])
+      }
+      return RawSyntax(.expression(.reference), [name])
+    case .punctuation where currentToken.text == "[]" && peek().text == "[":
+      return parseAlwaysStuttering()
     case .integer:
       return RawSyntax(.expression(.integer), [consumeAnyToken()])
     case .stringLiteral:
       return RawSyntax(.expression(.stringLiteral), [consumeAnyToken()])
     default:
       if currentInfixOperator?.isJunction == true {
-        abandonParsing("unsupportedJunctionList", "Indented conjunction and disjunction lists are outside the supported grammar.")
+        abandonParsing(
+          "unsupportedJunctionList",
+          "Indented conjunction and disjunction lists are outside the supported grammar."
+        )
       } else {
         abandonParsing("unsupportedExpression", "This expression is outside the supported grammar.")
       }
@@ -113,22 +182,25 @@ extension Parser {
 
   private var currentInfixOperator: ExprSyntax.Operator? {
     guard at(.punctuation) else { return nil }
-    switch currentToken.text {
-    case "\\land", "∧": return .and
-    case "\\lor", "∨": return .or
-    case "∈": return .member
-    default: return ExprSyntax.Operator(rawValue: currentToken.text)
-    }
+    return ExprSyntax.Operator(spelling: currentToken.text)
   }
 }
 
 private struct ExpressionSequence {
-  let openingParen: RawSyntax?
+  let group: ExprSyntax.Kind?
+  let layoutColumn: Int
+  var fields: [RawSyntax]
   private var operands: [RawSyntax] = []
   private var operators: [(kind: ExprSyntax.Operator, token: RawSyntax)] = []
 
-  init(openingParen: RawSyntax?) {
-    self.openingParen = openingParen
+  init(group: ExprSyntax.Kind? = nil, fields: [RawSyntax] = [], layoutColumn: Int = -1) {
+    self.group = group
+    self.fields = fields
+    self.layoutColumn = layoutColumn
+  }
+
+  mutating func resetOperands() {
+    operands.removeAll(keepingCapacity: true)
   }
 
   var expectsOperand: Bool {
@@ -137,6 +209,11 @@ private struct ExpressionSequence {
 
   var endsInMissingOperand: Bool {
     operands.last?.kind == .expression(.missing)
+  }
+
+  var endsInJunction: Bool {
+    if case .expression(.junctionList) = operands.last?.kind { return true }
+    return false
   }
 
   mutating func appendOperand(_ operand: RawSyntax) {
@@ -155,8 +232,8 @@ private struct ExpressionSequence {
   /// Fold operators that bind before the incoming operator. Return the
   /// conflicting pending operator if the pair requires explicit grouping.
   mutating func reduce(before incoming: ExprSyntax.Operator) -> ExprSyntax.Operator? {
-    while let pending = operators.last, pending.kind.rank >= incoming.rank {
-      if pending.kind.rank == incoming.rank,
+    while let pending = operators.last, pending.kind.binding.upperBound >= incoming.binding.lowerBound {
+      if pending.kind.binding.lowerBound <= incoming.binding.upperBound,
         pending.kind != incoming || !incoming.isLeftAssociative
       {
         return pending.kind
@@ -195,12 +272,4 @@ private extension ExprSyntax.Operator {
     self == .and || self == .or
   }
 
-  // SANY only reduces an equal-rank pair when they are the same left
-  // associative operator. In this slice each operator has an exact rank.
-  var isLeftAssociative: Bool {
-    switch self {
-    case .add, .subtract, .multiply, .and, .or: true
-    case .equal, .lessThan, .member, .range: false
-    }
-  }
 }

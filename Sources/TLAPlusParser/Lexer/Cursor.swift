@@ -18,8 +18,9 @@ import TLAPlusSyntax
 
 extension Lexer {
   struct Cursor {
-    private let input: [UInt8]
+    private let input: ArraySlice<UInt8>
     private var offset = 0
+    private var column = 0
 
     private struct DiagnosticBuffer {
       private(set) var values: [ParseDiagnostic] = []
@@ -31,8 +32,24 @@ extension Lexer {
       }
     }
 
-    init(input: [UInt8]) {
-      self.input = input
+    init(input: [UInt8], startingAt offset: Int = 0, endingBefore upperBound: Int? = nil) {
+      self.offset = offset
+      self.input = input[..<(upperBound ?? input.count)]
+      precondition(offset >= 0 && offset <= self.input.endIndex)
+      let lineStart = self.input[..<offset].lastIndex { $0 == 10 || $0 == 13 }.map { $0 + 1 } ?? 0
+      self.advanceColumn(over: lineStart..<offset)
+    }
+
+    /// Layout uses Unicode scalars and eight-column tabs. Source spans remain byte offsets.
+    private mutating func advanceColumn(over range: Range<Int>) {
+      for byte in input[range] {
+        switch byte {
+        case 10, 13: column = 0
+        case 9: column += 8 - column % 8
+        case 0x80...0xBF: break
+        default: column += 1
+        }
+      }
     }
 
     func peek(at distance: Int = 0) -> UInt8? {
@@ -62,18 +79,22 @@ extension Lexer {
       return true
     }
 
-    mutating func nextToken() -> Lexeme {
+    mutating func nextToken(onBlockComment: (Range<Int>, Bool) -> Void = { _, _ in }) -> Lexeme {
       let lexemeStart = self.offset
       var diagnostics = DiagnosticBuffer()
-      self.lexTrivia(diagnostics: &diagnostics)
+      self.lexTrivia(diagnostics: &diagnostics, onBlockComment: onBlockComment)
 
       let textStart = self.offset
+      self.advanceColumn(over: lexemeStart..<textStart)
+      let startColumn = self.column
       let kind = self.lexNormal(diagnostics: &diagnostics)
+      self.advanceColumn(over: textStart..<self.offset)
       return Lexeme(
         tokenKind: kind,
         spelling: Array(self.input[textStart..<self.offset]),
         leadingTrivia: Array(self.input[lexemeStart..<textStart]),
         offset: textStart,
+        column: startColumn,
         diagnostics: diagnostics.values
       )
     }
@@ -81,7 +102,7 @@ extension Lexer {
 }
 
 extension Lexer.Cursor {
-  private mutating func lexTrivia(diagnostics: inout DiagnosticBuffer) {
+  private mutating func lexTrivia(diagnostics: inout DiagnosticBuffer, onBlockComment: (Range<Int>, Bool) -> Void) {
     if self.offset == 0, self.peek() == 0xEF, self.peek(at: 1) == 0xBB, self.peek(at: 2) == 0xBF {
       self.offset += 3
     }
@@ -94,7 +115,9 @@ extension Lexer.Cursor {
         self.offset += 2
         self.advanceToEndOfLine(diagnostics: &diagnostics)
       case "(" where self.peek(at: 1) == UInt8(ascii: "*"):
-        self.advanceToEndOfBlockComment(diagnostics: &diagnostics)
+        let start = self.offset
+        let closed = self.advanceToEndOfBlockComment(diagnostics: &diagnostics)
+        onBlockComment(start..<self.offset, closed)
       default:
         return
       }
@@ -107,7 +130,7 @@ extension Lexer.Cursor {
     }
   }
 
-  private mutating func advanceToEndOfBlockComment(diagnostics: inout DiagnosticBuffer) {
+  private mutating func advanceToEndOfBlockComment(diagnostics: inout DiagnosticBuffer) -> Bool {
     let start = self.offset
     // Consuming both opener bytes prevents (*) from closing its own opener.
     self.offset += 2
@@ -129,11 +152,12 @@ extension Lexer.Cursor {
             range: start..<self.offset
           )
         )
-        return
+        return false
       case .some:
         self.advanceCommentCharacter(diagnostics: &diagnostics)
       }
     }
+    return true
   }
 
   private mutating func advanceCommentCharacter(diagnostics: inout DiagnosticBuffer) {
@@ -157,7 +181,7 @@ extension Lexer.Cursor {
       self.lexStringLiteral(start: start, diagnostics: &diagnostics)
       return .stringLiteral
     }
-    if (byte == UInt8(ascii: "-") || byte == UInt8(ascii: "=")),
+    if byte == UInt8(ascii: "-") || byte == UInt8(ascii: "="),
       self.peek(at: 1) == byte, self.peek(at: 2) == byte, self.peek(at: 3) == byte
     {
       self.offset += 4

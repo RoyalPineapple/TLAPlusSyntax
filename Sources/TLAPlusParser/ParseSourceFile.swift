@@ -26,3 +26,28 @@ extension Parser {
     return parser.parseSourceFile()
   }
 }
+
+extension Parser {
+  /// Only outer comments are candidates for an embedded algorithm.
+  package static func blockCommentRanges(in source: [UInt8]) -> [(range: Range<Int>, isClosed: Bool)] {
+    var cursor = Lexer.Cursor(input: source)
+    var ranges: [(Range<Int>, Bool)] = []
+    while true {
+      let token = cursor.nextToken { ranges.append(($0, $1)) }
+      if token.tokenKind == .endOfFile { return ranges }
+    }
+  }
+
+  /// Parse in the caller's coordinate space and leave its separator unconsumed.
+  package mutating func parseExpression(stoppingBefore terminators: Set<String>) -> ExprSyntax? {
+    guard !hasAbandonedParsing, diagnostics.isEmpty else { return nil }
+    let start = currentToken.offset - currentToken.leadingTrivia.count
+    let node = parseSequenceExpression(stoppingBefore: { terminators.contains($0.text) })
+    guard !hasAbandonedParsing, diagnostics.isEmpty else { return nil }
+    guard terminators.contains(currentToken.text) else {
+      diagnose("expectedExpressionTerminator", "Expected an expression terminator.")
+      return nil
+    }
+    return ExprSyntax(node: node, offset: start)
+  }
+}

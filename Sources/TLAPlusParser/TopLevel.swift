@@ -86,6 +86,10 @@ extension Parser {
       } else if atDefinitionStart {
         let name = expectIdentifier()
         let definingToken = expect(.punctuation, "==", diagnostic: "missingDefiningOperator")
+        if at(.keyword, "INSTANCE") {
+          declarations.append(parseInstance(name: name, definingToken: definingToken))
+          continue
+        }
         let body = parseSequenceExpression()
         declarations.append(RawSyntax(.operatorDeclaration, [name, definingToken, body]))
       } else if at(.keyword, "EXTENDS") {

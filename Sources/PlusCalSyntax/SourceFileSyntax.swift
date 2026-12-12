@@ -1,0 +1,181 @@
+import TLAPlusSyntax
+
+public enum PlusCalSyntaxError: Error, Equatable, Sendable {
+  case incompleteAlgorithm
+  case expectedLabel
+}
+
+/// A TLA+ document with an optional typed PlusCal view of one physical comment.
+public struct SourceFileSyntax: CustomStringConvertible, Sendable {
+  public enum TranslationStatus: Equatable, Sendable {
+    case absent
+    /// The input contains a translation whose correspondence has not been checked.
+    case unverified
+    /// The translation bytes were retained after an algorithm edit.
+    case stale
+  }
+
+  private let root: Syntax
+  public let diagnostics: [ParseDiagnostic]
+  /// The UTF-8 byte range of the recognized algorithm comment in this revision.
+  public let algorithmRange: Range<Int>?
+  public let dialect: AlgorithmSyntax.Dialect?
+  /// The UTF-8 byte range of the retained translation in this revision.
+  public let translationRange: Range<Int>?
+  public let translationStatus: TranslationStatus
+
+  package init(
+    source: [UInt8],
+    algorithm: RawSyntax?,
+    algorithmRange: Range<Int>?,
+    diagnostics: [ParseDiagnostic],
+    translationRange: Range<Int>? = nil,
+    dialect: AlgorithmSyntax.Dialect? = nil
+  ) {
+    let children: [RawSyntax]
+    let typedDialect: AlgorithmSyntax.Dialect?
+    var diagnostics = diagnostics
+    let algorithmRange = algorithmRange.flatMap { range -> Range<Int>? in
+      guard range.lowerBound >= 0, range.upperBound <= source.count, !range.isEmpty else { return nil }
+      return range
+    }
+    if let algorithm, let algorithmRange,
+      let overlay = AlgorithmSyntax(Syntax(root: algorithm)),
+      source[algorithmRange].elementsEqual(overlay.syntaxTextBytes)
+    {
+      children = [
+        Self.uninterpreted(source[..<algorithmRange.lowerBound]),
+        algorithm,
+        Self.uninterpreted(source[algorithmRange.upperBound...]),
+      ]
+      typedDialect = overlay.dialect
+    } else {
+      children = [Self.uninterpreted(source[...])]
+      typedDialect = nil
+      if algorithm != nil {
+        diagnostics.append(
+          ParseDiagnostic(
+            code: "plusCal.overlayMismatch",
+            message: "The PlusCal syntax does not reproduce its comment",
+            range: algorithmRange ?? (0..<0)
+          )
+        )
+      }
+    }
+
+    let translationRange = translationRange.flatMap { range -> Range<Int>? in
+      guard range.lowerBound >= 0, range.upperBound <= source.count, !range.isEmpty,
+        algorithmRange?.overlaps(range) != true
+      else { return nil }
+      return range
+    }
+    self.init(
+      root: Syntax(root: RawSyntax(.plusCalSourceFile, children)),
+      diagnostics: diagnostics,
+      algorithmRange: algorithmRange,
+      dialect: typedDialect ?? dialect,
+      translationRange: translationRange,
+      translationStatus: translationRange == nil ? .absent : .unverified
+    )
+  }
+
+  private init(
+    root: Syntax,
+    diagnostics: [ParseDiagnostic],
+    algorithmRange: Range<Int>?,
+    dialect: AlgorithmSyntax.Dialect?,
+    translationRange: Range<Int>?,
+    translationStatus: TranslationStatus
+  ) {
+    self.root = root
+    self.diagnostics = diagnostics
+    self.algorithmRange = algorithmRange
+    self.dialect = dialect
+    self.translationRange = translationRange
+    self.translationStatus = translationStatus
+  }
+
+  public var syntaxTextBytes: [UInt8] { self.root.syntaxTextBytes }
+  public var description: String { self.root.description }
+
+  public var algorithm: AlgorithmSyntax? {
+    let children = self.root.children(viewMode: .all)
+    return children.count == 3 ? AlgorithmSyntax(children[1]) : nil
+  }
+
+  public func requireSingleCompleteAlgorithm() throws -> AlgorithmSyntax {
+    if let first = self.diagnostics.first { throw first }
+    guard let algorithm = self.algorithm else { throw PlusCalSyntaxError.incompleteAlgorithm }
+    var pending = [Syntax(algorithm)]
+    while let node = pending.popLast() {
+      if node.kind == .unexpectedNodes || node.kind == .expression(.missing)
+        || TokenSyntax(node)?.presence == .missing || node.kind == .token(.unexpected)
+      {
+        throw PlusCalSyntaxError.incompleteAlgorithm
+      }
+      pending.append(contentsOf: node.children(viewMode: .all).reversed())
+    }
+    return algorithm
+  }
+
+  /// Replace one label spelling and invalidate any retained translation.
+  public func replacingLabel(_ id: SyntaxIdentifier, with label: IdentifierSyntax) throws -> Self {
+    let algorithm = try self.requireSingleCompleteAlgorithm()
+    let loop = algorithm.loop
+    let labelToken = loop.labelToken
+    guard id == labelToken.id else {
+      guard self.root.node(at: id) != nil else { throw SyntaxError.staleOccurrence }
+      throw PlusCalSyntaxError.expectedLabel
+    }
+    guard label.text != loop.label.text else { return self }
+    guard !WhileStmtSyntax.statementKeywords.contains(label.text) else {
+      throw SyntaxError.reservedIdentifier(label.text)
+    }
+
+    let replacement = RawSyntax(
+      RawTokenSyntax(kind: .identifier, spelling: Array(label.text.utf8), leadingTrivia: labelToken.leadingTrivia)
+    )
+    var loopChildren = loop._syntaxNode.raw.children
+    loopChildren[0] = replacement
+    var algorithmChildren = algorithm._syntaxNode.raw.children
+    algorithmChildren[6] = RawSyntax(.plusCalWhileStmt, loopChildren)
+    var documentChildren = self.root.raw.children
+    documentChildren[1] = RawSyntax(.plusCalAlgorithm, algorithmChildren)
+
+    let delta = label.text.utf8.count - labelToken.spelling.count
+    let translationRange = self.translationRange.map { range in
+      guard range.lowerBound >= labelToken.endPosition.utf8Offset else { return range }
+      return (range.lowerBound + delta)..<(range.upperBound + delta)
+    }
+    return Self(
+      root: Syntax(root: RawSyntax(.plusCalSourceFile, documentChildren)),
+      diagnostics: self.diagnostics,
+      algorithmRange: self.algorithmRange.map { $0.lowerBound..<($0.upperBound + delta) },
+      dialect: self.dialect,
+      translationRange: translationRange,
+      translationStatus: translationRange == nil ? .absent : .stale
+    )
+  }
+
+  private static func uninterpreted(_ bytes: ArraySlice<UInt8>) -> RawSyntax {
+    // Outside the overlay, the original TLA+ bytes are retained as source.
+    RawSyntax(RawTokenSyntax(kind: .unexpected, spelling: Array(bytes)))
+  }
+}
+
+extension AlgorithmSyntax {
+  /// Insert the complete algorithm comment immediately before the module footer.
+  public func embedded(in module: ModuleSyntax) -> SourceFileSyntax {
+    let footer = module.children(viewMode: .all)[5]
+    let offset = footer.positionAfterSkippingLeadingTrivia.utf8Offset - module.position.utf8Offset
+    var source = module.syntaxTextBytes
+    let comment = self.syntaxTextBytes
+    source.insert(contentsOf: comment + [UInt8(ascii: "\n")], at: offset)
+    return SourceFileSyntax(
+      source: source,
+      algorithm: self._syntaxNode.raw,
+      algorithmRange: offset..<(offset + comment.count),
+      diagnostics: []
+    )
+  }
+}
