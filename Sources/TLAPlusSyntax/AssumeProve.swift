@@ -21,10 +21,23 @@ extension NewProofSymbolSyntax {
     children(viewMode: .all).lazy.compactMap { OperatorSignatureSyntax($0) }.first
   }
 
+  public var newKeyword: TokenSyntax? {
+    children(viewMode: .all).first.flatMap { TokenSyntax($0) }.flatMap { $0.text == "NEW" ? $0 : nil }
+  }
+
+  /// The optional category written in the premise, preserving its spelling.
+  public var declarationKindKeyword: TokenSyntax? {
+    children(viewMode: .all).lazy.compactMap { TokenSyntax($0) }.first { $0.tokenKind == .keyword && $0.text != "NEW" }
+  }
+
+  /// The declared identifier or symbolic operator token.
   public var name: TokenSyntax {
     if let signature { return signature.name }
-    let fields = children(viewMode: .all)
-    return TokenSyntax(fields[TokenSyntax(fields[1])?.text == "CONSTANT" ? 2 : 1])!
+    return children(viewMode: .all).lazy.compactMap { TokenSyntax($0) }.first { $0.tokenKind == .identifier }!
+  }
+
+  public var membershipOperator: TokenSyntax? {
+    children(viewMode: .all).lazy.compactMap { TokenSyntax($0) }.first { $0.text == "\\in" || $0.text == "∈" }
   }
 
   public var domain: ExprSyntax? { children(viewMode: .all).last.flatMap { ExprSyntax($0) } }

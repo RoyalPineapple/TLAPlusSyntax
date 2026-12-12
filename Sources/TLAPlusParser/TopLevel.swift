@@ -306,41 +306,93 @@ extension Parser {
       abandonParsing("unsupportedAssumeProve", "Boxed ASSUME/PROVE statements are outside the supported grammar.")
     }
     if hasAbandonedParsing { return RawSyntax(.expression(.missing), []) }
-    if at(.keyword, "NEW") {
+    if at(.keyword, "NEW") || newProofSymbolQualifier != nil {
       return parseNewProofSymbol(nestingLevel: nestingLevel)
     }
     return parseSequenceExpression(stoppingBefore: Self.isAssumeProveSeparator, nestingLevel: nestingLevel)
   }
 
-  private mutating func parseNewProofSymbol(nestingLevel: Int) -> RawSyntax {
-    var fields = [consumeAnyToken()]
-    if let constant = consume(if: .keyword, "CONSTANT") {
-      fields.append(constant)
+  private enum NewProofSymbolRole: Equatable {
+    case constant, variable, stateActionTemporal
+
+    init?(qualifier: String) {
+      switch qualifier {
+      case "CONSTANT", "CONSTANTS": self = .constant
+      case "VARIABLE", "VARIABLES": self = .variable
+      case "STATE", "ACTION", "ACTIONS", "TEMPORAL", "TEMPORALS": self = .stateActionTemporal
+      default: return nil
+      }
     }
-    if atSymbolicOperatorDeclaration
-      || at(.keyword) && ["VARIABLE", "STATE", "ACTION", "TEMPORAL"].contains(currentToken.text)
-    {
-      abandonParsing("unsupportedNewProofSymbol", "Expected an identifier or a named operator signature after NEW.")
-      fields.append(missingToken(.identifier))
-      return RawSyntax(.newProofSymbol, fields)
+  }
+
+  private var newProofSymbolQualifier: NewProofSymbolRole? {
+    guard at(.keyword) || at(.identifier) else { return nil }
+    return NewProofSymbolRole(qualifier: currentToken.text)
+  }
+
+  private mutating func parseNewProofSymbol(nestingLevel: Int) -> RawSyntax {
+    var fields: [RawSyntax] = []
+    if let new = consume(if: .keyword, "NEW") { fields.append(new) }
+    let role: NewProofSymbolRole
+    if let qualified = newProofSymbolQualifier {
+      role = qualified
+      // ACTIONS and TEMPORALS are category aliases here. Keep their source
+      // spelling and normalize their token kind for the typed declaration.
+      fields.append(RawSyntax(RawTokenSyntax(kind: .keyword, spelling: currentToken.spelling, leadingTrivia: currentToken.leadingTrivia)))
+      _ = consumeAnyToken()
+    } else {
+      role = .constant
     }
 
     let symbol: RawSyntax
     if atDefinitionStart || atParameterizedDefinitionStart || atFunctionDefinitionStart {
-      diagnoseMissing("missingIdentifier", "Expected a name after NEW.")
+      diagnoseMissing("missingIdentifier", "Expected a name in the proof declaration.")
       symbol = missingToken(.identifier)
     } else {
-      symbol = parseOperatorDeclaration()
+      let start = currentToken.offset
+      symbol = parseSymbolicProofSignature() ?? parseOperatorDeclaration()
+      if role == .variable && symbol.kind == .operatorSignature {
+        recordDiagnostic(
+          ParseDiagnostic(
+            code: "invalidNewVariableSignature", message: "Expected a single identifier in the proof variable declaration.",
+            range: start..<(currentToken.offset - currentToken.leadingTrivia.count)
+          )
+        )
+      }
     }
+
     fields.append(symbol)
     if at(.punctuation, "\\in") || at(.punctuation, "∈") {
-      if symbol.kind == .operatorSignature {
+      if role != .constant {
+        diagnose("invalidNewSymbolDomain", "Only a constant declaration can have a membership domain.")
+      } else if symbol.kind == .operatorSignature {
         diagnose("invalidNewSymbolDomain", "An operator signature cannot have a membership domain.")
       }
       fields.append(consumeAnyToken())
       fields.append(parseSequenceExpression(stoppingBefore: Self.isAssumeProveSeparator, nestingLevel: nestingLevel))
     }
     return RawSyntax(.newProofSymbol, fields)
+  }
+
+  private mutating func parseSymbolicProofSignature() -> RawSyntax? {
+    if let left = consume(if: .punctuation, "_") {
+      let spelling = currentToken.text
+      if at(.punctuation), Self.isPostfixOperator(spelling) {
+        return RawSyntax(.operatorSignature, [left, consumeAnyToken()])
+      }
+      if at(.punctuation), ExprSyntax.Operator(spelling: spelling) != nil || ["\\X", "\\times", "×"].contains(spelling) {
+        let op = consumeAnyToken()
+        return RawSyntax(.operatorSignature, [left, op, expect(.punctuation, "_", diagnostic: "missingOperatorPlaceholder")])
+      }
+      diagnoseMissing("missingProofSymbolOperator", "Expected an infix or postfix operator after '_'.")
+      return RawSyntax(.operatorSignature, [left, missingToken(.punctuation)])
+    }
+
+    guard at(.punctuation) || at(.keyword) else { return nil }
+    let spelling = currentToken.text
+    guard spelling == "-." || spelling != "-" && ExprSyntax.PrefixOperator(spelling: spelling) != nil else { return nil }
+    let op = consumeAnyToken()
+    return RawSyntax(.operatorSignature, [op, expect(.punctuation, "_", diagnostic: "missingOperatorPlaceholder")])
   }
 
   private enum NestedAssumeProveStart: Equatable {
