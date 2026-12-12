@@ -106,8 +106,9 @@ func plusCalDistinguishesDefaultInitializationFromRecovery(_ terminal: String) t
     """.utf8)
   let file = PlusCalParser.Parser.parse(source: source)
   let algorithm = try file.requireSingleCompleteAlgorithm()
-  let bindings = algorithm.variable.bindings
-  #expect(algorithm.variable.initialValue == nil)
+  let declaration = try #require(algorithm.variable)
+  let bindings = declaration.bindings
+  #expect(declaration.initialValue == nil)
   #expect(bindings.map(\.name.text) == ["a", "b", "c"])
   #expect(bindings.map(\.initializerOperator?.text) == [nil, "=", nil])
   #expect(bindings.map(\.initialValue?.expressionKind) == [nil, .integer, nil])

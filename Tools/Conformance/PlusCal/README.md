@@ -25,6 +25,6 @@ The optional directory override `--corpus path` supplies these pinned files.
 | File under the corpus directory | Cases |
 |---|---|
 | [official/structure.txt](https://github.com/tlaplus/tlaplus/blob/308bdb6df1b3f4e3cea97d274c9624d41c70d884/tlatools/org.lamport.tlatools/test/pcal/parser/corpus/structure.txt) | Four official `skip` examples in C and P syntax, including fair labeled forms. Wrap each raw program in one physical module comment and also check its original bare form. |
-| [community/while.txt](https://github.com/tlaplus-community/tree-sitter-tlaplus/blob/add40814fda369f6efd989977b2c498aaddde984/test/corpus/pluscal/while.txt) | Embedded C-style and P-style `while` examples. The C example lacks the required initialized variable, and the P example uses an unsupported dialect. |
+| [community/while.txt](https://github.com/tlaplus-community/tree-sitter-tlaplus/blob/add40814fda369f6efd989977b2c498aaddde984/test/corpus/pluscal/while.txt) | Embedded C-style and P-style `while` examples. Both examples omit global declarations and have a single loop with an identifier condition and a skip body. |
 
-The fixture checks require explicit diagnostics and lossless input bytes for every unsupported form. The corpus files and their reference trees serve as independent syntax inputs. The official translator, SANY and TLC are run on the typed CounterPCal example and its label mutation.
+The fixture checks require exact bytes, dialect, fairness, label and statement shape for all six embedded inputs. Bare directives must still report a missing embedded algorithm. The corpus files and their reference trees serve as independent syntax inputs. The official translator, SANY and TLC are run on the typed CounterPCal example and its label mutation.

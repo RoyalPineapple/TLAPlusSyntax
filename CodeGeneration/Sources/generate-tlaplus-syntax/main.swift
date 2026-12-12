@@ -345,9 +345,6 @@ let views = [
   (name: "TakeProofStepSyntax", kind: "proofTake"),
   (name: "WitnessProofStepSyntax", kind: "proofWitness"),
   (name: "HaveProofStepSyntax", kind: "proofHave"),
-  (name: "InfixOperatorDeclSyntax", kind: "infixOperatorDeclaration"),
-  (name: "PrefixOperatorDeclSyntax", kind: "prefixOperatorDeclaration"),
-  (name: "PostfixOperatorDeclSyntax", kind: "postfixOperatorDeclaration"),
   (name: "NewProofSymbolSyntax", kind: "newProofSymbol"),
   (name: "UseOrHideDeclSyntax", kind: "useOrHideDeclaration"),
   (name: "CaseArmSyntax", kind: "caseArm"),
@@ -359,6 +356,16 @@ let views = [
   (name: "QuantifierBindingSyntax", kind: "quantifierBinding"),
 ]
 let fixedLayouts = [
+  (name: "InfixOperatorDeclSyntax", kind: "infixOperatorDeclaration", fields: [
+    ("leftParameter", "TokenSyntax"), ("`operator`", "TokenSyntax"), ("rightParameter", "TokenSyntax"),
+    ("equalEqual", "TokenSyntax"), ("body", "ExprSyntax"),
+  ]),
+  (name: "PrefixOperatorDeclSyntax", kind: "prefixOperatorDeclaration", fields: [
+    ("`operator`", "TokenSyntax"), ("parameter", "TokenSyntax"), ("equalEqual", "TokenSyntax"), ("body", "ExprSyntax"),
+  ]),
+  (name: "PostfixOperatorDeclSyntax", kind: "postfixOperatorDeclaration", fields: [
+    ("parameter", "TokenSyntax"), ("`operator`", "TokenSyntax"), ("equalEqual", "TokenSyntax"), ("body", "ExprSyntax"),
+  ]),
   (name: "RecordFieldSyntax", kind: "recordField", fields: [
     ("name", "TokenSyntax"), ("separator", "TokenSyntax"), ("value", "ExprSyntax"),
   ]),
@@ -380,6 +387,12 @@ let expressionTypes =
   ]
 print(
   """
+
+  // Keep the shared walker independent of the PlusCal product.
+  package protocol OverlaySyntaxVisitor {
+      func enterOverlay(_ node: Syntax) -> SyntaxVisitorContinueKind
+      func leaveOverlay(_ node: Syntax)
+  }
 
   open class SyntaxVisitor {
       public let viewMode: SyntaxTreeViewMode
@@ -405,12 +418,12 @@ print("\n    func enter(_ node: Syntax) -> SyntaxVisitorContinueKind {\n        
 for view in positionedViews {
   print("        case .\(view.kind): return \(view.name)(node).map { visit($0) } ?? .visitChildren")
 }
-print("        default: return .visitChildren\n        }\n    }")
+print("        default: return (self as? any OverlaySyntaxVisitor)?.enterOverlay(node) ?? .visitChildren\n        }\n    }")
 print("\n    func leave(_ node: Syntax) {\n        switch node.kind {")
 for view in positionedViews {
   print("        case .\(view.kind): if let typed = \(view.name)(node) { visitPost(typed) }")
 }
-print("        default: break\n        }\n    }")
+print("        default: (self as? any OverlaySyntaxVisitor)?.leaveOverlay(node)\n        }\n    }")
 for type in expressionTypes {
   print(
     """

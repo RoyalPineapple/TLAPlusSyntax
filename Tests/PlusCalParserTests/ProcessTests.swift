@@ -23,7 +23,7 @@ func plusCalReadsTeachingConcurrencyProcessShapes(_ regular: Bool) throws {
   let processes = try #require(algorithm.processes)
   try #require(processes.count == 1)
   #expect(algorithm.loop == nil)
-  #expect(algorithm.variable.bindings.first?.initialValue?.expressionKind == .functionConstructor)
+  #expect(algorithm.variable?.bindings.first?.initialValue?.expressionKind == .functionConstructor)
   let process = processes[0]
   #expect(process.name.text == "proc")
   #expect(process.bindingOperator.text == #"\in"#)
