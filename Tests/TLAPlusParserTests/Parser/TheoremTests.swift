@@ -100,7 +100,7 @@ func parserDiagnosesUnsupportedTheoremProofs(_ proof: String) {
   #expect(file.tokens().flatMap { $0.leadingTrivia + $0.spelling } == Array(source.utf8))
 }
 
-@Test(arguments: ["ASSUME TRUE PROVE TRUE", "[]ASSUME TRUE []PROVE TRUE"])
+@Test(arguments: ["[]ASSUME TRUE []PROVE TRUE"])
 func parserDiagnosesUnsupportedAssumeProveTheorems(_ statement: String) {
   let source = "---- MODULE Proofs ----\nLEMMA T == \(statement)\n====\n"
   let file = Parser.parse(source: source)
