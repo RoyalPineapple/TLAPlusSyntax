@@ -57,7 +57,7 @@ The inventory follows the RFC's expression alternatives and their supporting pro
 | Aligned conjunction and disjunction lists | ASCII and selected Unicode | Infix conjunction builder only | Bytes | Bullets and items | Item expressions | Missing item and indentation | RFC `jlist.txt`, including GH87 |
 | Decimal naturals and binary, octal and hexadecimal integers | Yes | Canonical `UInt` | Bytes | `IntegerLiteralExprSyntax` | Expression | Invalid base digits | Leading-zero projection |
 | Decimal reals with digits before and after the decimal point | Three tokens | — | Opaque | — | — | Generic | — |
-| String | One lexeme, encoded escapes retained | Token only | Bytes | `StringLiteralExprSyntax` | Expression | Invalid escape, newline or EOF before close | — |
+| String | One lexeme, encoded escapes retained | `StringLiteralExprSyntax(content:)` and `ExprSyntax.string(_:)` | Bytes | `StringLiteralExprSyntax` | Expression | Invalid escape, newline or EOF before close | SANY accepted the six canonical escapes, empty content and comment delimiters |
 | `TRUE` and `FALSE` | Keyword | Yes | Bytes | `BooleanLiteralExprSyntax` | Expression | Expression recovery | RFC theorem after submodule |
 | Primitive set names `BOOLEAN`, `STRING` | Keywords | Yes | Bytes | `BuiltinSetExprSyntax` | Expression | Expression recovery | SANY SetModels |
 | Number set names `Nat`, `Int`, `Real` | Identifiers; glyphs absent | Reference | Bytes | `DeclReferenceExprSyntax` | Reference expression | Unexpected scalar for glyph variants | — |
@@ -112,3 +112,17 @@ The pinned TLA+ tools v1.7.4 JAR loads prefix `DOMAIN`, `SUBSET` and `UNION` at 
 The native run in `.build/w27.log` covers tuple binders, mixed constructors, multi-index `EXCEPT`, qualified symbols, proof references, parenthesized frames, infix parameters and local infix definitions. The SANY results in `.build/w29-models.log` cover positive and malformed grouped definitions, tuples, mixed constructors, multi-index `EXCEPT` and unary operator definitions. Native tests exercise byte-preserving recovery and edits in binding domains, indexes, frame subscripts and local bodies. [SANY control contract](../Tools/Conformance/Models/README.md) · [Module and proof evidence](ModuleCoverage.md) · [Qualified symbol tests](../Tests/TLAPlusParserTests/Parser/QualifiedSymbolicOperatorTests.swift) · [Local infix definition tests](../Tests/TLAPlusParserTests/Parser/LocalInfixDefinitionTests.swift) · [Infix parameter tests](../Tests/TLAPlusParserTests/Parser/InfixOperatorParameterTests.swift).
 
 The conformance corpus preserves earlier bracket, set, CASE, indexed LET, lambda and temporal controls. The historical Examples surveys report complete native syntax trees and identify the first diagnostic for each incomplete file. [Reader harness](../Tools/Conformance/README.md) · [Broader reader coverage](Coverage.md).
+
+## String literal construction
+
+Pass unquoted content to `ExprSyntax.string(_:)` or `StringLiteralExprSyntax(content:)`.
+Both emit a single token. They escape double quotes, backslashes, tabs, line
+feeds, carriage returns and form feeds, preserving all other UTF-8 bytes.
+This adapts the [SwiftSyntaxBuilder content initializer](https://github.com/swiftlang/swift-syntax/blob/51d9b4a7d007e6e63c95ab1ce9e34c3cced6ffee/Sources/SwiftSyntaxBuilder/ConvenienceInitializers.swift#L330)
+to the [TLA+ string grammar](https://github.com/tlaplus/tlaplus/blob/308bdb6df1b3f4e3cea97d274c9624d41c70d884/tlatools/org.lamport.tlatools/javacc/tla%2B.jj#L1115-L1121).
+
+A local check independently decoded 8,867 tokens across 108 distinct generated
+or companion SwiftTLA modules. Construction reproduced every original spelling.
+The native syntax API preserves decomposed Unicode and emoji. The pinned
+v1.7.4 SANY lexer rejects some of those characters and a lone backtick.
+Use the target toolchain to check portability before model checking.
