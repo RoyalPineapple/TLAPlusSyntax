@@ -54,6 +54,7 @@ private enum Fixture: String {
 
   case bpcon = "BPConProof.tla", pcon = "PConProof.tla", voting = "VoteProof.tla"
 
+  case modelChecker = "TLCMC.tla", sailfish = "Sailfish.tla", transaction = "2PCwithBTM.tla"
   case bakery = "Bakery.tla", boulanger = "Boulanger.tla", mutex = "DijkstraMutex.tla"
   case ring = "ChangRoberts.tla"
   case kv = "KVsnap.tla", parallel = "ParReach.tla", echo = "Echo.tla"
@@ -62,11 +63,13 @@ private enum Fixture: String {
   var editsLocal: Bool { self == .kv || self == .token }
   var verifiesProcessLocals: Bool { editsLocal || self == .parallel || self == .echo || self == .ack }
 
+  var checksBodies: Bool { self == .modelChecker || self == .sailfish || self == .transaction }
   var checksTransfer: Bool { self == .bakery || self == .boulanger || self == .mutex }
   var epilogue: String? {
     switch self {
     case .bakery, .boulanger: "    this ends the comment containing the PlusCal code"
     case .mutex: "Notes on the PlusCal version:"
+    case .transaction: " .'"
     case .consensus: "The PlusCal translator"
     case .bpcon: "Below is the TLA+ translation, as produced by the translator."
     case .pcon: "The translator produces the following TLA+ specification"
@@ -77,10 +80,13 @@ private enum Fixture: String {
 
   var editsDomain: Bool { self == .bpcon || self == .pcon || self == .voting }
   var editsCondition: Bool { self == .reachable || self == .barriers || self == .quicksort || self == .binarySearch }
-  var isFair: Bool { self == .sum || self == .reachable || self == .quicksort || self == .binarySearch }
+  var isFair: Bool { self == .modelChecker || self == .sum || self == .reachable || self == .quicksort || self == .binarySearch }
 
   var name: String {
     switch self {
+    case .modelChecker: "ModelChecker"
+    case .sailfish: "Sailfish"
+    case .transaction: "TransactionCommit"
     case .bakery: "Bakery"
     case .boulanger: "Boulanger"
     case .mutex: "Mutex"
@@ -110,6 +116,9 @@ private enum Fixture: String {
 
   var anchor: (prefix: String, expression: String) {
     switch self {
+    case .modelChecker: ("if (", #"state \in ViolationStates"#)
+    case .sailfish: ("if (", "r > 2")
+    case .transaction: ("F1: if (", "TMMAYFAIL")
     case .bakery: ("if (", "num[i] > max")
     case .boulanger: ("await ", "~ flag[nxt]")
     case .mutex: ("if (", "k # self")
@@ -139,7 +148,9 @@ private enum Fixture: String {
 
   var originalKind: ExprSyntax.Kind {
     switch self {
-    case .bakery: .infix(.greaterThan)
+    case .modelChecker: .infix(.member)
+    case .transaction: .reference
+    case .bakery, .sailfish: .infix(.greaterThan)
     case .boulanger: .prefix(.not)
     case .mutex: .infix(.notEqual)
     case .ring: .infix(.union)
@@ -372,6 +383,42 @@ private enum Fixture: String {
     return (ack.condition, [send, finish, receive, ack, detach].map(\.condition.id))
   }
 
+  private func bodyTarget(_ algorithm: AlgorithmSyntax) throws -> (ExprSyntax, [SyntaxIdentifier]) {
+    var pending = [Syntax(algorithm)]
+    var branches: [IfStmtSyntax] = []
+    while let node = pending.popLast() {
+      if let branch = IfStmtSyntax(node) { branches.append(branch) }
+      pending.append(contentsOf: node.children(viewMode: .all).reversed())
+    }
+    let chosen: IfStmtSyntax
+    if self == .modelChecker {
+      guard let statements = algorithm.statements, algorithm.loop == nil, algorithm.processes == nil,
+        statements.compactMap({ $0.as(LabeledStmtSyntax.self)?.label.text }) == ["init", "initPost", "scsr", "trc"],
+        case .labeled(let first)? = statements.first, case .whileLoop(let search) = first.statement,
+        case .ifStatement(let violation)? = search.statements.last,
+        case .gotoStatement(let jump)? = violation.thenStatements.last, jump.target.text == "trc"
+      else { throw ControlError("Expected multiple labeled loops and trace jump") }
+      chosen = violation
+    } else if self == .transaction {
+      guard algorithm.processes?.map(\.name.text) == ["RManager", "TManager", "BTManager"],
+        branches.count == 3, branches[1].parent?.as(LabeledStmtSyntax.self)?.label.text == "F1",
+        branches[2].parent?.as(LabeledStmtSyntax.self)?.label.text == "F2",
+        branches[2].condition.trimmedDescription == "TMMAYFAIL",
+        case .assignment(let hide)? = branches[1].thenStatements.first, hide.target.text == "tmState"
+      else { throw ControlError("Expected separately labeled bare conditional arms") }
+      chosen = branches[1]
+    } else {
+      guard algorithm.processes?.map(\.name.text) == ["correctNode", "byzantineNode"],
+        let branch = branches.first(where: { $0.thenStatements.first?.as(WithStmtSyntax.self)?.name.text == "votesForLeader" }),
+        case .with(let votes)? = branch.thenStatements.first,
+        case .ifStatement(let quorum)? = votes.statements.first,
+        case .assignment(let update)? = quorum.thenStatements.first, update.target.text == "log"
+      else { throw ControlError("Expected the nested bare if, with and if bodies") }
+      chosen = branch
+    }
+    return (chosen.condition, branches.map(\.condition.id))
+  }
+
   private func transferTarget(_ algorithm: AlgorithmSyntax) throws -> (ExprSyntax, [SyntaxIdentifier]) {
     guard let processes = algorithm.processes, processes.count == 1, let process = processes.first,
       let locals = process.localVariables, case .labeled(let start)? = process.statements.first,
@@ -447,7 +494,7 @@ private enum Fixture: String {
     let strict = Parser.parse(source: bytes)
     let file: PlusCalSyntax.SourceFileSyntax
     if let epilogue {
-      let closingLine = self == .mutex ? "\n }\n" : "\n}\n\n"
+      let closingLine = self == .mutex ? "\n }\n" : (self == .transaction ? "\n}\n" : "\n}\n\n")
       guard strict.diagnostics.first?.code == "plusCal.trailingAlgorithmSource",
         let boundary = data.range(of: Data((closingLine + epilogue).utf8), in: site.upperBound..<closer.lowerBound)
       else { throw ControlError("Missing independent \(name) prose boundary") }
@@ -473,7 +520,9 @@ private enum Fixture: String {
     visitor.walk(algorithm)
     let target: ExprSyntax
     let expectedIDs: [SyntaxIdentifier]
-    if checksTransfer {
+    if checksBodies {
+      (target, expectedIDs) = try bodyTarget(algorithm)
+    } else if checksTransfer {
       (target, expectedIDs) = try transferTarget(algorithm)
     } else if self == .ring {
       guard let process = algorithm.processes?.first, process.fairness == .weak,
@@ -533,7 +582,7 @@ private enum Fixture: String {
     else if editsLocal { visited = visitor.localValues }
     else if self == .ack { visited = visitor.guards }
     else if editsDomain { visited = visitor.processDomains }
-    else if editsCondition || self == .echo || self == .parallel { visited = visitor.conditions }
+    else if editsCondition || self == .echo || self == .parallel || checksBodies { visited = visitor.conditions }
     else { visited = visitor.ids }
     guard visited == expectedIDs, Set(expectedIDs).count == expectedIDs.count,
       algorithm.root.node(at: target.id) == Syntax(target), target.trimmedDescription == spelling,
@@ -555,7 +604,7 @@ private enum Fixture: String {
     }
     if editsDomain { return try file.replacingWithDomain(id, with: replacement) }
     if editsLocal { return try file.replacingVariableInitializer(id, with: replacement) }
-    if editsCondition || self == .echo || self == .parallel { return try file.replacingIfCondition(id, with: replacement) }
+    if editsCondition || self == .echo || self == .parallel || checksBodies { return try file.replacingIfCondition(id, with: replacement) }
     if self == .consensus || self == .lock || self == .peterson || self == .ack {
       return try file.replacingGuardCondition(id, with: replacement)
     }

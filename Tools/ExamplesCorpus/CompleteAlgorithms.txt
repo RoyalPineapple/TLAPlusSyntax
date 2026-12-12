@@ -6,10 +6,12 @@ specifications/LoopInvariance/Quicksort.tla
 specifications/LoopInvariance/SumSequence.tla
 specifications/MisraReachability/ParReach.tla
 specifications/MisraReachability/Reachable.tla
+specifications/TLC/TLCMC.tla
 specifications/TeachingConcurrency/Simple.tla
 specifications/TeachingConcurrency/SimpleRegular.tla
 specifications/barriers/Barriers.tla
 specifications/chang_roberts/ChangRoberts.tla
+specifications/dag-consensus/Sailfish.tla
 specifications/echo/Echo.tla
 specifications/ewd687a/EWD687aPlusCal.tla
 specifications/ewd998/EWD998PCal.tla
