@@ -37,13 +37,13 @@ struct ReaderRecoveryCase: Sendable, CustomTestStringConvertible {
     "extraModule"
   ),
   ReaderRecoveryCase(
-    "Unsupported multiple binders",
+    "Missing grouped constructor domain",
     #"""
       ---- MODULE Recovery ----
-      X == [x, y \in S |-> x]
+      X == [x, y \in |-> x]
       ====
       """#,
-    "unsupportedExpression"
+    "missingExpression"
   ),
   ReaderRecoveryCase(
     "Missing EXCEPT path",

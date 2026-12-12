@@ -87,6 +87,12 @@ struct ExpressionView {
 }
 
 let simpleExpressions = [
+  ExpressionView(name: "SubexpressionColonExprSyntax", kind: "subexpressionColon", fields: [
+    ("base", "ExprSyntax"), ("exclamationMark", "TokenSyntax"), ("colon", "TokenSyntax"),
+  ]),
+  ExpressionView(name: "PostfixOperatorExprSyntax", kind: "postfixOperator", fields: [
+    ("operand", "ExprSyntax"), ("`operator`", "TokenSyntax"),
+  ]),
   ExpressionView(name: "OperatorReferenceExprSyntax", kind: "operatorReference", fields: [("`operator`", "TokenSyntax")]),
   ExpressionView(name: "SubexpressionIndexExprSyntax", kind: "subexpressionIndex", fields: [
     ("base", "ExprSyntax"), ("exclamationMark", "TokenSyntax"), ("index", "TokenSyntax"),
@@ -132,6 +138,44 @@ let simpleExpressions = [
 ]
 
 for view in simpleExpressions {
+  if view.kind == "functionConstructor" {
+    print(
+      """
+
+      public struct FunctionConstructorExprSyntax: SyntaxProtocol {
+        public let expression: ExprSyntax
+        public var _syntaxNode: Syntax { expression._syntaxNode }
+
+        public init?(_ node: some SyntaxProtocol) {
+          guard let expression = ExprSyntax(node), expression.expressionKind == .functionConstructor else { return nil }
+          let children = node.children(viewMode: .all)
+          let count = children.count
+          guard count >= 5, count % 2 == 1, children[0].is(TokenSyntax.self),
+            children[count - 3].is(TokenSyntax.self), children[count - 2].is(ExprSyntax.self),
+            children[count - 1].is(TokenSyntax.self)
+          else { return nil }
+          for (index, child) in children.dropFirst().dropLast(3).enumerated() {
+            if index.isMultiple(of: 2) {
+              guard child.is(QuantifierBindingSyntax.self) else { return nil }
+            } else {
+              guard TokenSyntax(child)?.text == "," else { return nil }
+            }
+          }
+          self.expression = expression
+        }
+        public var leftSquare: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+        public var binding: QuantifierBindingSyntax { QuantifierBindingSyntax(children(viewMode: .all)[1])! }
+        public var bindings: [QuantifierBindingSyntax] {
+          children(viewMode: .all).compactMap { QuantifierBindingSyntax($0) }
+        }
+        public var mapsTo: TokenSyntax { TokenSyntax(children(viewMode: .all).dropLast(2).last!)! }
+        public var body: ExprSyntax { expression.operands.last! }
+        public var rightSquare: TokenSyntax { TokenSyntax(children(viewMode: .all).last!)! }
+      }
+      """
+    )
+    continue
+  }
   let tests = view.fields.enumerated().map { index, field in
     "children[\(index)].is(\(field.1).self)"
   }
@@ -268,6 +312,7 @@ let views = [
   (name: "ProofStepMarkerSyntax", kind: "proofStepMarker"),
   (name: "ProofStepReferenceSyntax", kind: "proofStepReference"),
   (name: "ProofQedSyntax", kind: "proofQed"),
+  (name: "ExceptIndexSyntax", kind: "exceptIndex"),
   (name: "SufficesProofStepSyntax", kind: "proofSuffices"),
   (name: "CaseProofStepSyntax", kind: "proofCase"),
   (name: "DefineProofStepSyntax", kind: "proofDefine"),
@@ -276,6 +321,8 @@ let views = [
   (name: "WitnessProofStepSyntax", kind: "proofWitness"),
   (name: "HaveProofStepSyntax", kind: "proofHave"),
   (name: "InfixOperatorDeclSyntax", kind: "infixOperatorDeclaration"),
+  (name: "PrefixOperatorDeclSyntax", kind: "prefixOperatorDeclaration"),
+  (name: "PostfixOperatorDeclSyntax", kind: "postfixOperatorDeclaration"),
   (name: "NewProofSymbolSyntax", kind: "newProofSymbol"),
   (name: "UseOrHideDeclSyntax", kind: "useOrHideDeclaration"),
   (name: "CaseArmSyntax", kind: "caseArm"),
@@ -441,10 +488,6 @@ let fixedLayouts = [
     fields: [("path", "ExceptPathSyntax"), ("equal", "TokenSyntax"), ("value", "ExprSyntax")]
   ),
   (name: "ExceptFieldSyntax", kind: "exceptField", fields: [("period", "TokenSyntax"), ("name", "TokenSyntax")]),
-  (
-    name: "ExceptIndexSyntax", kind: "exceptIndex",
-    fields: [("leftSquare", "TokenSyntax"), ("index", "ExprSyntax"), ("rightSquare", "TokenSyntax")]
-  ),
 ]
 for layout in fixedLayouts {
   let checks = layout.fields.enumerated().map { index, field in

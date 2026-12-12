@@ -96,11 +96,13 @@ import Testing
   #expect(throws: ParseDiagnostic.self) { try file.requireSingleCompleteModule() }
 }
 
-@Test(arguments: [#"{<<x, y>> \in S : TRUE}"#, #"{x : <<x, y>> \in S}"#])
-func parserDiagnosesUnsupportedTupleSetBindings(_ expression: String) throws {
+@Test(arguments: [#"{<<x, y,>> \in S : TRUE}"#, #"{x : <<x, y,>> \in S}"#])
+func parserDiagnosesMalformedTupleSetBindings(_ expression: String) throws {
   let source = "---- MODULE SetBindings ----\nX == " + expression + "\n===="
   let file = Parser.parse(source: source)
-  #expect(file.diagnostics.first?.code == "unsupportedQuantifierBinding")
+  // Before the colon a malformed tuple is first parsed as a set element.
+  let expected = expression.hasPrefix("{<<") ? "missingExpression" : "missingIdentifier"
+  #expect(file.diagnostics.first?.code == expected)
   #expect(file.syntaxTextBytes == Array(source.utf8))
   #expect(throws: ParseDiagnostic.self) { try file.requireSingleCompleteModule() }
 }

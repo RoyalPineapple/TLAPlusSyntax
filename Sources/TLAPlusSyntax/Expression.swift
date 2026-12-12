@@ -46,7 +46,7 @@ public struct IdentifierSyntax: Hashable, Sendable {
 public struct ExprSyntax: SyntaxProtocol {
 
   public enum Kind: Sendable, Equatable {
-    case subexpressionIndex, subexpressionApplication, operatorReference
+    case subexpressionIndex, subexpressionApplication, subexpressionColon, operatorReference, postfixOperator
     case reference, integer, missing, stringLiteral, prime, parentheses, conditional, tuple, qualifiedReference,
       alwaysStuttering, booleanLiteral, labeled, setEnumeration, quantified
     case setFilter, setMap, builtinSet, cartesianProduct, caseExpression, lambda, stutteringAction, nonstutteringAction, fairness, assumeProve
@@ -97,6 +97,7 @@ public struct ExprSyntax: SyntaxProtocol {
 
   /// Preserve the operand tree, including same-precedence children.
   func grouped(under parent: Kind, at index: Int? = nil) -> Self {
+    if parent == .postfixOperator { return grouped(under: .prime, at: index) }
     if parent == .functionEvaluation || parent == .memberAccess, index == 0 { return groupedAsCallee }
     switch (parent, expressionKind) {
     case (.infix, .caseExpression), (.prime, .caseExpression), (.prefix, .caseExpression),

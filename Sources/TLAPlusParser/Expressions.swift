@@ -14,7 +14,7 @@
 
 import TLAPlusSyntax
 
-private let primeBinding = 150...150
+private let postfixBinding = 150...150
 
 extension Parser {
   /// Parse a sequence of expressions. Each open group has its own sequence
@@ -158,15 +158,14 @@ extension Parser {
                 startCaseArm(in: &frame, first: true)
               }
               if kind == .letIn {
-                if let definitionKind = currentLocalDefinitionKind() {
-                  startLocalDefinition(definitionKind, in: &frame)
-                } else {
-                  abandonParsing("unsupportedLetDefinition", "Expected a local operator or function definition after LET.")
-                }
+                startLocalDefinitionOrBody(in: &frame)
               }
               if kind == .quantified {
                 frame.quantifierAllowsMultipleBindings = !isChoose
-                parseQuantifierBinding(into: &frame, requiresDomain: false, allowsDomain: !isTemporalQuantifier)
+                parseQuantifierBinding(
+                  into: &frame, requiresDomain: false, allowsDomain: !isTemporalQuantifier,
+                  allowsUnboundedTuple: isChoose
+                )
               }
               if kind == .lambda {
                 parseLambdaSignature(in: &frame)
@@ -195,12 +194,12 @@ extension Parser {
       if !hasAbandonedParsing, !atCallerTerminator, !outdented, !frames[index].endsInMissingOperand,
         !frames[index].isParsingActionFrame
       {
-        if at(.punctuation, "'") {
-          if let pending = frames[index].reduce(before: primeBinding) {
+        if at(.punctuation), Self.isPostfixOperator(currentToken.text) {
+          if let pending = frames[index].reduce(before: postfixBinding) {
             abandonPrecedenceConflict(pending, in: &frames[index])
           } else {
-            let prime = consumeAnyToken()
-            frames[index].appendPrime(prime)
+            let kind: ExprSyntax.Kind = currentToken.text == "'" ? .prime : .postfixOperator
+            frames[index].appendPostfix(kind, consumeAnyToken())
             continue
           }
         } else if at(.punctuation, "::") {
@@ -208,7 +207,8 @@ extension Parser {
         } else if at(.punctuation, "!"), frames[index].hasQualifiedReferenceBase {
           let next = peek()
           let layoutColumn = frames[index].layoutColumn
-          let atSuffixBoundary = next.column <= layoutColumn || (usesCallerTerminator && isTerminator(next))
+          let atLayoutBoundary = next.column <= layoutColumn
+          let atSuffixBoundary = atLayoutBoundary || (usesCallerTerminator && isTerminator(next))
           let hasArguments = !atSuffixBoundary && next.tokenKind == .punctuation && next.text == "("
           if hasArguments, nestingLevel + index >= maximumNestingLevel {
             abandonParsing("maximumNestingLevel", "Expression nesting exceeds the parser limit.")
@@ -228,12 +228,20 @@ extension Parser {
           } else if !atSuffixBoundary, at(.integer), currentToken.spelling.allSatisfy({ (48...57).contains($0) }) {
             let indexToken = consumeAnyToken()
             frames[index].appendOperand(RawSyntax(.expression(.subexpressionIndex), [base, bang, indexToken]))
+          } else if !atLayoutBoundary, let colon = consume(if: .punctuation, ":") {
+            // After a bang the colon is the selector, including inside a PICK bound.
+            frames[index].appendOperand(RawSyntax(.expression(.subexpressionColon), [base, bang, colon]))
           } else {
             let qualifier = base.kind == .expression(.reference) ? base.children[0] : base
             let member: RawSyntax
             if atSuffixBoundary || atExpressionDefinitionStart {
               diagnoseMissing("missingIdentifier", "Expected a qualified member name.")
               member = missingToken(.identifier)
+            } else if atQualifiedOperatorMember(
+              after: layoutColumn, allowingOperatorArgument: frames[index].canStartOperatorArgument,
+              stoppingBefore: { usesCallerTerminator && isTerminator($0) }
+            ) {
+              member = consumeAnyToken()
             } else {
               member = expectIdentifier()
             }
@@ -297,9 +305,9 @@ extension Parser {
       }
       if let phase = finished.setPhase {
         switch phase {
-        case .filterDomain(let name, let membership):
+        case .filterDomain(let prefix):
           if !hasAbandonedParsing, !outdented, let colon = consume(if: .punctuation, ":") {
-            let binding = RawSyntax(.quantifierBinding, [name, membership, expression])
+            let binding = RawSyntax(.quantifierBinding, prefix + [expression])
             finished.fields.append(contentsOf: [binding, colon])
             finished.setPhase = .filterPredicate
             finished.resetOperands()
@@ -308,8 +316,17 @@ extension Parser {
           }
           // As in SANY, the leading membership is an ordinary set element
           // when its domain ends at a comma or closing brace.
-          let reference = RawSyntax(.expression(.reference), [name])
-          expression = RawSyntax(.expression(.infix(.member)), [reference, membership, expression])
+          let names = prefix.dropLast()
+          let element: RawSyntax
+          if names.count == 1 {
+            element = RawSyntax(.expression(.reference), Array(names))
+          } else {
+            let tuple = names.map { name in
+              name.kind == .token(.identifier) ? RawSyntax(.expression(.reference), [name]) : name
+            }
+            element = RawSyntax(.expression(.tuple), tuple)
+          }
+          expression = RawSyntax(.expression(.infix(.member)), [element, prefix.last!, expression])
           finished.setPhase = nil
         case .filterPredicate:
           finished.fields.append(expression)
@@ -366,16 +383,12 @@ extension Parser {
       if kind == .setEnumeration, finished.fields.count == 1, !hasAbandonedParsing, !outdented,
         at(.punctuation, ":")
       {
-        if expression.kind == .expression(.infix(.member)), expression.children.first?.kind == .expression(.tuple) {
-          abandonParsing("unsupportedQuantifierBinding", "Tuple bindings are outside the supported grammar.")
-        } else {
-          let colon = consumeAnyToken()
-          finished.fields.append(contentsOf: [expression, colon])
-          startSetMapBinding(in: &finished)
-          finished.resetOperands()
-          frames.append(finished)
-          continue
-        }
+        let colon = consumeAnyToken()
+        finished.fields.append(contentsOf: [expression, colon])
+        startSetMapBinding(in: &finished)
+        finished.resetOperands()
+        frames.append(finished)
+        continue
       }
       finished.fields.append(expression)
       if case .junctionList(let bullet) = kind {
@@ -476,23 +489,41 @@ extension Parser {
       || atDefinitionBoundary || at(.keyword, "INSTANCE")
       || atConstantsKeyword || atAssumptionKeyword || atUseOrHideKeyword
       || at(.keyword, "VARIABLE") || at(.keyword, "VARIABLES") || at(.keyword, "EXTENDS")
-      || atTheoremKeyword || at(.keyword, "LOCAL") || atProofStart
+      || atTheoremKeyword || at(.keyword, "LOCAL") || at(.keyword, "RECURSIVE") || atProofStart
       || at(.keyword, "THEN") || at(.keyword, "ELSE") || at(.keyword, "IN") || at(.keyword, "EXCEPT")
       || at(.punctuation, "]") || at(.punctuation, "]_") || at(.punctuation, ">>") || at(.punctuation, ">>_")
       || at(.punctuation, "}") || at(.punctuation, ",") || at(.punctuation, ":") || atMapsto || atRightArrow
   }
 
   private func atBareOperatorArgument(stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool) -> Bool {
-    guard at(.punctuation) || at(.keyword) else { return false }
-    guard currentInfixOperator != nil || currentPrefixOperator != nil
-      || [".", "-.", "^+", "^*", "^#", "'", "′"].contains(currentToken.text)
-    else { return false }
-
     // Prefix and junction spellings can also start a complete expression.
+    atOperatorReferenceSymbol && followingTokenEndsExpression(stoppingBefore: isTerminator)
+  }
+
+  private var atOperatorReferenceSymbol: Bool {
+    guard at(.punctuation) || at(.keyword) else { return false }
+    return currentInfixOperator != nil || currentPrefixOperator != nil
+      || [".", "-.", "^+", "^*", "^#", "'", "′"].contains(currentToken.text)
+  }
+
+  private func followingTokenEndsExpression(stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool) -> Bool {
     var lookahead = self
     guard let next = lookahead.lexemes.next() else { return false }
     lookahead.currentToken = next
     return isTerminator(next) || lookahead.atExpressionBoundary()
+  }
+
+  private func atQualifiedOperatorMember(
+    after layoutColumn: Int, allowingOperatorArgument: Bool, stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool
+  ) -> Bool {
+    guard atOperatorReferenceSymbol else { return false }
+    let next = peek()
+    if next.column > layoutColumn, next.tokenKind == .punctuation, !isTerminator(next),
+      next.text == "(" || next.text == "!"
+    {
+      return true
+    }
+    return allowingOperatorArgument && followingTokenEndsExpression(stoppingBefore: isTerminator)
   }
 
   private mutating func parseActionFrameName(after layoutColumn: Int) -> RawSyntax {
@@ -606,13 +637,14 @@ extension Parser {
   }
 
   /// Read the names before a domain. A comma in the domain's frame instead
-  /// separates two bindings. CHOOSE takes a single name.
+  /// separates two bindings. CHOOSE takes a single identifier or tuple.
   private mutating func parseQuantifierBinding(
-    into frame: inout ExpressionSequence, requiresDomain: Bool, allowsDomain: Bool = true
+    into frame: inout ExpressionSequence, requiresDomain: Bool, allowsDomain: Bool = true,
+    allowsUnboundedTuple: Bool = false
   ) {
     let binding = parseBindingPrefix(
       after: frame.layoutColumn, allowsMultipleNames: frame.quantifierAllowsMultipleBindings,
-      requiresDomain: requiresDomain, allowsDomain: allowsDomain
+      requiresDomain: requiresDomain, allowsDomain: allowsDomain, allowsUnboundedTuple: allowsUnboundedTuple
     )
     if binding.hasDomain {
       frame.quantifierBinding = binding.fields
@@ -623,12 +655,15 @@ extension Parser {
   }
 
   mutating func parseBindingPrefix(
-    after layoutColumn: Int, allowsMultipleNames: Bool, requiresDomain: Bool, allowsDomain: Bool = true
+    after layoutColumn: Int, allowsMultipleNames: Bool, requiresDomain: Bool, allowsDomain: Bool = true,
+    allowsUnboundedTuple: Bool = false
   ) -> (fields: [RawSyntax], hasDomain: Bool) {
-    var binding: [RawSyntax] = []
-    if currentToken.column > layoutColumn, at(.punctuation, "<<") {
-      abandonParsing("unsupportedQuantifierBinding", "Tuple bindings are outside the supported grammar.")
+    let isTuple = currentToken.column > layoutColumn && at(.punctuation, "<<")
+    if isTuple && !allowsDomain {
+      diagnose("invalidTemporalTupleBinding", "Temporal quantifiers take unbounded identifier lists.")
     }
+    let needsDomain = requiresDomain || (isTuple && allowsDomain && !allowsUnboundedTuple)
+    var binding: [RawSyntax] = isTuple ? [consumeAnyToken()] : []
     repeat {
       if hasAbandonedParsing || currentToken.column <= layoutColumn || atDefinitionStart {
         if !hasAbandonedParsing {
@@ -638,27 +673,38 @@ extension Parser {
         break
       }
       binding.append(expectIdentifier())
-      guard allowsMultipleNames, currentToken.column > layoutColumn,
+      guard (allowsMultipleNames || isTuple), currentToken.column > layoutColumn,
         let comma = consume(if: .punctuation, ",")
       else { break }
       binding.append(comma)
     } while true
 
+    if isTuple {
+      if !hasAbandonedParsing, currentToken.column > layoutColumn, let close = consume(if: .punctuation, ">>") {
+        binding.append(close)
+      } else {
+        if !hasAbandonedParsing {
+          diagnoseMissing("missingTupleBinderEnd", "Expected '>>' after the tuple binding names.")
+        }
+        binding.append(missingToken(.punctuation, ">>"))
+      }
+    }
+
     if !hasAbandonedParsing, currentToken.column > layoutColumn {
       if at(.punctuation, "\\in") || at(.punctuation, "∈") {
-        if !allowsDomain {
+        if !allowsDomain && !isTuple {
           diagnose("boundedTemporalQuantifier", "Temporal quantifiers take unbounded identifier lists.")
         }
         binding.append(consumeAnyToken())
         return (binding, true)
-      } else if requiresDomain {
+      } else if needsDomain {
         diagnoseMissing("missingQuantifierMembership", "Expected '\\in' before the binding domain.")
       }
     }
-    if requiresDomain {
+    if needsDomain {
       binding.append(missingToken(.punctuation, "\\in"))
     }
-    return (binding, requiresDomain)
+    return (binding, needsDomain)
   }
 
   private mutating func parseQuantifierColon(into frame: inout ExpressionSequence) {
@@ -673,13 +719,35 @@ extension Parser {
   }
 
   private mutating func startSetFrame(in frame: inout ExpressionSequence) {
+    if lookaheadPastTupleMembership(after: frame.layoutColumn) != nil {
+      let binding = parseBindingPrefix(after: frame.layoutColumn, allowsMultipleNames: false, requiresDomain: true)
+      frame.setPhase = .filterDomain(binding.fields)
+      return
+    }
     guard at(.identifier), currentToken.column > frame.layoutColumn else { return }
     let membership = peek()
     guard membership.tokenKind == .punctuation, membership.column > frame.layoutColumn,
       membership.text == "\\in" || membership.text == "∈"
     else { return }
     let name = consumeAnyToken()
-    frame.setPhase = .filterDomain(name, consumeAnyToken())
+    frame.setPhase = .filterDomain([name, consumeAnyToken()])
+  }
+
+  private func lookaheadPastTupleMembership(after layoutColumn: Int) -> Lexer.LexemeSequence? {
+    guard at(.punctuation, "<<"), currentToken.column > layoutColumn else { return nil }
+    var lookahead = lexemes
+    while let name = lookahead.next(), name.tokenKind == .identifier, name.column > layoutColumn,
+      let separator = lookahead.next(), separator.tokenKind == .punctuation, separator.column > layoutColumn
+    {
+      if separator.text == ">>" {
+        guard let membership = lookahead.next(), membership.tokenKind == .punctuation,
+          membership.column > layoutColumn, membership.text == "\\in" || membership.text == "∈"
+        else { return nil }
+        return lookahead
+      }
+      guard separator.text == "," else { return nil }
+    }
+    return nil
   }
 
   private mutating func startSetMapBinding(in frame: inout ExpressionSequence) {
@@ -765,6 +833,12 @@ extension Parser {
   /// arrow or EXCEPT following a complete expression selects the other forms.
   private mutating func startBracketFrame(in frame: inout ExpressionSequence) {
     frame.bracketPhase = .base
+    if let lookahead = lookaheadPastTupleMembership(after: frame.layoutColumn),
+      hasFunctionConstructorArrow(in: lookahead, after: frame.layoutColumn)
+    {
+      startFunctionConstructorBinding(in: &frame)
+      return
+    }
     guard at(.identifier), currentToken.column > frame.layoutColumn else { return }
     let separator = peek()
     guard separator.tokenKind == .punctuation, separator.column > frame.layoutColumn else { return }
@@ -774,12 +848,54 @@ extension Parser {
     case ":":
       startRecordField(in: &frame, kind: .recordSet)
     case "\\in", "∈":
-      let name = consumeAnyToken()
-      let membership = consumeAnyToken()
-      frame.bracketPhase = .constructorDomain([name, membership])
+      startFunctionConstructorBinding(in: &frame)
+    case "," where hasGroupedConstructorMembership(after: frame.layoutColumn):
+      startFunctionConstructorBinding(in: &frame)
     default:
       break
     }
+  }
+
+  private func hasGroupedConstructorMembership(after layoutColumn: Int) -> Bool {
+    var lookahead = lexemes
+    while let comma = lookahead.next(), comma.tokenKind == .punctuation, comma.text == ",",
+      comma.column > layoutColumn, let name = lookahead.next(), name.tokenKind == .identifier,
+      name.column > layoutColumn
+    {
+      let next = lookahead.peek()
+      if next.tokenKind == .punctuation, next.column > layoutColumn, next.text == "\\in" || next.text == "∈" {
+        return true
+      }
+    }
+    return false
+  }
+
+  private mutating func startFunctionConstructorBinding(in frame: inout ExpressionSequence) {
+    let binding = parseBindingPrefix(after: frame.layoutColumn, allowsMultipleNames: true, requiresDomain: true)
+    frame.bracketPhase = .constructorDomain(binding.fields)
+  }
+
+  /// A leading tuple membership can also be the base of an action expression.
+  private func hasFunctionConstructorArrow(in lookahead: Lexer.LexemeSequence, after layoutColumn: Int) -> Bool {
+    var scanner = lookahead
+    var bracketDepth = 0
+    while let token = scanner.next(), token.tokenKind != .endOfFile, token.tokenKind != .delimiter,
+      token.column > layoutColumn
+    {
+      guard token.tokenKind == .punctuation else { continue }
+      switch token.text {
+      case "[":
+        bracketDepth += 1
+      case "]", "]_":
+        if bracketDepth == 0 { return false }
+        bracketDepth -= 1
+      case "|->", "↦":
+        if bracketDepth == 0 { return true }
+      default:
+        break
+      }
+    }
+    return false
   }
 
   private mutating func expectFieldName(after layoutColumn: Int) -> RawSyntax {
@@ -880,9 +996,15 @@ extension Parser {
       frames[parentIndex].appendOperand(RawSyntax(.expression(.except), frame.fields))
 
     case .exceptIndex:
-      let close = closeBracket(outdented: outdented)
-      frame.fields.append(contentsOf: [expression, close])
-      frames[parentIndex].exceptPath.append(RawSyntax(.exceptIndex, frame.fields))
+      frame.fields.append(expression)
+      if !hasAbandonedParsing, !outdented, let comma = consume(if: .punctuation, ",") {
+        frame.fields.append(comma)
+        frame.resetOperands()
+        frames.append(frame)
+      } else {
+        frame.fields.append(closeBracket(outdented: outdented))
+        frames[parentIndex].exceptPath.append(RawSyntax(.exceptIndex, frame.fields))
+      }
 
     case .exceptValue:
       frame.fields.append(RawSyntax(.exceptUpdate, frame.exceptPath + [expression]))
@@ -916,8 +1038,12 @@ extension Parser {
       if !hasAbandonedParsing, outdented {
         abandonParsing("invalidJunctionIndentation", "Function constructor separator falls outside the junction item.")
       }
-      if !hasAbandonedParsing, at(.punctuation, ",") {
-        abandonParsing("unsupportedExpression", "Function constructors with multiple binders are outside the supported grammar.")
+      if !hasAbandonedParsing, let comma = consume(if: .punctuation, ",") {
+        frame.fields.append(comma)
+        startFunctionConstructorBinding(in: &frame)
+        frame.resetOperands()
+        frames.append(frame)
+        return
       }
       if !hasAbandonedParsing, atMapsto {
         frame.fields.append(consumeAnyToken())
@@ -1008,6 +1134,32 @@ extension Parser {
     return lookahead
   }
 
+  private mutating func startLocalDefinitionOrBody(in frame: inout ExpressionSequence) {
+    while !hasAbandonedParsing, currentToken.column > frame.layoutColumn, at(.keyword, "RECURSIVE") {
+      frame.fields.append(parseRecursiveDeclaration(after: frame.layoutColumn))
+    }
+    if !hasAbandonedParsing, currentToken.column > frame.layoutColumn, let kind = currentLocalDefinitionKind() {
+      startLocalDefinition(kind, in: &frame)
+      return
+    }
+
+    let hasDeclaration = frame.fields.count > 1
+    if !hasAbandonedParsing, hasDeclaration, currentToken.column > frame.layoutColumn,
+      let keyword = consume(if: .keyword, "IN")
+    {
+      frame.fields.append(keyword)
+    } else {
+      if !hasAbandonedParsing {
+        let message = hasDeclaration
+          ? "Expected IN or another local declaration."
+          : "Expected a local declaration after LET."
+        abandonParsing("unsupportedLetDefinition", message)
+      }
+      if hasDeclaration { frame.fields.append(missingToken(.keyword, "IN")) }
+    }
+    frame.localDefinition = nil
+  }
+
   private mutating func startLocalDefinition(_ kind: SyntaxKind, in frame: inout ExpressionSequence) {
     let name = expectIdentifier()
     if kind == .functionDeclaration {
@@ -1052,19 +1204,7 @@ extension Parser {
       frame.localDefinitionHeader.append(expression)
       frame.fields.append(RawSyntax(kind, frame.localDefinitionHeader))
       frame.localDefinitionHeader = []
-      if !hasAbandonedParsing, !outdented, let next = currentLocalDefinitionKind() {
-        startLocalDefinition(next, in: &frame)
-      } else {
-        if !hasAbandonedParsing, !outdented, let keyword = consume(if: .keyword, "IN") {
-          frame.fields.append(keyword)
-        } else {
-          if !hasAbandonedParsing {
-            abandonParsing("unsupportedLetDefinition", "Expected IN or another local operator or function definition.")
-          }
-          frame.fields.append(missingToken(.keyword, "IN"))
-        }
-        frame.localDefinition = nil
-      }
+      startLocalDefinitionOrBody(in: &frame)
     }
   }
 
@@ -1095,7 +1235,7 @@ private enum BracketPhase {
 }
 
 private enum SetPhase {
-  case filterDomain(RawSyntax, RawSyntax)
+  case filterDomain([RawSyntax])
   case filterPredicate
   case mapDomain([RawSyntax])
 }
@@ -1230,6 +1370,7 @@ private struct ExpressionSequence {
     hasOperatorApplicationBase || operands.last?.kind == .expression(.operatorApplication)
       || operands.last?.kind == .expression(.subexpressionIndex)
       || operands.last?.kind == .expression(.subexpressionApplication)
+      || operands.last?.kind == .expression(.subexpressionColon)
   }
 
   /// SANY requires the label to annotate a subexpression that would have
@@ -1238,7 +1379,7 @@ private struct ExpressionSequence {
     guard let pending = operators.last?.kind.binding else { return false }
     switch body.kind {
     case .expression(.infix(let op)): return pending.upperBound >= op.binding.lowerBound
-    case .expression(.prime): return pending.upperBound >= primeBinding.lowerBound
+    case .expression(.prime): return pending.upperBound >= postfixBinding.lowerBound
     default: return false
     }
   }
@@ -1253,9 +1394,9 @@ private struct ExpressionSequence {
     return operands.removeLast()
   }
 
-  mutating func appendPrime(_ token: RawSyntax) {
+  mutating func appendPostfix(_ kind: ExprSyntax.Kind, _ token: RawSyntax) {
     let operand = operands.removeLast()
-    operands.append(RawSyntax(.expression(.prime), [operand, token]))
+    operands.append(RawSyntax(.expression(kind), [operand, token]))
   }
 
   mutating func appendOperator(_ kind: SequenceOperator, _ token: RawSyntax) {

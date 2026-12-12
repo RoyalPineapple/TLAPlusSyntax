@@ -102,14 +102,14 @@ func parserRecoversMissingLocalFunctionBracketBeforeEquals(_ previous: String) t
   #expect(parser.diagnostics.isEmpty)
 }
 
-@Test func parserRetainsUnsupportedTupleBindingInLocalFunction() {
+@Test func parserRetainsMalformedTupleBindingInLocalFunction() {
   let source = #"""
     ---- MODULE IndexedLocals ----
-    X == LET F[<<x, y>> \in S] == x IN F[1]
+    X == LET F[<<x, y,>> \in S] == x IN F[1]
     ====
     """#
   let file = Parser.parse(source: source)
-  #expect(file.diagnostics.first?.code == "unsupportedQuantifierBinding")
+  #expect(file.diagnostics.first?.code == "missingIdentifier")
   #expect(file.syntaxTextBytes == Array(source.utf8))
   #expect(throws: ParseDiagnostic.self) { try file.requireSingleCompleteModule() }
 }

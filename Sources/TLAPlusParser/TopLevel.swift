@@ -153,6 +153,7 @@ extension Parser {
   }
 
   mutating func parseDefinition() -> RawSyntax? {
+    if let definition = parseUnaryOperatorDefinition() { return definition }
     if let definition = parseInfixDefinition() { return definition }
     if atDefinitionStart || atOperatorParameterList { return parseOperatorDefinition() }
     if atFunctionDefinitionStart { return parseFunctionDefinition() }
@@ -160,10 +161,12 @@ extension Parser {
     return nil
   }
 
-  private mutating func parseRecursiveDeclaration() -> RawSyntax {
+  mutating func parseRecursiveDeclaration(after layoutColumn: Int = -1) -> RawSyntax {
     var fields = [consumeAnyToken()]
     repeat {
-      if atDefinitionStart || atParameterizedDefinitionStart || atFunctionDefinitionStart {
+      if currentToken.column <= layoutColumn || atDefinitionStart || atParameterizedDefinitionStart
+        || atFunctionDefinitionStart
+      {
         diagnoseMissing("missingIdentifier", "Expected a name in the RECURSIVE declaration.")
         fields.append(RawSyntax(.operatorSignature, [missingToken(.identifier)]))
         break
@@ -587,7 +590,9 @@ extension Parser {
     guard at(.identifier), peek().text == "[" else { return false }
     var lookahead = lexemes
     _ = lookahead.next()
-    guard lookahead.next()?.tokenKind == .identifier, let separator = lookahead.next() else { return false }
+    guard let binder = lookahead.next() else { return false }
+    if binder.tokenKind == .punctuation, binder.text == "<<" { return true }
+    guard binder.tokenKind == .identifier, let separator = lookahead.next() else { return false }
     return separator.tokenKind == .punctuation
       && (separator.text == "," || ExprSyntax.Operator(spelling: separator.text) == .member)
   }

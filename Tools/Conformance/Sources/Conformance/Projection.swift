@@ -98,7 +98,7 @@ func project(_ node: Syntax) throws -> String {
     guard let index = ExceptIndexSyntax(node) else {
       throw ConformanceError("Invalid EXCEPT index layout")
     }
-    return try tree("except_update_fn_appl", [project(Syntax(index.index))])
+    return try tree("except_update_fn_appl", index.indices.map { try project(Syntax($0)) })
   case .exceptField:
     guard node.is(ExceptFieldSyntax.self) else {
       throw ConformanceError("Invalid EXCEPT field layout")
@@ -138,7 +138,7 @@ private func projectModule(_ module: ModuleSyntax) throws -> String {
     case .assumption(let item):
       let name = item.name == nil ? [] : ["name: (identifier)", "(def_eq)"]
       return try tree("assumption", name + [project(Syntax(item.statement))])
-    case .infixDefinition, .function, .instance, .unnamedInstance, .separator, .local, .recursive, .useOrHide:
+    case .prefixDefinition, .postfixDefinition, .infixDefinition, .function, .instance, .unnamedInstance, .separator, .local, .recursive, .useOrHide:
       throw ConformanceError("Missing native projection for a declaration in \(module.name.text)")
     }
   }
