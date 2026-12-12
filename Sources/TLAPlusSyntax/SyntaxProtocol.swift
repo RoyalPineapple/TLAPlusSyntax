@@ -8,7 +8,7 @@ extension SyntaxProtocol {
   public var id: SyntaxIdentifier { _syntaxNode.id }
   public var root: Syntax { _syntaxNode.root }
   public var parent: Syntax? { _syntaxNode.parent }
-  public var hasParent: Bool { _syntaxNode.data.parentIndex != nil }
+  public var hasParent: Bool { _syntaxNode.data.parent != nil }
   public var kind: SyntaxKind { _syntaxNode.raw.kind }
   public var position: AbsolutePosition {
     AbsolutePosition(utf8Offset: _syntaxNode.absoluteInfo.offset)

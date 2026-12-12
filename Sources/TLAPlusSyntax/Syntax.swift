@@ -52,7 +52,27 @@ final class SyntaxDataArena: Sendable {
 struct SyntaxData: Sendable {
   let raw: RawSyntax
   let absoluteInfo: AbsoluteSyntaxInfo
-  let parentIndex: Int?
+  var parent: SyntaxDataReference?
+}
+
+/// Siblings share one positioned parent. Only teardown can detach a link,
+/// and only after its last observable owner has gone away.
+final class SyntaxDataReference: @unchecked Sendable {
+  private(set) var data: SyntaxData
+
+  init(_ data: SyntaxData) {
+    self.data = data
+  }
+
+  deinit {
+    // Releasing a retained leaf must not recurse through a deep path.
+    var pending = data.parent
+    data.parent = nil
+    while isKnownUniquelyReferenced(&pending), let ancestor = pending {
+      pending = ancestor.data.parent
+      ancestor.data.parent = nil
+    }
+  }
 }
 
 /// Type-erased syntax. The same raw node can occur at multiple positions.
@@ -68,7 +88,7 @@ public struct Syntax: SyntaxProtocol {
   package init(root: RawSyntax, diagnostics: [ParseDiagnostic] = [], offset: Int = 0) {
     self.init(
       arena: SyntaxDataArena(root: root, diagnostics: diagnostics, offset: offset),
-      data: SyntaxData(raw: root, absoluteInfo: .forRoot(root, offset: offset), parentIndex: nil)
+      data: SyntaxData(raw: root, absoluteInfo: .forRoot(root, offset: offset), parent: nil)
     )
   }
 
@@ -85,19 +105,21 @@ public struct Syntax: SyntaxProtocol {
   public var root: Self {
     Self(
       arena: arena,
-      data: SyntaxData(raw: arena.root, absoluteInfo: .forRoot(arena.root, offset: arena.offset), parentIndex: nil)
+      data: SyntaxData(raw: arena.root, absoluteInfo: .forRoot(arena.root, offset: arena.offset), parent: nil)
     )
   }
 
   public var parent: Self? {
-    guard let index = data.parentIndex else { return nil }
-    return root.descendant(at: index)
+    data.parent.map { Self(arena: arena, data: $0.data) }
   }
 
   func childNodes(_ viewMode: SyntaxTreeViewMode) -> [Self] {
+    let children = raw.children
+    guard !children.isEmpty else { return [] }
+    let parent = SyntaxDataReference(data)
     var info = absoluteInfo.advancedToFirstChild()
     var result: [Self] = []
-    for child in raw.children {
+    for child in children {
       if viewMode.shouldTraverse(node: child) {
         result.append(
           Self(
@@ -105,7 +127,7 @@ public struct Syntax: SyntaxProtocol {
             data: SyntaxData(
               raw: child,
               absoluteInfo: info,
-              parentIndex: absoluteInfo.indexInTree
+              parent: parent
             )
           )
         )
@@ -121,9 +143,17 @@ public struct Syntax: SyntaxProtocol {
     else { return nil }
     var current = self
     while current.absoluteInfo.indexInTree < index {
-      guard let next = current.childNodes(.all).last(where: { $0.absoluteInfo.indexInTree <= index })
-      else { return nil }
-      current = next
+      var info = current.absoluteInfo.advancedToFirstChild()
+      for child in current.raw.children {
+        if index < info.indexInTree + child.totalNodes {
+          current = Self(
+            arena: arena,
+            data: SyntaxData(raw: child, absoluteInfo: info, parent: SyntaxDataReference(current.data))
+          )
+          break
+        }
+        info = info.advancedBySibling(child)
+      }
     }
     return current
   }
@@ -135,17 +165,14 @@ public struct Syntax: SyntaxProtocol {
       index < absoluteInfo.indexInTree + raw.totalNodes
     else { return nil }
 
-    var cursor = self
-    var ancestors: [(RawSyntax, Int)] = []
-    while cursor.absoluteInfo.indexInTree < index {
-      guard let child = cursor.childNodes(.all).last(where: { $0.absoluteInfo.indexInTree <= index }) else { return nil }
-      ancestors.append((cursor.raw, child.layoutIndexInParent))
-      cursor = child
-    }
+    var cursor = target
     var result = replacement
-    for (var parent, childIndex) in ancestors.reversed() {
-      parent.children[childIndex] = result
-      result = parent
+    while cursor.absoluteInfo.indexInTree != absoluteInfo.indexInTree {
+      guard let parent = cursor.parent else { return nil }
+      var layout = parent.raw
+      layout.children[cursor.layoutIndexInParent] = result
+      result = layout
+      cursor = parent
     }
     return result
   }

@@ -110,7 +110,7 @@ struct SyntaxBenchmarks {
         throw BenchmarkError(description: "Usage: SyntaxBenchmarks [positive-sample-count]")
       }
       print(
-        "workload,size,sample,construction_ns,traversal_ns,edit_ns,printing_ns,release_ns,expressions,tokens,output_bytes"
+        "workload,size,sample,construction_ns,traversal_ns,parent_20_ns,edit_ns,printing_ns,release_ns,expressions,tokens,output_bytes"
       )
       for workload in Workload.allCases {
         for size in [1_000, 10_000] {
@@ -137,6 +137,20 @@ struct SyntaxBenchmarks {
       throw BenchmarkError(description: "\(workload.rawValue)/\(size): traversal did not reach the expected nodes")
     }
 
+    let parentTime: UInt64
+    do {
+      guard let leaf = module!.node(at: target), let expected = leaf.parent?.id else {
+        throw BenchmarkError(description: "Missing positioned leaf or parent")
+      }
+      parentTime = try measure {
+        for _ in 0..<20 {
+          guard leaf.parent?.id == expected else {
+            throw BenchmarkError(description: "Inconsistent parent identity")
+          }
+        }
+      }
+    }
+
     var edited: ModuleSyntax?
     let edit = try measure { edited = try module!.replacing(target, with: .integer(9)) }
     guard edited?.node(at: target) == nil else {
@@ -154,7 +168,7 @@ struct SyntaxBenchmarks {
       release(&edited)
     }
     let columns = [
-      workload.rawValue, String(size), String(sample), String(construction), String(traversal), String(edit),
+      workload.rawValue, String(size), String(sample), String(construction), String(traversal), String(parentTime), String(edit),
       String(printing), String(releaseTime), String(visitor.expressionCount), String(visitor.tokenCount),
       String(bytes.count),
     ]
