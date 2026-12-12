@@ -14,6 +14,7 @@ The following files come from [Sources/SwiftSyntax](https://github.com/swiftlang
 | SyntaxTreeViewMode.swift | Same | Internal raw tokens and unexpected-token representation |
 | SourceEdit.swift | Same | Removed deprecated initializers. Standard Range construction. |
 | Syntax.swift | Same | Adapted root, parent and absolute-position access to Swift value cursors. |
+| generated/syntaxNodes/SyntaxNodesQRS.swift, SequenceExprSyntax | JunctionList.swift | TLA+ alternates bullets and operands. Construction and insertion align bullets by Unicode scalar columns and eight-column tabs. |
 | .swift-format | .swift-format | Unchanged repository formatting configuration |
 
 The generator is a small Swift program with checked-in output. The reader ports and their adaptations are recorded below. Before adding an upstream file, record its revision, preserve the header, mark adaptations in the file and update this table. Original work uses the [same license and exception](../LICENSE.txt).

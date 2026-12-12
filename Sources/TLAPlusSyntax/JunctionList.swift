@@ -1,0 +1,158 @@
+//===----------------------------------------------------------------------===//
+//
+// This source file is part of the Swift.org open source project
+//
+// Copyright (c) 2014 - 2023 Apple Inc. and the Swift project authors
+// Licensed under Apache License v2.0 with Runtime Library Exception
+//
+// See https://swift.org/LICENSE.txt for license information
+// See https://swift.org/CONTRIBUTORS.txt for the list of Swift project authors
+//
+//===----------------------------------------------------------------------===//
+
+// The collection initializer follows SwiftSyntax's SequenceExprSyntax at
+// 51d9b4a7. TLA+ joins each expression to an aligned bullet token.
+
+extension JunctionListExprSyntax {
+  public enum Junction: Sendable {
+    case and, or
+
+    fileprivate var `operator`: ExprSyntax.Operator {
+      switch self {
+      case .and: .and
+      case .or: .or
+      }
+    }
+  }
+
+  /// Construct a conjunction or disjunction with one or more aligned bullets.
+  public init(junction: Junction, elements: [ExprSyntax]) throws {
+    guard !elements.isEmpty else { throw SyntaxError.emptyList }
+    let op = junction.operator
+    var fields: [RawSyntax] = []
+    fields.reserveCapacity(elements.count * 2)
+    for element in elements {
+      fields.append(.leaf(op.rawValue, space: "\n  "))
+      fields.append(try Self.placingElement(element))
+    }
+    self.expression = ExprSyntax(node: RawSyntax(.expression(.junctionList(op)), fields))
+    self.junction = op
+  }
+
+  private static func placingElement(_ element: ExprSyntax) throws -> RawSyntax {
+    let tokens = element.tokens()
+    guard let first = tokens.first else { throw SyntaxError.expectedExpression }
+    let firstStartsLine = first.leadingTrivia.contains(where: isLineBreak)
+    let multiline = tokens.contains { $0.leadingTrivia.contains(where: isLineBreak) }
+    let isJunction = if case .junctionList = element.expressionKind { true } else { false }
+    guard isJunction || multiline else { return element.node.prefixed(" ") }
+
+    let originalColumn: Int
+    if firstStartsLine {
+      originalColumn = column(after: first.leadingTrivia)
+    } else {
+      let root = element.root
+      let start = first.positionAfterSkippingLeadingTrivia.utf8Offset - root.position.utf8Offset
+      originalColumn = column(after: root.syntaxTextBytes.prefix(start))
+    }
+    let smallestColumn = tokens.dropFirst().reduce(originalColumn) { smallest, token in
+      guard token.leadingTrivia.contains(where: isLineBreak) else { return smallest }
+      return min(smallest, column(after: token.leadingTrivia))
+    }
+    var shift = max(0, 4 - smallestColumn)
+    if tokens.contains(where: { $0.leadingTrivia.contains(9) || $0.spelling.contains(9) }) {
+      // A whole tab stop keeps tabs between tokens from changing relative column distances.
+      shift = ((shift + 7) / 8) * 8
+    }
+    let padding = [UInt8](repeating: 32, count: shift)
+    if firstStartsLine, padding.isEmpty { return element.node }
+    let firstTrivia = if firstStartsLine {
+      first.leadingTrivia + padding
+    } else {
+      [10] + first.leadingTrivia + [UInt8](repeating: 32, count: originalColumn - column(after: first.leadingTrivia) + shift)
+    }
+    return shiftingLines(in: element.node, padding: padding, firstTrivia: firstTrivia)
+  }
+
+  private static func isLineBreak(_ byte: UInt8) -> Bool { byte == 10 || byte == 13 }
+
+  fileprivate static func column(after bytes: some BidirectionalCollection<UInt8>) -> Int {
+    let line = bytes.lastIndex(where: isLineBreak).map { bytes[bytes.index(after: $0)...] } ?? bytes[...]
+    return line.reduce(into: 0) { column, byte in
+      if byte == 9 {
+        column += 8 - column % 8
+      } else if !(0x80...0xBF).contains(byte) {
+        column += 1
+      }
+    }
+  }
+
+  /// Shift token columns while retaining comment bytes and reusing unchanged layouts.
+  fileprivate static func shiftingLines(in root: RawSyntax, padding: [UInt8], firstTrivia: [UInt8]) -> RawSyntax {
+    var pending = [(node: root, visited: false)]
+    var results: [(node: RawSyntax, changed: Bool)] = []
+    var hasFirstToken = false
+    while let (original, visited) = pending.popLast() {
+      if let token = original.token {
+        guard token.presence == .present else {
+          results.append((original, false))
+          continue
+        }
+        let trivia: [UInt8]
+        if !hasFirstToken {
+          trivia = firstTrivia
+          hasFirstToken = true
+        } else {
+          trivia = original.leadingTrivia.contains(where: isLineBreak) ? original.leadingTrivia + padding : original.leadingTrivia
+        }
+        results.append((original.withLeadingTrivia(trivia), trivia != original.leadingTrivia))
+      } else if visited {
+        var rebuilt = original
+        var children = original.children
+        var changed = false
+        for index in children.indices.reversed() {
+          let result = results.removeLast()
+          children[index] = result.node
+          changed = changed || result.changed
+        }
+        if changed { rebuilt.children = children }
+        results.append((rebuilt, changed))
+      } else {
+        pending.append((original, true))
+        pending.append(contentsOf: original.children.reversed().map { ($0, false) })
+      }
+    }
+    return results[0].node
+  }
+}
+
+extension RawSyntax {
+  /// Junction bullets must share a column. Preserve the line break and
+  /// indentation of a constructed first bullet when grafting it into a tree.
+  func withExpressionTrivia(_ original: [UInt8], below parent: Syntax? = nil) -> RawSyntax {
+    guard case .expression(.junctionList) = kind, leadingTrivia.first == 10,
+      leadingTrivia.dropFirst().allSatisfy({ $0 == 32 })
+    else { return withLeadingTrivia(original) }
+    var ancestor = parent
+    while let node = ancestor {
+      if case .expression(.junctionList) = node.kind, let bullet = node.children(viewMode: .all).first {
+        let start = bullet.positionAfterSkippingLeadingTrivia.utf8Offset - node.root.position.utf8Offset
+        let outer = JunctionListExprSyntax.column(after: node.root.syntaxTextBytes.prefix(start))
+        let shift = outer + 2 - (leadingTrivia.count - 1)
+        if shift > 0 {
+          let padding = [UInt8](repeating: 32, count: shift)
+          return JunctionListExprSyntax.shiftingLines(in: self, padding: padding, firstTrivia: leadingTrivia + padding)
+            .withExpressionTrivia(original)
+        }
+        break
+      }
+      ancestor = node.parent
+    }
+    if original.suffix(leadingTrivia.count).elementsEqual(leadingTrivia) {
+      return withLeadingTrivia(original)
+    }
+    let prefix = original.dropLast(original.reversed().prefix { $0 == 32 || $0 == 9 }.count)
+    let indent = prefix.last == 10 ? leadingTrivia.dropFirst() : leadingTrivia[...]
+    return withLeadingTrivia(Array(prefix) + indent)
+  }
+}
