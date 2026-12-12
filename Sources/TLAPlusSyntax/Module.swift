@@ -2,44 +2,6 @@ extension ExtendsDeclSyntax {
   public init(_ name: String) throws { try self.init(names: [IdentifierSyntax(validating: name)]) }
 }
 
-public struct OperatorDeclSyntax: SyntaxProtocol {
-  public let _syntaxNode: Syntax
-  public var nameToken: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
-  public var name: IdentifierSyntax { try! IdentifierSyntax(validating: nameToken.text) }
-  /// Bare identifier tokens and higher-order signatures in their source positions.
-  public var positionedParameters: [Syntax] {
-    children(viewMode: .all).dropFirst(2).dropLast(3).filter(OperatorSignatureSyntax.isDeclarationField)
-  }
-  public var parameterSignatures: [OperatorSignatureSyntax] {
-    positionedParameters.compactMap(OperatorSignatureSyntax.forDeclarationField)
-  }
-  public var parameters: [IdentifierSyntax] { parameterSignatures.compactMap(\.identifier) }
-  public var body: ExprSyntax { ExprSyntax(children(viewMode: .all).last!)! }
-
-  public init?(_ node: some SyntaxProtocol) {
-    guard node.kind == .operatorDeclaration else { return nil }
-    let fields = node.children(viewMode: .all)
-    guard fields.count == 3 || fields.count >= 6,
-      let token = TokenSyntax(fields[0]), (try? IdentifierSyntax(validating: token.text)) != nil,
-      ExprSyntax(fields[fields.count - 1]) != nil
-    else { return nil }
-    _syntaxNode = node._syntaxNode
-  }
-
-  public init(_ name: String, parameters: [IdentifierSyntax] = [], body: ExprSyntax) throws {
-    try self.init(name, parameterSignatures: parameters.map { OperatorSignatureSyntax(name: $0, arity: 0) }, body: body)
-  }
-
-  public init(_ name: String, parameterSignatures: [OperatorSignatureSyntax], body: ExprSyntax) throws {
-    self.init(name: try IdentifierSyntax(validating: name), parameterSignatures: parameterSignatures, body: body)
-  }
-
-  init(name: IdentifierSyntax, parameterSignatures: [OperatorSignatureSyntax] = [], body: ExprSyntax) {
-    let fields = definitionHead(name, parameters: parameterSignatures) + [body.node.withExpressionTrivia([32])]
-    _syntaxNode = Syntax(root: RawSyntax(.operatorDeclaration, fields))
-  }
-}
-
 public struct AssumptionDeclSyntax: SyntaxProtocol {
   public let _syntaxNode: Syntax
   public var keyword: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
@@ -191,6 +153,13 @@ public enum DeclSyntax: Sendable {
       // The enclosing file owns the single EOF.
       return RawSyntax(.module, Array(module._syntaxNode.raw.children.prefix(6)))
     case .local(let declaration):
+      // The public case carries the definition. A parsed definition still
+      // has its positioned LOCAL wrapper, including the qualifier's trivia.
+      if let child = declaration.positionedLocalDefinition, let parent = child.parent,
+        parent.kind == .localDeclaration, child.layoutIndexInParent == 1
+      {
+        return parent.raw
+      }
       return RawSyntax(.localDeclaration, [.leaf("LOCAL", .keyword), declaration.node.prefixed(" ")])
     case .theorem(let item): return item._syntaxNode.raw
     case .useOrHide(let item): return item._syntaxNode.raw
@@ -202,6 +171,18 @@ public enum DeclSyntax: Sendable {
     case .postfixDefinition(let item): return item._syntaxNode.raw
     case .infixDefinition(let item): return item._syntaxNode.raw
     case .definition(let item): return item._syntaxNode.raw
+    }
+  }
+  package var positionedLocalDefinition: Syntax? {
+    switch self {
+    case .definition(let item): return item._syntaxNode
+    case .prefixDefinition(let item): return item._syntaxNode
+    case .postfixDefinition(let item): return item._syntaxNode
+    case .infixDefinition(let item): return item._syntaxNode
+    case .function(let item): return item._syntaxNode
+    case .instance(let item): return item._syntaxNode
+    case .unnamedInstance(let item): return item._syntaxNode
+    default: return nil
     }
   }
 }
