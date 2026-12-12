@@ -3,10 +3,10 @@
 ## Active revision
 
 Use an ordinary clone of the private RoyalPineapple/TLAPlusSyntax repository.
-Fetch `development/language-coverage` and check its tip against draft PR #1.
-Wave 45 includes the P-style process implementation at `6892443` and the
-[35 native edit controls](../Tools/ExamplesCorpus/PlusCal.md). Keep the PR in draft. Do not merge,
-release or modify SwiftTLA.
+PR #1 ends at `ef74b0d`. Its successor is the draft on
+`codex/pluscal-procedures` against `main`. Wave 48 code ends at `9c65426`.
+Fetch the draft branch and compare its tip with GitHub before resuming.
+Keep subsequent work in focused draft PRs. Do not release or modify SwiftTLA.
 
 ## Integrated capabilities
 
@@ -23,10 +23,15 @@ grouped bindings, mixed choices, labeled loops, macros and indexed writes.
 P-style processes retain their physical delimiters. Simultaneous assignments
 have separate members and ordered index and field components.
 An unexpanded macro cannot supply implicit scope for a previous value.
-The reference translator accepts a semicolon between a braced then arm
-and else. The native parser still rejects that form.
+Procedures, calls, returns and a semicolon before C-style else have
+[independent controls](../Tools/Conformance/PlusCal/Procedures/Findings.md).
+Global declarations can be absent, so `algorithm.variable` is optional.
+The macros and loop initializer throws when their dialects differ.
 
-Generated TLA+ declaration lists, EXTENDS and VARIABLE(S) retain positions.
+Generated TLA+ declaration lists, EXTENDS, VARIABLE(S) and operator definition
+fields retain positions. The generator also emits four statement layouts
+and 36 PlusCal visitor callbacks. The shared iterative walker visits
+embedded TLA+ expressions and balances skipped children.
 The incremental document API reuses unchanged outer modules. All 31
 document-only edits compare the resulting tree with a full reparse.
 The [benchmark](../Tools/Benchmarks/README.md) records faster parent access
@@ -34,10 +39,17 @@ and the measured increase in full traversal time.
 
 ## Next work
 
-Next are procedures, calls and return, algorithms without globals,
-and generated statement layouts. Continue measuring parent traversal and
-memory. Use [coverage](Coverage.md) and the [architecture
-review](ArchitectureReview.md) for independent TLA+ and storage work.
+A read-only local check covered 134 distinct generated or companion modules
+from three SwiftTLA export directories. All parsed strictly with exact byte,
+token position and traversal checks. These are local observations without
+per-file compiler revision attestations. No exports are vendored here.
+
+Start with string construction (8,867 occurrences across 108 files), then
+junction lists and qualified references. Keep generation, builders and
+typed interpolation, diagnostics and recovery, and incremental parsing and
+storage in separate reviewable changes. Use [coverage](Coverage.md) and
+the [architecture review](ArchitectureReview.md). Measure wide traversal
+after any visitor changes.
 
 ## Recovery record
 
@@ -58,8 +70,8 @@ passed before Wave 33 integration.
 
 ## Validation on 2026-12-12
 
-- The macOS Debug and Release suites each passed 469 tests. The external
-  Examples package passed 28 tests and its document self-check passed five.
+- The macOS Debug and Release suites each passed 489 tests. The external
+  Examples package passed 31 tests and its document self-check passed five.
   Generated output was deterministic.
 - The 420 documents retained their bytes and 422 typed outer modules.
   The strict reader accepted 391. All 422 module edits passed native checks.
@@ -87,7 +99,8 @@ passed before Wave 33 integration.
 - [x] Add mixed choices, process fairness, initialized locals, assertions and indexed previous values.
 - [x] Add goto, label modifiers, default initialization and all 29 C-style corpus edits.
 - [x] Verify typed edits and reference translations for all 35 PlusCal paths.
-- [ ] Extend PlusCal beyond the pinned examples.
+- [x] Support procedures, calls and return beyond the pinned corpus.
+- [ ] Extend remaining PlusCal forms, including print and broader definition blocks.
 - [ ] Complete TLA+ grammar coverage.
 - [ ] Complete typed construction and rewriting coverage.
 - [ ] Close justified SwiftSyntax architectural differences.
@@ -95,9 +108,8 @@ passed before Wave 33 integration.
 - [x] Reuse untouched sibling modules against full document reparses.
 - [ ] Extend incremental parsing inside edited modules and overlays.
 - [ ] Complete builders and interpolation.
-- [ ] Establish performance and memory regression budgets.
-- [x] Compile a macOS client that imports both syntax and parser pairs.
-- [ ] Validate external Swift clients across platforms.
+- [x] Establish initial same-machine timing and peak RSS budgets.
+- [x] Compile external clients on macOS and Ubuntu, including both syntax and parser pairs.
 - [x] Validate macOS and Ubuntu on the draft branch. Recheck each new head.
 - [ ] Prepare API documentation and examples.
 - [ ] Establish release readiness.
