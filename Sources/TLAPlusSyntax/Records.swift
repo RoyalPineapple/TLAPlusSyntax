@@ -1,7 +1,50 @@
+/// A name in a record literal, record set, field selection, or EXCEPT path.
+public struct RecordFieldNameSyntax: Sendable, Hashable {
+  public let text: String
+
+  public init(validating text: String) throws {
+    if !text.utf8.allSatisfy({ $0 < 128 })
+      || (!Self.contextualNames.contains(text) && !Self.ordinaryFieldNames.contains(text))
+    {
+      _ = try IdentifierSyntax(validating: text)
+    }
+    self.text = text
+  }
+
+  public init(_ identifier: IdentifierSyntax) {
+    text = identifier.text
+  }
+
+  // SANY's FieldVal branch admits these in the initial literal field, and
+  // field selection and EXCEPT admit them immediately after a dot.
+  private static let contextualNames: Set<String> = [
+    "_", "ACTION", "ACTIONS", "ASSUME", "[]ASSUME", "ASSUMPTION", "AXIOM", "BY",
+    "CASE", "CHOOSE", "CONSTANT", "CONSTANTS", "COROLLARY", "DEF", "DEFS", "DEFINE",
+    "DOMAIN", "ELSE", "ENABLED", "EXCEPT", "EXTENDS", "HAVE", "HIDE", "IF", "IN",
+    "INSTANCE", "LAMBDA", "LEMMA", "LET", "LOCAL", "MODULE", "NEW", "OBVIOUS",
+    "OMITTED", "ONLY", "OTHER", "PICK", "PROOF", "PROPOSITION", "PROVE", "[]PROVE",
+    "QED", "RECURSIVE", "SF_", "STATE", "SUBSET", "TAKE", "TEMPORAL", "TEMPORALS",
+    "THEN", "THEOREM", "UNCHANGED", "UNION", "USE", "VARIABLE", "VARIABLES",
+    "WF_", "WITH", "WITNESS", "SUFFICES",
+  ]
+
+  // SANY lexes these as identifiers even though they have distinct expression
+  // roles. @ is additionally excluded in an EXCEPT path.
+  private static let ordinaryFieldNames: Set<String> = ["TRUE", "FALSE", "BOOLEAN", "STRING", "@"]
+
+  package var requiresContext: Bool { Self.contextualNames.contains(text) }
+  package var allowsExceptPath: Bool { text != "@" }
+  var node: RawSyntax { .leaf(text, .identifier) }
+}
+
 extension MemberAccessExprSyntax {
   public init(base: ExprSyntax, name: IdentifierSyntax) {
+    self.init(base: base, fieldName: RecordFieldNameSyntax(name))
+  }
+
+  public init(base: ExprSyntax, fieldName: RecordFieldNameSyntax) {
     expression = ExprSyntax(node: RawSyntax(.expression(.memberAccess), [
-      base.groupedAsCallee.node, .leaf("."), name.node,
+      base.groupedAsCallee.node, .leaf("."), fieldName.node,
     ]))
   }
 }
@@ -50,9 +93,17 @@ public struct RecordExprSyntax: SyntaxProtocol {
   public enum Kind: Sendable { case literal, set }
 
   public init(_ kind: Kind, fields: [(IdentifierSyntax, ExprSyntax)]) throws {
-    guard !fields.isEmpty else { throw SyntaxError.emptyList }
+    try self.init(kind, namedFields: fields.map { (RecordFieldNameSyntax($0.0), $0.1) })
+  }
+
+  /// Contextual names may be the first field of a record literal.
+  public init(_ kind: Kind, namedFields: [(RecordFieldNameSyntax, ExprSyntax)]) throws {
+    guard !namedFields.isEmpty else { throw SyntaxError.emptyList }
     var children = [RawSyntax.leaf("[")]
-    for (index, field) in fields.enumerated() {
+    for (index, field) in namedFields.enumerated() {
+      if field.0.requiresContext, kind != .literal || index != 0 {
+        throw SyntaxError.invalidRecordFieldPosition(field.0.text)
+      }
       if index > 0 { children.append(.leaf(",")) }
       children.append(RawSyntax(.recordField, [
         field.0.node.prefixed(index == 0 ? "" : " "),
