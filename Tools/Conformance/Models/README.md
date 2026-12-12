@@ -70,3 +70,13 @@ The script checks the JAR digest, invokes SANY separately on each temporary copy
 | PostfixBeforeOperand | Syntax rejection at line 3 | A postfix marker has to follow its operand name. |
 | PrefixDefinition | Accepted | A prefix minus declaration uses `-.`, ordinary unary use spells `-`, and an operator argument uses `-.`. |
 | PrefixAfterOperand | Syntax rejection at line 3 | A prefix marker has to precede its operand name. |
+| QuantifiedSubsetDifference | Accepted | `SUBSET` binds before set difference inside a quantified domain. |
+| LetUnionChain | Accepted | Two `UNION` prefix expressions are operands of binary union in a LET body. |
+| JunctionUnionChain | Accepted | Repeated binary union associates to the left within a junction. |
+| PrefixFirstUnion | Accepted | Prefix `UNION` forms the left operand of binary union. |
+| PrefixLastUnion | Accepted | Prefix `UNION` forms the right operand of binary union. |
+| DomainSetUnion | Accepted | `DOMAIN` binds before binary union. |
+| GroupedSetOperators | Accepted | Explicit parentheses preserve the intended set-operator grouping. |
+| MixedInfixSets | Precedence conflict at line 3 | Binary intersection and union have overlapping precedence. |
+| RepeatedSetDifference | Precedence conflict at line 3 | Repeated set difference requires grouping. |
+| PrefixProductOverlap | Precedence conflict at line 3 | Prefix `UNION` and Cartesian product have overlapping precedence. |
