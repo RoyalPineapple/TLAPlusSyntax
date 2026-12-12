@@ -163,7 +163,7 @@ public enum StatementSyntax: SyntaxProtocol {
   static func terminatorOwnerChild(in node: RawSyntax) -> Int? {
     switch node.kind {
     case .plusCalLabeledStmt: node.children.indices.last
-    case .plusCalIfStmt, .plusCalWithStmt:
+    case .plusCalIfStmt, .plusCalWithStmt, .plusCalWhileStmt:
       node.children.last?.kind == .plusCalStatementList || node.children.last?.kind == .plusCalIfStmt
         ? node.children.indices.last : nil
     case .plusCalEitherStmt where node.children.count == 2
@@ -291,11 +291,11 @@ struct StatementBodyLayout {
 
   var isBraced: Bool { leftBrace != nil }
 
-  init?(_ children: [Syntax], at index: Int, keywordDelimited: Bool = false) {
+  init?(_ children: [Syntax], at index: Int, keywordDelimited: Bool = false, allowsEmpty: Bool = false) {
     guard children.indices.contains(index) else { return nil }
     let first = children[index]
     if first.kind == .plusCalStatementList {
-      guard keywordDelimited ? StatementListSyntax.isNonemptyLayout(first) : first.raw.children.count == 1
+      guard keywordDelimited ? allowsEmpty || !first.raw.children.isEmpty : first.raw.children.count == 1
       else { return nil }
       self.list = first
       self.leftBrace = nil
@@ -315,7 +315,9 @@ struct StatementBodyLayout {
 
   static func formatted(_ statements: [StatementSyntax], braced: Bool) -> [RawSyntax] {
     let list = StatementListSyntax.formattedBody(statements, prefix: " ")
-    return braced ? [.leaf("{", space: " "), list, .leaf("}", space: " ")] : [list]
+    // An opening brace here belongs to the enclosing body. Fence a distinct block occurrence.
+    let needsBraces = braced || statements.first?.kind == .plusCalBlockStmt
+    return needsBraces ? [.leaf("{", space: " "), list, .leaf("}", space: " ")] : [list]
   }
 }
 
