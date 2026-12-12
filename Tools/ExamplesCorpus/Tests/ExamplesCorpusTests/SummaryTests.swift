@@ -70,8 +70,8 @@ import Testing
     ("OrdinaryConflict.tla", "Value == a = b = c"),
     ("ProofBy.tla", "THEOREM T == TRUE BY Fact"),
     ("ProofCommentBy.tla", "THEOREM T == TRUE\nPROOF \\* <1>1. a comment\n  BY Fact"),
-    ("ProofCommentSteps.tla", "THEOREM T == TRUE\nPROOF (* BY Fact *)\n  <1>1. TRUE"),
-    ("ProofSteps.tla", "THEOREM T == TRUE\n<2>1. TRUE"),
+    ("ProofCommentSteps.tla", "THEOREM T == TRUE\nPROOF (* BY Fact *)\n  <*>1. TRUE"),
+    ("ProofSteps.tla", "THEOREM T == TRUE\n<+>1. TRUE"),
     ("SetInLet.tla", "Value == LET F[k \\in S] == k IN F[1]"),
     ("Strict.tla", "THEOREM T == TRUE OBVIOUS"),
   ]
@@ -104,7 +104,9 @@ import Testing
     $0.family == "unsupportedProof" && $0.detail == "structured proof step"
   })
   #expect(firstStep.firstPath == "ProofCommentSteps.tla")
-  #expect(report.rankedFailures.filter { $0.family == "unsupportedProof" }.map(\.token) == ["PROOF", "<"])
+  let proofFailures = report.rankedFailures.filter { $0.family == "unsupportedProof" }
+  #expect(proofFailures.map(\.token) == ["<"])
+  #expect(proofFailures.first?.count == 2)
 }
 
 private struct ObservedFailure {

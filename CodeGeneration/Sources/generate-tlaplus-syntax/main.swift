@@ -189,7 +189,7 @@ for view in applications {
 let expressionTypes =
   applications.map(\.name) + simpleExpressions.map(\.name) + layouts.map(\.name) + [
     "InfixOperatorExprSyntax", "IntegerLiteralExprSyntax", "JunctionListExprSyntax", "PrefixOperatorExprSyntax",
-    "LetInExprSyntax", "ExceptExprSyntax", "SetEnumerationExprSyntax", "QuantifiedExprSyntax", "RecordExprSyntax", "SetMapExprSyntax", "CartesianProductExprSyntax", "CaseExprSyntax", "LambdaExprSyntax",
+    "LetInExprSyntax", "ExceptExprSyntax", "SetEnumerationExprSyntax", "QuantifiedExprSyntax", "RecordExprSyntax", "SetMapExprSyntax", "CartesianProductExprSyntax", "CaseExprSyntax", "LambdaExprSyntax", "ActionFrameExprSyntax",
   ]
 print(
   """
@@ -251,6 +251,11 @@ let views = [
   (name: "UnexpectedNodesSyntax", kind: "unexpectedNodes"),
   (name: "OperatorSignatureSyntax", kind: "operatorSignature"),
   (name: "TerminalProofSyntax", kind: "terminalProof"),
+  (name: "StructuredProofSyntax", kind: "structuredProof"),
+  (name: "ProofStepSyntax", kind: "proofStep"),
+  (name: "ProofStepMarkerSyntax", kind: "proofStepMarker"),
+  (name: "ProofStepReferenceSyntax", kind: "proofStepReference"),
+  (name: "ProofQedSyntax", kind: "proofQed"),
   (name: "UseOrHideDeclSyntax", kind: "useOrHideDeclaration"),
   (name: "CaseArmSyntax", kind: "caseArm"),
   (name: "ProofUseBodySyntax", kind: "proofUseBody"),

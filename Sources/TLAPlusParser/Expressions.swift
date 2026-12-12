@@ -136,6 +136,7 @@ extension Parser {
               )
               if kind == .alwaysStuttering {
                 frame.fields.append(consumeAnyToken())
+                frame.actionPhase = .alwaysBody
               }
               if kind == .except {
                 startBracketFrame(in: &frame)
@@ -239,6 +240,10 @@ extension Parser {
 
       var finished = frames.removeLast()
       var expression = finished.finish()
+      if let phase = finished.actionPhase {
+        finishActionPhase(phase, in: &frames, frame: &finished, expression: expression, outdented: outdented)
+        continue
+      }
       if let phase = finished.bracketPhase {
         finishBracketPhase(phase, in: &frames, frame: &finished, expression: expression, outdented: outdented)
         continue
@@ -298,18 +303,16 @@ extension Parser {
         continue
       }
       guard let kind = finished.group else { return expression }
-      if kind == .alwaysStuttering, !finished.isParsingActionFrame {
-        if outdented && !hasAbandonedParsing {
-          abandonParsing("invalidJunctionIndentation", "Action delimiter falls outside the junction item.")
+      if kind == .tuple, !hasAbandonedParsing, !outdented, at(.punctuation, ">>_") {
+        if finished.fields.count == 1 {
+          let close = consumeAnyToken()
+          finished.fields.append(contentsOf: [expression, close])
+          finished.actionPhase = .frame(.nonstutteringAction)
+          finished.resetOperands()
+          frames.append(finished)
+          continue
         }
-        let close =
-          hasAbandonedParsing
-          ? missingToken(.punctuation, "]_")
-          : expect(.punctuation, "]_", diagnostic: "missingActionFrame")
-        finished.fields.append(contentsOf: [expression, close])
-        finished.resetOperands()
-        frames.append(finished)
-        continue
+        abandonParsing("invalidNonstutteringAction", "Expected one action expression before '>>_'.")
       }
       if let phase = finished.localDefinition {
         finishLocalDefinition(phase, in: &finished, expression: expression, outdented: outdented)
@@ -351,7 +354,7 @@ extension Parser {
           frames.append(finished)
           continue
         }
-      } else if kind == .letIn || kind == .quantified || kind == .alwaysStuttering || kind == .lambda {
+      } else if kind == .letIn || kind == .quantified || kind == .lambda {
         // The complete body is the final child.
       } else if kind == .labeled {
         if !hasAbandonedParsing, let range = finished.labelRange,
@@ -404,7 +407,8 @@ extension Parser {
       || at(.keyword, "VARIABLE") || at(.keyword, "VARIABLES") || at(.keyword, "EXTENDS")
       || atTheoremKeyword || at(.keyword, "LOCAL") || atProofStart
       || at(.keyword, "THEN") || at(.keyword, "ELSE") || at(.keyword, "IN") || at(.keyword, "EXCEPT")
-      || at(.punctuation, "]") || at(.punctuation, "]_") || at(.punctuation, ">>") || at(.punctuation, "}")
+      || at(.punctuation, "]") || at(.punctuation, "]_") || at(.punctuation, ">>") || at(.punctuation, ">>_")
+      || at(.punctuation, "}")
       || at(.punctuation, ",")
       || at(.punctuation, ":") || atMapsto || atRightArrow
     {
@@ -441,12 +445,36 @@ extension Parser {
 
   private mutating func parseActionFrameName(outdented: Bool) -> RawSyntax {
     if !hasAbandonedParsing {
-      if !outdented, at(.identifier), !atDefinitionStart, !atParameterizedDefinitionStart {
+      if !outdented, at(.identifier), !atExpressionDefinitionStart {
         return RawSyntax(.expression(.reference), [expectIdentifier()])
       }
-      diagnoseMissing("missingActionFrameExpression", "Expected a name or tuple after ']_'.")
+      diagnoseMissing("missingActionFrameExpression", "Expected a name or tuple for the action subscript.")
     }
     return RawSyntax(.expression(.missing), [])
+  }
+
+  private mutating func finishActionPhase(
+    _ phase: ActionPhase, in frames: inout [ExpressionSequence], frame: inout ExpressionSequence,
+    expression: RawSyntax, outdented: Bool
+  ) {
+    switch phase {
+    case .alwaysBody:
+      if outdented && !hasAbandonedParsing {
+        abandonParsing("invalidJunctionIndentation", "Action delimiter falls outside the junction item.")
+      }
+      let close =
+        hasAbandonedParsing
+        ? missingToken(.punctuation, "]_")
+        : expect(.punctuation, "]_", diagnostic: "missingActionFrame")
+      frame.fields.append(contentsOf: [expression, close])
+      frame.actionPhase = .frame(.alwaysStuttering)
+      frame.resetOperands()
+      frames.append(frame)
+    case .frame(let kind):
+      frame.fields.append(expression)
+      let parentIndex = frames.count - 1
+      frames[parentIndex].appendOperand(RawSyntax(.expression(kind), frame.fields))
+    }
   }
 
   private func atLabelStart(after layoutColumn: Int, stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool) -> Bool {
@@ -731,7 +759,11 @@ extension Parser {
     switch phase {
     case .base:
       frame.fields.append(expression)
-      if !hasAbandonedParsing, !outdented, atRightArrow {
+      if !hasAbandonedParsing, !outdented, let close = consume(if: .punctuation, "]_") {
+        frame.fields.append(close)
+        frame.bracketPhase = nil
+        frame.actionPhase = .frame(.stutteringAction)
+      } else if !hasAbandonedParsing, !outdented, atRightArrow {
         frame.fields.append(consumeAnyToken())
         frame.bracketPhase = .functionSetRange
       } else if !hasAbandonedParsing, !outdented, let keyword = consume(if: .keyword, "EXCEPT") {
@@ -982,6 +1014,11 @@ private enum CasePhase {
   case value(condition: RawSyntax, arrow: RawSyntax, isOther: Bool)
 }
 
+private enum ActionPhase {
+  case alwaysBody
+  case frame(ExprSyntax.Kind)
+}
+
 private enum LocalDefinitionPhase {
   case functionDomain([RawSyntax])
   case body(SyntaxKind)
@@ -1032,6 +1069,7 @@ private struct ExpressionSequence {
   var bracketPhase: BracketPhase?
   var setPhase: SetPhase?
   var casePhase: CasePhase?
+  var actionPhase: ActionPhase?
   var exceptPath: [RawSyntax] = []
   private(set) var expectsOperand = true
   private var operands: [RawSyntax] = []
@@ -1069,9 +1107,9 @@ private struct ExpressionSequence {
     return false
   }
 
-  /// The action body and its closing delimiter have been retained in fields.
   var isParsingActionFrame: Bool {
-    group == .alwaysStuttering && fields.count == 4
+    if case .frame = actionPhase { return true }
+    return false
   }
 
   mutating func resetOperands() {

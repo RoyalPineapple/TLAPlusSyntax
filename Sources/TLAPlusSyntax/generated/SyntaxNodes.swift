@@ -368,6 +368,8 @@ open class SyntaxVisitor {
   open func visitPost(_ node: CaseExprSyntax) { visitPost(node.expression) }
   open func visit(_ node: LambdaExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
   open func visitPost(_ node: LambdaExprSyntax) { visitPost(node.expression) }
+  open func visit(_ node: ActionFrameExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
+  open func visitPost(_ node: ActionFrameExprSyntax) { visitPost(node.expression) }
 
   func enter(_ node: ExprSyntax) -> SyntaxVisitorContinueKind {
     if let typed = FunctionEvaluationExprSyntax(node) { return visit(typed) }
@@ -399,6 +401,7 @@ open class SyntaxVisitor {
     if let typed = CartesianProductExprSyntax(node) { return visit(typed) }
     if let typed = CaseExprSyntax(node) { return visit(typed) }
     if let typed = LambdaExprSyntax(node) { return visit(typed) }
+    if let typed = ActionFrameExprSyntax(node) { return visit(typed) }
     return visit(node)
   }
 
@@ -432,6 +435,7 @@ open class SyntaxVisitor {
     if let typed = CartesianProductExprSyntax(node) { return visitPost(typed) }
     if let typed = CaseExprSyntax(node) { return visitPost(typed) }
     if let typed = LambdaExprSyntax(node) { return visitPost(typed) }
+    if let typed = ActionFrameExprSyntax(node) { return visitPost(typed) }
     visitPost(node)
   }
 }
@@ -470,6 +474,7 @@ open class SyntaxRewriter {
   open func visit(_ node: CartesianProductExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: CaseExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: LambdaExprSyntax) -> ExprSyntax { visit(node.expression) }
+  open func visit(_ node: ActionFrameExprSyntax) -> ExprSyntax { visit(node.expression) }
 
   func transform(_ node: ExprSyntax) -> ExprSyntax {
     if let typed = FunctionEvaluationExprSyntax(node) { return visit(typed) }
@@ -501,6 +506,7 @@ open class SyntaxRewriter {
     if let typed = CartesianProductExprSyntax(node) { return visit(typed) }
     if let typed = CaseExprSyntax(node) { return visit(typed) }
     if let typed = LambdaExprSyntax(node) { return visit(typed) }
+    if let typed = ActionFrameExprSyntax(node) { return visit(typed) }
     return visit(node)
   }
 }
@@ -537,6 +543,51 @@ public struct TerminalProofSyntax: SyntaxProtocol {
 
   public init?(_ node: some SyntaxProtocol) {
     guard node.kind == .terminalProof else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+}
+
+public struct StructuredProofSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .structuredProof else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+}
+
+public struct ProofStepSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .proofStep else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+}
+
+public struct ProofStepMarkerSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .proofStepMarker else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+}
+
+public struct ProofStepReferenceSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .proofStepReference else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+}
+
+public struct ProofQedSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .proofQed else { return nil }
     self._syntaxNode = node._syntaxNode
   }
 }

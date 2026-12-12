@@ -24,6 +24,7 @@ public enum SyntaxKind: Sendable, Equatable {
   case instanceDeclaration, substitution, theoremDeclaration, functionDeclaration, constantsDeclaration, assumptionDeclaration
   case recursiveDeclaration, operatorSignature
   case recordField, localDeclaration, terminalProof
+  case structuredProof, proofStep, proofStepMarker, proofStepReference, proofQed
   case useOrHideDeclaration, caseArm, proofUseBody, proofFactList, proofDefinitionList, proofModuleReference, proofOperatorReference
   case moduleSeparator, unnamedInstanceDeclaration, quantifierBinding
   case exceptUpdate, exceptPath, exceptField, exceptIndex
