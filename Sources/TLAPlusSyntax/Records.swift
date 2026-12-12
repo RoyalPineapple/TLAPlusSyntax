@@ -63,6 +63,18 @@ extension FunctionConstructorExprSyntax {
   }
 
   public init(bindings: [QuantifierBindingSyntax], body: ExprSyntax) throws {
+    try self.init(bindings: bindings, body: body, bodyLeadingTrivia: [32] + body.node.leadingTrivia)
+  }
+
+  /// Supply leading trivia between the map arrow and the body.
+  /// This trivia precedes any trivia already attached to the body.
+  public init(bindings: [QuantifierBindingSyntax], body: ExprSyntax, bodyTrivia: Trivia) throws {
+    let trivia = bodyTrivia.syntaxTextBytes + body.node.leadingTrivia
+    guard ModuleSyntax.acceptsLeadingTrivia(trivia) else { throw SyntaxError.invalidTrivia }
+    try self.init(bindings: bindings, body: body, bodyLeadingTrivia: trivia)
+  }
+
+  private init(bindings: [QuantifierBindingSyntax], body: ExprSyntax, bodyLeadingTrivia: [UInt8]) throws {
     guard !bindings.isEmpty else { throw SyntaxError.emptyList }
     var fields = [RawSyntax.leaf("[")]
     for (index, binding) in bindings.enumerated() {
@@ -70,7 +82,7 @@ extension FunctionConstructorExprSyntax {
       if index > 0 { fields.append(.leaf(",")) }
       fields.append(binding._syntaxNode.raw.prefixed(index == 0 ? "" : " "))
     }
-    fields += [.leaf("|->", space: " "), body.node.prefixed(" "), .leaf("]")]
+    fields += [.leaf("|->", space: " "), body.node.withLeadingTrivia(bodyLeadingTrivia), .leaf("]")]
     expression = ExprSyntax(node: RawSyntax(.expression(.functionConstructor), fields))
   }
 }
