@@ -267,7 +267,7 @@ public enum DeclSyntax: Sendable {
         fields.append(name.node.prefixed(" "))
         fields.append(.leaf("==", space: " "))
       }
-      fields.append(item.statement.node.withLeadingTrivia([32]))
+      fields.append(item.statement.node.withExpressionTrivia([32]))
       return RawSyntax(.assumptionDeclaration, fields)
     case .module(let module):
       // The enclosing file owns the single EOF.
@@ -280,7 +280,7 @@ public enum DeclSyntax: Sendable {
         fields.append(name.node.prefixed(" "))
         fields.append(.leaf("==", space: " "))
       }
-      fields.append(item.statement.node.withLeadingTrivia([32]))
+      fields.append(item.statement.node.withExpressionTrivia([32]))
       if let proof = item.proof { fields.append(proof._syntaxNode.raw.prefixed(" ")) }
       if let proof = item.structuredProof { fields.append(proof._syntaxNode.raw.prefixed("\n")) }
       return RawSyntax(.theoremDeclaration, fields)
@@ -291,7 +291,7 @@ public enum DeclSyntax: Sendable {
         if index > 0 { fields.append(.leaf(",")) }
         fields.append(binding._syntaxNode.raw.withLeadingTrivia(index == 0 ? [] : [32]))
       }
-      fields += [.leaf("]"), .leaf("==", space: " "), item.body.node.withLeadingTrivia([32])]
+      fields += [.leaf("]"), .leaf("==", space: " "), item.body.node.withExpressionTrivia([32])]
       return RawSyntax(.functionDeclaration, fields)
     case .instance(let item): return item.node
     case .unnamedInstance(let item): return item.node
@@ -301,7 +301,7 @@ public enum DeclSyntax: Sendable {
     case .infixDefinition(let item): return item._syntaxNode.raw
     case .definition(let item):
       var fields = definitionHead(item.name, parameters: item.parameterSignatures)
-      fields.append(item.body.node.withLeadingTrivia([32]))
+      fields.append(item.body.node.withExpressionTrivia([32]))
       return RawSyntax(.operatorDeclaration, fields)
     }
   }
@@ -464,7 +464,7 @@ public struct ModuleSyntax: SyntaxProtocol {
     } else if target.parent?.kind == .caseArm {
       changed = replacement.grouped(under: .caseExpression).node
     }
-    changed = changed.withLeadingTrivia(target.raw.leadingTrivia)
+    changed = changed.withExpressionTrivia(target.raw.leadingTrivia, below: target.parent)
     guard let raw = _syntaxNode.replacingRawDescendant(target, with: changed) else {
       throw SyntaxError.staleOccurrence
     }
