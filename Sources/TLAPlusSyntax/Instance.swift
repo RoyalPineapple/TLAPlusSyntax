@@ -8,15 +8,11 @@ public struct SubstitutionSyntax: Sendable {
   }
 }
 
-/// A named instance with expression substitutions. The client resolves names
-/// and is responsible for selecting the correct declaration in the target.
-public struct InstanceDeclSyntax: Sendable {
-  public let name: IdentifierSyntax
+public struct UnnamedInstanceDeclSyntax: Sendable {
   public let module: IdentifierSyntax
   public let substitutions: [SubstitutionSyntax]
 
-  public init(_ name: String, module: IdentifierSyntax, substitutions: [SubstitutionSyntax]) throws {
-    self.name = try IdentifierSyntax(validating: name)
+  public init(module: IdentifierSyntax, substitutions: [SubstitutionSyntax] = []) throws {
     self.module = module
     self.substitutions = substitutions
     var seen = Set<IdentifierSyntax>()
@@ -29,7 +25,7 @@ public struct InstanceDeclSyntax: Sendable {
 
   var node: RawSyntax {
     var items: [RawSyntax] = [
-      name.node, .leaf("==", space: " "), .leaf("INSTANCE", .keyword, space: " "),
+      .leaf("INSTANCE", .keyword),
       module.node.prefixed(" "),
     ]
     for (index, binding) in substitutions.enumerated() {
@@ -43,7 +39,24 @@ public struct InstanceDeclSyntax: Sendable {
         )
       )
     }
-    return RawSyntax(.instanceDeclaration, items)
+    return RawSyntax(.unnamedInstanceDeclaration, items)
+  }
+}
+
+/// A named instance shares the same INSTANCE and WITH clauses.
+public struct InstanceDeclSyntax: Sendable {
+  public let name: IdentifierSyntax
+  let instance: UnnamedInstanceDeclSyntax
+  public var module: IdentifierSyntax { instance.module }
+  public var substitutions: [SubstitutionSyntax] { instance.substitutions }
+
+  public init(_ name: String, module: IdentifierSyntax, substitutions: [SubstitutionSyntax]) throws {
+    self.name = try IdentifierSyntax(validating: name)
+    instance = try UnnamedInstanceDeclSyntax(module: module, substitutions: substitutions)
+  }
+
+  var node: RawSyntax {
+    RawSyntax(.instanceDeclaration, [name.node, .leaf("==", space: " ")] + instance.node.prefixed(" ").children)
   }
 
   public func reference(to member: IdentifierSyntax) -> ExprSyntax {
@@ -52,6 +65,13 @@ public struct InstanceDeclSyntax: Sendable {
 }
 
 extension ModuleSyntax {
+  public var unnamedInstances: [UnnamedInstanceDeclSyntax] {
+    declarations.compactMap {
+      if case .unnamedInstance(let item) = $0 { return item }
+      return nil
+    }
+  }
+
   public var variableDeclarations: [VariablesDeclSyntax] {
     declarations.compactMap {
       if case .variables(let variables) = $0 { return variables }

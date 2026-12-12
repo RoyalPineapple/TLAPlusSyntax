@@ -1,9 +1,17 @@
 import TLAPlusSyntax
 
 extension Parser {
-  /// Parse named instantiation and preserve every WITH separator in lexical order.
   mutating func parseInstance(name: RawSyntax, definingToken: RawSyntax) -> RawSyntax {
-    var fields = [name, definingToken, consumeAnyToken(), expectIdentifier()]
+    RawSyntax(.instanceDeclaration, [name, definingToken] + parseInstantiation())
+  }
+
+  mutating func parseInstance() -> RawSyntax {
+    RawSyntax(.unnamedInstanceDeclaration, parseInstantiation())
+  }
+
+  /// The instantiation fields are shared by bare instances and named module definitions.
+  private mutating func parseInstantiation() -> [RawSyntax] {
+    var fields = [consumeAnyToken(), expectIdentifier()]
     if let keyword = consume(if: .keyword, "WITH") {
       fields.append(keyword)
       var names = Set<String>()
@@ -19,7 +27,7 @@ extension Parser {
         fields.append(comma)
       } while true
     }
-    return RawSyntax(.instanceDeclaration, fields)
+    return fields
   }
 
   /// Matches the builder's named action and frame layout.

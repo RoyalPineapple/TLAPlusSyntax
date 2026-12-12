@@ -20,15 +20,16 @@ public struct VariablesDeclSyntax: Sendable {
 
 public struct OperatorDeclSyntax: Sendable {
   public let name: IdentifierSyntax
+  public let parameters: [IdentifierSyntax]
   public let body: ExprSyntax
 
-  public init(_ name: String, body: ExprSyntax) throws {
-    self.name = try IdentifierSyntax(validating: name)
-    self.body = body
+  public init(_ name: String, parameters: [IdentifierSyntax] = [], body: ExprSyntax) throws {
+    self.init(name: try IdentifierSyntax(validating: name), parameters: parameters, body: body)
   }
 
-  init(name: IdentifierSyntax, body: ExprSyntax) {
+  init(name: IdentifierSyntax, parameters: [IdentifierSyntax] = [], body: ExprSyntax) {
     self.name = name
+    self.parameters = parameters
     self.body = body
   }
 }
@@ -87,6 +88,8 @@ public enum DeclSyntax: Sendable {
   case variables(VariablesDeclSyntax)
   case definition(OperatorDeclSyntax)
   case instance(InstanceDeclSyntax)
+  case unnamedInstance(UnnamedInstanceDeclSyntax)
+  case separator(TokenSyntax)
   case module(ModuleSyntax)
   case constants(ConstantsDeclSyntax)
   case assumption(AssumptionDeclSyntax)
@@ -128,20 +131,34 @@ public enum DeclSyntax: Sendable {
       guard fields.count == 8, let id = name(fields[0]), let binder = name(fields[2]),
         let domain = ExprSyntax(fields[4]), let body = ExprSyntax(fields[7]) else { return nil }
       self = .function(FunctionDeclSyntax(name: id, binder: binder, domain: domain, body: body))
+    case .moduleSeparator:
+      guard fields.count == 1, let token = TokenSyntax(fields[0]) else { return nil }
+      self = .separator(token)
     case .operatorDeclaration:
-      guard fields.count == 3, let id = name(fields[0]), let body = ExprSyntax(fields[2]) else { return nil }
-      self = .definition(OperatorDeclSyntax(name: id, body: body))
-    case .instanceDeclaration:
-      guard fields.count >= 4, let id = name(fields[0]), let module = name(fields[3]) else { return nil }
+      guard fields.count == 3 || fields.count >= 6, let id = name(fields[0]),
+        let body = ExprSyntax(fields[fields.count - 1]) else { return nil }
+      let parameters = fields.dropFirst(2).dropLast(3).compactMap(name)
+      self = .definition(OperatorDeclSyntax(name: id, parameters: parameters, body: body))
+    case .instanceDeclaration, .unnamedInstanceDeclaration:
+      let named = syntax.kind == .instanceDeclaration
+      let moduleIndex = named ? 3 : 1
+      guard fields.count > moduleIndex, let module = name(fields[moduleIndex]) else { return nil }
       var bindings = [SubstitutionSyntax]()
       for field in fields where field.kind == .substitution {
         let items = field.children(viewMode: .all)
         guard items.count == 3, let target = name(items[0]), let value = ExprSyntax(items[2]) else { return nil }
         bindings.append(SubstitutionSyntax(target, value: value))
       }
-      guard let instance = try? InstanceDeclSyntax(id.text, module: module, substitutions: bindings)
-      else { return nil }
-      self = .instance(instance)
+      if named {
+        guard let id = name(fields[0]),
+          let instance = try? InstanceDeclSyntax(id.text, module: module, substitutions: bindings)
+        else { return nil }
+        self = .instance(instance)
+      } else {
+        guard let instance = try? UnnamedInstanceDeclSyntax(module: module, substitutions: bindings)
+        else { return nil }
+        self = .unnamedInstance(instance)
+      }
     default: return nil
     }
   }
@@ -182,19 +199,28 @@ public enum DeclSyntax: Sendable {
         item.body.node.withLeadingTrivia([32]),
       ])
     case .instance(let item): return item.node
+    case .unnamedInstance(let item): return item.node
+    case .separator(let token): return RawSyntax(.moduleSeparator, [token._syntaxNode.raw])
     case .definition(let item):
-      return RawSyntax(
-        .operatorDeclaration,
-        [
-          item.name.node, .leaf("==", space: " "), item.body.node.withLeadingTrivia([32]),
-        ]
-      )
+      var fields = [item.name.node]
+      if !item.parameters.isEmpty {
+        fields.append(.leaf("("))
+        for (index, parameter) in item.parameters.enumerated() {
+          if index > 0 { fields.append(.leaf(",")) }
+          fields.append(parameter.node.prefixed(index == 0 ? "" : " "))
+        }
+        fields.append(.leaf(")"))
+      }
+      fields.append(.leaf("==", space: " "))
+      fields.append(item.body.node.withLeadingTrivia([32]))
+      return RawSyntax(.operatorDeclaration, fields)
     }
   }
 }
 
 @resultBuilder
 public enum ModuleBuilder {
+  public static func buildExpression(_ decl: UnnamedInstanceDeclSyntax) -> [DeclSyntax] { [.unnamedInstance(decl)] }
   public static func buildExpression(_ decl: ConstantsDeclSyntax) -> [DeclSyntax] { [.constants(decl)] }
   public static func buildExpression(_ decl: AssumptionDeclSyntax) -> [DeclSyntax] { [.assumption(decl)] }
   public static func buildExpression(_ decl: ModuleSyntax) -> [DeclSyntax] { [.module(decl)] }

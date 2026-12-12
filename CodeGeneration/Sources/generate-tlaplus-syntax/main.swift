@@ -169,7 +169,7 @@ for view in applications {
 let expressionTypes =
   applications.map(\.name) + simpleExpressions.map(\.name) + layouts.map(\.name) + [
     "InfixOperatorExprSyntax", "IntegerLiteralExprSyntax", "JunctionListExprSyntax", "PrefixOperatorExprSyntax",
-    "LetInExprSyntax", "ExceptExprSyntax", "SetEnumerationExprSyntax",
+    "LetInExprSyntax", "ExceptExprSyntax", "SetEnumerationExprSyntax", "QuantifiedExprSyntax",
   ]
 print(
   """
@@ -229,6 +229,7 @@ print("        return visit(node)\n    }\n}")
 let views = [
   (name: "SourceFileSyntax", kind: "sourceFile"),
   (name: "UnexpectedNodesSyntax", kind: "unexpectedNodes"),
+  (name: "QuantifierBindingSyntax", kind: "quantifierBinding"),
 ]
 for view in views {
   print(
@@ -289,12 +290,72 @@ let infixOperators: [InfixOperator] = [
   .init("member", "\\in", 50, aliases: ["∈"]),
   .init("notMember", "\\notin", 50, aliases: ["∉"]),
   .init("subsetOrEqual", "\\subseteq", 50, aliases: ["⊆"]),
-  .init("composeActions", "\\cdot", 50, through: 140, left: true),
+  .init("composeActions", "\\cdot", 50, through: 140, left: true, aliases: ["⋅"]),
   .init("and", "/\\", 30, left: true, aliases: ["\\land", "∧"]),
   .init("or", "\\/", 30, left: true, aliases: ["\\lor", "∨"]),
   .init("equivalent", "<=>", 20, aliases: ["\\equiv", "⇔", "≡"]),
-  .init("leadsTo", "~>", 20),
+  .init("leadsTo", "~>", 20, aliases: ["↝"]),
   .init("implies", "=>", 10, aliases: ["⇒"]),
+  .init("actionImplies", "-+->", 20, aliases: ["⇸"]),
+  .init("setDifference", "\\", 80),
+  .init("ellipsis", "...", 90, aliases: ["…"]),
+  .init("bar", "|", 100, through: 110, left: true),
+  .init("doubleBar", "||", 100, through: 110, left: true, aliases: ["‖"]),
+  .init("doubleAmpersand", "&&", 130, left: true),
+  .init("ampersand", "&", 130, left: true),
+  .init("doubleDollar", "$$", 90, through: 130, left: true),
+  .init("dollar", "$", 90, through: 130, left: true),
+  .init("doubleQuestion", "??", 90, through: 130, left: true, aliases: ["⁇"]),
+  .init("doublePercent", "%%", 100, through: 110, left: true),
+  .init("percent", "%", 100, through: 110),
+  .init("doubleHash", "##", 90, through: 130, left: true),
+  .init("doublePlus", "++", 100, left: true),
+  .init("doubleMinus", "--", 110, left: true),
+  .init("doubleStar", "**", 130, left: true),
+  .init("doubleSlash", "//", 130),
+  .init("doubleCaret", "^^", 140),
+  .init("overrideFunction", "@@", 60, left: true),
+  .init("doubleBang", "!!", 90, through: 130, aliases: ["‼"]),
+  .init("turnstile", "|-", 50, aliases: ["⊢"]),
+  .init("models", "|=", 50, aliases: ["⊨"]),
+  .init("reverseTurnstile", "-|", 50, aliases: ["⊣"]),
+  .init("reverseModels", "=|", 50, aliases: ["⫤"]),
+  .init("domainRestriction", "<:", 70),
+  .init("mapTo", ":>", 70),
+  .init("oplus", "\\oplus", 100, left: true, aliases: ["(+)", "⊕"]),
+  .init("ominus", "\\ominus", 110, left: true, aliases: ["(-)", "⊖"]),
+  .init("odot", "\\odot", 130, left: true, aliases: ["(.)", "⊙"]),
+  .init("oslash", "\\oslash", 130, aliases: ["(/)", "⊘"]),
+  .init("otimes", "\\otimes", 130, left: true, aliases: ["(\\X)", "⊗"]),
+  .init("uplus", "\\uplus", 90, through: 130, left: true, aliases: ["⊎"]),
+  .init("sqcap", "\\sqcap", 90, through: 130, left: true, aliases: ["⊓"]),
+  .init("sqcup", "\\sqcup", 90, through: 130, left: true, aliases: ["⊔"]),
+  .init("div", "\\div", 130, aliases: ["÷"]),
+  .init("wr", "\\wr", 90, through: 140, aliases: ["≀"]),
+  .init("star", "\\star", 130, left: true, aliases: ["⋆"]),
+  .init("o", "\\o", 130, left: true, aliases: ["\\circ", "∘"]),
+  .init("bigcirc", "\\bigcirc", 130, left: true, aliases: ["◯"]),
+  .init("bullet", "\\bullet", 130, left: true, aliases: ["●"]),
+  .init("prec", "\\prec", 50, aliases: ["≺"]),
+  .init("succ", "\\succ", 50, aliases: ["≻"]),
+  .init("preceq", "\\preceq", 50, aliases: ["⪯"]),
+  .init("succeq", "\\succeq", 50, aliases: ["⪰"]),
+  .init("sim", "\\sim", 50, aliases: ["∼"]),
+  .init("simeq", "\\simeq", 50, aliases: ["≃"]),
+  .init("ll", "\\ll", 50, aliases: ["≪"]),
+  .init("gg", "\\gg", 50, aliases: ["≫"]),
+  .init("asymp", "\\asymp", 50, aliases: ["≍"]),
+  .init("subset", "\\subset", 50, aliases: ["⊂"]),
+  .init("supset", "\\supset", 50, aliases: ["⊃"]),
+  .init("supseteq", "\\supseteq", 50, aliases: ["⊇"]),
+  .init("approx", "\\approx", 50, aliases: ["≈"]),
+  .init("cong", "\\cong", 50, aliases: ["≅"]),
+  .init("sqsubset", "\\sqsubset", 50, aliases: ["⊏"]),
+  .init("sqsubseteq", "\\sqsubseteq", 50, aliases: ["⊑"]),
+  .init("sqsupset", "\\sqsupset", 50, aliases: ["⊐"]),
+  .init("sqsupseteq", "\\sqsupseteq", 50, aliases: ["⊒"]),
+  .init("doteq", "\\doteq", 50, aliases: ["≐"]),
+  .init("propto", "\\propto", 50, aliases: ["∝"]),
 ]
 let spellings = infixOperators.flatMap(\.spellings)
 precondition(Set(spellings).count == spellings.count)
@@ -302,6 +363,7 @@ print("extension ExprSyntax {\n  public enum Operator: String, Sendable, CaseIte
 for op in infixOperators {
   print("case \(op.name) = \(op.spellings[0].debugDescription)")
 }
+print("package static let spellings = \(spellings.debugDescription)")
 print("package var binding: ClosedRange<Int> {\nswitch self {")
 for op in infixOperators {
   print("case .\(op.name): \(op.binding.lowerBound)...\(op.binding.upperBound)")

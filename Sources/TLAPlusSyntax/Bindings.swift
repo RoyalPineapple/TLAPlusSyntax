@@ -3,6 +3,10 @@ extension ExprSyntax {
     case negative = "-"
     case not = "~"
     case unchanged = "UNCHANGED"
+    case enabled = "ENABLED"
+    case subset = "SUBSET"
+    case union = "UNION"
+    case domain = "DOMAIN"
     case always = "[]"
     case eventually = "<>"
 
@@ -10,7 +14,9 @@ extension ExprSyntax {
       switch self {
       case .negative: 120...120
       case .not: 40...40
-      case .unchanged, .always, .eventually: 40...150
+      case .unchanged, .enabled, .always, .eventually: 40...150
+      case .domain: 90...90
+      case .subset, .union: 80...80
       }
     }
 
@@ -29,7 +35,7 @@ extension ExprSyntax {
 
   var groupedAsCallee: Self {
     switch expressionKind {
-    case .infix, .conditional, .letIn, .prefix, .junctionList, .alwaysStuttering, .prime, .labeled:
+    case .infix, .conditional, .letIn, .prefix, .junctionList, .alwaysStuttering, .prime, .labeled, .quantified:
       return .parentheses(self)
     default: return self
     }
@@ -47,8 +53,9 @@ public struct PrefixOperatorExprSyntax: SyntaxProtocol {
 
   public init(operator op: ExprSyntax.PrefixOperator, operand: ExprSyntax) {
     let kind = ExprSyntax.Kind.prefix(op)
-    let spelling = RawSyntax.leaf(op.rawValue, op == .unchanged ? .keyword : .punctuation)
-    let space = op == .unchanged || operand.expressionKind == .prefix(.negative) ? " " : ""
+    let keyword = IdentifierSyntax.reserved.contains(op.rawValue)
+    let spelling = RawSyntax.leaf(op.rawValue, keyword ? .keyword : .punctuation)
+    let space = keyword || operand.expressionKind == .prefix(.negative) ? " " : ""
     expression = ExprSyntax(
       node: RawSyntax(.expression(kind), [spelling, operand.grouped(under: kind).node.prefixed(space)])
     )
@@ -85,4 +92,66 @@ public struct LetInExprSyntax: SyntaxProtocol {
     }
   }
   public var body: ExprSyntax { expression.operands[0] }
+}
+
+extension QuantifierBindingSyntax {
+  public var names: [TokenSyntax] {
+    children(viewMode: .all).compactMap { TokenSyntax($0) }.filter { $0.tokenKind == .identifier }
+  }
+
+  public var domain: ExprSyntax? {
+    children(viewMode: .all).last.flatMap { ExprSyntax($0) }
+  }
+
+  public init(names: [IdentifierSyntax], domain: ExprSyntax? = nil) throws {
+    guard !names.isEmpty else { throw SyntaxError.emptyList }
+    var fields = [RawSyntax]()
+    for (index, name) in names.enumerated() {
+      if index > 0 { fields.append(.leaf(",")) }
+      fields.append(name.node.prefixed(index == 0 ? "" : " "))
+    }
+    if let domain {
+      fields.append(.leaf("\\in", space: " "))
+      fields.append(domain.node.prefixed(" "))
+    }
+    _syntaxNode = Syntax(root: RawSyntax(.quantifierBinding, fields))
+  }
+}
+
+public struct QuantifiedExprSyntax: SyntaxProtocol {
+  public enum Quantifier: String, Sendable {
+    case universal = "\\A"
+    case existential = "\\E"
+    case choose = "CHOOSE"
+  }
+
+  public let expression: ExprSyntax
+  public var _syntaxNode: Syntax { expression._syntaxNode }
+  public var quantifier: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+  public var bindings: [QuantifierBindingSyntax] {
+    children(viewMode: .all).compactMap { QuantifierBindingSyntax($0) }
+  }
+  public var body: ExprSyntax { expression.operands.last! }
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard let expression = ExprSyntax(node), expression.expressionKind == .quantified,
+      expression.node.children.count >= 4, expression.node.children[0].token != nil,
+      case .expression = expression.node.children.last?.kind else { return nil }
+    self.expression = expression
+  }
+
+  public init(_ quantifier: Quantifier, bindings: [QuantifierBindingSyntax], body: ExprSyntax) throws {
+    guard let first = bindings.first else { throw SyntaxError.emptyList }
+    guard bindings.allSatisfy({ ($0.domain == nil) == (first.domain == nil) }),
+      quantifier != .choose || (bindings.count == 1 && first.names.count == 1)
+    else { throw SyntaxError.invalidQuantifierBindings }
+    var fields = [RawSyntax.leaf(quantifier.rawValue, quantifier == .choose ? .keyword : .punctuation)]
+    for (index, binding) in bindings.enumerated() {
+      if index > 0 { fields.append(.leaf(",")) }
+      fields.append(binding._syntaxNode.raw.prefixed(" "))
+    }
+    fields.append(.leaf(":"))
+    fields.append(body.node.prefixed(" "))
+    expression = ExprSyntax(node: RawSyntax(.expression(.quantified), fields))
+  }
 }

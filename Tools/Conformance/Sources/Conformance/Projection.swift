@@ -136,7 +136,7 @@ private func projectModule(_ module: ModuleSyntax) throws -> String {
     case .assumption(let item):
       let name = item.name == nil ? [] : ["name: (identifier)", "(def_eq)"]
       return try tree("assumption", name + [project(Syntax(item.statement))])
-    case .function, .instance:
+    case .function, .instance, .unnamedInstance, .separator:
       throw ConformanceError("Missing native projection for a declaration in \(module.name.text)")
     }
   }
@@ -162,6 +162,10 @@ private func symbol(_ op: ExprSyntax.PrefixOperator) -> String {
   switch op {
   case .negative: "negative"
   case .unchanged: "unchanged"
+  case .enabled: "enabled"
+  case .subset: "subset"
+  case .union: "union"
+  case .domain: "domain"
   case .eventually: "eventually"
   case .always: "always"
   case .not: "lnot"

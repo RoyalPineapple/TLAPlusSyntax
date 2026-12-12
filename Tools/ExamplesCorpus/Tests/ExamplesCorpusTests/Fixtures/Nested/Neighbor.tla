@@ -1,0 +1,3 @@
+---- MODULE Neighbor ----
+VARIABLE state
+====

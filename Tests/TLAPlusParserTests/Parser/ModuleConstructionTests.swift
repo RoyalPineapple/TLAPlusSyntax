@@ -40,3 +40,18 @@ import Testing
   #expect(read.constantDeclarations.first?.names == [name])
   #expect(read.assumptionDeclarations.first?.statement.trimmedDescription == #"Item \in {1, 2}"#)
 }
+
+@Test func buildQuantifiedOperatorAndInstance() throws {
+  let x = try IdentifierSyntax(validating: "x")
+  let s = try IdentifierSyntax(validating: "S")
+  let binding = try QuantifierBindingSyntax(names: [x], domain: .reference(s))
+  let predicate = try QuantifiedExprSyntax(.universal, bindings: [binding], body: .equal(.reference(x), .reference(x)))
+  let module = try ModuleSyntax(name: "Quantified") {
+    try UnnamedInstanceDeclSyntax(module: IdentifierSyntax(validating: "Naturals"))
+    try OperatorDeclSyntax("All", parameters: [s], body: predicate.expression)
+  }
+  let read = try Parser.parse(source: module.syntaxTextBytes).requireSingleCompleteModule()
+  #expect(read.unnamedInstances.first?.module.text == "Naturals")
+  #expect(read.operatorDeclarations.first?.parameters == [s])
+  #expect(read.operatorDeclarations.first?.body.trimmedDescription == #"\A x \in S: x = x"#)
+}
