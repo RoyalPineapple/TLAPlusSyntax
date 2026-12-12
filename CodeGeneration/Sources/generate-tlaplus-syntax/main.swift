@@ -388,6 +388,12 @@ let expressionTypes =
 print(
   """
 
+  // Keep the shared walker independent of the PlusCal product.
+  package protocol OverlaySyntaxVisitor {
+      func enterOverlay(_ node: Syntax) -> SyntaxVisitorContinueKind
+      func leaveOverlay(_ node: Syntax)
+  }
+
   open class SyntaxVisitor {
       public let viewMode: SyntaxTreeViewMode
 
@@ -412,12 +418,12 @@ print("\n    func enter(_ node: Syntax) -> SyntaxVisitorContinueKind {\n        
 for view in positionedViews {
   print("        case .\(view.kind): return \(view.name)(node).map { visit($0) } ?? .visitChildren")
 }
-print("        default: return .visitChildren\n        }\n    }")
+print("        default: return (self as? any OverlaySyntaxVisitor)?.enterOverlay(node) ?? .visitChildren\n        }\n    }")
 print("\n    func leave(_ node: Syntax) {\n        switch node.kind {")
 for view in positionedViews {
   print("        case .\(view.kind): if let typed = \(view.name)(node) { visitPost(typed) }")
 }
-print("        default: break\n        }\n    }")
+print("        default: (self as? any OverlaySyntaxVisitor)?.leaveOverlay(node)\n        }\n    }")
 for type in expressionTypes {
   print(
     """

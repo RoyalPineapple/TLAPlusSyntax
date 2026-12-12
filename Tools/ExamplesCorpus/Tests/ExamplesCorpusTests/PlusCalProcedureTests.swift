@@ -166,3 +166,29 @@ private func reparseProcedureEdit(
 private func utf8Range(_ range: Range<AbsolutePosition>) -> Range<Int> {
   range.lowerBound.utf8Offset..<range.upperBound.utf8Offset
 }
+
+private final class ProcedureCallVisitor: PlusCalSyntaxVisitor {
+  var names: [String] = []
+  var entered: [SyntaxIdentifier] = []
+  var exited: [SyntaxIdentifier] = []
+
+  override func visit(_ node: CallStmtSyntax) -> SyntaxVisitorContinueKind {
+    names.append(node.name.text)
+    entered.append(node.id)
+    return .visitChildren
+  }
+
+  override func visitPost(_ node: CallStmtSyntax) {
+    exited.append(node.id)
+  }
+}
+
+@Test func externalVisitorWalksProcedureAndMainBodiesInSourceOrder() throws {
+  let (_, _, algorithm) = try readProcedureFixture("PProcedureCall")
+  let visitor = ProcedureCallVisitor()
+  visitor.walk(algorithm)
+  #expect(visitor.names == ["Leaf", "Relay"])
+  #expect(visitor.entered == visitor.exited)
+  #expect(visitor.entered.count == 2)
+  #expect(visitor.entered.allSatisfy { algorithm.root.node(at: $0)?.kind == .plusCalCallStmt })
+}

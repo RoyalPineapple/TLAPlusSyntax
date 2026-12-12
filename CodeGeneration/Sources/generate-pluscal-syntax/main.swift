@@ -87,3 +87,51 @@ for (name, keyword, operand) in statements {
     }
     """)
 }
+
+// Generated from the physical PlusCal layouts. A declaration inside a
+// definition block already has a TLA+ kind and uses the inherited dispatch.
+let overlayNodes = [
+  "Algorithm", "VariableDecl", "VariableBindingList", "VariableBinding",
+  "DefinitionBlock", "DefinitionList", "MacroDeclList", "MacroDecl", "MacroParameterList",
+  "MacroArgumentList", "MacroCallStmt", "WhileStmt", "StatementList", "AssignmentStmt",
+  "GuardStmt", "WithStmt", "IfStmt", "EitherStmt", "EitherClauseList", "EitherClause",
+  "ProcessList", "ProcessDecl", "LabeledStmt", "IndexedAssignmentTarget", "ElsifClause",
+  "MultipleAssignmentStmt", "AssignmentPath", "AssignmentIndex", "AssignmentField",
+  "ProcedureList", "ProcedureDecl", "CallStmt",
+] + statements.map { $0.name + "Stmt" }
+print("""
+
+  /// Visits positioned PlusCal nodes and the TLA+ expressions embedded in them.
+  /// Start with the algorithm obtained from a PlusCal source file.
+  open class PlusCalSyntaxVisitor: SyntaxVisitor, OverlaySyntaxVisitor {
+  """)
+for name in overlayNodes {
+  print("""
+      open func visit(_ node: \(name)Syntax) -> SyntaxVisitorContinueKind { .visitChildren }
+      open func visitPost(_ node: \(name)Syntax) {}
+    """)
+}
+print("""
+    package func enterOverlay(_ node: Syntax) -> SyntaxVisitorContinueKind {
+      switch node.kind {
+  """)
+for name in overlayNodes {
+  print("case .plusCal\(name): return \(name)Syntax(node).map { visit($0) } ?? .visitChildren")
+}
+print("""
+      default: return .visitChildren
+      }
+    }
+
+    package func leaveOverlay(_ node: Syntax) {
+      switch node.kind {
+  """)
+for name in overlayNodes {
+  print("case .plusCal\(name): if let typed = \(name)Syntax(node) { visitPost(typed) }")
+}
+print("""
+      default: break
+      }
+    }
+  }
+  """)
