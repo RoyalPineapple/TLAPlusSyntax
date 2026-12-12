@@ -14,6 +14,8 @@
 
 import TLAPlusSyntax
 
+private let primeBinding = 150...150
+
 extension Parser {
   /// Parse a sequence of expressions. Each open group has its own sequence
   /// frame, and the fixed operator table determines when infix nodes can fold.
@@ -24,13 +26,14 @@ extension Parser {
     stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool = { _ in false },
     nestingLevel: Int = 0
   ) -> RawSyntax {
-    var frames = [ExpressionSequence()]
+    var frames = [ExpressionSequence(usesCallerTerminator: true)]
 
     // Each iteration consumes a token, fills an operand slot, or closes a
     // frame. Closing a frame can synthesize its delimiter at the same offset.
     while true {
       let index = frames.count - 1
-      let atCallerTerminator = !hasAbandonedParsing && index == 0 && isTerminator(currentToken)
+      let usesCallerTerminator = frames[index].usesCallerTerminator
+      let atCallerTerminator = !hasAbandonedParsing && usesCallerTerminator && isTerminator(currentToken)
       let column = currentToken.column
       let outdented = column <= frames[index].layoutColumn
 
@@ -41,7 +44,31 @@ extension Parser {
 
       if frames[index].expectsOperand {
         if !hasAbandonedParsing, outdented {
+          if frames[index].group == .labeled {
+            diagnoseMissing("missingExpression", "Expected an expression after '::'.")
+            frames[index].appendOperand(RawSyntax(.expression(.missing), []))
+            continue
+          }
           abandonParsing("missingJunctionOperand", "Expected an expression to the right of the bullet.")
+        }
+        if !hasAbandonedParsing, !atCallerTerminator,
+          atLabelStart(after: frames[index].layoutColumn, stoppingBefore: { usesCallerTerminator && isTerminator($0) })
+        {
+          guard nestingLevel + index < maximumNestingLevel else {
+            abandonParsing("maximumNestingLevel", "Expression nesting exceeds the parser limit.")
+            continue
+          }
+          let start = currentToken.offset
+          let range = start..<(start + currentToken.spelling.count)
+          let label = expectIdentifier()
+          let separator = consumeAnyToken()
+          var frame = ExpressionSequence(
+            group: .labeled, fields: [label, separator], layoutColumn: frames[index].layoutColumn,
+            inheritedPreviousValue: frames[index].allowsPreviousValue, usesCallerTerminator: usesCallerTerminator
+          )
+          frame.labelRange = range
+          frames.append(frame)
+          continue
         }
         if !hasAbandonedParsing, !atCallerTerminator, let bullet = currentInfixOperator, bullet.isJunction {
           guard nestingLevel + index < maximumNestingLevel else {
@@ -92,7 +119,7 @@ extension Parser {
         let operand = parsePrimaryExpression(
           atCallerTerminator: atCallerTerminator, allowsPreviousValue: frames[index].allowsPreviousValue
         ) {
-          index == 0 && isTerminator($0)
+          usesCallerTerminator && isTerminator($0)
         }
         frames[index].appendOperand(operand)
         continue
@@ -100,15 +127,15 @@ extension Parser {
 
       if !hasAbandonedParsing, !atCallerTerminator, !outdented, !frames[index].endsInMissingOperand {
         if at(.punctuation, "'") {
-          if let pending = frames[index].reduce(before: 150...150) {
+          if let pending = frames[index].reduce(before: primeBinding) {
             abandonPrecedenceConflict(pending, in: &frames[index])
           } else {
             let prime = consumeAnyToken()
             frames[index].appendPrime(prime)
             continue
           }
-        } else if frames[index].layoutColumn >= 0, at(.punctuation, "::") {
-          abandonParsing("unsupportedJunctionList", "Labeled junction items are outside the supported grammar.")
+        } else if at(.punctuation, "::") {
+          abandonParsing("unsupportedLabel", "Expected a bare identifier before '::'.")
         } else if at(.punctuation, "[") || at(.punctuation, "(") && frames[index].hasOperatorApplicationBase {
           if nestingLevel + index < maximumNestingLevel {
             let kind: ExprSyntax.Kind = at(.punctuation, "[") ? .functionEvaluation : .operatorApplication
@@ -188,6 +215,18 @@ extension Parser {
         }
       } else if kind == .letIn {
         // The IN body is the final child.
+      } else if kind == .labeled {
+        if !hasAbandonedParsing, let range = finished.labelRange,
+          frames[index - 1].labelChangesGrouping(of: expression)
+        {
+          recordDiagnostic(
+            ParseDiagnostic(
+              code: "labelPrecedenceConflict",
+              message: "Parenthesize the label body to make its grouping explicit.",
+              range: range
+            )
+          )
+        }
       } else if kind.containsCommaSeparatedExpressions, !hasAbandonedParsing, !outdented,
         let comma = consume(if: .punctuation, ",")
       {
@@ -219,7 +258,7 @@ extension Parser {
       return RawSyntax(.expression(.missing), [])
     }
     if atCallerTerminator || at(.endOfFile) || at(.delimiter) || at(.punctuation, ")") || atDefinitionStart
-      || at(.keyword, "VARIABLE") || at(.keyword, "VARIABLES") || at(.keyword, "EXTENDS")
+      || at(.keyword, "VARIABLE") || at(.keyword, "VARIABLES") || at(.keyword, "EXTENDS") || at(.keyword, "THEOREM")
       || at(.keyword, "THEN") || at(.keyword, "ELSE") || at(.keyword, "IN") || at(.keyword, "EXCEPT")
       || at(.punctuation, "]") || at(.punctuation, ">>") || at(.punctuation, ",")
     {
@@ -244,19 +283,22 @@ extension Parser {
       return RawSyntax(.expression(.previousValue), [consumeAnyToken()])
     case .integer:
       return RawSyntax(.expression(.integer), [consumeAnyToken()])
+    case .keyword where currentToken.text == "TRUE" || currentToken.text == "FALSE":
+      return RawSyntax(.expression(.booleanLiteral), [consumeAnyToken()])
     case .stringLiteral:
       return RawSyntax(.expression(.stringLiteral), [consumeAnyToken()])
     default:
-      if currentInfixOperator?.isJunction == true {
-        abandonParsing(
-          "unsupportedJunctionList",
-          "Indented conjunction and disjunction lists are outside the supported grammar."
-        )
-      } else {
-        abandonParsing("unsupportedExpression", "This expression is outside the supported grammar.")
-      }
+      abandonParsing("unsupportedExpression", "This expression is outside the supported grammar.")
       return RawSyntax(.expression(.missing), [])
     }
+  }
+
+  private func atLabelStart(after layoutColumn: Int, stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool) -> Bool {
+    if at(.punctuation, "::") { return true }
+    guard at(.identifier) else { return false }
+    let separator = peek()
+    return separator.tokenKind == .punctuation && separator.text == "::" && separator.column > layoutColumn
+      && !isTerminator(separator)
   }
 
   private var currentExpressionGroup: ExprSyntax.Kind? {
@@ -425,7 +467,9 @@ private struct ExpressionSequence {
   let group: ExprSyntax.Kind?
   let layoutColumn: Int
   let inheritedPreviousValue: Bool
+  let usesCallerTerminator: Bool
   var fields: [RawSyntax]
+  var labelRange: Range<Int>?
   var localDefinitionHeader: [RawSyntax]?
   var exceptPhase: ExceptPhase?
   var exceptPath: [RawSyntax] = []
@@ -435,12 +479,13 @@ private struct ExpressionSequence {
 
   init(
     group: ExprSyntax.Kind? = nil, fields: [RawSyntax] = [], layoutColumn: Int = -1,
-    inheritedPreviousValue: Bool = false
+    inheritedPreviousValue: Bool = false, usesCallerTerminator: Bool = false
   ) {
     self.group = group
     self.fields = fields
     self.layoutColumn = layoutColumn
     self.inheritedPreviousValue = inheritedPreviousValue
+    self.usesCallerTerminator = usesCallerTerminator
   }
 
   var allowsPreviousValue: Bool {
@@ -459,6 +504,17 @@ private struct ExpressionSequence {
   var hasOperatorApplicationBase: Bool {
     let kind = operands.last?.kind
     return kind == .expression(.reference) || kind == .expression(.qualifiedReference)
+  }
+
+  /// SANY requires the label to annotate a subexpression that would have
+  /// the same grouping if the label were removed.
+  func labelChangesGrouping(of body: RawSyntax) -> Bool {
+    guard let pending = operators.last?.kind.binding else { return false }
+    switch body.kind {
+    case .expression(.infix(let op)): return pending.upperBound >= op.binding.lowerBound
+    case .expression(.prime): return pending.upperBound >= primeBinding.lowerBound
+    default: return false
+    }
   }
 
   mutating func appendOperand(_ operand: RawSyntax) {

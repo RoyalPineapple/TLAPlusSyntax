@@ -46,7 +46,7 @@ public struct ExprSyntax: SyntaxProtocol {
 
   public enum Kind: Sendable, Equatable {
     case reference, integer, missing, stringLiteral, prime, parentheses, conditional, tuple, qualifiedReference,
-      alwaysStuttering
+      alwaysStuttering, booleanLiteral, labeled
     case infix(Operator)
     case junctionList(Operator)
     case prefix(PrefixOperator)
@@ -79,6 +79,14 @@ public struct ExprSyntax: SyntaxProtocol {
     Self(node: RawSyntax(.expression(.integer), [.leaf(String(value), .integer)]))
   }
 
+  public static func boolean(_ value: Bool) -> Self {
+    Self(node: RawSyntax(.expression(.booleanLiteral), [.leaf(value ? "TRUE" : "FALSE", .keyword)]))
+  }
+
+  public static func labeled(_ label: IdentifierSyntax, body: Self) -> Self {
+    Self(node: RawSyntax(.expression(.labeled), [label.node, .leaf("::", space: " "), body.node.prefixed(" ")]))
+  }
+
   public static func parentheses(_ expression: Self) -> Self {
     Self(node: RawSyntax(.expression(.parentheses), [.leaf("("), expression.node, .leaf(")")]))
   }
@@ -87,7 +95,8 @@ public struct ExprSyntax: SyntaxProtocol {
   func grouped(under parent: Kind, at index: Int? = nil) -> Self {
     if parent == .functionEvaluation, index == 0 { return groupedAsCallee }
     switch (parent, expressionKind) {
-    case (.prime, .prefix), (.prime, .letIn), (.infix, .letIn), (.infix, .prefix),
+    case (.prime, .labeled), (.prefix, .labeled), (.infix, .labeled),
+      (.prime, .prefix), (.prime, .letIn), (.infix, .letIn), (.infix, .prefix),
       (.prefix, .infix), (.prefix, .conditional), (.prefix, .letIn), (.prefix, .prefix),
       (.prefix, .prime), (.prime, .junctionList), (.infix, .junctionList):
       return .parentheses(self)

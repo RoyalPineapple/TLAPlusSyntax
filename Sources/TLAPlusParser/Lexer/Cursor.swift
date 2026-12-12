@@ -353,7 +353,7 @@ extension Lexer.Cursor {
   }()
 
   private static let unicodePunctuation = Set(
-    "∧∨∈∉×≠≤≥¬⇒⇔∩∪⊆⊂⊇⊃∀∃≡≜⟨⟩«»‥…′−□◇→←↦".unicodeScalars
+    "∧∨∈∉×≠≤≥¬⇒⇔∩∪⊆⊂⊇⊃∀∃≡≜⟨⟩«»‥…′−□◇→←↦≔⩴".unicodeScalars
   )
 }
 

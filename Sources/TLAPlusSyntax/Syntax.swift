@@ -21,7 +21,7 @@ final class Revision: Sendable, Hashable {
 public enum SyntaxKind: Sendable, Equatable {
   case sourceFile, unexpectedNodes, module, declarationList, extendsDeclaration, variablesDeclaration,
     operatorDeclaration
-  case instanceDeclaration, substitution
+  case instanceDeclaration, substitution, theoremDeclaration, functionDeclaration
   case exceptUpdate, exceptPath, exceptField, exceptIndex
   case plusCalSourceFile, plusCalAlgorithm, plusCalVariableDecl, plusCalWhileStmt, plusCalAssignmentStmt
   case expression(ExprSyntax.Kind)

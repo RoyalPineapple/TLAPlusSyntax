@@ -8,26 +8,26 @@ func project(_ node: Syntax) throws -> String {
   case .sourceFile:
     return try tree("source_file", children.map(project))
   case .module:
-    return try tree("module", [
-      "(header_line)", "name: (identifier)", "(header_line)",
-    ] + children[4].children(viewMode: .sourceAccurate).map(project) + ["(double_line)"])
-  case .extendsDeclaration:
-    return tree("extends", children.filter { $0.kind == .token(.identifier) }.map { _ in "(identifier_ref)" })
-  case .variablesDeclaration:
-    return tree(
-      "variable_declaration",
-      children.filter { $0.kind == .token(.identifier) }.map { _ in "(identifier)" }
-    )
-  case .operatorDeclaration:
-    return try tree("operator_definition", [
-      "name: (identifier)", "(def_eq)", "definition: " + project(children[2]),
-    ])
+    guard let module = ModuleSyntax(node) else {
+      throw ConformanceError("Invalid module layout")
+    }
+    return try projectModule(module)
   case .expression(.reference):
     return "(identifier_ref)"
   case .expression(.integer):
     return "(nat_number)"
   case .expression(.stringLiteral):
     return "(string)"
+  case .expression(.booleanLiteral):
+    guard node.is(BooleanLiteralExprSyntax.self) else {
+      throw ConformanceError("Invalid boolean literal layout")
+    }
+    return "(boolean)"
+  case .expression(.labeled):
+    guard let labeled = LabeledExprSyntax(node), labeled.label.tokenKind == .identifier else {
+      throw ConformanceError("Invalid labeled expression layout")
+    }
+    return try tree("label", ["(identifier)", "(label_as)", project(Syntax(labeled.body))])
   case .expression(.previousValue):
     return "(prev_func_val)"
   case .expression(.parentheses):
@@ -64,8 +64,8 @@ func project(_ node: Syntax) throws -> String {
     guard let letIn = LetInExprSyntax(node) else {
       throw ConformanceError("Invalid LET expression layout")
     }
-    let definitions = try children.filter { $0.kind == .operatorDeclaration }.map {
-      "definitions: " + (try project($0))
+    let definitions = try letIn.definitions.map {
+      "definitions: " + (try projectDefinition($0))
     }
     return try tree("let_in", definitions + ["expression: " + project(Syntax(letIn.body))])
   case .expression(.except):
@@ -111,6 +111,36 @@ func project(_ node: Syntax) throws -> String {
   }
 }
 
+private func projectModule(_ module: ModuleSyntax) throws -> String {
+  let declarations = try module.declarations.map { declaration in
+    switch declaration {
+    case .module(let nested):
+      return try projectModule(nested)
+    case .extends(let item):
+      return tree("extends", item.names.map { _ in "(identifier_ref)" })
+    case .variables(let item):
+      return tree("variable_declaration", item.names.map { _ in "(identifier)" })
+    case .definition(let item):
+      return try projectDefinition(item)
+    case .theorem(let item):
+      return try tree("theorem", [
+        "name: (identifier)", "(def_eq)", "statement: " + project(Syntax(item.statement)),
+      ])
+    case .function, .instance:
+      throw ConformanceError("Missing native projection for a declaration in \(module.name.text)")
+    }
+  }
+  return tree("module", [
+    "(header_line)", "name: (identifier)", "(header_line)",
+  ] + declarations + ["(double_line)"])
+}
+
+private func projectDefinition(_ item: OperatorDeclSyntax) throws -> String {
+  try tree("operator_definition", [
+    "name: (identifier)", "(def_eq)", "definition: " + project(Syntax(item.body)),
+  ])
+}
+
 private func projectQualifiedReference(_ node: Syntax, operation: String) throws -> String {
   let names = node.tokens(viewMode: .sourceAccurate).filter { $0.tokenKind == .identifier }
   guard names.count >= 2 else { throw ConformanceError("Invalid qualified reference layout") }
@@ -139,6 +169,8 @@ private func symbol(_ op: ExprSyntax.Operator) -> String {
   case .range: "dots_2"
   case .and: "land"
   case .or: "lor"
+  case .assignment: "assign"
+  case .bnfRule: "bnf_rule"
   default: "unmapped_operator"
   }
 }

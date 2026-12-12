@@ -87,6 +87,10 @@ struct ExpressionView {
 }
 
 let simpleExpressions = [
+  ExpressionView(name: "BooleanLiteralExprSyntax", kind: "booleanLiteral", fields: [("literal", "TokenSyntax")]),
+  ExpressionView(name: "LabeledExprSyntax", kind: "labeled", fields: [
+    ("label", "TokenSyntax"), ("doubleColon", "TokenSyntax"), ("body", "ExprSyntax"),
+  ]),
   ExpressionView(name: "PreviousValueExprSyntax", kind: "previousValue", fields: [("atSign", "TokenSyntax")]),
   ExpressionView(name: "DeclReferenceExprSyntax", kind: "reference", fields: [("baseName", "TokenSyntax")]),
   ExpressionView(name: "StringLiteralExprSyntax", kind: "stringLiteral", fields: [("literal", "TokenSyntax")]),
@@ -275,6 +279,8 @@ let infixOperators: [InfixOperator] = [
   .init("intersection", "\\cap", 80, left: true, aliases: ["\\intersect", "∩"]),
   .init("union", "\\cup", 80, left: true, aliases: ["\\union", "∪"]),
   .init("equal", "=", 50),
+  .init("assignment", ":=", 50, aliases: ["≔"]),
+  .init("bnfRule", "::=", 50, aliases: ["⩴"]),
   .init("notEqual", "/=", 50, aliases: ["#", "≠"]),
   .init("lessThan", "<", 50),
   .init("lessThanOrEqual", "<=", 50, aliases: ["=<", "\\leq", "≤"]),

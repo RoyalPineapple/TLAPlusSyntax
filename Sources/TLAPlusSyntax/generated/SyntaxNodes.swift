@@ -38,6 +38,36 @@ public struct IfThenElseExprSyntax: SyntaxProtocol {
   public var elseExpression: ExprSyntax { expression.operands[2] }
 }
 
+public struct BooleanLiteralExprSyntax: SyntaxProtocol {
+  public let expression: ExprSyntax
+  public var _syntaxNode: Syntax { expression._syntaxNode }
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard let expression = ExprSyntax(node), expression.expressionKind == .booleanLiteral else { return nil }
+    let children = node.children(viewMode: .all)
+    guard children.count == 1, children[0].is(TokenSyntax.self) else { return nil }
+    self.expression = expression
+  }
+  public var literal: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+}
+
+public struct LabeledExprSyntax: SyntaxProtocol {
+  public let expression: ExprSyntax
+  public var _syntaxNode: Syntax { expression._syntaxNode }
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard let expression = ExprSyntax(node), expression.expressionKind == .labeled else { return nil }
+    let children = node.children(viewMode: .all)
+    guard children.count == 3, children[0].is(TokenSyntax.self), children[1].is(TokenSyntax.self),
+      children[2].is(ExprSyntax.self)
+    else { return nil }
+    self.expression = expression
+  }
+  public var label: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+  public var doubleColon: TokenSyntax { TokenSyntax(children(viewMode: .all)[1])! }
+  public var body: ExprSyntax { ExprSyntax(children(viewMode: .all)[2])! }
+}
+
 public struct PreviousValueExprSyntax: SyntaxProtocol {
   public let expression: ExprSyntax
   public var _syntaxNode: Syntax { expression._syntaxNode }
@@ -178,6 +208,10 @@ open class SyntaxVisitor {
   open func visitPost(_ node: FunctionEvaluationExprSyntax) { visitPost(node.expression) }
   open func visit(_ node: OperatorApplicationExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
   open func visitPost(_ node: OperatorApplicationExprSyntax) { visitPost(node.expression) }
+  open func visit(_ node: BooleanLiteralExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
+  open func visitPost(_ node: BooleanLiteralExprSyntax) { visitPost(node.expression) }
+  open func visit(_ node: LabeledExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
+  open func visitPost(_ node: LabeledExprSyntax) { visitPost(node.expression) }
   open func visit(_ node: PreviousValueExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
   open func visitPost(_ node: PreviousValueExprSyntax) { visitPost(node.expression) }
   open func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
@@ -206,6 +240,8 @@ open class SyntaxVisitor {
   func enter(_ node: ExprSyntax) -> SyntaxVisitorContinueKind {
     if let typed = FunctionEvaluationExprSyntax(node) { return visit(typed) }
     if let typed = OperatorApplicationExprSyntax(node) { return visit(typed) }
+    if let typed = BooleanLiteralExprSyntax(node) { return visit(typed) }
+    if let typed = LabeledExprSyntax(node) { return visit(typed) }
     if let typed = PreviousValueExprSyntax(node) { return visit(typed) }
     if let typed = DeclReferenceExprSyntax(node) { return visit(typed) }
     if let typed = StringLiteralExprSyntax(node) { return visit(typed) }
@@ -224,6 +260,8 @@ open class SyntaxVisitor {
   func leave(_ node: ExprSyntax) {
     if let typed = FunctionEvaluationExprSyntax(node) { return visitPost(typed) }
     if let typed = OperatorApplicationExprSyntax(node) { return visitPost(typed) }
+    if let typed = BooleanLiteralExprSyntax(node) { return visitPost(typed) }
+    if let typed = LabeledExprSyntax(node) { return visitPost(typed) }
     if let typed = PreviousValueExprSyntax(node) { return visitPost(typed) }
     if let typed = DeclReferenceExprSyntax(node) { return visitPost(typed) }
     if let typed = StringLiteralExprSyntax(node) { return visitPost(typed) }
@@ -247,6 +285,8 @@ open class SyntaxRewriter {
   open func visit(_ node: ExprSyntax) -> ExprSyntax { node }
   open func visit(_ node: FunctionEvaluationExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: OperatorApplicationExprSyntax) -> ExprSyntax { visit(node.expression) }
+  open func visit(_ node: BooleanLiteralExprSyntax) -> ExprSyntax { visit(node.expression) }
+  open func visit(_ node: LabeledExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: PreviousValueExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: DeclReferenceExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: StringLiteralExprSyntax) -> ExprSyntax { visit(node.expression) }
@@ -263,6 +303,8 @@ open class SyntaxRewriter {
   func transform(_ node: ExprSyntax) -> ExprSyntax {
     if let typed = FunctionEvaluationExprSyntax(node) { return visit(typed) }
     if let typed = OperatorApplicationExprSyntax(node) { return visit(typed) }
+    if let typed = BooleanLiteralExprSyntax(node) { return visit(typed) }
+    if let typed = LabeledExprSyntax(node) { return visit(typed) }
     if let typed = PreviousValueExprSyntax(node) { return visit(typed) }
     if let typed = DeclReferenceExprSyntax(node) { return visit(typed) }
     if let typed = StringLiteralExprSyntax(node) { return visit(typed) }
@@ -307,6 +349,8 @@ extension ExprSyntax {
     case intersection = "\\cap"
     case union = "\\cup"
     case equal = "="
+    case assignment = ":="
+    case bnfRule = "::="
     case notEqual = "/="
     case lessThan = "<"
     case lessThanOrEqual = "<="
@@ -332,6 +376,8 @@ extension ExprSyntax {
       case .intersection: 80...80
       case .union: 80...80
       case .equal: 50...50
+      case .assignment: 50...50
+      case .bnfRule: 50...50
       case .notEqual: 50...50
       case .lessThan: 50...50
       case .lessThanOrEqual: 50...50
@@ -365,6 +411,8 @@ extension ExprSyntax {
       case "\\cap", "\\intersect", "∩": self = .intersection
       case "\\cup", "\\union", "∪": self = .union
       case "=": self = .equal
+      case ":=", "≔": self = .assignment
+      case "::=", "⩴": self = .bnfRule
       case "/=", "#", "≠": self = .notEqual
       case "<": self = .lessThan
       case "<=", "=<", "\\leq", "≤": self = .lessThanOrEqual

@@ -29,7 +29,7 @@ extension ExprSyntax {
 
   var groupedAsCallee: Self {
     switch expressionKind {
-    case .infix, .conditional, .letIn, .prefix, .junctionList, .alwaysStuttering, .prime:
+    case .infix, .conditional, .letIn, .prefix, .junctionList, .alwaysStuttering, .prime, .labeled:
       return .parentheses(self)
     default: return self
     }

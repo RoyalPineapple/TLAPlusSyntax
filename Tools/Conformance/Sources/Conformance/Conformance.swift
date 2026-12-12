@@ -100,10 +100,13 @@ private func checkNative(_ sample: Sample) throws -> (status: String, passed: Bo
   }
   let complete = (try? file.requireSingleCompleteModule()) != nil
   let diagnostics = file.diagnostics.map { "\($0.code) at bytes \($0.range)" }
-  if let code = sample.nativeDiagnostic {
-    let passed = !complete && file.diagnostics.contains { $0.code == code }
-    let status = passed ? (sample.supportedByNative ? "expected rejection" : "unsupported") : "recovery mismatch"
-    return (status, passed, passed ? diagnostics : ["Expected diagnostic \(code)"] + diagnostics)
+  if sample.expectsSyntaxError {
+    let passed = !complete && file.diagnostics.contains { sample.nativeDiagnostics.contains($0.code) }
+    let expected = sample.nativeDiagnostics.joined(separator: " or ")
+    return (
+      passed ? "expected rejection" : "recovery mismatch", passed,
+      passed ? diagnostics : ["Expected strict rejection with \(expected)"] + diagnostics
+    )
   }
   guard complete, let expected = sample.expectedTree else {
     return ("wrong tree", false, diagnostics)
@@ -164,7 +167,7 @@ private func counterSamples(_ inputs: [Data]) throws -> [Sample] {
   return zip(["Counter · original", "Counter · guard edit"], inputs).map { name, input in
     Sample(
       name: name, input: input, expectedTree: expected, expectsSyntaxError: false,
-      supportedByNative: true, nativeDiagnostic: nil
+      nativeDiagnostics: []
     )
   }
 }
@@ -211,19 +214,18 @@ private func localSamples() -> [Sample] {
   let matchingCases = expressions.map {
     Sample(
       name: $0.label, input: expressionSource($0.body), expectedTree: moduleTree([definition($0.tree)]),
-      expectsSyntaxError: false, supportedByNative: true, nativeDiagnostic: nil
+      expectsSyntaxError: false, nativeDiagnostics: []
     )
   }
   let malformedCases = [
     Sample(name: "Non-associative equality chain", input: expressionSource("a = b = c"), expectedTree: nil,
-      expectsSyntaxError: true, supportedByNative: true, nativeDiagnostic: "precedenceConflict"),
+      expectsSyntaxError: true, nativeDiagnostics: ["precedenceConflict"]),
     Sample(name: "Missing definition body", input: expressionSource(""), expectedTree: nil,
-      expectsSyntaxError: true, supportedByNative: true, nativeDiagnostic: "missingExpression"),
+      expectsSyntaxError: true, nativeDiagnostics: ["missingExpression"]),
     Sample(name: "Extra trailing token", input: expressionSource("1") + Data("Extra\n".utf8), expectedTree: nil,
-      expectsSyntaxError: true, supportedByNative: true, nativeDiagnostic: "unexpectedAfterModule"),
+      expectsSyntaxError: true, nativeDiagnostics: ["unexpectedAfterModule"]),
     Sample(name: "Unterminated comment", input: expressionSource("1") + Data("(* λ (* inner *)\n".utf8),
-      expectedTree: nil, expectsSyntaxError: true, supportedByNative: true,
-      nativeDiagnostic: "lexer.unterminatedBlockComment"),
+      expectedTree: nil, expectsSyntaxError: true, nativeDiagnostics: ["lexer.unterminatedBlockComment"]),
   ]
   return matchingCases + malformedCases
 }
