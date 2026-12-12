@@ -144,7 +144,10 @@ public struct ProcessDeclSyntax: SyntaxProtocol {
     self = Self(Syntax(root: RawSyntax(.plusCalProcessDecl, children)))!
   }
 
-
+  /// Set whitespace at the braces and direct statements of the C-style body.
+  public func withBodyTrivia(_ trivia: BracedBodyTrivia) throws -> Self {
+    try trivia.applying(to: self, listKind: .plusCalStatementList) { Self($0) }
+  }
 }
 
 /// The positioned process declarations of a C-style algorithm.
@@ -214,6 +217,15 @@ public struct LabeledStmtSyntax: SyntaxProtocol {
     if let modifier { fields.append(.leaf(modifier.rawValue)) }
     fields.append(statement._syntaxNode.raw.prefixed(" "))
     self = Self(Syntax(root: RawSyntax(.plusCalLabeledStmt, fields)))!
+  }
+
+  /// Set whitespace between the label, including its modifier, and the statement.
+  public func withStatementTrivia(_ trivia: Trivia) throws -> Self {
+    let whitespace = try layoutWhitespace(trivia)
+    var fields = _syntaxNode.raw.children
+    let index = fields.count - 1
+    fields[index] = replacingInitialWhitespace(of: fields[index], with: whitespace)
+    return Self(Syntax(root: RawSyntax(.plusCalLabeledStmt, fields)))!
   }
 
   public var statement: StatementSyntax { StatementSyntax(statementLayout)! }

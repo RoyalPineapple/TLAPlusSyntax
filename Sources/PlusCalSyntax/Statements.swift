@@ -400,6 +400,11 @@ public struct WithStmtSyntax: SyntaxProtocol {
     self = Self(Syntax(root: raw))!
   }
 
+  /// Set whitespace at the braces and direct statements of the C-style body.
+  public func withBodyTrivia(_ trivia: BracedBodyTrivia) throws -> Self {
+    try trivia.applying(to: self, listKind: .plusCalStatementList) { Self($0) }
+  }
+
   // Cast only the direct statements on access so nested bodies do not recurse while casting a parent.
   public var statements: StatementListSyntax { StatementListSyntax(body.list)! }
   public var isBraced: Bool { body.isBraced }
