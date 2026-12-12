@@ -1,0 +1,19 @@
+TLAPlusSyntax
+Copyright (c) 2026 Alex Odawa
+
+Original work is licensed under the Apache License, Version 2.0, with the
+Runtime Library Exception in LICENSE.txt. Third-party notices follow.
+
+SwiftSyntax
+https://github.com/swiftlang/swift-syntax/tree/51d9b4a7d007e6e63c95ab1ce9e34c3cced6ffee
+Copyright (c) 2014 - 2023 Apple Inc. and the Swift project authors
+Copyright (c) 2014 - 2024 Apple Inc. and the Swift project authors
+Apache License, Version 2.0 with Runtime Library Exception (LICENSES/SwiftSyntax.txt).
+See Documentation/SwiftSyntax.md for the source files and modifications.
+
+TLA+ tools (SANY)
+https://github.com/tlaplus/tlaplus/tree/308bdb6df1b3f4e3cea97d274c9624d41c70d884
+For distributions including SANY operator data, the source of the spellings,
+precedence and associativity is tla2sany/parser/Operators.java.
+Copyright (c) 2003 Compaq Corporation.  All rights reserved.
+The upstream MIT license and copyright notices are in LICENSES/TLAPlus.txt.
