@@ -12,6 +12,14 @@ extension CaseArmSyntax {
       head, .leaf("->", space: " "), value.grouped(under: .caseExpression).node.prefixed(" "),
     ]))
   }
+
+  /// Constructs a CASE arm with explicit trivia before its arrow and value.
+  public init(condition: ExprSyntax?, value: ExprSyntax, arrowTrivia: Trivia, valueTrivia: Trivia = .space) throws {
+    let head = condition?.grouped(under: .caseExpression).node ?? .leaf("OTHER", .keyword)
+    let arrow = RawSyntax.leaf("->").withLeadingTrivia(try checkedExpressionTrivia(arrowTrivia))
+    let value = try placing(value.grouped(under: .caseExpression).node, after: valueTrivia)
+    _syntaxNode = Syntax(root: RawSyntax(.caseArm, [head, arrow, value]))
+  }
 }
 
 public struct CaseExprSyntax: SyntaxProtocol {
@@ -27,13 +35,23 @@ public struct CaseExprSyntax: SyntaxProtocol {
   }
 
   public init(arms: [CaseArmSyntax]) throws {
+    try self.init(arms: arms, separatorTrivia: .space)
+  }
+
+  /// Sets the leading trivia of the first arm, each separator, and later arms.
+  public init(
+    arms: [CaseArmSyntax],
+    firstArmTrivia: Trivia = .space,
+    separatorTrivia: Trivia,
+    followingArmTrivia: Trivia = .space
+  ) throws {
     guard arms.first?.condition != nil, arms.dropLast().allSatisfy({ $0.condition != nil }) else {
       throw SyntaxError.invalidCaseArms
     }
     var fields: [RawSyntax] = [.leaf("CASE", .keyword)]
     for (index, arm) in arms.enumerated() {
-      if index > 0 { fields.append(.leaf("[]", space: " ")) }
-      fields.append(arm._syntaxNode.raw.prefixed(" "))
+      if index > 0 { fields.append(try placing(.leaf("[]"), after: separatorTrivia)) }
+      fields.append(try placing(arm._syntaxNode.raw, after: index == 0 ? firstArmTrivia : followingArmTrivia))
     }
     expression = ExprSyntax(node: RawSyntax(.expression(.caseExpression), fields))
   }

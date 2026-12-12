@@ -33,6 +33,10 @@ for binding in parsed.directives.flatMap(\.bindings) {
 - `CONSTANT` and `CONSTANTS` contain ordered assignments and overrides.
   A binding can include a qualified name, arguments for an assignment,
   and a bracketed module qualifier after the assignment or override token.
+  New module overrides print as `Nat <- [ZSequences]ZSequencesNat`.
+  Pass `spaceAfterModule: true` to print `Nat <- [ZSequences] ZSequencesNat`.
+  Unqualified overrides keep the separator in `Limit <- LimitDef`.
+  Parsed bindings retain their original spacing.
   Values include words, signed decimal integers, booleans, strings and
   nested sets. A substitution target is a single scalar token.
 - List directives may be empty. Sections are delimited by directive
