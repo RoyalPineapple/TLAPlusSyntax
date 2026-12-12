@@ -13,3 +13,9 @@ This review uses [swift-syntax at 51d9b4a7](https://github.com/swiftlang/swift-s
 | SwiftSyntaxBuilder/Syntax+StringInterpolation.swift and ResultBuildersFile.swift | Module construction uses a Swift result builder. Typed interpolation is absent. A Swift interpolation boundary cannot stand in for TLA+ token, comment or binding boundaries. | Port interpolation with typed holes and range checks after generated declarations. Test nested comments, identifier merging and binding changes. |
 
 The Examples job checks visitor ordering, token coordinates, exact printing and edits independently of parser success. It can expose regressions in these decisions even when the number of accepted specifications increases.
+
+## Declaration insertion and proof parsing
+
+Checkpoint 18 followed SwiftSyntax's `SyntaxCollection.appending` implementation, which copies the layout, appends the raw child and replaces the collection. `ModuleSyntax.appending` currently performs those operations on the declaration list inside the module. This preserves the original positioned children and trivia in the unchanged tree. A new root invalidates previous occurrence IDs. Tests verify the earlier members byte-for-byte, including CRLF and non-ASCII comments. Move this operation onto the generated collection once it carries its positioned parent.
+
+Checkpoint 19 uses an explicit stack for numbered proof levels. The level is part of TLA+ syntax, so the parser must match each QED with its enclosing proof and return a lower marker to the caller. A 64-level positive and a 1,024-level recovery control protect that boundary. The syntax generator emits the proof views and expression visitor dispatch. Step field accessors remain handwritten.

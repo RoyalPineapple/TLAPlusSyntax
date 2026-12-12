@@ -72,19 +72,35 @@ Model groups come from the manifest metadata. Exhaustive search, generation and 
 
 The comparison reports files that gained or lost strict status and counts paths that appear in only one input. The newly strict highlights show up to eight manifest modules with TLC models and eight other manifest modules, ordered by recorded source bytes within each group. The SANY column reports the edit-pair status recorded in the supplied JSONL.
 
+## Structural wrapper edits
+
+When no eligible expression exists, the runner can append a typed separator to an INSTANCE wrapper or to EXTENDS followed only by definitions. It inserts exactly a newline, four dashes and a newline before the closing delimiter's original leading trivia. Checks cover every earlier declaration, the changed token stream, stale occurrence IDs and strict reparsing. It never wraps a potentially higher-order operator argument just to raise the edit count.
+
 ## Reference libraries
 
-The hosted Examples check includes the genuine [TLAPS.tla source](https://github.com/tlaplus/tlapm/blob/3d9a552eaa963ed13473bdbe2313bc5dfdb31833/library/TLAPS.tla) from tlapm. It makes the module available to SANY. It does not invoke the TLAPM proof manager. To reproduce the hosted classpath, download and verify that file, then add the library directory to the SANY command above.
+The hosted job adds five [TLAPS sources](https://github.com/tlaplus/tlapm/tree/3d9a552eaa963ed13473bdbe2313bc5dfdb31833/library) and 23 [CommunityModules sources](https://github.com/tlaplus/CommunityModules/tree/1805e9d5e1cef05d74806309fb87788e69b48f26/modules) to SANY's classpath. Neither library enters the Swift package. The job checks syntax and semantic processing, without invoking the TLAPM proof manager. Use the same JAR, filenames and dependencies for both versions of each module.
+
+To reproduce the hosted environment locally, start from the package root with the pinned Examples checkout and tools JAR in place. The two manifests protect source bytes including line endings.
 
 ~~~sh
-tlaps="$PWD/.build/reference/tlapm/library"
-mkdir -p "$tlaps"
-curl -fsSL https://raw.githubusercontent.com/tlaplus/tlapm/3d9a552eaa963ed13473bdbe2313bc5dfdb31833/library/TLAPS.tla -o "$tlaps/TLAPS.tla"
-echo "168d7c1606062b35451f465c464f1d3cf609e4ca75b45f07c698cc748b2d1540  $tlaps/TLAPS.tla" | shasum -a 256 -c -
+set -eu
+refs="$(mktemp -d "$PWD/.build/libraries.XXXXXX")"
+mkdir "$refs/community" "$refs/tlaps"
+while read -r hash file; do
+  curl -fsSL --retry 3 "https://raw.githubusercontent.com/tlaplus/CommunityModules/1805e9d5e1cef05d74806309fb87788e69b48f26/modules/$file" -o "$refs/community/$file"
+done < Tools/ExamplesCorpus/Community.sha256
+while read -r hash file; do
+  curl -fsSL --retry 3 "https://raw.githubusercontent.com/tlaplus/tlapm/3d9a552eaa963ed13473bdbe2313bc5dfdb31833/library/$file" -o "$refs/tlaps/$file"
+done < Tools/ExamplesCorpus/TLAPS.sha256
+scripts="$PWD/Tools/ExamplesCorpus"
+(cd "$refs/community" && shasum -a 256 -c "$scripts/Community.sha256")
+(cd "$refs/tlaps" && shasum -a 256 -c "$scripts/TLAPS.sha256")
 swift run -c release --package-path Tools/ExamplesCorpus ExamplesCorpus \
   --corpus .build/reference/Examples --sany --java "$JAVA_HOME/bin/java" \
-  --jar "$PWD/.build/reference/tla2tools.jar" --tlaps-library "$tlaps" > .build/examples.jsonl
+  --jar "$PWD/.build/reference/tla2tools.jar" --tlaps-library "$refs/tlaps" \
+  --community-modules "$refs/community" > .build/examples.jsonl
 swift Tools/ExamplesCorpus/check.swift check .build/examples.jsonl
+swift Tools/ExamplesCorpus/projects.swift .build/reference/Examples .build/examples.jsonl
 ~~~
 
-For separate dependency investigations, pass a trusted module directory or JAR with `--community-modules`. The search order is the tools JAR, optional community modules and optional TLAPS library. Enriched results record the ordered classpath. Keep the environment identical across each original/edit pair. A run without the pinned library can fall below the published baseline.
+For separate investigations, the community path can also be a trusted JAR. The search order is the tools JAR, optional community modules and optional TLAPS library. Enriched results record the ordered classpath. Omitting these libraries can cause baseline regressions.
