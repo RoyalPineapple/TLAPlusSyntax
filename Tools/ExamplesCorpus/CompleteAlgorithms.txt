@@ -1,2 +1,4 @@
 specifications/LearnProofs/AddTwo.tla
 specifications/LearnProofs/FindHighest.tla
+specifications/TeachingConcurrency/Simple.tla
+specifications/TeachingConcurrency/SimpleRegular.tla

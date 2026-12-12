@@ -80,10 +80,13 @@ jobs:
           set -eo pipefail
           edits=$(mktemp -d)
           corpus="$PWD/.build/reference/Examples"
-          for name in LearnProofs/AddTwo LearnProofs/FindHighest byzpaxos/Consensus; do
+          for name in LearnProofs/AddTwo LearnProofs/FindHighest byzpaxos/Consensus \
+            TeachingConcurrency/Simple TeachingConcurrency/SimpleRegular; do
             swift run -c release --package-path Tools/ExamplesCorpus PlusCalSequenceControl \
               "$corpus/specifications/$name.tla" "$edits/$name.tla"
           done
           python3 Tools/Conformance/PlusCal/Macros/check.py --jar .build/reference/tla2tools.jar \
             --java "$JAVA_HOME/bin/java" --corpus "$corpus" --edited "$edits/byzpaxos/Consensus.tla" \
             --edited-learn-proofs "$edits/LearnProofs"
+          python3 Tools/Conformance/PlusCal/Processes/check.py --jar .build/reference/tla2tools.jar \
+            --java "$JAVA_HOME/bin/java" --corpus "$corpus" --edited-directory "$edits/TeachingConcurrency"
