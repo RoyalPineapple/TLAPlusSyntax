@@ -1,6 +1,6 @@
 # Reader coverage
 
-The [expression matrix](ExpressionCoverage.md) and [module and proof matrix](ModuleCoverage.md) separate lexical recognition, construction, parsing, inspection, editing, recovery and independent evidence. The [SwiftSyntax comparison](ArchitectureReview.md) tracks remaining implementation differences.
+The [expression matrix](ExpressionCoverage.md), [module and proof matrix](ModuleCoverage.md) and [PlusCal matrix](PlusCalCoverage.md) document syntax coverage and the evidence for each operation. The [SwiftSyntax comparison](ArchitectureReview.md) tracks remaining implementation differences.
 
 ## Real specifications
 
