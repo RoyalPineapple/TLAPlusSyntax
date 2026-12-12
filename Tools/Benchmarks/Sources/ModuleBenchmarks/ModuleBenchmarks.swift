@@ -56,12 +56,12 @@ private struct Input {
   }
 }
 
-private struct BenchmarkError: Error, CustomStringConvertible {
+struct BenchmarkError: Error, CustomStringConvertible {
   let description: String
 }
 
 @inline(never)
-private func measure<Value>(_ operation: () throws -> Value) rethrows -> (Value, UInt64) {
+func measure<Value>(_ operation: () throws -> Value) rethrows -> (Value, UInt64) {
   let start = DispatchTime.now().uptimeNanoseconds
   let value = try operation()
   return (value, DispatchTime.now().uptimeNanoseconds - start)
@@ -72,6 +72,13 @@ struct ModuleBenchmarks {
   static func main() {
     do {
       let arguments = Array(CommandLine.arguments.dropFirst())
+      if arguments.first == "--positioned-declarations" {
+        guard arguments.count <= 2, let samples = Int(arguments.dropFirst().first ?? "3"), samples > 0 else {
+          throw BenchmarkError(description: "Usage: ModuleBenchmarks --positioned-declarations [positive-sample-count]")
+        }
+        try runPositionedDeclarations(samples: samples)
+        return
+      }
       guard arguments.count <= 2, let samples = Int(arguments.first ?? "3"), samples > 0 else {
         throw BenchmarkError(description: "Usage: ModuleBenchmarks [positive-sample-count] [module-path]")
       }
