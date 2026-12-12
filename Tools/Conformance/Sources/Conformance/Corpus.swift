@@ -5,8 +5,7 @@ struct Sample {
   let input: Data
   let expectedTree: String?
   let expectsSyntaxError: Bool
-  let supportedByNative: Bool
-  let nativeDiagnostic: String?
+  let nativeDiagnostics: [String]
 }
 
 /// Read the pinned corpus format directly. Strip its framing blank lines and keep the case bytes.
@@ -38,30 +37,22 @@ func readCorpus(_ directory: URL) throws -> [Sample] {
         throw ConformanceError("Missing expected tree for \(name)")
       }
       lines = lines[end...]
-      let nativeDiagnostic: String?
-      if family == "except" {
-        nativeDiagnostic = nil
-      } else if family == "jlist" {
-        if name.hasPrefix("Jlists Containing") {
-          nativeDiagnostic = "unsupportedJunctionList"
-        } else if expectsError {
-          nativeDiagnostic = "invalidJunctionIndentation"
-        } else {
-          nativeDiagnostic = nil
+      let nativeDiagnostics: [String]
+      if expectsError {
+        switch (family, name) {
+        case ("modules", "Blank File Parse Error"):
+          nativeDiagnostics = ["missingModule"]
+        case ("modules", "Missing Module Terminator"):
+          nativeDiagnostics = ["missingModuleEnd"]
+        case ("modules", "Terminating Open Parentheses"):
+          nativeDiagnostics = ["missingExpression", "missingRightParen"]
+        case ("jlist", "Invalid parentheses use in jlist"):
+          nativeDiagnostics = ["invalidJunctionIndentation"]
+        default:
+          throw ConformanceError("Missing expected native diagnostic for \(name)")
         }
       } else {
-        switch name {
-        case "Single module", "Module with EXTENDS":
-          nativeDiagnostic = nil
-        case "Blank File Parse Error":
-          nativeDiagnostic = "missingModule"
-        case "Missing Module Terminator":
-          nativeDiagnostic = "missingModuleEnd"
-        case "Terminating Open Parentheses":
-          nativeDiagnostic = "unsupportedDeclaration"
-        default:
-          nativeDiagnostic = "unsupportedNestedModule"
-        }
+        nativeDiagnostics = []
       }
       let input = source.isEmpty ? Data() : Data((source.joined(separator: "\n") + "\n").utf8)
       samples.append(
@@ -70,8 +61,7 @@ func readCorpus(_ directory: URL) throws -> [Sample] {
           input: input,
           expectedTree: expectsError ? nil : expected,
           expectsSyntaxError: expectsError,
-          supportedByNative: !(nativeDiagnostic?.hasPrefix("unsupported") ?? false),
-          nativeDiagnostic: nativeDiagnostic
+          nativeDiagnostics: nativeDiagnostics
         )
       )
     }

@@ -33,11 +33,38 @@ public struct OperatorDeclSyntax: Sendable {
   }
 }
 
+public struct TheoremDeclSyntax: Sendable {
+  public let name: IdentifierSyntax
+  public let statement: ExprSyntax
+
+  public init(name: IdentifierSyntax, statement: ExprSyntax) {
+    self.name = name
+    self.statement = statement
+  }
+}
+
+public struct FunctionDeclSyntax: Sendable {
+  public let name: IdentifierSyntax
+  public let binder: IdentifierSyntax
+  public let domain: ExprSyntax
+  public let body: ExprSyntax
+
+  public init(name: IdentifierSyntax, binder: IdentifierSyntax, domain: ExprSyntax, body: ExprSyntax) {
+    self.name = name
+    self.binder = binder
+    self.domain = domain
+    self.body = body
+  }
+}
+
 public enum DeclSyntax: Sendable {
   case extends(ExtendsDeclSyntax)
   case variables(VariablesDeclSyntax)
   case definition(OperatorDeclSyntax)
   case instance(InstanceDeclSyntax)
+  case module(ModuleSyntax)
+  case theorem(TheoremDeclSyntax)
+  case function(FunctionDeclSyntax)
 
   init?(_ syntax: Syntax) {
     let fields = syntax.children(viewMode: .all)
@@ -55,6 +82,16 @@ public enum DeclSyntax: Sendable {
         guard let decl = try? VariablesDeclSyntax(names) else { return nil }
         self = .variables(decl)
       }
+    case .module:
+      guard let module = ModuleSyntax(syntax) else { return nil }
+      self = .module(module)
+    case .theoremDeclaration:
+      guard fields.count == 4, let id = name(fields[1]), let statement = ExprSyntax(fields[3]) else { return nil }
+      self = .theorem(TheoremDeclSyntax(name: id, statement: statement))
+    case .functionDeclaration:
+      guard fields.count == 8, let id = name(fields[0]), let binder = name(fields[2]),
+        let domain = ExprSyntax(fields[4]), let body = ExprSyntax(fields[7]) else { return nil }
+      self = .function(FunctionDeclSyntax(name: id, binder: binder, domain: domain, body: body))
     case .operatorDeclaration:
       guard fields.count == 3, let id = name(fields[0]), let body = ExprSyntax(fields[2]) else { return nil }
       self = .definition(OperatorDeclSyntax(name: id, body: body))
@@ -85,6 +122,20 @@ public enum DeclSyntax: Sendable {
     switch self {
     case .extends(let item): return list(.extendsDeclaration, "EXTENDS", item.names)
     case .variables(let item): return list(.variablesDeclaration, "VARIABLES", item.names)
+    case .module(let module):
+      // The enclosing file owns the single EOF.
+      return RawSyntax(.module, Array(module._syntaxNode.raw.children.prefix(6)))
+    case .theorem(let item):
+      return RawSyntax(.theoremDeclaration, [
+        .leaf("THEOREM", .keyword), item.name.node.prefixed(" "), .leaf("==", space: " "),
+        item.statement.node.withLeadingTrivia([32]),
+      ])
+    case .function(let item):
+      return RawSyntax(.functionDeclaration, [
+        item.name.node, .leaf("["), item.binder.node, .leaf("\\in", space: " "),
+        item.domain.node.withLeadingTrivia([32]), .leaf("]"), .leaf("==", space: " "),
+        item.body.node.withLeadingTrivia([32]),
+      ])
     case .instance(let item): return item.node
     case .definition(let item):
       return RawSyntax(
@@ -99,6 +150,9 @@ public enum DeclSyntax: Sendable {
 
 @resultBuilder
 public enum ModuleBuilder {
+  public static func buildExpression(_ decl: ModuleSyntax) -> [DeclSyntax] { [.module(decl)] }
+  public static func buildExpression(_ decl: TheoremDeclSyntax) -> [DeclSyntax] { [.theorem(decl)] }
+  public static func buildExpression(_ decl: FunctionDeclSyntax) -> [DeclSyntax] { [.function(decl)] }
   public static func buildExpression(_ decl: ExtendsDeclSyntax) -> [DeclSyntax] { [.extends(decl)] }
   public static func buildExpression(_ decl: VariablesDeclSyntax) -> [DeclSyntax] { [.variables(decl)] }
   public static func buildExpression(_ decl: OperatorDeclSyntax) -> [DeclSyntax] { [.definition(decl)] }
@@ -119,8 +173,8 @@ public struct ModuleSyntax: SyntaxProtocol {
   public init?(_ node: some SyntaxProtocol) {
     guard node._syntaxNode.kind == .module else { return nil }
     let children = node.children(viewMode: .all)
-    guard children.count == 7, children[4].kind == .declarationList,
-      children[6].kind == .token(.endOfFile), let spelling = TokenSyntax(children[2])?.text,
+    guard children.count == 6 || (children.count == 7 && children[6].kind == .token(.endOfFile)),
+      children[4].kind == .declarationList, let spelling = TokenSyntax(children[2])?.text,
       let name = try? IdentifierSyntax(validating: spelling)
     else { return nil }
     self.name = name
@@ -158,6 +212,27 @@ public struct ModuleSyntax: SyntaxProtocol {
     nodes.append(.leaf("", .endOfFile, space: "\n"))
     guard let module = Self(Syntax(root: RawSyntax(.module, nodes))) else { throw SyntaxError.incompleteModule }
     self = module
+  }
+
+  public var nestedModules: [ModuleSyntax] {
+    declarations.compactMap {
+      if case .module(let item) = $0 { return item }
+      return nil
+    }
+  }
+
+  public var theoremDeclarations: [TheoremDeclSyntax] {
+    declarations.compactMap {
+      if case .theorem(let item) = $0 { return item }
+      return nil
+    }
+  }
+
+  public var functionDeclarations: [FunctionDeclSyntax] {
+    declarations.compactMap {
+      if case .function(let item) = $0 { return item }
+      return nil
+    }
   }
 
   public var operatorDeclarations: [OperatorDeclSyntax] {

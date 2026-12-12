@@ -10,7 +10,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-// TLAPlusParser adaptation: Read a TLA+ module and preserve unparsed source with a single EOF.
+// TLAPlusParser adaptation: Use a bounded stack for TLA+ module declarations and preserve a single EOF.
 
 import TLAPlusSyntax
 
@@ -59,58 +59,113 @@ extension Parser {
 
   /// Parse the fields before EOF in the shared module layout.
   private mutating func parseModule() -> [RawSyntax] {
+    var modules = [parseModuleHeader()]
+    var loopProgress = LoopProgressCondition()
+    while !hasAbandonedParsing, !at(.endOfFile), hasProgressed(&loopProgress) {
+      let index = modules.count - 1
+      if atDelimiter(startingWith: 61) {
+        let terminator = consumeAnyToken()
+        let fields = modules.removeLast().fields(terminator: terminator)
+        if index == 0 { return fields }
+        modules[index - 1].declarations.append(RawSyntax(.module, fields))
+      } else if atModuleHeader {
+        guard modules.count < maximumNestingLevel else {
+          abandonParsing("maximumNestingLevel", "Module nesting exceeds the parser limit.")
+          break
+        }
+        modules.append(parseModuleHeader())
+      } else if let declaration = parseModuleDeclaration() {
+        modules[index].declarations.append(declaration)
+      }
+    }
+
+    if !hasAbandonedParsing {
+      diagnoseMissing("missingModuleEnd", "Expected '===='.")
+    }
+    let missingTerminator = missingToken(.delimiter, "====")
+    while modules.count > 1 {
+      let fields = modules.removeLast().fields(terminator: missingTerminator)
+      modules[modules.count - 1].declarations.append(RawSyntax(.module, fields))
+    }
+    return modules.removeLast().fields(terminator: missingTerminator)
+  }
+
+  private mutating func parseModuleHeader() -> ModuleFrame {
     let openingDashes = expectDelimiter(startingWith: 45, spelling: "----", code: "missingModuleOpening")
     let moduleKeyword = expect(.keyword, "MODULE", diagnostic: "missingModuleKeyword")
     let name = expectIdentifier()
     let closingDashes = expectDelimiter(startingWith: 45, spelling: "----", code: "missingModuleHeaderEnd")
-    let declarations = parseDeclarationList()
-    var fields = [openingDashes, moduleKeyword, name, closingDashes, declarations]
-    if !hasAbandonedParsing {
-      fields.append(expectDelimiter(startingWith: 61, spelling: "====", code: "missingModuleEnd"))
+    var module = ModuleFrame(header: [openingDashes, moduleKeyword, name, closingDashes])
+    if at(.keyword, "EXTENDS") {
+      module.declarations.append(parseIdentifierList(.extendsDeclaration))
     }
-    return fields
+    return module
   }
 
-  private mutating func parseDeclarationList() -> RawSyntax {
-    var declarations: [RawSyntax] = []
-    if at(.keyword, "EXTENDS") {
-      declarations.append(parseIdentifierList(.extendsDeclaration))
+  private mutating func parseModuleDeclaration() -> RawSyntax? {
+    if at(.keyword, "VARIABLE") || at(.keyword, "VARIABLES") {
+      return parseIdentifierList(.variablesDeclaration)
     }
-
-    var loopProgress = LoopProgressCondition()
-    while !hasAbandonedParsing, !at(.endOfFile), !atDelimiter(startingWith: 61),
-      hasProgressed(&loopProgress)
-    {
-      if at(.keyword, "VARIABLE") || at(.keyword, "VARIABLES") {
-        declarations.append(parseIdentifierList(.variablesDeclaration))
-      } else if atDefinitionStart {
-        let name = expectIdentifier()
-        let definingToken = expect(.punctuation, "==", diagnostic: "missingDefiningOperator")
-        if at(.keyword, "INSTANCE") {
-          declarations.append(parseInstance(name: name, definingToken: definingToken))
-          continue
-        }
-        let body = parseSequenceExpression()
-        declarations.append(RawSyntax(.operatorDeclaration, [name, definingToken, body]))
-      } else if at(.keyword, "EXTENDS") {
-        diagnose("misplacedExtends", "EXTENDS must precede the module declarations.")
-        declarations.append(parseIdentifierList(.extendsDeclaration))
-      } else if atModuleHeader {
-        abandonParsing("unsupportedNestedModule", "Nested modules are outside the supported grammar.")
-      } else if at(.keyword) || at(.identifier) && ["(", "["].contains(peek().text) {
-        abandonParsing("unsupportedDeclaration", "This declaration is outside the supported grammar.")
-      } else {
-        abandonParsing("unexpectedModuleMember", "Expected a declaration or the module terminator.")
+    if atDefinitionStart {
+      let name = expectIdentifier()
+      let definingToken = expect(.punctuation, "==", diagnostic: "missingDefiningOperator")
+      if at(.keyword, "INSTANCE") {
+        return parseInstance(name: name, definingToken: definingToken)
       }
+      let body = parseSequenceExpression()
+      return RawSyntax(.operatorDeclaration, [name, definingToken, body])
     }
+    if atNamedTheoremStart {
+      let keyword = consumeAnyToken()
+      let name = expectIdentifier()
+      let definingToken = expect(.punctuation, "==", diagnostic: "missingDefiningOperator")
+      let statement = parseSequenceExpression()
+      return RawSyntax(.theoremDeclaration, [keyword, name, definingToken, statement])
+    }
+    if atFunctionDefinitionStart {
+      return parseFunctionDefinition()
+    }
+    if at(.keyword, "EXTENDS") {
+      diagnose("misplacedExtends", "EXTENDS must precede the module declarations.")
+      return parseIdentifierList(.extendsDeclaration)
+    }
+    if at(.keyword) || at(.identifier) && ["(", "["].contains(peek().text) {
+      abandonParsing("unsupportedDeclaration", "This declaration is outside the supported grammar.")
+    } else {
+      abandonParsing("unexpectedModuleMember", "Expected a declaration or the module terminator.")
+    }
+    return nil
+  }
 
-    return RawSyntax(.declarationList, declarations)
+  private mutating func parseFunctionDefinition() -> RawSyntax {
+    let name = expectIdentifier()
+    let open = consumeAnyToken()
+    let binder = expectIdentifier()
+    let membership = consumeAnyToken()
+    let domain = parseSequenceExpression(stoppingBefore: {
+      $0.tokenKind == .punctuation && ($0.text == "]" || $0.text == "==")
+    })
+    if !hasAbandonedParsing, at(.punctuation, ",") {
+      abandonParsing(
+        "unsupportedDeclaration", "Function definitions with multiple binders are outside the supported grammar."
+      )
+    }
+    if hasAbandonedParsing {
+      let body = RawSyntax(.expression(.missing), [])
+      return RawSyntax(.functionDeclaration, [
+        name, open, binder, membership, domain, missingToken(.punctuation, "]"), missingToken(.punctuation, "=="), body,
+      ])
+    }
+    let close = expect(.punctuation, "]", diagnostic: "missingRightBracket")
+    let definingToken = expect(.punctuation, "==", diagnostic: "missingDefiningOperator")
+    let body = parseSequenceExpression()
+    return RawSyntax(.functionDeclaration, [name, open, binder, membership, domain, close, definingToken, body])
   }
 
   private mutating func parseIdentifierList(_ kind: SyntaxKind) -> RawSyntax {
     var fields = [consumeAnyToken()]
     repeat {
-      if atDefinitionStart {
+      if atDefinitionStart || atFunctionDefinitionStart {
         diagnoseMissing("missingIdentifier", "Expected an identifier in the declaration list.")
         fields.append(missingToken(.identifier))
         break
@@ -126,6 +181,21 @@ extension Parser {
     guard at(.identifier) else { return false }
     let next = peek()
     return next.tokenKind == .punctuation && next.text == "=="
+  }
+
+  private var atNamedTheoremStart: Bool {
+    guard at(.keyword, "THEOREM") else { return false }
+    var lookahead = lexemes
+    guard lookahead.next()?.tokenKind == .identifier, let definingToken = lookahead.next() else { return false }
+    return definingToken.tokenKind == .punctuation && definingToken.text == "=="
+  }
+
+  private var atFunctionDefinitionStart: Bool {
+    guard at(.identifier), peek().text == "[" else { return false }
+    var lookahead = lexemes
+    _ = lookahead.next()
+    guard lookahead.next()?.tokenKind == .identifier, let membership = lookahead.next() else { return false }
+    return membership.tokenKind == .punctuation && ExprSyntax.Operator(spelling: membership.text) == .member
   }
 
   private var atModuleHeader: Bool {
@@ -144,5 +214,14 @@ extension Parser {
     }
     diagnoseMissing(code, "Expected '\(spelling)'.")
     return missingToken(.delimiter, spelling)
+  }
+}
+
+private struct ModuleFrame {
+  let header: [RawSyntax]
+  var declarations: [RawSyntax] = []
+
+  func fields(terminator: RawSyntax) -> [RawSyntax] {
+    header + [RawSyntax(.declarationList, declarations), terminator]
   }
 }
