@@ -219,3 +219,29 @@ public struct SetMapExprSyntax: SyntaxProtocol {
     expression = ExprSyntax(node: RawSyntax(.expression(.setMap), fields))
   }
 }
+
+/// An anonymous operator in an operator argument or INSTANCE substitution.
+public struct LambdaExprSyntax: SyntaxProtocol {
+  public let expression: ExprSyntax
+  public var _syntaxNode: Syntax { expression._syntaxNode }
+  public var parameters: [TokenSyntax] {
+    children(viewMode: .all).compactMap { TokenSyntax($0) }.filter { $0.tokenKind == .identifier }
+  }
+  public var body: ExprSyntax { expression.operands[0] }
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard let expression = ExprSyntax(node), expression.expressionKind == .lambda else { return nil }
+    self.expression = expression
+  }
+
+  public init(parameters: [IdentifierSyntax], body: ExprSyntax) throws {
+    guard !parameters.isEmpty else { throw SyntaxError.emptyList }
+    var fields: [RawSyntax] = [.leaf("LAMBDA", .keyword)]
+    for (index, parameter) in parameters.enumerated() {
+      if index > 0 { fields.append(.leaf(",")) }
+      fields.append(parameter.node.prefixed(" "))
+    }
+    fields += [.leaf(":"), body.node.prefixed(" ")]
+    expression = ExprSyntax(node: RawSyntax(.expression(.lambda), fields))
+  }
+}

@@ -2,7 +2,10 @@ import Foundation
 
 // Run after ExamplesCorpus. Keep the baseline independent of the parser under test.
 struct Record: Decodable {
-  struct Probe: Decodable { let status: String }
+  struct Probe: Decodable {
+    let status: String
+    let reason, missingModule: String?
+  }
   let path: String
   let noDiagnostics, strictTypedModule, byteEquality, tokenByteEquality, tokenPositions, traversal: Bool
   let edit, sany: Probe
@@ -38,6 +41,8 @@ let report = try decoder.decode(Report.self, from: Data(last.utf8))
 guard lines.count == report.files, report.files > 0 else { fail("Incomplete report") }
 var results: [String: Level] = [:]
 var rejected = 0
+var reasons = [String: Int]()
+var imports = [String: Int]()
 for line in lines {
   let row = try decoder.decode(Record.self, from: Data(line.utf8))
   guard results[row.path] == nil else { fail("Duplicate input " + row.path) }
@@ -49,6 +54,8 @@ for line in lines {
   case (true, "verified", "baselineRejected"):
     results[row.path] = .edited
     rejected += 1
+    reasons[row.sany.reason ?? "unclassified", default: 0] += 1
+    if let name = row.sany.missingModule { imports[name, default: 0] += 1 }
   case (true, "verified", "accepted"): results[row.path] = .accepted
   default: fail("\(row.path) failed edit or reference validation (\(row.edit.status), \(row.sany.status))")
   }
@@ -61,6 +68,17 @@ guard report.rankedFailureFamilies.reduce(0, { $0 + $1.count }) == results.count
 print("## TLA+ Examples\n")
 print("Checked \(results.count) files. All reproduced the original bytes and passed traversal.\n")
 print("Strict typed reads \(typed) · Verified edits \(edits) · SANY accepted pairs \(edits - rejected) · SANY rejected originals \(rejected)\n")
+if rejected > 0 {
+  print("### SANY rejections before editing\n")
+  for reason in reasons.keys.sorted() { print("- \(reason)  \(reasons[reason]!)") }
+  if !imports.isEmpty {
+    print("\n| First unresolved import | Files |\n|---|---:|")
+    for (name, count) in imports.sorted(by: { (-$0.value, $0.key) < (-$1.value, $1.key) }) {
+      print("| \(name) | \(count) |")
+    }
+  }
+  print()
+}
 print("| First blocker | Files | Example |\n|---|---:|---|")
 for blocker in report.rankedFailureFamilies {
   print("| \(blocker.family) | \(blocker.count) | \(blocker.firstPath) |")

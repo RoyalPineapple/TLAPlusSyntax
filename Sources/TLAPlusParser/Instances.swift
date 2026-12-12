@@ -1,8 +1,8 @@
 import TLAPlusSyntax
 
 extension Parser {
-  mutating func parseInstance(name: RawSyntax, definingToken: RawSyntax) -> RawSyntax {
-    RawSyntax(.instanceDeclaration, [name, definingToken] + parseInstantiation())
+  mutating func parseInstance(definitionHeader: [RawSyntax]) -> RawSyntax {
+    RawSyntax(.instanceDeclaration, definitionHeader + parseInstantiation())
   }
 
   mutating func parseInstance() -> RawSyntax {
@@ -21,7 +21,7 @@ extension Parser {
         }
         let target = expectIdentifier()
         let arrow = expect(.punctuation, "<-", diagnostic: "missingSubstitutionArrow")
-        let value = parseSequenceExpression(stoppingBefore: { $0.text == "," })
+        let value = parseSequenceExpression(stoppingBefore: { $0.text == "," }, allowingLambda: true)
         fields.append(RawSyntax(.substitution, [target, arrow, value]))
         guard !hasAbandonedParsing, let comma = consume(if: .punctuation, ",") else { break }
         fields.append(comma)

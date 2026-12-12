@@ -12,13 +12,24 @@ struct SANYReport: Encodable {
     case disabled, notAttempted, accepted, baselineRejected, editedRejected, timedOut, invocationFailed
   }
 
+  enum RejectionReason: String, Encodable, Equatable {
+    case missingModule, rootSyntax, dependencySyntax, semantic, unknown
+  }
+
   let status: Status
   var stage: String?
   var baselineExit: Int32?
   var editedExit: Int32?
+  var reason: RejectionReason?
+  var missingModule: String?
 
   static let disabled = Self(status: .disabled)
   static let notAttempted = Self(status: .notAttempted)
+}
+
+struct SANYRejection: Equatable {
+  let reason: SANYReport.RejectionReason
+  var missingModule: String?
 }
 
 struct SANY {
@@ -59,7 +70,12 @@ struct SANY {
         return SANYReport(status: .timedOut, stage: stage)
       }
       baselineExit = baseline.exit
-      guard baseline.accepted else { return SANYReport(status: .baselineRejected, baselineExit: baseline.exit) }
+      if let rejection = baseline.rejection {
+        return SANYReport(
+          status: .baselineRejected, baselineExit: baseline.exit,
+          reason: rejection.reason, missingModule: rejection.missingModule
+        )
+      }
 
       stage = "edited"
       try edited.write(to: model, options: .atomic)
@@ -70,7 +86,8 @@ struct SANY {
         return SANYReport(status: .timedOut, stage: stage, baselineExit: baseline.exit)
       }
       return SANYReport(
-        status: result.accepted ? .accepted : .editedRejected, baselineExit: baseline.exit, editedExit: result.exit
+        status: result.rejection == nil ? .accepted : .editedRejected, baselineExit: baseline.exit, editedExit: result.exit,
+        reason: result.rejection?.reason, missingModule: result.rejection?.missingModule
       )
     } catch {
       return SANYReport(status: .invocationFailed, stage: stage, baselineExit: baselineExit)
@@ -91,7 +108,7 @@ struct SANY {
   }
 
   private func run(_ model: URL, module: String, scratch: URL, logName: String)
-    throws -> (exit: Int32, accepted: Bool)?
+    throws -> (exit: Int32, rejection: SANYRejection?)?
   {
     let log = scratch.appendingPathComponent(logName)
     guard FileManager.default.createFile(atPath: log.path, contents: nil) else {
@@ -131,16 +148,60 @@ struct SANY {
     }
     process.waitUntilExit()
 
-    let lines = String(decoding: try Data(contentsOf: log), as: UTF8.self)
-      .split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
-    let processed = lines.contains("Semantic processing of module \(module)")
-    let rejected = lines.contains { line in
-      let lower = line.lowercased()
-      return [
-        "semantic errors:", "fatal errors:", "parse errors:", "***parse error", "*** errors:", "abort messages:",
-      ].contains(where: { lower.hasPrefix($0) })
-    }
-    return (process.terminationStatus, process.terminationReason == .exit && process.terminationStatus == 0
-      && processed && !rejected)
+    let outputText = String(decoding: try Data(contentsOf: log), as: UTF8.self)
+    let rejection = classifySANYOutput(
+      outputText, module: module, filename: model.lastPathComponent,
+      exit: process.terminationStatus, endedNormally: process.terminationReason == .exit
+    )
+    return (process.terminationStatus, rejection)
   }
+}
+
+/// Returns nil for the same outputs the original SANY acceptance check accepted.
+func classifySANYOutput(
+  _ output: String, module: String, filename: String, exit: Int32, endedNormally: Bool
+) -> SANYRejection? {
+  let lines = output.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
+  let processed = lines.contains("Semantic processing of module \(module)")
+  let rejected = lines.contains { line in
+    let lower = line.lowercased()
+    return [
+      "semantic errors:", "fatal errors:", "parse errors:", "***parse error", "*** errors:", "abort messages:",
+    ].contains(where: { lower.hasPrefix($0) })
+  }
+  if endedNormally, exit == 0, processed, !rejected { return nil }
+  guard endedNormally else { return SANYRejection(reason: .unknown) }
+
+  let missingPrefix = "Cannot find source file for module "
+  for line in lines where line.hasPrefix(missingPrefix) {
+    let detail = line.dropFirst(missingPrefix.count)
+    if let separator = detail.range(of: " imported in module ") {
+      let missing = detail[..<separator.lowerBound]
+      let importer = detail[separator.upperBound...].trimmingCharacters(in: CharacterSet(charactersIn: ". "))
+      if !missing.isEmpty, !missing.contains(where: \.isWhitespace), !importer.isEmpty {
+        return SANYRejection(reason: .missingModule, missingModule: String(missing))
+      }
+    }
+  }
+
+  let parseFailurePrefix = "Could not parse module "
+  if lines.contains("***Parse Error***"),
+    let failure = lines.last(where: { $0.hasPrefix(parseFailurePrefix) }),
+    let separator = failure.range(of: " from file ")
+  {
+    let failedFile = (String(failure[separator.upperBound...]) as NSString).lastPathComponent
+    let lastFile = lines.last(where: { $0.hasPrefix("Parsing file ") })
+    if !failedFile.isEmpty, lastFile?.hasSuffix("/\(failedFile)") == true {
+      return SANYRejection(reason: failedFile == filename ? .rootSyntax : .dependencySyntax)
+    }
+  }
+
+  let semanticPrefixes = [
+    "semantic errors:", "semantic errors in global context", "fatal errors in semantic processing",
+    "semantic errors detected",
+  ]
+  if lines.contains(where: { line in semanticPrefixes.contains(where: { line.lowercased().hasPrefix($0) }) }) {
+    return SANYRejection(reason: .semantic)
+  }
+  return SANYRejection(reason: .unknown)
 }

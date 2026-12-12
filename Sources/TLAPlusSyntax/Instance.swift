@@ -46,17 +46,20 @@ public struct UnnamedInstanceDeclSyntax: Sendable {
 /// A named instance shares the same INSTANCE and WITH clauses.
 public struct InstanceDeclSyntax: Sendable {
   public let name: IdentifierSyntax
+  public let parameterSignatures: [OperatorSignatureSyntax]
+  public var parameters: [IdentifierSyntax] { parameterSignatures.compactMap(\.identifier) }
   let instance: UnnamedInstanceDeclSyntax
   public var module: IdentifierSyntax { instance.module }
   public var substitutions: [SubstitutionSyntax] { instance.substitutions }
 
-  public init(_ name: String, module: IdentifierSyntax, substitutions: [SubstitutionSyntax]) throws {
+  public init(_ name: String, parameterSignatures: [OperatorSignatureSyntax] = [], module: IdentifierSyntax, substitutions: [SubstitutionSyntax]) throws {
+    self.parameterSignatures = parameterSignatures
     self.name = try IdentifierSyntax(validating: name)
     instance = try UnnamedInstanceDeclSyntax(module: module, substitutions: substitutions)
   }
 
   var node: RawSyntax {
-    RawSyntax(.instanceDeclaration, [name.node, .leaf("==", space: " ")] + instance.node.prefixed(" ").children)
+    RawSyntax(.instanceDeclaration, definitionHead(name, parameters: parameterSignatures) + instance.node.prefixed(" ").children)
   }
 
   public func reference(to member: IdentifierSyntax) -> ExprSyntax {

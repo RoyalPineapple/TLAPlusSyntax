@@ -329,15 +329,10 @@ extension Parser {
     let name = expectIdentifier()
     var fields = [name] + parseOperatorParameters()
     if hasAbandonedParsing { return RawSyntax(.unexpectedNodes, fields) }
-    let definingToken = expect(.punctuation, "==", diagnostic: "missingDefiningOperator")
+    fields.append(expect(.punctuation, "==", diagnostic: "missingDefiningOperator"))
     if at(.keyword, "INSTANCE") {
-      if fields.count == 1 {
-        return parseInstance(name: name, definingToken: definingToken)
-      }
-      abandonParsing("unsupportedDeclaration", "Parameterized module definitions are outside the supported grammar.")
-      return RawSyntax(.unexpectedNodes, fields + [definingToken])
+      return parseInstance(definitionHeader: fields)
     }
-    fields.append(definingToken)
     fields.append(parseSequenceExpression())
     return RawSyntax(.operatorDeclaration, fields)
   }

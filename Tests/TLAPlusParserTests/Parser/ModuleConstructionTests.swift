@@ -141,3 +141,22 @@ import Testing
   #expect(function.domain.trimmedDescription == "{1, 2}")
   #expect(function.body.trimmedDescription == "y")
 }
+
+@Test func parameterizedInstanceWithLambdaSubstitutionRoundTrips() throws {
+  let f = try IdentifierSyntax(validating: "F")
+  let x = try IdentifierSyntax(validating: "x")
+  let op = try LambdaExprSyntax(parameters: [x], body: .reference(x))
+  let module = try ModuleSyntax(name: "Wrapper") {
+    try InstanceDeclSyntax("Named", parameterSignatures: [OperatorSignatureSyntax(name: x, arity: 0)],
+      module: IdentifierSyntax(validating: "Base"), substitutions: [SubstitutionSyntax(f, value: op.expression)])
+  }
+  let read = try Parser.parse(source: module.syntaxTextBytes).requireSingleCompleteModule()
+  guard case .instance(let instance) = read.declarations.first else {
+    Issue.record("Expected named instance")
+    return
+  }
+  #expect(instance.parameters == [x])
+  let lambda = try #require(instance.substitutions.first?.value.as(LambdaExprSyntax.self))
+  #expect(lambda.parameters.map(\.text) == ["x"])
+  #expect(lambda.body.trimmedDescription == "x")
+}

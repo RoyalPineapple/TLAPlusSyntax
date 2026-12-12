@@ -86,3 +86,14 @@ Track the [pinned grammar and suites](References.md) by production and alternati
 | 14 | C and P PlusCal statements, procedures, macros, processes and fairness | Run both dialect corpora and translate edited copies. Read emitted TLA+ and compare selected TLC traces. |
 
 Run the wider RFC and community suites and real example modules throughout. Before claiming full coverage, account for every alternative, resolve or document version differences, and eliminate unexplained valid-input failures. Extend TLC configuration separately. Keep the release checks above, including both platforms.
+
+## Completion criteria for the Examples corpus
+
+Use the [pinned inventory](../Tools/ExamplesCorpus/README.md) for each integration. Keep a result for every original path, including wrappers, duplicates, proof modules and examples that the reference tools reject. Compare each result with its previous level before updating the baseline. Rank unsupported forms by first failure, reduce representative cases into independent fixtures and rerun the entire inventory after each batch.
+
+- Every file must reproduce its exact bytes. Check token ranges, visitor order and source identity even after recovery.
+- Every valid production must have typed structure. Count full source files separately from the single-module query. Preserve preambles, epilogues and additional modules without hiding errors in the module body. For example, BufferedRandomAccessFile.tla contains three module headers.
+- Verify typed inspection and a local edit on every eligible module. Check unaffected source, changed structure, stale occurrence IDs and strict reparsing. Record why a file has no eligible edit and expand the probes until every editable form has evidence.
+- Check original and edited source with the same dependencies. Preserve independent evidence for missing imports, invalid syntax, semantic failures, version differences and unavailable tooling. A previously accepted original must retain acceptance after a semantics-preserving edit.
+- Exercise embedded algorithms independently in both dialects. Require a typed algorithm, local edit, translation, and a typed read of the official translation. Run selected behavioral controls with TLC. A TLA+ comment alone gives no PlusCal credit.
+- Refresh the pin in a dedicated change. Review added, removed and renamed paths and keep minimized regressions even if their upstream files disappear. Complete coverage requires zero unexplained gaps across the corpus and the separate grammar matrices.
