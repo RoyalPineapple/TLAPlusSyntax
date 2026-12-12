@@ -5,6 +5,7 @@ public enum SyntaxError: Error, Equatable, Sendable {
   case invalidQuantifierBindings, invalidCaseArms, invalidActionFrame
   case invalidRecordFieldPosition(String)
   case invalidTrivia, invalidIndentation
+  case invalidNumeral(String)
   case invalidLetDeclaration, invalidLetLayout
   case misplacedExtends
   case staleOccurrence
@@ -51,7 +52,7 @@ public struct ExprSyntax: SyntaxProtocol {
 
   public enum Kind: Sendable, Equatable {
     case previousFact, proofStepReference, subexpressionIndex, subexpressionApplication, subexpressionColon, subexpressionNavigation, operatorReference, postfixOperator
-    case reference, integer, missing, stringLiteral, prime, parentheses, conditional, tuple, qualifiedReference,
+    case reference, integer, realLiteral, missing, stringLiteral, prime, parentheses, conditional, tuple, qualifiedReference,
       alwaysStuttering, booleanLiteral, labeled, setEnumeration, quantified
     case setFilter, setMap, builtinSet, cartesianProduct, caseExpression, lambda, stutteringAction, nonstutteringAction, fairness, assumeProve
     case memberAccess, functionConstructor, functionSet, recordLiteral, recordSet
@@ -189,7 +190,7 @@ public struct ExprSyntax: SyntaxProtocol {
         else { return false }
       case .prefix(let pending):
         guard pending.binding.lowerBound > incoming.binding.upperBound else { return false }
-      case .reference, .integer, .stringLiteral, .booleanLiteral, .builtinSet, .previousValue,
+      case .reference, .integer, .realLiteral, .stringLiteral, .booleanLiteral, .builtinSet, .previousValue,
         .parentheses, .tuple, .setEnumeration, .setFilter, .setMap, .recordLiteral, .recordSet,
         .functionConstructor, .functionSet, .functionEvaluation, .operatorApplication, .except,
         .memberAccess, .qualifiedReference, .prime, .postfixOperator:

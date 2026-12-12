@@ -470,6 +470,23 @@ public struct IfThenElseExprSyntax: SyntaxProtocol {
   public var elseExpression: ExprSyntax { expression.operands[2] }
 }
 
+public struct RealLiteralExprSyntax: SyntaxProtocol {
+  public let expression: ExprSyntax
+  public var _syntaxNode: Syntax { expression._syntaxNode }
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard let expression = ExprSyntax(node), expression.expressionKind == .realLiteral else { return nil }
+    let children = node.children(viewMode: .all)
+    guard children.count == 3, children[0].is(TokenSyntax.self), children[1].is(TokenSyntax.self),
+      children[2].is(TokenSyntax.self)
+    else { return nil }
+    self.expression = expression
+  }
+  public var wholePart: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+  public var period: TokenSyntax { TokenSyntax(children(viewMode: .all)[1])! }
+  public var fractionalPart: TokenSyntax { TokenSyntax(children(viewMode: .all)[2])! }
+}
+
 public struct ProofStepReferenceExprSyntax: SyntaxProtocol {
   public let expression: ExprSyntax
   public var _syntaxNode: Syntax { expression._syntaxNode }
@@ -1069,6 +1086,8 @@ open class SyntaxVisitor {
   open func visitPost(_ node: FunctionEvaluationExprSyntax) { visitPost(node.expression) }
   open func visit(_ node: OperatorApplicationExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
   open func visitPost(_ node: OperatorApplicationExprSyntax) { visitPost(node.expression) }
+  open func visit(_ node: RealLiteralExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
+  open func visitPost(_ node: RealLiteralExprSyntax) { visitPost(node.expression) }
   open func visit(_ node: ProofStepReferenceExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
   open func visitPost(_ node: ProofStepReferenceExprSyntax) { visitPost(node.expression) }
   open func visit(_ node: PreviousFactExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
@@ -1149,6 +1168,7 @@ open class SyntaxVisitor {
   func enter(_ node: ExprSyntax) -> SyntaxVisitorContinueKind {
     if let typed = FunctionEvaluationExprSyntax(node) { return visit(typed) }
     if let typed = OperatorApplicationExprSyntax(node) { return visit(typed) }
+    if let typed = RealLiteralExprSyntax(node) { return visit(typed) }
     if let typed = ProofStepReferenceExprSyntax(node) { return visit(typed) }
     if let typed = PreviousFactExprSyntax(node) { return visit(typed) }
     if let typed = SubexpressionNavigationExprSyntax(node) { return visit(typed) }
@@ -1193,6 +1213,7 @@ open class SyntaxVisitor {
   func leave(_ node: ExprSyntax) {
     if let typed = FunctionEvaluationExprSyntax(node) { return visitPost(typed) }
     if let typed = OperatorApplicationExprSyntax(node) { return visitPost(typed) }
+    if let typed = RealLiteralExprSyntax(node) { return visitPost(typed) }
     if let typed = ProofStepReferenceExprSyntax(node) { return visitPost(typed) }
     if let typed = PreviousFactExprSyntax(node) { return visitPost(typed) }
     if let typed = SubexpressionNavigationExprSyntax(node) { return visitPost(typed) }
@@ -1242,6 +1263,7 @@ open class SyntaxRewriter {
   open func visit(_ node: ExprSyntax) -> ExprSyntax { node }
   open func visit(_ node: FunctionEvaluationExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: OperatorApplicationExprSyntax) -> ExprSyntax { visit(node.expression) }
+  open func visit(_ node: RealLiteralExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: ProofStepReferenceExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: PreviousFactExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: SubexpressionNavigationExprSyntax) -> ExprSyntax { visit(node.expression) }
@@ -1284,6 +1306,7 @@ open class SyntaxRewriter {
   func transform(_ node: ExprSyntax) -> ExprSyntax {
     if let typed = FunctionEvaluationExprSyntax(node) { return visit(typed) }
     if let typed = OperatorApplicationExprSyntax(node) { return visit(typed) }
+    if let typed = RealLiteralExprSyntax(node) { return visit(typed) }
     if let typed = ProofStepReferenceExprSyntax(node) { return visit(typed) }
     if let typed = PreviousFactExprSyntax(node) { return visit(typed) }
     if let typed = SubexpressionNavigationExprSyntax(node) { return visit(typed) }

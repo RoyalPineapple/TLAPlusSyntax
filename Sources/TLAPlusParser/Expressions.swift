@@ -291,7 +291,11 @@ extension Parser {
           continue
         } else if at(.punctuation, ".") {
           if frames[index].endsInInteger, peek().tokenKind == .integer {
-            abandonParsing("unsupportedExpression", "Real numbers are outside the supported grammar.")
+            let whole = frames[index].takeOperand().children[0]
+            let dot = consumeAnyToken()
+            let fraction = consumeAnyToken()
+            frames[index].appendOperand(RawSyntax(.expression(.realLiteral), [whole, dot, fraction]))
+            continue
           } else {
             let base = frames[index].takeOperand()
             let dot = consumeAnyToken()
