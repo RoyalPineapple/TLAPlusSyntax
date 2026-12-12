@@ -21,6 +21,8 @@ public enum PlusCalSyntaxError: Error, Equatable, Sendable {
   case invalidThenSemicolon
   case expectedCallArgument
   case invalidPhysicalComment
+  case invalidLayoutTrivia
+  case expectedBracedBody
   case unscopedPreviousValue
   case unexpectedExpressionDelimiter
 }
@@ -166,7 +168,7 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     return algorithm
   }
 
-  private static func containsRecoverySyntax(_ syntax: Syntax) -> Bool {
+  fileprivate static func containsRecoverySyntax(_ syntax: Syntax) -> Bool {
     var pending = [syntax]
     while let node = pending.popLast() {
       if node.kind == .unexpectedNodes || node.kind == .expression(.missing)
@@ -492,6 +494,21 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
 }
 
 extension AlgorithmSyntax {
+  /// The complete algorithm comment, including its delimiters and internal trivia.
+  ///
+  /// This operation validates the physical block comment and retains its exact
+  /// bytes. Callers supply any whitespace before or after it.
+  public func commentTrivia() throws -> Trivia {
+    guard !SourceFileSyntax.containsRecoverySyntax(Syntax(self)) else {
+      throw PlusCalSyntaxError.incompleteAlgorithm
+    }
+    let bytes = syntaxTextBytes
+    guard Self.isSinglePhysicalComment(bytes) else {
+      throw PlusCalSyntaxError.invalidPhysicalComment
+    }
+    return Trivia(bytes: bytes)
+  }
+
   /// Insert the complete algorithm comment immediately before the module footer.
   public func embedded(in module: ModuleSyntax) -> SourceFileSyntax {
     let footer = module.children(viewMode: .all)[5]
@@ -546,4 +563,14 @@ extension AlgorithmSyntax {
     }
     return false
   }
+}
+
+extension Trivia {
+  /// The standalone line comment that opens a retained PlusCal translation.
+  /// Supply a newline on each side when adding it to a module.
+  public static var beginTranslation: Self { .lineComment(#"\* BEGIN TRANSLATION"#) }
+
+  /// The standalone line comment that closes a retained PlusCal translation.
+  /// Supply a newline on each side when adding it to a module.
+  public static var endTranslation: Self { .lineComment(#"\* END TRANSLATION"#) }
 }

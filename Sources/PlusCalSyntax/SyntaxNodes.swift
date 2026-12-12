@@ -237,6 +237,11 @@ public struct AlgorithmSyntax: SyntaxProtocol {
     self = Self(Syntax(root: RawSyntax(.plusCalAlgorithm, children)))!
   }
 
+  /// Set whitespace at the braces and direct statements of the sequential C-style body.
+  public func withBodyTrivia(_ trivia: BracedBodyTrivia) throws -> Self {
+    try trivia.applying(to: self, listKind: .plusCalStatementList) { Self($0) }
+  }
+
   private static func sequentialBody(_ statements: [StatementSyntax]) -> [RawSyntax] {
     [.leaf("{", space: "\n  "), StatementListSyntax.formattedBody(statements, prefix: "\n    "), .leaf("}", space: "\n  ")]
   }
@@ -294,6 +299,11 @@ public struct DefinitionBlockSyntax: SyntaxProtocol {
 
   public init(definitions: DefinitionListSyntax, dialect: AlgorithmSyntax.Dialect = .c, trailingSemicolon: Bool = false) {
     self.init(rawDefinitions: definitions._syntaxNode.raw.children, dialect: dialect, trailingSemicolon: trailingSemicolon)
+  }
+
+  /// Set whitespace at the braces and direct definitions of the C-style block.
+  public func withBodyTrivia(_ trivia: BracedBodyTrivia) throws -> Self {
+    try trivia.applying(to: self, listKind: .plusCalDefinitionList) { Self($0) }
   }
 
   private init(rawDefinitions: [RawSyntax], dialect: AlgorithmSyntax.Dialect, trailingSemicolon: Bool) {
@@ -661,6 +671,11 @@ public struct WhileStmtSyntax: SyntaxProtocol {
     }
     if trailingSemicolon { fields.append(.leaf(";")) }
     self = Self(Syntax(root: RawSyntax(.plusCalWhileStmt, fields)))!
+  }
+
+  /// Set whitespace at the braces and direct statements of the C-style body.
+  public func withBodyTrivia(_ trivia: BracedBodyTrivia) throws -> Self {
+    try trivia.applying(to: self, listKind: .plusCalStatementList) { Self($0) }
   }
 
   public var labelToken: TokenSyntax? { label == nil ? nil : TokenSyntax(children(viewMode: .all)[0]) }
