@@ -203,7 +203,7 @@ public struct ExprSyntax: SyntaxProtocol {
 
   /// Bare brackets and field selectors leave their base in the same parser
   /// frame as a pending prefix. A prime there may conflict with that prefix.
-  private var hasExposedPrimedIndexBase: Bool {
+  var hasExposedPrimedIndexBase: Bool {
     var base = node
     var hasIndex = false
     while let child = base.children.first {
