@@ -137,6 +137,25 @@ if let binding = config.directives.last?.bindings.first {
 
 See [configuration syntax](Documentation/Configuration.md) for construction, traversal, recovery and the supported grammar.
 
+## Parsing source fragments
+
+Use the fragment's own UTF-8 positions to parse text that comes from outside a module.
+
+```swift
+import TLAPlusParser
+import TLAPlusSyntax
+
+let result = Parser.parseExpression(source: "a - (b - c)  ")
+let expression = try result.requireCompleteSyntax()
+print(expression.trimmedDescription)
+```
+
+`parseDeclaration`, `parseOperatorDefinition` and `parseDeclarationList`
+also accept strings and byte arrays. Use `result.syntaxTextBytes` for the
+entire input, including trailing trivia and unexpected source. Inspect
+`result.diagnostics` and `result.syntax` for recovery. Use
+`requireCompleteSyntax()` when every token must belong to the production.
+
 ## Reference checks
 
 The optional harness uses Python 3, Java and the [official TLA+ tools v1.7.4](https://github.com/tlaplus/tlaplus/releases/tag/v1.7.4). It checks the JAR digest before launch. The Swift library never invokes these programs.
@@ -164,6 +183,12 @@ The script accepts `--java /path/to/java`. Each run keeps generated modules, CFG
 Use [the SwiftSyntax port notes](Documentation/SwiftSyntax.md) before extending the library. See also [design](DESIGN.md), [plan](Documentation/Plan.md), and [pinned sources](Documentation/References.md). No API stability promise yet.
 
 ## PlusCal
+
+For a parsed algorithm, `translationRegion` identifies the opening marker,
+body and closing marker in UTF-8 bytes. The marker ranges include checksums
+and line endings. A missing, ambiguous or cross-module pair gives no editable
+range. The source remains available byte for byte. The library leaves
+checksums unverified and marks retained translations stale after an edit.
 
 The [PlusCalCounter client](Examples/PlusCalCounter) builds a C-style algorithm and embeds it in one TLA+ block comment. Read the file with `PlusCalParser.Parser.parse(source: bytes)` and call `try file.requireSingleCompleteAlgorithm()`. For a comment with prose after the final brace, `parseDocument(source:algorithmEnd:)` checks an independently known UTF-8 end position and retains the prose on the comment closer.
 

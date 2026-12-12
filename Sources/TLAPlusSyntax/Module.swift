@@ -151,7 +151,7 @@ public enum DeclSyntax: Sendable {
   case function(FunctionDeclSyntax)
   case useOrHide(UseOrHideDeclSyntax)
 
-  init?(_ syntax: Syntax) {
+  package init?(_ syntax: Syntax) {
     let fields = syntax.children(viewMode: .all)
     func name(_ field: Syntax) -> IdentifierSyntax? {
       guard let token = TokenSyntax(field) else { return nil }

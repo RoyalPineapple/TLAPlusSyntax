@@ -29,6 +29,14 @@ Templates use a throwing initializer to report invalid syntax and check
 each parenthesized expression hole. Raw interpolation is intentionally
 absent. Parsing is confined to the builder and parser products.
 
+## Standalone productions
+
+The fragment entry points follow SwiftParser's `SyntaxParseable` and
+`generated/LayoutNodes+Parsable.swift` at the pinned revision. The protocol
+lives in the parser product. TLA+ fragments use a separate result root so
+the end-of-file token, remaining trivia, unexpected source and diagnostics
+can survive independently of the typed expression or declaration.
+
 ## Current differences to keep visible
 
 - `RawSyntaxArena` holds contiguous Swift child records rather than upstream's pointer allocator and C shims. The original individually nested array prototype crashed in `swift_arrayDestroy` at 10,000 levels. The current version drains uniquely owned child layouts iteratively. Preserve that test and the shared-child lifetime test in any allocator port.
