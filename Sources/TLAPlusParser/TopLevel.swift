@@ -106,6 +106,18 @@ extension Parser {
     if at(.keyword, "VARIABLE") || at(.keyword, "VARIABLES") {
       return parseIdentifierList(.variablesDeclaration)
     }
+    if atConstantsKeyword {
+      return parseIdentifierList(.constantsDeclaration)
+    }
+    if atAssumptionKeyword {
+      var fields = [consumeAnyToken()]
+      if atDefinitionStart {
+        fields.append(expectIdentifier())
+        fields.append(consumeAnyToken())
+      }
+      fields.append(parseSequenceExpression())
+      return RawSyntax(.assumptionDeclaration, fields)
+    }
     if atDefinitionStart {
       let name = expectIdentifier()
       let definingToken = expect(.punctuation, "==", diagnostic: "missingDefiningOperator")
@@ -165,6 +177,10 @@ extension Parser {
   private mutating func parseIdentifierList(_ kind: SyntaxKind) -> RawSyntax {
     var fields = [consumeAnyToken()]
     repeat {
+      if kind == .constantsDeclaration, atOperatorConstant {
+        abandonParsing("unsupportedDeclaration", "Operator constants are outside the supported grammar.")
+        break
+      }
       if atDefinitionStart || atFunctionDefinitionStart {
         diagnoseMissing("missingIdentifier", "Expected an identifier in the declaration list.")
         fields.append(missingToken(.identifier))
@@ -181,6 +197,21 @@ extension Parser {
     guard at(.identifier) else { return false }
     let next = peek()
     return next.tokenKind == .punctuation && next.text == "=="
+  }
+
+  var atConstantsKeyword: Bool {
+    at(.keyword, "CONSTANT") || at(.keyword, "CONSTANTS")
+  }
+
+  var atAssumptionKeyword: Bool {
+    at(.keyword, "ASSUME") || at(.keyword, "ASSUMPTION") || at(.keyword, "AXIOM")
+  }
+
+  private var atOperatorConstant: Bool {
+    if at(.identifier) { return peek().text == "(" }
+    if at(.punctuation, "_") { return true }
+    return (at(.punctuation) || at(.keyword) && ExprSyntax.PrefixOperator(spelling: currentToken.text) != nil)
+      && peek().text == "_"
   }
 
   private var atNamedTheoremStart: Bool {

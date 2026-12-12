@@ -33,6 +33,31 @@ public struct OperatorDeclSyntax: Sendable {
   }
 }
 
+public struct ConstantsDeclSyntax: Sendable {
+  public let names: [IdentifierSyntax]
+
+  public init(_ names: [IdentifierSyntax]) throws {
+    guard !names.isEmpty else { throw SyntaxError.emptyList }
+    self.names = names
+  }
+}
+
+public struct AssumptionDeclSyntax: Sendable {
+  public let keyword: TokenSyntax
+  public let name: IdentifierSyntax?
+  public let statement: ExprSyntax
+
+  public init(name: IdentifierSyntax? = nil, statement: ExprSyntax) {
+    self.init(keyword: TokenSyntax(.keyword, text: "ASSUME"), name: name, statement: statement)
+  }
+
+  init(keyword: TokenSyntax, name: IdentifierSyntax?, statement: ExprSyntax) {
+    self.keyword = keyword
+    self.name = name
+    self.statement = statement
+  }
+}
+
 public struct TheoremDeclSyntax: Sendable {
   public let name: IdentifierSyntax
   public let statement: ExprSyntax
@@ -63,6 +88,8 @@ public enum DeclSyntax: Sendable {
   case definition(OperatorDeclSyntax)
   case instance(InstanceDeclSyntax)
   case module(ModuleSyntax)
+  case constants(ConstantsDeclSyntax)
+  case assumption(AssumptionDeclSyntax)
   case theorem(TheoremDeclSyntax)
   case function(FunctionDeclSyntax)
 
@@ -82,6 +109,15 @@ public enum DeclSyntax: Sendable {
         guard let decl = try? VariablesDeclSyntax(names) else { return nil }
         self = .variables(decl)
       }
+    case .constantsDeclaration:
+      guard let decl = try? ConstantsDeclSyntax(fields.dropFirst().compactMap(name)) else { return nil }
+      self = .constants(decl)
+    case .assumptionDeclaration:
+      guard fields.count == 2 || fields.count == 4, let keyword = TokenSyntax(fields[0]),
+        let statement = ExprSyntax(fields[fields.count - 1]) else { return nil }
+      let identifier = fields.count == 4 ? name(fields[1]) : nil
+      guard fields.count == 2 || identifier != nil else { return nil }
+      self = .assumption(AssumptionDeclSyntax(keyword: keyword, name: identifier, statement: statement))
     case .module:
       guard let module = ModuleSyntax(syntax) else { return nil }
       self = .module(module)
@@ -122,6 +158,15 @@ public enum DeclSyntax: Sendable {
     switch self {
     case .extends(let item): return list(.extendsDeclaration, "EXTENDS", item.names)
     case .variables(let item): return list(.variablesDeclaration, "VARIABLES", item.names)
+    case .constants(let item): return list(.constantsDeclaration, "CONSTANTS", item.names)
+    case .assumption(let item):
+      var fields: [RawSyntax] = [.leaf(item.keyword.text, .keyword)]
+      if let name = item.name {
+        fields.append(name.node.prefixed(" "))
+        fields.append(.leaf("==", space: " "))
+      }
+      fields.append(item.statement.node.withLeadingTrivia([32]))
+      return RawSyntax(.assumptionDeclaration, fields)
     case .module(let module):
       // The enclosing file owns the single EOF.
       return RawSyntax(.module, Array(module._syntaxNode.raw.children.prefix(6)))
@@ -150,6 +195,8 @@ public enum DeclSyntax: Sendable {
 
 @resultBuilder
 public enum ModuleBuilder {
+  public static func buildExpression(_ decl: ConstantsDeclSyntax) -> [DeclSyntax] { [.constants(decl)] }
+  public static func buildExpression(_ decl: AssumptionDeclSyntax) -> [DeclSyntax] { [.assumption(decl)] }
   public static func buildExpression(_ decl: ModuleSyntax) -> [DeclSyntax] { [.module(decl)] }
   public static func buildExpression(_ decl: TheoremDeclSyntax) -> [DeclSyntax] { [.theorem(decl)] }
   public static func buildExpression(_ decl: FunctionDeclSyntax) -> [DeclSyntax] { [.function(decl)] }
@@ -212,6 +259,20 @@ public struct ModuleSyntax: SyntaxProtocol {
     nodes.append(.leaf("", .endOfFile, space: "\n"))
     guard let module = Self(Syntax(root: RawSyntax(.module, nodes))) else { throw SyntaxError.incompleteModule }
     self = module
+  }
+
+  public var constantDeclarations: [ConstantsDeclSyntax] {
+    declarations.compactMap {
+      if case .constants(let item) = $0 { return item }
+      return nil
+    }
+  }
+
+  public var assumptionDeclarations: [AssumptionDeclSyntax] {
+    declarations.compactMap {
+      if case .assumption(let item) = $0 { return item }
+      return nil
+    }
   }
 
   public var nestedModules: [ModuleSyntax] {

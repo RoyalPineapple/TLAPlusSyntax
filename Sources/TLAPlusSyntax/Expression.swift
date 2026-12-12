@@ -46,7 +46,7 @@ public struct ExprSyntax: SyntaxProtocol {
 
   public enum Kind: Sendable, Equatable {
     case reference, integer, missing, stringLiteral, prime, parentheses, conditional, tuple, qualifiedReference,
-      alwaysStuttering, booleanLiteral, labeled
+      alwaysStuttering, booleanLiteral, labeled, setEnumeration
     case infix(Operator)
     case junctionList(Operator)
     case prefix(PrefixOperator)
@@ -191,4 +191,25 @@ public struct JunctionListExprSyntax: SyntaxProtocol {
 
   public var bullets: [TokenSyntax] { children(viewMode: .all).compactMap { TokenSyntax($0) } }
   public var elements: [ExprSyntax] { expression.operands }
+}
+
+public struct SetEnumerationExprSyntax: SyntaxProtocol {
+  public let expression: ExprSyntax
+  public var _syntaxNode: Syntax { expression._syntaxNode }
+  public var elements: [ExprSyntax] { expression.operands }
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard let expression = ExprSyntax(node), expression.expressionKind == .setEnumeration else { return nil }
+    self.expression = expression
+  }
+
+  public init(elements: [ExprSyntax]) {
+    var fields: [RawSyntax] = [.leaf("{")]
+    for (index, element) in elements.enumerated() {
+      if index > 0 { fields.append(.leaf(",")) }
+      fields.append(index == 0 ? element.node : element.node.prefixed(" "))
+    }
+    fields.append(.leaf("}"))
+    expression = ExprSyntax(node: RawSyntax(.expression(.setEnumeration), fields))
+  }
 }

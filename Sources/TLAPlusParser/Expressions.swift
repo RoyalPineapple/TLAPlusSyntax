@@ -86,8 +86,10 @@ extension Parser {
         if !hasAbandonedParsing, !atCallerTerminator, let kind = currentExpressionGroup {
           if nestingLevel + index < maximumNestingLevel {
             let open = consumeAnyToken()
-            if kind == .tuple, let close = consume(if: .punctuation, ">>") {
-              frames[index].appendOperand(RawSyntax(.expression(.tuple), [open, close]))
+            if kind.allowsEmptyContents, currentToken.column > frames[index].layoutColumn,
+              let close = consume(if: .punctuation, kind.closingDelimiter.spelling)
+            {
+              frames[index].appendOperand(RawSyntax(.expression(kind), [open, close]))
             } else {
               var frame = ExpressionSequence(
                 group: kind, fields: [open], layoutColumn: frames[index].layoutColumn,
@@ -237,6 +239,8 @@ extension Parser {
       } else {
         if outdented && !hasAbandonedParsing {
           abandonParsing("invalidJunctionIndentation", "Group delimiter falls outside the junction item.")
+        } else if kind == .setEnumeration, !hasAbandonedParsing, at(.punctuation, ":") {
+          abandonParsing("unsupportedExpression", "Set comprehensions and filters are outside the supported grammar.")
         }
         let (delimiter, diagnostic) = kind.closingDelimiter
         let close =
@@ -258,9 +262,10 @@ extension Parser {
       return RawSyntax(.expression(.missing), [])
     }
     if atCallerTerminator || at(.endOfFile) || at(.delimiter) || at(.punctuation, ")") || atDefinitionStart
+      || atConstantsKeyword || atAssumptionKeyword
       || at(.keyword, "VARIABLE") || at(.keyword, "VARIABLES") || at(.keyword, "EXTENDS") || at(.keyword, "THEOREM")
       || at(.keyword, "THEN") || at(.keyword, "ELSE") || at(.keyword, "IN") || at(.keyword, "EXCEPT")
-      || at(.punctuation, "]") || at(.punctuation, ">>") || at(.punctuation, ",")
+      || at(.punctuation, "]") || at(.punctuation, ">>") || at(.punctuation, "}") || at(.punctuation, ",")
     {
       diagnoseMissing("missingExpression", "Expected an expression.")
       return RawSyntax(.expression(.missing), [])
@@ -304,6 +309,7 @@ extension Parser {
   private var currentExpressionGroup: ExprSyntax.Kind? {
     if at(.punctuation, "(") { return .parentheses }
     if at(.punctuation, "<<") { return .tuple }
+    if at(.punctuation, "{") { return .setEnumeration }
     if at(.punctuation, "[") { return .except }
     if at(.keyword, "IF") { return .conditional }
     if at(.keyword, "LET") { return .letIn }
@@ -586,13 +592,18 @@ private struct ExpressionSequence {
 }
 
 private extension ExprSyntax.Kind {
+  var allowsEmptyContents: Bool {
+    self == .tuple || self == .setEnumeration
+  }
+
   var containsCommaSeparatedExpressions: Bool {
-    self == .tuple || self == .functionEvaluation || self == .operatorApplication
+    allowsEmptyContents || self == .functionEvaluation || self == .operatorApplication
   }
 
   var closingDelimiter: (spelling: String, diagnostic: String) {
     switch self {
     case .tuple: (">>", "missingRightAngle")
+    case .setEnumeration: ("}", "missingRightBrace")
     case .functionEvaluation: ("]", "missingRightBracket")
     default: (")", "missingRightParen")
     }

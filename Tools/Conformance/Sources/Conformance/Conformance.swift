@@ -35,7 +35,7 @@ struct Conformance {
     let paths = arguments.map { URL(fileURLWithPath: $0).standardizedFileURL }
     let reference = paths.count == 4 ? paths[3] : nil
     let inputs = try paths[1...2].map { try Data(contentsOf: $0) }
-    let samples = try counterSamples(inputs) + localSamples() + readCorpus(paths[0])
+    let samples = try counterSamples(inputs) + localSamples() + [finiteSample()] + readCorpus(paths[0])
     var counts: [String: Int] = [:]
     var nativeFailures = 0
     var referenceFailures = 0
@@ -228,6 +228,36 @@ private func localSamples() -> [Sample] {
       expectedTree: nil, expectsSyntaxError: true, nativeDiagnostics: ["lexer.unterminatedBlockComment"]),
   ]
   return matchingCases + malformedCases
+}
+
+private func finiteSample() -> Sample {
+  let input = #"""
+    ---- MODULE Finite ----
+    EXTENDS Naturals
+    CONSTANTS left, right
+    ASSUME left = left
+    ASSUMPTION FiniteSet == {left, {3, {}}, right} = {left, {3, {}}, right}
+    AXIOM EmptyMember == {} \in {{}}
+    ====
+
+    """#
+  let identifier = "(identifier_ref)"
+  let empty = tree("finite_set_literal")
+  let nested = tree("finite_set_literal", ["(nat_number)", empty])
+  let set = tree("finite_set_literal", [identifier, nested, identifier])
+  let expected = moduleTree([
+    "(extends (identifier_ref))",
+    "(constant_declaration (identifier) (identifier))",
+    tree("assumption", [infix("eq", identifier, identifier)]),
+    tree("assumption", ["name: (identifier)", "(def_eq)", infix("eq", set, set)]),
+    tree("assumption", [
+      "name: (identifier)", "(def_eq)", infix("in", empty, tree("finite_set_literal", [empty])),
+    ]),
+  ])
+  return Sample(
+    name: "Finite · constants, assumptions and nested sets", input: Data(input.utf8), expectedTree: expected,
+    expectsSyntaxError: false, nativeDiagnostics: []
+  )
 }
 
 private func expressionSource(_ expression: String) -> Data {
