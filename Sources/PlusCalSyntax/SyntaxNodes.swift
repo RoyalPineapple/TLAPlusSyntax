@@ -321,6 +321,7 @@ public struct WhileStmtSyntax: SyntaxProtocol {
 
   public let _syntaxNode: Syntax
   public let label: IdentifierSyntax?
+  public let assignments: AssignmentStmtListSyntax
 
   public init?(_ node: some SyntaxProtocol) {
     guard node.kind == .plusCalWhileStmt else { return nil }
@@ -338,12 +339,32 @@ public struct WhileStmtSyntax: SyntaxProtocol {
       return nil
     }
     guard TokenSyntax(children[offset])?.text == "while",
-      children[offset + 2].is(ExprSyntax.self), children[offset + 5].is(AssignmentStmtSyntax.self)
+      children[offset + 2].is(ExprSyntax.self),
+      let assignments = AssignmentStmtListSyntax(children[offset + 5]), !assignments.isEmpty
     else { return nil }
     self._syntaxNode = node._syntaxNode
+    self.assignments = assignments
   }
 
   public init(label: IdentifierSyntax? = nil, condition: ExprSyntax, assignment: AssignmentStmtSyntax) {
+    self.init(label: label, condition: condition, nonemptyAssignments: [assignment])
+  }
+
+  /// Construct a while body with one or more sequential assignments.
+  /// A semicolon is supplied between assignments when the preceding statement has none.
+  public init(label: IdentifierSyntax? = nil, condition: ExprSyntax, assignments: [AssignmentStmtSyntax]) throws {
+    guard !assignments.isEmpty else { throw SyntaxError.emptyList }
+    self.init(label: label, condition: condition, nonemptyAssignments: assignments)
+  }
+
+  private init(label: IdentifierSyntax?, condition: ExprSyntax, nonemptyAssignments: [AssignmentStmtSyntax]) {
+    let elements = nonemptyAssignments.enumerated().map { index, assignment -> RawSyntax in
+      var raw = assignment._syntaxNode.raw
+      if index < nonemptyAssignments.count - 1 && assignment.trailingSemicolon == nil {
+        raw = RawSyntax(.plusCalAssignmentStmt, raw.children + [.leaf(";")])
+      }
+      return raw.prefixed("\n      ")
+    }
     var fields: [RawSyntax] = []
     if let label {
       fields = [.leaf(label.text, .identifier), .leaf(":")]
@@ -351,15 +372,40 @@ public struct WhileStmtSyntax: SyntaxProtocol {
     fields += [
       .leaf("while", .keyword, space: label == nil ? "" : " "),
       .leaf("(", space: " "), condition._syntaxNode.raw, .leaf(")"), .leaf("{", space: " "),
-      assignment._syntaxNode.raw.prefixed("\n      "), .leaf("}", space: "\n    "), .leaf(";"),
+      RawSyntax(.plusCalStatementList, elements), .leaf("}", space: "\n    "), .leaf(";"),
     ]
-    self._syntaxNode = Syntax(root: RawSyntax(.plusCalWhileStmt, fields))
-    self.label = label
+    self = Self(Syntax(root: RawSyntax(.plusCalWhileStmt, fields)))!
   }
 
   public var labelToken: TokenSyntax? { label == nil ? nil : TokenSyntax(children(viewMode: .all)[0]) }
   public var condition: ExprSyntax { ExprSyntax(children(viewMode: .all)[label == nil ? 2 : 4])! }
-  public var assignment: AssignmentStmtSyntax { AssignmentStmtSyntax(children(viewMode: .all)[label == nil ? 5 : 7])! }
+  /// The first assignment in the loop body.
+  public var assignment: AssignmentStmtSyntax { assignments[0] }
+}
+
+/// A positioned list of sequential assignments in a C-style while body.
+public struct AssignmentStmtListSyntax: SyntaxProtocol, RandomAccessCollection {
+  public let _syntaxNode: Syntax
+  private let elements: [AssignmentStmtSyntax]
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .plusCalStatementList else { return nil }
+    var elements: [AssignmentStmtSyntax] = []
+    for child in node.children(viewMode: .all) {
+      guard let statement = AssignmentStmtSyntax(child) else { return nil }
+      elements.append(statement)
+    }
+    self._syntaxNode = node._syntaxNode
+    self.elements = elements
+  }
+
+  public init(_ elements: [AssignmentStmtSyntax]) {
+    self = Self(Syntax(root: RawSyntax(.plusCalStatementList, elements.map { $0._syntaxNode.raw })))!
+  }
+
+  public var startIndex: Int { elements.startIndex }
+  public var endIndex: Int { elements.endIndex }
+  public subscript(index: Int) -> AssignmentStmtSyntax { elements[index] }
 }
 
 public struct AssignmentStmtSyntax: SyntaxProtocol {
@@ -369,23 +415,37 @@ public struct AssignmentStmtSyntax: SyntaxProtocol {
   public init?(_ node: some SyntaxProtocol) {
     guard node.kind == .plusCalAssignmentStmt else { return nil }
     let children = node.children(viewMode: .all)
-    guard (3...4).contains(children.count), let target = identifier(children[0]), children[2].is(ExprSyntax.self)
+    guard (3...4).contains(children.count), let target = identifier(children[0]),
+      let op = TokenSyntax(children[1]), op.tokenKind == .punctuation, op.text == ":=", children[2].is(ExprSyntax.self)
     else { return nil }
+    if children.count == 4 {
+      guard let separator = TokenSyntax(children[3]), separator.tokenKind == .punctuation, separator.text == ";"
+      else { return nil }
+    }
     self._syntaxNode = node._syntaxNode
     self.target = target
   }
 
   public init(target: IdentifierSyntax, value: ExprSyntax) {
-    self._syntaxNode = Syntax(
-      root: RawSyntax(
-        .plusCalAssignmentStmt,
-        [.leaf(target.text, .identifier), .leaf(":=", space: " "), value._syntaxNode.raw.prefixed(" "), .leaf(";")]
-      )
-    )
+    self.init(target: target, value: value, trailingSemicolon: true)
+  }
+
+  public init(target: IdentifierSyntax, value: ExprSyntax, trailingSemicolon: Bool) {
+    var fields: [RawSyntax] = [
+      .leaf(target.text, .identifier), .leaf(":=", space: " "), value._syntaxNode.raw.prefixed(" "),
+    ]
+    if trailingSemicolon { fields.append(.leaf(";")) }
+    self._syntaxNode = Syntax(root: RawSyntax(.plusCalAssignmentStmt, fields))
     self.target = target
   }
 
+  public var targetToken: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+  public var assignmentOperator: TokenSyntax { TokenSyntax(children(viewMode: .all)[1])! }
   public var value: ExprSyntax { ExprSyntax(children(viewMode: .all)[2])! }
+  public var trailingSemicolon: TokenSyntax? {
+    let children = children(viewMode: .all)
+    return children.count == 4 ? TokenSyntax(children[3]) : nil
+  }
 }
 
 private func identifier(_ node: Syntax) -> IdentifierSyntax? {

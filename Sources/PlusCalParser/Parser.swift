@@ -252,8 +252,7 @@ public struct Parser {
     let initializerOperator = tla.consumeAnyToken()
     let initialValue: RawSyntax
     if Self.variableInitializerTerminators.contains(tla.currentToken.text) {
-      diagnostics.append(diagnostic("plusCal.invalidExpression", "Expected a TLA+ expression to initialize the variable."))
-      initialValue = RawSyntax(.expression(.missing), [])
+      initialValue = recoverMissingExpression("Expected a TLA+ expression to initialize the variable.")
     } else {
       initialValue = try parseExpression(stoppingBefore: Self.variableInitializerTerminators)
     }
@@ -304,20 +303,39 @@ public struct Parser {
     let condition = try parseExpression(stoppingBefore: [")"])
     let rightParen = try expect(")")
     let open = try expect("{", code: code)
-    let assignment = try parseAssignmentStmt()
+    let assignments = try parseAssignmentList()
     let close = try expect("}", code: code)
-    fields += [whileKeyword, leftParen, condition, rightParen, open, assignment, close]
+    fields += [whileKeyword, leftParen, condition, rightParen, open, assignments, close]
     if at(";") {
       fields.append(tla.consumeAnyToken())
     }
     return RawSyntax(.plusCalWhileStmt, fields)
   }
 
+  private mutating func parseAssignmentList() throws(ParseDiagnostic) -> RawSyntax {
+    let code = "plusCal.unsupportedStatement"
+    var assignments: [RawSyntax] = []
+    while !at("}"), tla.currentToken.tokenKind != .endOfFile {
+      let start = tla.currentToken.offset
+      assignments.append(try parseAssignmentStmt())
+      guard tla.currentToken.offset > start else {
+        throw diagnostic(code, "Expected an assignment in the while body.")
+      }
+    }
+    guard !assignments.isEmpty else {
+      throw diagnostic(code, "Expected at least one assignment in the while body.")
+    }
+    return RawSyntax(.plusCalStatementList, assignments)
+  }
+
   private mutating func parseAssignmentStmt() throws(ParseDiagnostic) -> RawSyntax {
     let code = "plusCal.unsupportedStatement"
+    if atIdentifier(followedBy: ":") {
+      throw diagnostic(code, "Labels on assignments inside a while body are outside the supported grammar.")
+    }
     let target = try expectStatementIdentifier(code: code, message: "Expected an assignment to an identifier.")
     let assign = try expect(":=", code: code)
-    let value = try parseExpression(stoppingBefore: [";", "}", "||"])
+    let value = try parseAssignmentValue()
     var fields = [target, assign, value]
     if at(";") {
       fields.append(tla.consumeAnyToken())
@@ -325,6 +343,25 @@ public struct Parser {
       throw diagnostic(code, "Simultaneous assignments are outside the supported grammar.")
     }
     return RawSyntax(.plusCalAssignmentStmt, fields)
+  }
+
+  private mutating func parseAssignmentValue() throws(ParseDiagnostic) -> RawSyntax {
+    if at(";") || at("}") {
+      return recoverMissingExpression("Expected a TLA+ expression after ':='.")
+    }
+    guard let expression = tla.parseExpression(stoppingBefore: [";", "}", "||"]) else {
+      if atIdentifier(followedBy: ":=") || atIdentifier(followedBy: ":") {
+        throw diagnostic("plusCal.missingStatementSeparator", "Expected ';' before the next statement.")
+      }
+      throw diagnostic("plusCal.invalidExpression", "Expected a supported TLA+ expression.")
+    }
+    return expression._syntaxNode.raw
+  }
+
+  private func atIdentifier(followedBy punctuation: String) -> Bool {
+    guard tla.currentToken.tokenKind == .identifier else { return false }
+    let next = tla.peek()
+    return next.tokenKind == .punctuation && next.text == punctuation
   }
 
   private func at(_ text: String, kind: TokenKind = .punctuation) -> Bool {
@@ -368,6 +405,11 @@ public struct Parser {
       throw diagnostic("plusCal.invalidExpression", "Expected a supported TLA+ expression.")
     }
     return expression._syntaxNode.raw
+  }
+
+  private mutating func recoverMissingExpression(_ message: String) -> RawSyntax {
+    diagnostics.append(diagnostic("plusCal.invalidExpression", message))
+    return RawSyntax(.expression(.missing), [])
   }
 
   private func diagnostic(_ code: String, _ message: String) -> ParseDiagnostic {
