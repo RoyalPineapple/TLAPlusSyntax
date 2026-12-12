@@ -151,6 +151,41 @@ and the end-of-file token to the full initializer. Use `positionedElements` to
 select a declaration. After an edit, obtain occurrence IDs from the new tree.
 Tokens expose both the original `leadingTrivia` bytes and `leadingTriviaPieces`.
 
+### Combining typed declarations with existing source sections
+
+Parse each existing TLA+ section as a complete declaration list. Insert its
+positioned elements to retain their layout, and carry the fragment’s EOF
+trivia to the next declaration along with any typed PlusCal comments.
+
+```swift
+import PlusCalSyntax
+import TLAPlusParser
+import TLAPlusSyntax
+
+let name = try IdentifierSyntax(validating: "Mixed")
+let existing = TLAPlusParser.Parser.parseDeclarationList(
+  source: "Legacy == 1\n\\* from the existing section"
+)
+let declarations = try existing.requireCompleteSyntax()
+let algorithm = try AlgorithmSyntax(name: name, statements: [.skip(SkipStmtSyntax())])
+let comment = try algorithm.commentTrivia()
+let prelude = try OperatorDeclSyntax("Before", body: .integer(0))
+var module = try ModuleSyntax(name: name, declarations: DeclListSyntax([.definition(prelude)]))
+for (index, declaration) in declarations.positionedElements.enumerated() {
+  module = try module.inserting(declaration, at: module.declarations.count,
+    leadingTrivia: index == 0 ? .newline : [])
+}
+let boundary = existing.endOfFileToken.leadingTriviaPieces + .newline + comment + .newline
+let postlude = try OperatorDeclSyntax("After", body: .integer(2))
+module = try module.inserting(.definition(postlude), at: module.declarations.count, leadingTrivia: boundary)
+```
+
+Here the added newline terminates the existing section’s final line comment.
+If the comment and remaining trivia belong at the end of the module body,
+create the footer token with `module.terminator.withLeadingTrivia(boundary)`.
+Install it using `replacingToken` with `preservingLeadingTrivia: false`.
+The module’s final EOF token owns the bytes after `====`.
+
 ### Incremental document edits
 
 Keep the previous result and supply edits in its UTF-8 coordinates. This example changes a declaration in the first module. The parser can reuse the second module after verifying the source and rescanning the boundary.
