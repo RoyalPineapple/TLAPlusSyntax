@@ -68,3 +68,14 @@ private final class RecursiveVisitor: SyntaxVisitor {
   #expect(file.module?.operatorDeclarations.first?.name.text == "G")
   #expect(file.syntaxTextBytes == Array(source.utf8))
 }
+
+@Test func unsupportedSymbolicSignatureRetainsTheTypedDeclarationPrefix() throws {
+  let source = "---- MODULE Recovery ----\nRECURSIVE F, _+_\n====\n"
+  let file = Parser.parseDocument(source: source)
+  #expect(file.syntaxTextBytes == Array(source.utf8))
+  #expect(file.diagnostics.first?.code == "unsupportedDeclaration")
+  let declaration = try #require(file.modules.first?.recursiveDeclarations.first)
+  #expect(declaration.signatures.first?.name.text == "F")
+  #expect(declaration.commas.count == 1)
+  #expect(declaration.signatures.last?.name.presence == .missing)
+}
