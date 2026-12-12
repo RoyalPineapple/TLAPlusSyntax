@@ -36,6 +36,29 @@ swift run --package-path Examples/Counter Counter --change-guard
 CodeGeneration/generate.sh --check
 ```
 
+## Expression builders
+
+Add the `TLAPlusSyntaxBuilder` product alongside `TLAPlusSyntax` for validated expression templates and list builders.
+
+```swift
+import TLAPlusSyntax
+import TLAPlusSyntaxBuilder
+
+let lhs = ExprSyntax.add(.integer(1), .integer(2))
+let rhs = ExprSyntax.integer(3)
+let product = try ExprSyntax(validating: "\(lhs) * \(rhs)")
+let tuple = ExprSyntax.tuple {
+  product
+  for number in UInt(4)...6 { ExprSyntax.integer(number) }
+}
+print(tuple)
+// <<(1 + 2) * (3), 4, 5, 6>>
+```
+
+Every interpolation takes an `ExprSyntax`. The builder puts parentheses around it, parses one expression, and checks that each inserted group has the original syntax at the expected UTF-8 range. A comment or string cannot silently absorb a hole. Literal fragments are TLA+ source. Use typed nodes for dynamic content. Final whitespace is dropped and trailing comments produce a diagnostic because the expression has no end-of-file token to own them.
+
+The same list builder works with `OperatorApplicationExprSyntax(base:)` and `FunctionEvaluationExprSyntax(base:)`. Tuples can be empty. Calls and function evaluations require at least one argument.
+
 ## Reading and editing
 
 ```swift
