@@ -1,5 +1,5 @@
 public enum TokenKind: Sendable, Equatable {
-  case identifier, keyword, integer, stringLiteral, punctuation, delimiter, unexpected, endOfFile
+  case identifier, keyword, integer, stringLiteral, punctuation, delimiter, extramodularText, unexpected, endOfFile
 }
 
 public struct TokenSyntax: SyntaxProtocol {

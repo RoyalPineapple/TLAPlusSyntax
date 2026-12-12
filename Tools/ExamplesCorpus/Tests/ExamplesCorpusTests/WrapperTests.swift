@@ -60,3 +60,19 @@ func corpusLeavesExtendsModulesWithNondefinitionMembersIneligible(_ declaration:
   #expect(result == nil)
   #expect(record.edit.status == .noCandidate)
 }
+
+@Test func corpusGroupsTheQualifiedPredicateOfATemporalQuantifier() throws {
+  let source = #"""
+    ---- MODULE Wrapper ----
+    Inner(q) == INSTANCE InnerFIFO
+    Spec == \EE q : (* λ *) Inner(q)!Spec
+    ====
+    """#
+  var record = FileRecord(path: "Wrapper.tla", sany: .disabled)
+  let result = inspect(Array(source.utf8), record: &record)
+  let edited = try #require(result)
+  #expect(record.strictTypedModule && record.traversal)
+  #expect(record.edit.status == .verified)
+  #expect(record.edit.spelling == "Inner(q)!Spec")
+  #expect(String(decoding: edited, as: UTF8.self) == source.replacingOccurrences(of: "Inner(q)!Spec", with: "(Inner(q)!Spec)"))
+}

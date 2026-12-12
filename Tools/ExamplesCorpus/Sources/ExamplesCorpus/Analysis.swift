@@ -316,9 +316,11 @@ private func additionalCandidate(in module: ModuleSyntax, source: [UInt8]) -> Ca
         return Candidate(original: expression, atom: .reference(name), token: reference.baseName)
       }
 
+      let isQualifiedPredicate = expression.expressionKind == .qualifiedReference
+        && node.parent?.kind == .expression(.quantified)
       let isDefinitionTuple = expression.expressionKind == .tuple
         && (node.parent?.kind == .operatorDeclaration || node.parent?.kind == .functionDeclaration)
-      if expression.expressionKind == .stringLiteral || expression.expressionKind == .builtinSet || isDefinitionTuple,
+      if expression.expressionKind == .stringLiteral || expression.expressionKind == .builtinSet || isDefinitionTuple || isQualifiedPredicate,
         let candidate = exactLiteralCandidate(expression, source: source)
       {
         return candidate
