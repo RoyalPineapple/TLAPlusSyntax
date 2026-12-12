@@ -23,11 +23,15 @@ private final class StatementVisitor: SyntaxVisitor {
 private enum Fixture: String {
   case increase = "AddTwo.tla", highest = "FindHighest.tla", consensus = "Consensus.tla"
 
+  case simple = "Simple.tla", simpleRegular = "SimpleRegular.tla"
+
   var name: String {
     switch self {
     case .increase: "Increase"
     case .highest: "Highest"
     case .consensus: "Consensus"
+    case .simple: "Simple"
+    case .simpleRegular: "SimpleRegular"
     }
   }
 
@@ -36,19 +40,47 @@ private enum Fixture: String {
     case .increase: ("x := ", "x + 2")
     case .highest: ("i := ", "i + 1")
     case .consensus: ("when ", "chosen = {}")
+    case .simple: ("a: x[self] := ", "1")
+    case .simpleRegular: ("a1: x[self] := ", "{0,1}")
     }
   }
 
-  var replacement: ExprSyntax {
-    get throws {
-      switch self {
-      case .increase: return .parentheses(.add(.reference(try IdentifierSyntax(validating: "x")), .integer(2)))
-      case .highest: return .parentheses(.add(.reference(try IdentifierSyntax(validating: "i")), .integer(1)))
-      case .consensus:
-        let chosen = try IdentifierSyntax(validating: "chosen")
-        return .parentheses(.equal(.reference(chosen), SetEnumerationExprSyntax(elements: []).expression))
-      }
+  var originalKind: ExprSyntax.Kind {
+    switch self {
+    case .increase, .highest: .infix(.add)
+    case .consensus: .infix(.equal)
+    case .simple: .integer
+    case .simpleRegular: .setEnumeration
     }
+  }
+
+  private func processWrites(_ algorithm: AlgorithmSyntax) throws -> [AssignmentStmtSyntax] {
+    guard algorithm.loop == nil, let processes = algorithm.processes, processes.count == 1,
+      processes[0].name.text == "proc", processes[0].bindingOperator.text == #"\in"#,
+      processes[0].domain.trimmedDescription == "0..N-1"
+    else { throw ControlError("Expected the indexed process declaration") }
+    let items = processes[0].statements
+    let labels = items.compactMap { $0.as(LabeledStmtSyntax.self) }
+    guard labels.count == items.count,
+      labels.map(\.label.text) == (self == .simple ? ["a", "b"] : ["a1", "a2", "b"])
+    else { throw ControlError("Unexpected process labels") }
+    let writes = try labels.map { item -> AssignmentStmtSyntax in
+      if self == .simpleRegular && item.label.text == "b" {
+        guard case .with(let binding) = item.statement, binding.name.text == "v",
+          binding.domain.trimmedDescription == "x[(self-1) % N]", binding.statements.count == 1,
+          case .assignment(let write) = binding.statements[0], write.value.trimmedDescription == "v"
+        else { throw ControlError("Expected the labeled read and nested write") }
+        return write
+      }
+      guard case .assignment(let write) = item.statement else { throw ControlError("Expected a labeled write") }
+      return write
+    }
+    guard writes.map(\.target.text) == (self == .simple ? ["x", "y"] : ["x", "x", "y"]),
+      writes.allSatisfy({ $0.index?.trimmedDescription == "self" }),
+      Set(writes.compactMap { $0.index?.id }).count == writes.count,
+      self != .simple || writes.last?.value.trimmedDescription == "x[(self-1) % N]"
+    else { throw ControlError("Incorrect indexed assignment occurrences") }
+    return writes
   }
 
   func parse(_ data: Data, edited: Bool) throws -> (PlusCalSyntax.SourceFileSyntax, ExprSyntax, Range<Int>) {
@@ -86,21 +118,26 @@ private enum Fixture: String {
 
     let target: ExprSyntax
     let expectedIDs: [SyntaxIdentifier]
-    if self == .consensus {
-      guard let macros = algorithm.macros, macros.count == 1, macros[0].name.text == "Choose",
+    if self == .simple || self == .simpleRegular {
+      let writes = try processWrites(algorithm)
+      target = writes[0].value
+      expectedIDs = writes.map(\.value.id)
+    } else if self == .consensus {
+      guard let loop = algorithm.loop, let macros = algorithm.macros, macros.count == 1, macros[0].name.text == "Choose",
         macros[0].parameters.isEmpty, macros[0].statements.count == 2,
         case .guardStatement(let condition) = macros[0].statements[0], condition.keyword.text == "when",
         case .with(let binding) = macros[0].statements[1], binding.name.text == "v",
         binding.bindingOperator.text == #"\in"#, binding.domain.trimmedDescription == "Value",
         binding.statements.count == 1, case .assignment(let write) = binding.statements[0],
         write.target.text == "chosen", write.value.trimmedDescription == "{v}",
-        algorithm.loop.statements.count == 1, case .macroCall(let call) = algorithm.loop.statements[0],
+        loop.statements.count == 1, case .macroCall(let call) = loop.statements[0],
         call.name.text == "Choose", call.arguments.isEmpty, call.nameToken.id != macros[0].nameToken.id
       else { throw ControlError("Expected Choose declaration, guard, binding, assignment and call") }
       target = condition.condition
       expectedIDs = [target.id, write.value.id]
     } else {
-      let assignments = algorithm.loop.assignments
+      guard let loop = algorithm.loop else { throw ControlError("Missing loop") }
+      let assignments = loop.assignments
       guard assignments.map(\.target.text) == (self == .highest ? ["h", "i"] : ["x"]),
         let last = assignments.last
       else { throw ControlError("Unexpected assignment list for \(name)") }
@@ -113,13 +150,16 @@ private enum Fixture: String {
       algorithm.root.node(at: target.id) == Syntax(target), target.trimmedDescription == spelling,
       target.trimmedRange.lowerBound.utf8Offset == range.lowerBound,
       target.trimmedRange.upperBound.utf8Offset == range.upperBound,
-      target.expressionKind == (edited ? .parentheses : .infix(self == .consensus ? .equal : .add)),
+      target.expressionKind == (edited ? .parentheses : originalKind),
+      !edited || target.operands.first?.expressionKind == originalKind,
       !edited || target.operands.first?.trimmedDescription == anchor.expression
     else { throw ControlError("Unexpected traversal, range or expression for \(name)") }
     return (file, target, range)
   }
 
-  func edit(_ file: PlusCalSyntax.SourceFileSyntax, at id: SyntaxIdentifier) throws -> PlusCalSyntax.SourceFileSyntax {
+  func edit(_ file: PlusCalSyntax.SourceFileSyntax, at target: ExprSyntax) throws -> PlusCalSyntax.SourceFileSyntax {
+    let id = target.id
+    let replacement = ExprSyntax.parentheses(target.trimmed)
     if self == .consensus { return try file.replacingGuardCondition(id, with: replacement) }
     return try file.replacingAssignmentValue(id, with: replacement)
   }
@@ -135,7 +175,7 @@ private enum Fixture: String {
     guard let fixture = Fixture(rawValue: input.lastPathComponent) else { throw ControlError("Unknown fixture") }
     let data = try Data(contentsOf: input)
     let (file, target, range) = try fixture.parse(data, edited: false)
-    let edited = try fixture.edit(file, at: target.id)
+    let edited = try fixture.edit(file, at: target)
     var expected = data
     expected.replaceSubrange(range, with: "(\(fixture.anchor.expression))".utf8)
     guard edited.syntaxTextBytes.elementsEqual(expected), edited.translationStatus == .stale,
@@ -143,7 +183,7 @@ private enum Fixture: String {
       data[before].elementsEqual(edited.syntaxTextBytes[after])
     else { throw ControlError("Edit changed unrelated bytes or failed to retain the stale translation") }
     do {
-      _ = try fixture.edit(edited, at: target.id)
+      _ = try fixture.edit(edited, at: target)
       throw ControlError("Previous occurrence ID remained valid after edit")
     } catch SyntaxError.staleOccurrence {}
     let bytes = Data(edited.syntaxTextBytes)
