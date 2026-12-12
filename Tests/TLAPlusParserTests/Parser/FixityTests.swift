@@ -66,3 +66,46 @@ func constructsPostfixDefinitionAndGroupedUse(_ op: ExprSyntax.PostfixOperator) 
   let reread = try Parser.parse(source: edited.syntaxTextBytes).requireSingleCompleteModule()
   #expect(reread.operatorDeclarations.first?.body.trimmedDescription == "(3 + 4)\(op.rawValue)")
 }
+
+private final class PositionedVisitor: SyntaxVisitor {
+  var events: [String] = []
+  var entryID: SyntaxIdentifier?
+  var exitID: SyntaxIdentifier?
+
+  override func visit(_ node: SourceFileSyntax) -> SyntaxVisitorContinueKind {
+    events.append("file")
+    return .visitChildren
+  }
+
+  override func visitPost(_ node: SourceFileSyntax) { events.append("end file") }
+
+  override func visit(_ node: PostfixOperatorDeclSyntax) -> SyntaxVisitorContinueKind {
+    events.append("definition")
+    entryID = node.id
+    return .skipChildren
+  }
+
+  override func visitPost(_ node: PostfixOperatorDeclSyntax) {
+    events.append("end definition")
+    exitID = node.id
+  }
+
+  override func visit(_ node: IntegerLiteralExprSyntax) -> SyntaxVisitorContinueKind {
+    events.append(node.literal.text)
+    return .visitChildren
+  }
+}
+
+@Test func generatedDeclarationVisitorBalancesSkippedChildrenAndContinues() throws {
+  let file = Parser.parse(source: "---- MODULE Visit ----\nx^+ == 1\nNext == 2\n====")
+  let module = try file.requireSingleCompleteModule()
+  guard case .postfixDefinition(let definition)? = module.declarations.first else {
+    Issue.record("Expected a postfix declaration")
+    return
+  }
+  let visitor = PositionedVisitor()
+  visitor.walk(file)
+  #expect(visitor.events == ["file", "definition", "end definition", "2", "end file"])
+  #expect(visitor.entryID == definition.id)
+  #expect(visitor.exitID == visitor.entryID)
+}

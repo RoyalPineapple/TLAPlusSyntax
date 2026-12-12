@@ -430,6 +430,154 @@ open class SyntaxVisitor {
 
   open func visit(_ node: ExprSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
   open func visitPost(_ node: ExprSyntax) {}
+  open func visit(_ node: SourceFileSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: SourceFileSyntax) {}
+  open func visit(_ node: UnexpectedNodesSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: UnexpectedNodesSyntax) {}
+  open func visit(_ node: ExtramodularTextSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: ExtramodularTextSyntax) {}
+  open func visit(_ node: OperatorSignatureSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: OperatorSignatureSyntax) {}
+  open func visit(_ node: TerminalProofSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: TerminalProofSyntax) {}
+  open func visit(_ node: StructuredProofSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: StructuredProofSyntax) {}
+  open func visit(_ node: ProofStepSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: ProofStepSyntax) {}
+  open func visit(_ node: ProofStepMarkerSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: ProofStepMarkerSyntax) {}
+  open func visit(_ node: ProofStepReferenceSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: ProofStepReferenceSyntax) {}
+  open func visit(_ node: ProofQedSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: ProofQedSyntax) {}
+  open func visit(_ node: ExceptIndexSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: ExceptIndexSyntax) {}
+  open func visit(_ node: SufficesProofStepSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: SufficesProofStepSyntax) {}
+  open func visit(_ node: CaseProofStepSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: CaseProofStepSyntax) {}
+  open func visit(_ node: DefineProofStepSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: DefineProofStepSyntax) {}
+  open func visit(_ node: PickProofStepSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: PickProofStepSyntax) {}
+  open func visit(_ node: TakeProofStepSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: TakeProofStepSyntax) {}
+  open func visit(_ node: WitnessProofStepSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: WitnessProofStepSyntax) {}
+  open func visit(_ node: HaveProofStepSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: HaveProofStepSyntax) {}
+  open func visit(_ node: InfixOperatorDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: InfixOperatorDeclSyntax) {}
+  open func visit(_ node: PrefixOperatorDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: PrefixOperatorDeclSyntax) {}
+  open func visit(_ node: PostfixOperatorDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: PostfixOperatorDeclSyntax) {}
+  open func visit(_ node: NewProofSymbolSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: NewProofSymbolSyntax) {}
+  open func visit(_ node: UseOrHideDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: UseOrHideDeclSyntax) {}
+  open func visit(_ node: CaseArmSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: CaseArmSyntax) {}
+  open func visit(_ node: ProofUseBodySyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: ProofUseBodySyntax) {}
+  open func visit(_ node: ProofFactListSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: ProofFactListSyntax) {}
+  open func visit(_ node: ProofDefinitionListSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: ProofDefinitionListSyntax) {}
+  open func visit(_ node: ProofModuleReferenceSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: ProofModuleReferenceSyntax) {}
+  open func visit(_ node: ProofOperatorReferenceSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: ProofOperatorReferenceSyntax) {}
+  open func visit(_ node: QuantifierBindingSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: QuantifierBindingSyntax) {}
+  open func visit(_ node: RecordFieldSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: RecordFieldSyntax) {}
+  open func visit(_ node: ExceptUpdateSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: ExceptUpdateSyntax) {}
+  open func visit(_ node: ExceptFieldSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: ExceptFieldSyntax) {}
+  open func visit(_ node: ExceptPathSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: ExceptPathSyntax) {}
+
+  func enter(_ node: Syntax) -> SyntaxVisitorContinueKind {
+    switch node.kind {
+    case .sourceFile: return SourceFileSyntax(node).map { visit($0) } ?? .visitChildren
+    case .unexpectedNodes: return UnexpectedNodesSyntax(node).map { visit($0) } ?? .visitChildren
+    case .extramodularText: return ExtramodularTextSyntax(node).map { visit($0) } ?? .visitChildren
+    case .operatorSignature: return OperatorSignatureSyntax(node).map { visit($0) } ?? .visitChildren
+    case .terminalProof: return TerminalProofSyntax(node).map { visit($0) } ?? .visitChildren
+    case .structuredProof: return StructuredProofSyntax(node).map { visit($0) } ?? .visitChildren
+    case .proofStep: return ProofStepSyntax(node).map { visit($0) } ?? .visitChildren
+    case .proofStepMarker: return ProofStepMarkerSyntax(node).map { visit($0) } ?? .visitChildren
+    case .proofStepReference: return ProofStepReferenceSyntax(node).map { visit($0) } ?? .visitChildren
+    case .proofQed: return ProofQedSyntax(node).map { visit($0) } ?? .visitChildren
+    case .exceptIndex: return ExceptIndexSyntax(node).map { visit($0) } ?? .visitChildren
+    case .proofSuffices: return SufficesProofStepSyntax(node).map { visit($0) } ?? .visitChildren
+    case .proofCase: return CaseProofStepSyntax(node).map { visit($0) } ?? .visitChildren
+    case .proofDefine: return DefineProofStepSyntax(node).map { visit($0) } ?? .visitChildren
+    case .proofPick: return PickProofStepSyntax(node).map { visit($0) } ?? .visitChildren
+    case .proofTake: return TakeProofStepSyntax(node).map { visit($0) } ?? .visitChildren
+    case .proofWitness: return WitnessProofStepSyntax(node).map { visit($0) } ?? .visitChildren
+    case .proofHave: return HaveProofStepSyntax(node).map { visit($0) } ?? .visitChildren
+    case .infixOperatorDeclaration: return InfixOperatorDeclSyntax(node).map { visit($0) } ?? .visitChildren
+    case .prefixOperatorDeclaration: return PrefixOperatorDeclSyntax(node).map { visit($0) } ?? .visitChildren
+    case .postfixOperatorDeclaration: return PostfixOperatorDeclSyntax(node).map { visit($0) } ?? .visitChildren
+    case .newProofSymbol: return NewProofSymbolSyntax(node).map { visit($0) } ?? .visitChildren
+    case .useOrHideDeclaration: return UseOrHideDeclSyntax(node).map { visit($0) } ?? .visitChildren
+    case .caseArm: return CaseArmSyntax(node).map { visit($0) } ?? .visitChildren
+    case .proofUseBody: return ProofUseBodySyntax(node).map { visit($0) } ?? .visitChildren
+    case .proofFactList: return ProofFactListSyntax(node).map { visit($0) } ?? .visitChildren
+    case .proofDefinitionList: return ProofDefinitionListSyntax(node).map { visit($0) } ?? .visitChildren
+    case .proofModuleReference: return ProofModuleReferenceSyntax(node).map { visit($0) } ?? .visitChildren
+    case .proofOperatorReference: return ProofOperatorReferenceSyntax(node).map { visit($0) } ?? .visitChildren
+    case .quantifierBinding: return QuantifierBindingSyntax(node).map { visit($0) } ?? .visitChildren
+    case .recordField: return RecordFieldSyntax(node).map { visit($0) } ?? .visitChildren
+    case .exceptUpdate: return ExceptUpdateSyntax(node).map { visit($0) } ?? .visitChildren
+    case .exceptField: return ExceptFieldSyntax(node).map { visit($0) } ?? .visitChildren
+    case .exceptPath: return ExceptPathSyntax(node).map { visit($0) } ?? .visitChildren
+    default: return .visitChildren
+    }
+  }
+
+  func leave(_ node: Syntax) {
+    switch node.kind {
+    case .sourceFile: if let typed = SourceFileSyntax(node) { visitPost(typed) }
+    case .unexpectedNodes: if let typed = UnexpectedNodesSyntax(node) { visitPost(typed) }
+    case .extramodularText: if let typed = ExtramodularTextSyntax(node) { visitPost(typed) }
+    case .operatorSignature: if let typed = OperatorSignatureSyntax(node) { visitPost(typed) }
+    case .terminalProof: if let typed = TerminalProofSyntax(node) { visitPost(typed) }
+    case .structuredProof: if let typed = StructuredProofSyntax(node) { visitPost(typed) }
+    case .proofStep: if let typed = ProofStepSyntax(node) { visitPost(typed) }
+    case .proofStepMarker: if let typed = ProofStepMarkerSyntax(node) { visitPost(typed) }
+    case .proofStepReference: if let typed = ProofStepReferenceSyntax(node) { visitPost(typed) }
+    case .proofQed: if let typed = ProofQedSyntax(node) { visitPost(typed) }
+    case .exceptIndex: if let typed = ExceptIndexSyntax(node) { visitPost(typed) }
+    case .proofSuffices: if let typed = SufficesProofStepSyntax(node) { visitPost(typed) }
+    case .proofCase: if let typed = CaseProofStepSyntax(node) { visitPost(typed) }
+    case .proofDefine: if let typed = DefineProofStepSyntax(node) { visitPost(typed) }
+    case .proofPick: if let typed = PickProofStepSyntax(node) { visitPost(typed) }
+    case .proofTake: if let typed = TakeProofStepSyntax(node) { visitPost(typed) }
+    case .proofWitness: if let typed = WitnessProofStepSyntax(node) { visitPost(typed) }
+    case .proofHave: if let typed = HaveProofStepSyntax(node) { visitPost(typed) }
+    case .infixOperatorDeclaration: if let typed = InfixOperatorDeclSyntax(node) { visitPost(typed) }
+    case .prefixOperatorDeclaration: if let typed = PrefixOperatorDeclSyntax(node) { visitPost(typed) }
+    case .postfixOperatorDeclaration: if let typed = PostfixOperatorDeclSyntax(node) { visitPost(typed) }
+    case .newProofSymbol: if let typed = NewProofSymbolSyntax(node) { visitPost(typed) }
+    case .useOrHideDeclaration: if let typed = UseOrHideDeclSyntax(node) { visitPost(typed) }
+    case .caseArm: if let typed = CaseArmSyntax(node) { visitPost(typed) }
+    case .proofUseBody: if let typed = ProofUseBodySyntax(node) { visitPost(typed) }
+    case .proofFactList: if let typed = ProofFactListSyntax(node) { visitPost(typed) }
+    case .proofDefinitionList: if let typed = ProofDefinitionListSyntax(node) { visitPost(typed) }
+    case .proofModuleReference: if let typed = ProofModuleReferenceSyntax(node) { visitPost(typed) }
+    case .proofOperatorReference: if let typed = ProofOperatorReferenceSyntax(node) { visitPost(typed) }
+    case .quantifierBinding: if let typed = QuantifierBindingSyntax(node) { visitPost(typed) }
+    case .recordField: if let typed = RecordFieldSyntax(node) { visitPost(typed) }
+    case .exceptUpdate: if let typed = ExceptUpdateSyntax(node) { visitPost(typed) }
+    case .exceptField: if let typed = ExceptFieldSyntax(node) { visitPost(typed) }
+    case .exceptPath: if let typed = ExceptPathSyntax(node) { visitPost(typed) }
+    default: break
+    }
+  }
   open func visit(_ node: FunctionEvaluationExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
   open func visitPost(_ node: FunctionEvaluationExprSyntax) { visitPost(node.expression) }
   open func visit(_ node: OperatorApplicationExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
