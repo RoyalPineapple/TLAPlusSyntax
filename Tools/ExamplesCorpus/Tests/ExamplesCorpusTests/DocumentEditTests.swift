@@ -12,7 +12,8 @@ import Testing
   let close = Array("\r\n====".utf8)
   let suffix = Array("\r\nAfterword λ\r\n(* Keep EOF trivia *)\r\n".utf8)
   let source = [preamble, first, close, between, second, close, suffix].flatMap { $0 }
-  let document = Parser.parseDocument(source: source)
+  let previous = Parser.parseDocumentIncrementally(source: source)
+  let document = previous.tree
   try #require(isComplete(document))
   try #require(document.modules.map(\.name.text) == ["First", "Second"])
   #expect(throws: ParseDiagnostic.self) { try Parser.parse(source: source).requireSingleCompleteModule() }
@@ -20,7 +21,7 @@ import Testing
   let firstOffset = preamble.count + first.count
   let secondOffset = firstOffset + close.count + between.count + second.count
   for (index, offset) in [firstOffset, secondOffset].enumerated() {
-    let edited = try verifyEdit(of: document.modules[index], at: index, in: document, source: source)
+    let edited = try verifyEdit(of: document.modules[index], at: index, in: previous, source: source)
     var expected = source
     expected.insert(contentsOf: "\n----\n".utf8, at: offset)
     #expect(edited == expected)
@@ -44,11 +45,12 @@ import Testing
   let prefix = "Notebook\n---- MODULE Outer ----\n---- MODULE Inner ----\n===="
   let suffix = "\n(* λ on the outer closer *)\n====\n"
   let source = Array((prefix + suffix).utf8)
-  let document = Parser.parseDocument(source: source)
+  let previous = Parser.parseDocumentIncrementally(source: source)
+  let document = previous.tree
   let outer = try #require(document.modules.first)
   let nested = try #require(outer.nestedModules.first)
 
-  let edited = try verifyEdit(of: outer, at: 0, in: document, source: source)
+  let edited = try verifyEdit(of: outer, at: 0, in: previous, source: source)
   #expect(edited == Array((prefix + "\n----\n" + suffix).utf8))
   let reparsed = Parser.parseDocument(source: edited)
   try #require(reparsed.modules.map(\.name.text) == ["Outer"])
@@ -60,11 +62,12 @@ import Testing
 
 @Test func documentEditRejectsRecoveredSourceEvenWhenItsModuleIsTyped() throws {
   let source = Array("Notebook\n---- MODULE Broken ----\nValue ==\n====\n".utf8)
-  let document = Parser.parseDocument(source: source)
+  let previous = Parser.parseDocumentIncrementally(source: source)
+  let document = previous.tree
   let module = try #require(document.modules.first)
   #expect(document.diagnostics.map(\.code) == ["missingExpression"])
   #expect(!isComplete(document))
   #expect(throws: CorpusError.self) {
-    try verifyEdit(of: module, at: 0, in: document, source: source)
+    try verifyEdit(of: module, at: 0, in: previous, source: source)
   }
 }

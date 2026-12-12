@@ -9,6 +9,13 @@ extension Parser {
   /// Read a module document from its original bytes. Use `parse(source:)`
   /// for the strict single-module layout and its validation query.
   public static func parseDocument(source: [UInt8]) -> SourceFileSyntax {
+    parseDocument(source: source, parseTransition: nil)
+  }
+
+  static func parseDocument(
+    source: [UInt8], parseTransition: IncrementalParseTransition?
+  ) -> SourceFileSyntax {
+    let reusable = parseTransition?.reusableModules(in: source) ?? [:]
     var offset = 0
     var children: [RawSyntax] = []
     var issues: [ParseDiagnostic] = []
@@ -22,6 +29,14 @@ extension Parser {
           children.append(extramodularText(source[offset..<start]))
         }
         foundModule = true
+        // Even a byte-identical module can be hidden by a newly opened comment.
+        // Look up old layouts only after the current document scanner finds the header.
+        if let module = reusable[start] {
+          children.append(module.raw)
+          parseTransition?.reusedNodeCallback?(module)
+          offset = start + module.totalLength.utf8Length
+          continue
+        }
         var parser = Self(source, startingAt: start)
         children.append(RawSyntax(.module, parser.parseModule()))
         if parser.hasAbandonedParsing {

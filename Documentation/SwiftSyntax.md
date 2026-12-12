@@ -37,6 +37,7 @@ Extend the SwiftParser cursor, lexeme sequence, token consumption and progress c
 | SwiftSyntax/SourceLocation.swift | TLAPlusSyntax/SourceLocation.swift retains binary search, clamping and UTF-8 column semantics. Index CR, LF and CRLF from source bytes. No Swift virtual file directives. |
 | SyntaxNodesFile.swift, generated/syntaxNodes/SyntaxNodesQRS.swift | CodeGeneration emits failable typed views, typed visitor dispatch for expressions and positioned layouts, and expression rewriter dispatch. The existing module owns the single EOF so standalone module edits retain final comments. Diagnostics are stored on the root arena to survive a typed cast. |
 | SwiftParser/Lexer/{Cursor,Lexeme,LexemeSequence,Lexer}.swift, UnicodeScalarExtensions.swift | TLAPlusParser/Lexer uses owned bytes and integer cursors, single-token strings, nested comments and TLA+ spellings. Trivia precedes the following token. The finite sequence emits EOF once. |
+| SwiftParser/IncrementalParseTransition.swift and ParseSourceFile.swift | TLAPlusParser adapts the result, transition, concurrent edit validation and callback to whole document modules. The result retains original bytes so stale edits can trigger a full parse. |
 | SwiftParser/{Parser,ParseSourceFile,TokenConsumer,TopLevel,LoopProgressCondition,Recovery,Expressions}.swift | TLAPlusParser consumes lexemes into the existing raw layouts. TLA+ operator ranks in the supported slice are fixed, so the sequence reduces during parsing. Unsupported regions are retained as unexpected nodes. |
 
 The optional comparison programs and checked-out third-party reference sources are separate from the library products.
@@ -62,3 +63,11 @@ and prime retains its separate expression kind. As in SwiftSyntax's
 its parent. The TLA+ lexer attaches inter-token trivia to the following token,
 so only the first token's leading trivia needs removal. The PlusCal controls
 use this operation to group an expression without reformatting its interior.
+
+## Incremental document parsing
+
+`Parser.parseDocumentIncrementally` accepts sorted, nonoverlapping edits in the previous revision’s UTF-8 coordinates. It checks untouched spans and replacements against the new buffer. Invalid offsets, inconsistent bytes or a previous diagnostic force a full document parse. Reuse excludes edits touching either edge of a module. The scanner still discovers every new header, so an inserted comment opener can conceal an otherwise unchanged sibling.
+
+A complete outer module ends at its own closing delimiter. Its parse starts with a fresh parser and consumes no following trivia. This boundary permits reuse without per-node lookahead lengths. The new tree references immutable raw layouts and assigns a fresh revision. The callback receives occurrences from the previous tree. No chain of previous source trees is stored in the result. Single-module parsing, declarations inside changed modules and PlusCal overlays have no incremental reuse yet.
+
+The document edit runner compares every node’s kind, ranges, child count and token presence against a full reparse. It also checks exact output, diagnostics, fresh IDs and the set of sibling modules reported as reused.
