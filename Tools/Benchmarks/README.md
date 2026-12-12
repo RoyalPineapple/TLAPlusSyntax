@@ -50,6 +50,24 @@ These are medians of five local macOS Release samples using the parser
 at `f21cdf7`. The edit in a single module leaves no sibling to reuse.
 These synthetic timings do not predict performance on the Examples corpus.
 
+## Incremental declarations within one module
+
+```sh
+swift run --package-path Tools/Benchmarks -c release DocumentBenchmarks --declarations 5
+```
+
+This mode changes an integer in the first, middle or last of 10,000 operator
+definitions in one generated module. It seeds the prior parse once, warms
+each workload, and rotates the order of full parsing, module-only reuse, and
+opt-in declaration reuse. Each timed parse is checked against an independent
+clean parse for bytes, diagnostics, tree shape, token trivia and positions.
+Expected declaration callback counts are 9,999, 4,999 and 0 respectively.
+
+The optional sample count defaults to five. This mode has its own CSV and
+leaves the checker’s no-argument document benchmark unchanged. The prior
+parse and transition setup are outside timing, as in the pinned [SwiftParser
+incremental benchmark](https://github.com/swiftlang/swift-syntax/blob/51d9b4a7d007e6e63c95ab1ce9e34c3cced6ffee/SwiftParserCLI/Sources/swift-parser-cli/Commands/PerformanceTest.swift#L38-L70).
+
 ## Large module assembly and editing
 
 ```sh

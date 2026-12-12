@@ -4,16 +4,21 @@ import Testing
 
 private let siblings = "intro\r\n---- MODULE A ----\r\nx == 10\r\n====\ntext\n---- MODULE B ----\ny == /\\ TRUE\n     /\\ FALSE\n====\n"
 
-private func compareWithFullParse(_ result: IncrementalParseResult, bytes: [UInt8]) {
+func compareWithFullParse(_ result: IncrementalParseResult, bytes: [UInt8]) {
   let full = Parser.parseDocument(source: bytes)
   #expect(result.tree.syntaxTextBytes == bytes)
+  #expect(result.tree.syntaxTextBytes == full.syntaxTextBytes)
   #expect(result.tree.diagnostics == full.diagnostics)
   var pending = [(Syntax(result.tree), Syntax(full))]
   while let (actual, expected) = pending.popLast() {
     #expect(actual.kind == expected.kind)
     #expect(actual.range == expected.range)
     #expect(actual.trimmedRange == expected.trimmedRange)
-    #expect(actual.as(TokenSyntax.self)?.presence == expected.as(TokenSyntax.self)?.presence)
+    let actualToken = actual.as(TokenSyntax.self)
+    let expectedToken = expected.as(TokenSyntax.self)
+    #expect(actualToken?.presence == expectedToken?.presence)
+    #expect(actualToken?.spelling == expectedToken?.spelling)
+    #expect(actualToken?.leadingTrivia == expectedToken?.leadingTrivia)
     let children = actual.children(viewMode: .all)
     let reference = expected.children(viewMode: .all)
     #expect(children.count == reference.count)
@@ -94,4 +99,97 @@ private func compareWithFullParse(_ result: IncrementalParseResult, bytes: [UInt
     changed.insert(contentsOf: delta, at: offset)
     compareWithFullParse(Parser.parseDocumentIncrementally(source: changed, parseTransition: transition), bytes: changed)
   }
+}
+
+private let edgePreamble = "intro"
+private let edgeFirstModule = "\r\n---- MODULE A ----\r\nx == 10\r\n===="
+private let edgeMiddle = "\ntext between modules"
+private let edgeSecondModule = "\n---- MODULE B ----\ny == 20\n====\n"
+private let edgeSource = edgePreamble + edgeFirstModule + edgeMiddle + edgeSecondModule
+private let edgeStart = AbsolutePosition(utf8Offset: edgePreamble.utf8.count)
+private let edgeEnd = edgeStart.advanced(by: edgeFirstModule.utf8.count)
+
+private func compareBoundaryEditsWithFullParse(
+  _ previous: IncrementalParseResult, edits: [SourceEdit]
+) throws -> IncrementalParseResult {
+  let transition = IncrementalParseTransition(
+    previousIncrementalParseResult: previous, edits: try ConcurrentEdits(concurrent: edits)
+  )
+  var bytes = previous.tree.syntaxTextBytes
+  for edit in edits.reversed() {
+    let start = edit.range.lowerBound.utf8Offset
+    let end = edit.range.upperBound.utf8Offset
+    bytes.replaceSubrange(start..<end, with: edit.replacementBytes)
+  }
+  let result = Parser.parseDocumentIncrementally(source: bytes, parseTransition: transition)
+  compareWithFullParse(result, bytes: bytes)
+  return result
+}
+
+@Test func incrementalDocumentKeepsAdjacentExteriorEditsInSourceOrder() throws {
+  let previous = Parser.parseDocumentIncrementally(source: edgeSource)
+  #expect(previous.tree.modules.map(\.name.text) == ["A", "B"])
+  let start = AbsolutePosition(utf8Offset: 0)
+  let result = try compareBoundaryEditsWithFullParse(previous, edits: [
+    SourceEdit(range: start..<edgeStart, replacement: "renamed λ"),
+    SourceEdit(range: edgeStart..<edgeStart, replacement: " prose"),
+    SourceEdit(range: edgeEnd..<edgeEnd, replacement: "(* added (* nested *) comment *)"),
+    SourceEdit(range: edgeEnd..<edgeEnd, replacement: " extra text"),
+  ])
+  #expect(result.tree.modules.map(\.name.text) == ["A", "B"])
+  #expect(result.tree.modules.first?.position.utf8Offset == "renamed λ prose".utf8.count)
+  #expect(result.tree.description == "renamed λ prose" + edgeFirstModule
+    + "(* added (* nested *) comment *) extra text" + edgeMiddle + edgeSecondModule)
+  #expect(result.tree.diagnostics.isEmpty)
+}
+
+@Test func incrementalDocumentRechecksFooterLengthAfterExteriorDeletion() throws {
+  let source = edgePreamble + edgeFirstModule + " = after" + edgeMiddle + edgeSecondModule
+  let previous = Parser.parseDocumentIncrementally(source: source)
+  let edit = SourceEdit(range: edgeEnd..<edgeEnd.advanced(by: 1), replacement: "")
+  let result = try compareBoundaryEditsWithFullParse(previous, edits: [edit])
+  #expect(result.tree.modules.map(\.name.text) == ["A", "B"])
+  #expect(result.tree.modules.first?.tokens().last?.text == "=====")
+  #expect(result.tree.modules.first?.endPosition == edgeEnd.advanced(by: 1))
+  #expect(result.tree.diagnostics.isEmpty)
+}
+
+@Test func incrementalDocumentRechecksLeadingTriviaAtAModuleStart() throws {
+  let previous = Parser.parseDocumentIncrementally(source: edgeSource)
+  let edit = SourceEdit(range: edgeStart..<edgeStart, replacement: "\t(* heading λ *)")
+  let result = try compareBoundaryEditsWithFullParse(previous, edits: [edit])
+  #expect(result.tree.modules.map(\.name.text) == ["A", "B"])
+  #expect(result.tree.modules.first?.position == edgeStart)
+  #expect(result.tree.modules.first?.tokens().first?.leadingTrivia == Array("\t(* heading λ *)\r\n".utf8))
+}
+
+@Test func incrementalDocumentSeesASiblingReappearAfterClosingAFooterComment() throws {
+  let previous = Parser.parseDocumentIncrementally(source: edgeSource)
+  let comment = "(* open λ (* nested *)"
+  let hidden = try compareBoundaryEditsWithFullParse(previous, edits: [
+    SourceEdit(range: edgeEnd..<edgeEnd, replacement: comment),
+  ])
+  #expect(hidden.tree.modules.map(\.name.text) == ["A"])
+  #expect(hidden.tree.diagnostics.map(\.code) == ["lexer.unterminatedBlockComment"])
+  #expect(hidden.tree.diagnostics.first?.range.lowerBound == edgeEnd.utf8Offset)
+  #expect(hidden.tree.endOfFileToken?.leadingTrivia == Array((comment + edgeMiddle + edgeSecondModule).utf8))
+
+  let close = edgeEnd.advanced(by: (comment + edgeMiddle).utf8.count)
+  let reopened = try compareBoundaryEditsWithFullParse(hidden, edits: [
+    SourceEdit(range: close..<close, replacement: "*)"),
+  ])
+  #expect(reopened.tree.modules.map(\.name.text) == ["A", "B"])
+  #expect(reopened.tree.modules.last?.position == edgeEnd)
+  #expect(reopened.tree.modules.last?.tokens().first?.leadingTrivia == Array((comment + edgeMiddle + "*)\n").utf8))
+  #expect(reopened.tree.endOfFileToken?.leadingTrivia == [10])
+  #expect(reopened.tree.diagnostics.isEmpty)
+}
+
+@Test func incrementalDocumentRechecksASiblingAfterDeletingTheSharedBoundaryNewline() throws {
+  let previous = Parser.parseDocumentIncrementally(source: edgePreamble + edgeFirstModule + edgeSecondModule)
+  #expect(previous.tree.modules.map(\.name.text) == ["A", "B"])
+  let edit = SourceEdit(range: edgeEnd..<edgeEnd.advanced(by: 1), replacement: "")
+  let result = try compareBoundaryEditsWithFullParse(previous, edits: [edit])
+  #expect(result.tree.modules.map(\.name.text) == ["A"])
+  #expect(result.tree.extramodularText.last?.description.contains("---- MODULE B ----") == true)
 }
