@@ -17,6 +17,15 @@ value and optional trailing separator. The last binding owns any terminal
 semicolon. Positive and negative fixtures are in
 `Tools/Conformance/PlusCal/VariableDeclarations/`.
 
+Wave 34 adds C-style `define` blocks whose children reuse native TLA+ operator
+declarations. The block holds a positioned list and optional terminal semicolon.
+Its parser calls the shared TLA+ definition parser and preserves typed recovery
+for a missing definition body. Controls are in
+`Tools/Conformance/PlusCal/DefinitionBlocks/`. Next, represent sequential
+assignments inside one labeled loop so `LearnProofs/FindHighest.tla` can become
+a second complete native corpus algorithm. Validate its edited translation
+with the official tool and SANY before adding it to the complete baseline.
+
 ## Recovery record
 
 The previous coordinator left an original checkout at `3abeb72` with a large
@@ -57,12 +66,26 @@ Wave 33 local validation on macOS, 2026-12-12:
   native recovery control. The official translator completed all 35 pinned
   corpus algorithms on disposable copies.
 
-Native PlusCal coverage still has one complete algorithm; declaration support
-now exposes process, definition and macro blockers. PlusCal variable wrappers
+Native PlusCal coverage still has one complete algorithm; the next blockers
+include process, macro and statement sequences. PlusCal variable wrappers
 follow the pinned SwiftSyntax pattern binding collection shape with the
 project's existing safe value cursors. `VariableBindingListSyntax` materializes
 its positioned children in an array for random-access traversal. Unicode `∈`
 is deferred because the pinned v1.7.4 translator rejects that spelling.
+
+Wave 34 local validation on macOS, 2026-12-12:
+
+- Root Debug and Release suites each passed 370 tests.
+- The PlusCal corpus probe found all 35 algorithms, retained exact bytes in
+  all 420 files, and kept the existing complete algorithm. All nine previously
+  definition-first paths now reach a later construct; the first diagnostic
+  totals remain 23 statement forms, six P-style and five fairness cases.
+- The PlusCal Counter translator, SANY and TLC reference controls passed after
+  the shared ancestor-path edit change.
+- Three independent definition fixtures and their minimal repairs translated
+  and passed SANY. The three negatives distinguish a PlusCal syntax error, a
+  generated TLA+ syntax error and an unknown-name semantic error whose SANY
+  process exits zero. The controls report diagnostics explicitly.
 
 - [x] Recover and normalize repository state.
 - [x] Complete Wave 33 variable declaration lists.
