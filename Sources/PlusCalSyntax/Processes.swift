@@ -102,6 +102,8 @@ public struct ProcessListSyntax: SyntaxProtocol, RandomAccessCollection {
 
 /// A PlusCal statement with an explicit label at its source occurrence.
 public struct LabeledStmtSyntax: SyntaxProtocol {
+  package static let implicitLabels: Set<String> = ["Done", "Error"]
+
   public let _syntaxNode: Syntax
   public let label: IdentifierSyntax
   public let labelToken: TokenSyntax
@@ -165,6 +167,7 @@ public struct IndexedAssignmentTargetSyntax: SyntaxProtocol {
   }
 
   public init(name: IdentifierSyntax, index: ExprSyntax) {
+    let index = AssignmentStmtSyntax.grouped(index, protecting: ":=")
     self = Self(Syntax(root: RawSyntax(.plusCalIndexedAssignmentTarget, [
       .leaf(name.text, .identifier), .leaf("["), index._syntaxNode.raw, .leaf("]"),
     ])))!

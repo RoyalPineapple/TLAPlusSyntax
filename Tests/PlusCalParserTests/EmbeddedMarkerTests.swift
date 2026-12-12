@@ -64,11 +64,14 @@ private let markerAlgorithm = """
 @Test func plusCalKeepsThePositionForADecoratedFairMarker() throws {
   let preamble = "(* Decorations\r\n  ** "
   let marker = "--fair\talgorithm"
-  let source = Array((preamble + marker + " F { }\r\n*********)").utf8)
+  let body = " F { variable x = 0; { Step: while (TRUE) { x := 1 } } }"
+  let source = Array((preamble + marker + body + "\r\n*********)").utf8)
   let file = PlusCalParser.Parser.parse(source: source)
-  let diagnostic = try #require(file.diagnostics.first)
-  #expect(diagnostic.code == "plusCal.unsupportedFairness")
-  #expect(diagnostic.range == preamble.utf8.count..<(preamble.utf8.count + marker.utf8.count))
+  let algorithm = try file.requireSingleCompleteAlgorithm()
+  #expect(algorithm.isFair)
+  #expect(algorithm.marker.text == marker)
+  #expect(algorithm.marker.trimmedRange.lowerBound.utf8Offset == preamble.utf8.count)
+  #expect(algorithm.marker.endPosition.utf8Offset == preamble.utf8.count + marker.utf8.count)
   #expect(file.dialect == .c)
   #expect(file.algorithmRange == 0..<source.count)
   #expect(file.syntaxTextBytes == source)
@@ -116,7 +119,7 @@ func plusCalStillRejectsTrailingTextOutsideADecorativeLine(_ suffix: String) thr
 
      --algorithm Mutex
      { variables b = [i \in Proc |-> TRUE], c = [i \in Proc |-> TRUE], k \in Proc;
-       process (P \in Proc) { Li0: while (TRUE) { b[self] := FALSE; } }
+       process (P \in Proc) variable temp ; { Li0: while (TRUE) { b[self] := FALSE; } }
      }
     *)
     """#, "plusCal.unsupportedStatement"),
@@ -146,6 +149,10 @@ func plusCalRecognizesDecoratedCorpusMarkersBeforeDiagnosingUnsupportedBodies(_ 
     #expect(failed.diagnostics.first?.code == "plusCal.algorithmBoundaryMismatch")
     #expect(throws: ParseDiagnostic.self) { try failed.requireSingleCompleteAlgorithm() }
   }
+  let inline = Array((prefix + " --algorithm is mentioned here.\n*)").utf8)
+  let prose = Parser.parseDocument(source: inline, algorithmEnd: end)
+  _ = try prose.requireSingleCompleteAlgorithm()
+  #expect(prose.syntaxTextBytes == inline)
   let repeated = Array((prefix + "\r\n** --fair algorithm Another {}\r\n*)").utf8)
   let extra = Parser.parseDocument(source: repeated, algorithmEnd: end)
   #expect(extra.diagnostics.first?.code == "plusCal.extraAlgorithm")

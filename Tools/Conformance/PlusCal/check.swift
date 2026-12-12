@@ -157,8 +157,8 @@ private func checkCorpus(_ corpus: URL, executable: URL, evidence: URL) throws {
     ("official/structure.txt", [
       "PlusCal Minimal Unlabeled P": "plusCal.unsupportedDialect",
       "PlusCal Minimal Unlabeled C": "plusCal.unsupportedVariableDeclaration",
-      "PlusCal Minimal Fair Labeled P": "plusCal.unsupportedFairness",
-      "PlusCal Minimal Fair Labeled C": "plusCal.unsupportedFairness",
+      "PlusCal Minimal Fair Labeled P": "plusCal.unsupportedDialect",
+      "PlusCal Minimal Fair Labeled C": "plusCal.unsupportedVariableDeclaration",
     ]),
     ("community/while.txt", [
       "PlusCal P-Syntax While": "plusCal.unsupportedDialect",

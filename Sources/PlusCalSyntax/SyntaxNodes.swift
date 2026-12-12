@@ -22,17 +22,21 @@ public struct AlgorithmSyntax: SyntaxProtocol {
   }
 
   public let _syntaxNode: Syntax
+  public let marker: TokenSyntax
   public let name: IdentifierSyntax
   public let definitionBlock: DefinitionBlockSyntax?
   public let macros: MacroDeclListSyntax?
   public let loop: WhileStmtSyntax?
   public let processes: ProcessListSyntax?
   public var dialect: Dialect { .c }
+  public var isFair: Bool { marker.spelling.starts(with: "--fair".utf8) }
 
   public init?(_ node: some SyntaxProtocol) {
     guard node.kind == .plusCalAlgorithm else { return nil }
     let children = node.children(viewMode: .all)
-    guard (8...12).contains(children.count), let name = identifier(children[2]),
+    guard (8...12).contains(children.count), let marker = TokenSyntax(children[1]), marker.tokenKind == .keyword,
+      marker.text == "--algorithm" || (marker.text.hasPrefix("--fair") && marker.text.hasSuffix("algorithm")),
+      let name = identifier(children[2]),
       children[4].is(VariableDeclSyntax.self)
     else { return nil }
     let processes: ProcessListSyntax?
@@ -56,6 +60,7 @@ public struct AlgorithmSyntax: SyntaxProtocol {
     if macros != nil { declarations.removeFirst() }
     guard declarations.isEmpty, macros?.isEmpty != true else { return nil }
     self._syntaxNode = node._syntaxNode
+    self.marker = marker
     self.name = name
     self.definitionBlock = definitionBlock
     self.macros = macros
@@ -77,7 +82,14 @@ public struct AlgorithmSyntax: SyntaxProtocol {
     name: IdentifierSyntax, variable: VariableDeclSyntax, definitionBlock: DefinitionBlockSyntax? = nil,
     macros: [MacroDeclSyntax], loop: WhileStmtSyntax
   ) {
-    self.init(name: name, variable: variable, definitionBlock: definitionBlock, macros: macros, body: [
+    self.init(name: name, variable: variable, definitionBlock: definitionBlock, macros: macros, isFair: false, loop: loop)
+  }
+
+  public init(
+    name: IdentifierSyntax, variable: VariableDeclSyntax, definitionBlock: DefinitionBlockSyntax? = nil,
+    macros: [MacroDeclSyntax] = [], isFair: Bool, loop: WhileStmtSyntax
+  ) {
+    self.init(name: name, variable: variable, definitionBlock: definitionBlock, macros: macros, isFair: isFair, body: [
       .leaf("{", space: "\n  "), loop._syntaxNode.raw.prefixed("\n    "), .leaf("}", space: "\n  "),
     ])
   }
@@ -86,17 +98,26 @@ public struct AlgorithmSyntax: SyntaxProtocol {
     name: IdentifierSyntax, variable: VariableDeclSyntax, definitionBlock: DefinitionBlockSyntax? = nil,
     macros: [MacroDeclSyntax] = [], processes: [ProcessDeclSyntax]
   ) throws {
+    try self.init(name: name, variable: variable, definitionBlock: definitionBlock, macros: macros,
+      isFair: false, processes: processes)
+  }
+
+  public init(
+    name: IdentifierSyntax, variable: VariableDeclSyntax, definitionBlock: DefinitionBlockSyntax? = nil,
+    macros: [MacroDeclSyntax] = [], isFair: Bool, processes: [ProcessDeclSyntax]
+  ) throws {
     guard !processes.isEmpty else { throw SyntaxError.emptyList }
     let processList = RawSyntax(.plusCalProcessList, processes.map { $0._syntaxNode.raw.prefixed("\n  ") })
-    self.init(name: name, variable: variable, definitionBlock: definitionBlock, macros: macros, body: [processList])
+    self.init(name: name, variable: variable, definitionBlock: definitionBlock, macros: macros,
+      isFair: isFair, body: [processList])
   }
 
   private init(
     name: IdentifierSyntax, variable: VariableDeclSyntax, definitionBlock: DefinitionBlockSyntax?,
-    macros: [MacroDeclSyntax], body: [RawSyntax]
+    macros: [MacroDeclSyntax], isFair: Bool, body: [RawSyntax]
   ) {
     var children: [RawSyntax] = [
-      .leaf("(*", .delimiter), .leaf("--algorithm", .keyword),
+      .leaf("(*", .delimiter), .leaf(isFair ? "--fair algorithm" : "--algorithm", .keyword),
       .leaf(name.text, .identifier, space: " "), .leaf("{", space: " "),
       variable._syntaxNode.raw.prefixed("\n  "),
     ]
@@ -365,8 +386,9 @@ public struct WhileStmtSyntax: SyntaxProtocol {
 
   public let _syntaxNode: Syntax
   public let label: IdentifierSyntax?
-  public let statements: StatementListSyntax
-  public let assignments: AssignmentStmtListSyntax
+  public let condition: ExprSyntax
+  public let trailingSemicolon: TokenSyntax?
+  private let statementLayout: Syntax
 
   public init?(_ node: some SyntaxProtocol) {
     guard node.kind == .plusCalWhileStmt else { return nil }
@@ -383,17 +405,20 @@ public struct WhileStmtSyntax: SyntaxProtocol {
     default:
       return nil
     }
-    guard TokenSyntax(children[offset])?.text == "while",
-      children[offset + 2].is(ExprSyntax.self),
-      let statements = StatementListSyntax(children[offset + 5]), !statements.isEmpty
+    guard TokenSyntax(children[offset])?.text == "while", let condition = ExprSyntax(children[offset + 2]),
+      children[offset + 5].kind == .plusCalStatementList, !children[offset + 5]._syntaxNode.raw.children.isEmpty
     else { return nil }
+    let hasSemicolon = children.count == offset + 8
+    let semicolon = hasSemicolon ? punctuation(children[offset + 7], ";") : nil
+    guard !hasSemicolon || semicolon != nil else { return nil }
     self._syntaxNode = node._syntaxNode
-    self.statements = statements
-    self.assignments = AssignmentStmtListSyntax(projecting: statements)
+    self.condition = condition
+    self.trailingSemicolon = semicolon
+    self.statementLayout = children[offset + 5]
   }
 
   public init(label: IdentifierSyntax? = nil, condition: ExprSyntax, assignment: AssignmentStmtSyntax) {
-    self.init(label: label, condition: condition, nonemptyStatements: [.assignment(assignment)])
+    self.init(label: label, condition: condition, nonemptyStatements: [.assignment(assignment)], trailingSemicolon: true)
   }
 
   /// Construct a while body with one or more sequential assignments.
@@ -403,11 +428,19 @@ public struct WhileStmtSyntax: SyntaxProtocol {
   }
 
   public init(label: IdentifierSyntax? = nil, condition: ExprSyntax, statements: [StatementSyntax]) throws {
-    guard !statements.isEmpty else { throw SyntaxError.emptyList }
-    self.init(label: label, condition: condition, nonemptyStatements: statements)
+    try self.init(label: label, condition: condition, statements: statements, trailingSemicolon: true)
   }
 
-  private init(label: IdentifierSyntax?, condition: ExprSyntax, nonemptyStatements: [StatementSyntax]) {
+  public init(
+    label: IdentifierSyntax? = nil, condition: ExprSyntax, statements: [StatementSyntax], trailingSemicolon: Bool
+  ) throws {
+    guard !statements.isEmpty else { throw SyntaxError.emptyList }
+    self.init(label: label, condition: condition, nonemptyStatements: statements, trailingSemicolon: trailingSemicolon)
+  }
+
+  private init(
+    label: IdentifierSyntax?, condition: ExprSyntax, nonemptyStatements: [StatementSyntax], trailingSemicolon: Bool
+  ) {
     var fields: [RawSyntax] = []
     if let label {
       fields = [.leaf(label.text, .identifier), .leaf(":")]
@@ -415,13 +448,16 @@ public struct WhileStmtSyntax: SyntaxProtocol {
     fields += [
       .leaf("while", .keyword, space: label == nil ? "" : " "),
       .leaf("(", space: " "), condition._syntaxNode.raw, .leaf(")"), .leaf("{", space: " "),
-      StatementListSyntax.formattedBody(nonemptyStatements, prefix: "\n      "), .leaf("}", space: "\n    "), .leaf(";"),
+      StatementListSyntax.formattedBody(nonemptyStatements, prefix: "\n      "), .leaf("}", space: "\n    "),
     ]
+    if trailingSemicolon { fields.append(.leaf(";")) }
     self = Self(Syntax(root: RawSyntax(.plusCalWhileStmt, fields)))!
   }
 
   public var labelToken: TokenSyntax? { label == nil ? nil : TokenSyntax(children(viewMode: .all)[0]) }
-  public var condition: ExprSyntax { ExprSyntax(children(viewMode: .all)[label == nil ? 2 : 4])! }
+  // Open just the direct statements on access, including for a nested while.
+  public var statements: StatementListSyntax { StatementListSyntax(statementLayout)! }
+  public var assignments: AssignmentStmtListSyntax { AssignmentStmtListSyntax(projecting: statements) }
   /// The first assignment directly in the loop body, when present.
   public var assignment: AssignmentStmtSyntax? { assignments.first }
 }
@@ -490,7 +526,23 @@ public struct AssignmentStmtSyntax: SyntaxProtocol {
     self.init(rawTarget: indexedTarget._syntaxNode.raw, value: value, trailingSemicolon: trailingSemicolon)
   }
 
+  /// Keep an outer TLA+ operator from ending a PlusCal index or value.
+  static func grouped(_ value: ExprSyntax, protecting delimiter: String) -> ExprSyntax {
+    var depth = 0
+    for token in value.tokens() where token.tokenKind == .punctuation {
+      switch token.text {
+      case "(", "[", "{", "<<": depth += 1
+      case ")", "]", "}", ">>", "]_", ">>_": depth -= 1
+      case delimiter where depth == 0:
+        return .parentheses(value)
+      default: break
+      }
+    }
+    return value
+  }
+
   private init(rawTarget: RawSyntax, value: ExprSyntax, trailingSemicolon: Bool) {
+    let value = Self.grouped(value, protecting: "||")
     var fields: [RawSyntax] = [
       rawTarget, .leaf(":=", space: " "), value._syntaxNode.raw.prefixed(" "),
     ]
