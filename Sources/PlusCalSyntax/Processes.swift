@@ -131,15 +131,7 @@ public struct LabeledStmtSyntax: SyntaxProtocol {
 
   public var statement: StatementSyntax { StatementSyntax(statementLayout)! }
 
-  public var trailingSemicolon: TokenSyntax? {
-    var statement = statementLayout
-    while statement.kind == .plusCalLabeledStmt {
-      let children = statement.children(viewMode: .all)
-      guard children.count == 3 else { return nil }
-      statement = children[2]
-    }
-    return statement.children(viewMode: .all).last.flatMap { punctuation($0, ";") }
-  }
+  public var trailingSemicolon: TokenSyntax? { StatementSyntax.trailingSemicolon(of: statementLayout) }
 }
 
 /// The variable name and one index expression on the left side of a PlusCal assignment.
@@ -167,7 +159,7 @@ public struct IndexedAssignmentTargetSyntax: SyntaxProtocol {
   }
 
   public init(name: IdentifierSyntax, index: ExprSyntax) {
-    let index = AssignmentStmtSyntax.grouped(index, protecting: ":=")
+    let index = groupEmbeddedExpression(index, protecting: ":=")
     self = Self(Syntax(root: RawSyntax(.plusCalIndexedAssignmentTarget, [
       .leaf(name.text, .identifier), .leaf("["), index._syntaxNode.raw, .leaf("]"),
     ])))!

@@ -403,9 +403,20 @@ public struct Parser {
     return [whileKeyword, leftParen, condition, rightParen, open]
   }
 
+  private struct StatementFrame {
+    enum Alternative: Equatable { case none, braced, nested }
+
+    let kind: SyntaxKind
+    var header: [RawSyntax]
+    let label: [RawSyntax]
+    var parentStatements: [RawSyntax]
+    let isInWith: Bool
+    var alternative: Alternative = .none
+  }
+
   private mutating func parseStatementList(isProcessBody: Bool = false) throws(ParseDiagnostic) -> RawSyntax {
     let code = "plusCal.unsupportedStatement"
-    var frames: [(kind: SyntaxKind, header: [RawSyntax], label: [RawSyntax], parentStatements: [RawSyntax])] = []
+    var frames: [StatementFrame] = []
     var statements: [RawSyntax] = []
     while true {
       if at("}") || tla.currentToken.tokenKind == .endOfFile {
@@ -416,14 +427,38 @@ public struct Parser {
         guard var frame = frames.popLast() else { return body }
         frame.header.append(body)
         frame.header.append(try expect("}", code: code))
+        if frame.kind == .plusCalIfStmt, frame.alternative == .none, at("else", kind: .identifier) {
+          frame.header.append(consumeKeyword())
+          if at("if", kind: .identifier) {
+            let header = try parseIfHeader()
+            try checkStatementNesting(depth: frames.count + 2)
+            frame.alternative = .nested
+            frames.append(frame)
+            frames.append(StatementFrame(
+              kind: .plusCalIfStmt, header: header, label: [], parentStatements: [], isInWith: frame.isInWith
+            ))
+          } else {
+            frame.alternative = .braced
+            frame.header.append(try expect("{", code: code))
+            frames.append(frame)
+          }
+          statements = []
+          continue
+        }
         try finishStatement(&frame.header)
-        frame.parentStatements.append(Self.labeled(RawSyntax(frame.kind, frame.header), with: frame.label))
+        var statement = RawSyntax(frame.kind, frame.header)
+        while frames.last?.alternative == .nested {
+          frame = frames.removeLast()
+          frame.header.append(statement)
+          statement = RawSyntax(frame.kind, frame.header)
+        }
+        frame.parentStatements.append(Self.labeled(statement, with: frame.label))
         statements = frame.parentStatements
         continue
       }
 
       let start = tla.currentToken.offset
-      let isInWith = frames.last?.kind == .plusCalWithStmt
+      let isInWith = frames.last?.isInWith == true
       let label: [RawSyntax]
       if atIdentifier(followedBy: ":") {
         guard isProcessBody, !isInWith else {
@@ -433,17 +468,12 @@ public struct Parser {
       } else {
         label = []
       }
-      let isWith = at("with", kind: .identifier)
-      if isWith || at("while", kind: .identifier) {
-        guard isWith || (isProcessBody && !isInWith) else {
-          throw diagnostic(code, "While statements inside this block are outside the supported grammar.")
-        }
-        let kind: SyntaxKind = isWith ? .plusCalWithStmt : .plusCalWhileStmt
-        let header = if isWith { try parseWithHeader() } else { try parseWhileHeader() }
-        guard frames.count + 1 < Self.maximumStatementNestingLevel else {
-          throw diagnostic("plusCal.maximumStatementNestingLevel", "Statement nesting exceeds the parser limit.")
-        }
-        frames.append((kind, header, label, statements))
+      if let (kind, header) = try parseNestedStatementHeader(isProcessBody: isProcessBody, isInWith: isInWith) {
+        try checkStatementNesting(depth: frames.count + 1)
+        frames.append(StatementFrame(
+          kind: kind, header: header, label: label, parentStatements: statements,
+          isInWith: isInWith || kind == .plusCalWithStmt
+        ))
         statements = []
       } else {
         statements.append(Self.labeled(try parseSimpleStatement(), with: label))
@@ -452,6 +482,43 @@ public struct Parser {
         throw diagnostic(code, "Expected a statement in the block.")
       }
     }
+  }
+
+  private func checkStatementNesting(depth: Int) throws(ParseDiagnostic) {
+    if depth >= Self.maximumStatementNestingLevel {
+      throw diagnostic("plusCal.maximumStatementNestingLevel", "Statement nesting exceeds the parser limit.")
+    }
+  }
+
+  private mutating func parseNestedStatementHeader(
+    isProcessBody: Bool, isInWith: Bool
+  ) throws(ParseDiagnostic) -> (SyntaxKind, [RawSyntax])? {
+    guard tla.currentToken.tokenKind == .identifier else { return nil }
+    switch tla.currentToken.text {
+    case "with": return (.plusCalWithStmt, try parseWithHeader())
+    case "if": return (.plusCalIfStmt, try parseIfHeader())
+    case "while":
+      guard isProcessBody, !isInWith else {
+        throw diagnostic("plusCal.unsupportedStatement", "While statements inside this block are outside the supported grammar.")
+      }
+      return (.plusCalWhileStmt, try parseWhileHeader())
+    default: return nil
+    }
+  }
+
+  private mutating func parseIfHeader() throws(ParseDiagnostic) -> [RawSyntax] {
+    let code = "plusCal.unsupportedStatement"
+    let keyword = consumeKeyword()
+    let leftParen = try expect("(", code: code)
+    let condition: RawSyntax
+    if at(")") {
+      condition = recoverMissingExpression("Expected a TLA+ expression for the if condition.")
+    } else {
+      condition = try parseExpression(stoppingBefore: [")"])
+    }
+    let rightParen = try expect(")", code: code)
+    let leftBrace = try expect("{", code: code)
+    return [keyword, leftParen, condition, rightParen, leftBrace]
   }
 
   private mutating func parseProcessLabel() throws(ParseDiagnostic) -> [RawSyntax] {
@@ -553,23 +620,26 @@ public struct Parser {
     let code = "plusCal.invalidWithBinding"
     let keyword = consumeKeyword()
     let leftParen = try expect("(", code: code)
-    let name = try expectIdentifier(code: code)
-    guard at("=") || at("\\in") else {
-      throw diagnostic(code, "Expected '=' or '\\in' in the with binding.")
-    }
-    let bindingOperator = tla.consumeAnyToken()
-    let domain: RawSyntax
-    if at(")") {
-      domain = recoverMissingExpression("Expected a TLA+ expression for the with binding.")
-    } else {
-      domain = try parseExpression(stoppingBefore: [")", ",", ";"])
-    }
-    if at(",") || at(";") {
-      throw diagnostic(code, "Multiple bindings in a with statement are outside the supported grammar.")
-    }
+    var bindings: [RawSyntax] = []
+    repeat {
+      let name = try expectIdentifier(code: code)
+      guard at("=") || at("\\in") else {
+        throw diagnostic(code, "Expected '=' or '\\in' in the with binding.")
+      }
+      let bindingOperator = tla.consumeAnyToken()
+      let domain: RawSyntax
+      if at(")") || at(",") || at(";") {
+        domain = recoverMissingExpression("Expected a TLA+ expression for the with binding.")
+      } else {
+        domain = try parseExpression(stoppingBefore: [")", ",", ";"])
+      }
+      var fields = [name, bindingOperator, domain]
+      if at(",") || at(";") { fields.append(tla.consumeAnyToken()) }
+      bindings.append(RawSyntax(.plusCalVariableBinding, fields))
+    } while !at(")")
     let rightParen = try expect(")", code: code)
     let leftBrace = try expect("{", code: "plusCal.unsupportedStatement")
-    return [keyword, leftParen, name, bindingOperator, domain, rightParen, leftBrace]
+    return [keyword, leftParen, RawSyntax(.plusCalVariableBindingList, bindings), rightParen, leftBrace]
   }
 
   private mutating func parseMacroCall() throws(ParseDiagnostic) -> RawSyntax {
