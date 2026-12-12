@@ -3,22 +3,46 @@
 ## Active revision
 
 Use an ordinary clone of the public RoyalPineapple/TLAPlusSyntax repository.
-Start from the latest `origin/main`. PR #1 merged at `82f8068` and PR #2
-merged at `61c48f8`. Check the live draft and merge state before resuming.
+The implementation notes describe this checkout. The release evidence
+below applies to `0.0.6` at `0b9bb43`. Check the latest `origin/main` and
+active PR head before resuming. [0.0.6 release notes](https://github.com/RoyalPineapple/TLAPlusSyntax/releases/tag/0.0.6)
+
 Keep subsequent work in small draft PRs. Before opting a validated change
 into auto-merge, verify the expected head and all four required GitHub
-Actions checks on the latest base. Never bypass them. Do not release or
-modify SwiftTLA.
+Actions checks on the latest base.
 
 ## Syntax only
 
-Use [the SwiftSyntax boundary](../README.md#scope) for every API.
 Represent source and recover syntax errors. Leave binding, typing, proof
 checking, execution and translation to clients. A repeated substitution
 target is still a syntax occurrence. External validators belong in separate
-development tools and must never be required by a package product.
+development tools. [Library scope](../README.md#scope)
 
 ## Integrated capabilities
+
+The TLA+ parser offers a single-module reader, a document reader and
+expression, declaration, operator-definition and declaration-list fragments.
+Use `requireSingleCompleteModule()` for strict single-module parsing.
+Fragments retain EOF trivia and unexpected source in their roots.
+`requireCompleteSyntax()` checks the whole fragment before returning the
+typed node. Selected recovery diagnostics carry delimiter insertion edits.
+[Reading fragments](../README.md#parsing-source-fragments)
+
+`StringLiteralExprSyntax(content:)` and `ExprSyntax.string(_:)` build a
+single quoted token. The parser-backed `TLAPlusSyntaxBuilder` validates
+parenthesized expression holes in typed templates and provides result
+builders for tuple, call and index elements. Authored layout APIs cover
+inline junctions, operator body boundaries, tuple elements, function
+constructor bodies and infix separators. Check the assembled module with
+`validatingLayout()` when placement affects parsing.
+[Expression builders](../README.md#expression-builders)
+
+Generated TLA+ views cover the declaration list, imports, variables,
+constants, recursive signatures, symbolic and ordinary operator definitions,
+indexed functions and theorems. Typed `LOCAL` composition retains the qualifier
+and its comments. The generator also emits four PlusCal statement layouts and 36
+PlusCal visitor callbacks. The shared iterative walker visits embedded TLA+
+expressions and balances skipped children. [Architecture review](ArchitectureReview.md)
 
 All 35 pinned PlusCal paths have typed edit checks, including six P-style
 examples. Twenty-five parse strictly. Ten require an explicit
@@ -31,61 +55,76 @@ The overlay supports process fairness, label modifiers, initialized and
 uninitialized locals, goto, assertions, braced and bare conditionals,
 grouped bindings, mixed choices, labeled loops, macros and indexed writes.
 P-style processes retain their physical delimiters. Simultaneous assignments
-have separate members and ordered index and field components.
-An unexpanded macro cannot supply implicit scope for a previous value.
-Procedures, calls, returns and a semicolon before C-style else have
-[independent controls](../Tools/Conformance/PlusCal/Procedures/Findings.md).
+have separate members and ordered index and field components. The parser
+recognizes previous-value syntax on the right of supported indexed and
+field assignments. Procedures, calls, returns and a semicolon before
+C-style else have separate controls. [Procedure controls](../Tools/Conformance/PlusCal/Procedures/Findings.md)
 Global declarations can be absent, so `algorithm.variable` is optional.
-The macros and loop initializer throws when their dialects differ.
+The initializer for macros plus a loop requires matching dialects.
 
-Generated TLA+ declaration lists, EXTENDS, VARIABLE(S) and operator definition
-fields retain positions. The generator also emits four statement layouts
-and 36 PlusCal visitor callbacks. The shared iterative walker visits
-embedded TLA+ expressions and balances skipped children.
-The incremental document API reuses unchanged outer modules. All 31
-document-only edits compare the resulting tree with a full reparse.
-The [benchmark](../Tools/Benchmarks/README.md) records faster parent access
-and the measured increase in full traversal time.
+The incremental document API reuses unchanged outer modules and can opt in
+to reuse eligible operator declarations in an unchanged suffix of an edited
+module. Document edit controls compare incremental output with a full reparse.
+[Incremental parsing](SwiftSyntax.md#incremental-document-parsing)
+
+## Evidence at the 0.0.6 baseline
+
+The pinned Examples floors cover 420 files and 422 typed outer modules.
+Of 391 strict single-module reads with verified native edits, 374 have
+accepted SANY pairs. The document-only probe adds 31 native edits and 23
+accepted SANY pairs. The probes read and edit retained source, and SANY
+checks parsing and semantic processing of each tested version.
+[Coverage and per-path baselines](Coverage.md)
+
+The configuration probe covers 235 pinned Examples files, including four
+without a value to edit. [Configuration syntax](Configuration.md#limits-and-validation)
+
+The 0.0.6 development measurement rebuilt 8,403 declaration contents with
+typed constructors and assembled 268 modules using authored trivia and
+retained frames. Checked removal of 44 parenthesis pairs across 31
+definitions yielded byte equality for every measured declaration content
+and complete module. With parentheses left in place, 8,372 declaration
+contents and 237 modules matched exactly. SANY accepted all 268 modules
+independently.
+[0.0.6 validation](https://github.com/RoyalPineapple/TLAPlusSyntax/releases/tag/0.0.6)
+
+## Checking edits
+
+A no-op module rewrite should preserve the original revision, bytes and
+expression callback coverage. For an edit, compare the emitted bytes with
+an independently prepared change at the selected occurrence. Reparse and
+compare the syntax shape as well. A valid identifier such as `DOMAINy` can
+otherwise hide an unintended change to `DOMAIN(x)`. Use `rewriteChecked`
+for role, comment and layout validation. Report ineligible files separately
+when a test requires a particular expression kind.
+[Module rewrites](../README.md#rewriting-expressions-throughout-a-module)
 
 ## Next work
 
-A read-only local check covered 134 distinct generated or companion modules
-from three SwiftTLA export directories. All parsed strictly with exact byte,
-token position and traversal checks. These are local observations without
-per-file compiler revision attestations. No exports are vendored here.
-
-Start with string construction (8,867 occurrences across 108 files), then
-junction lists and qualified references. Keep generation, builders and
-typed interpolation, diagnostics and recovery, and incremental parsing and
-storage in separate reviewable changes. Use [coverage](Coverage.md) and
-the [architecture review](ArchitectureReview.md). Measure wide traversal
-after any visitor changes.
+Extend declaration and expression coverage and retain recovery controls at
+each new boundary. Keep generation, construction, diagnostics and storage
+changes reviewable independently. Measure wide traversal after visitor
+changes. [Architecture review](ArchitectureReview.md), [Benchmarks](../Tools/Benchmarks/README.md)
 
 ## Recovery record
 
-The previous coordinator left an original checkout at `3abeb72` with a large
-uncommitted tree, a candidate Git directory under `.build`, and Wave 33 drafts.
-On 2026-12-12 those were copied to a sibling recovery directory,
-`/Users/alex/Development/TLAPlusSyntax-recovery-20261212`, before the clean
-worktree was created. It contains the candidate Git directory and bundle,
-the complete original worktree patch and untracked-file archive, Wave 33
-drafts, the previous integration evidence, pinned reference tools and upstream
-source checkouts. Do not remove that recovery
-directory until the integrated branch and its validation evidence are secure.
-An ordinary clone does not need it for past committed work.
+On 2026-12-12 the uncommitted changes from checkout `3abeb72`, Wave 33 drafts
+and validation inputs were archived before integration into a clean worktree.
 
 The pending generator, generated-source and NOTICE attribution edits were
 reconciled from the original checkout. `CodeGeneration/generate.sh --check`
 passed before Wave 33 integration.
 
-## Validation on 2026-12-12
+## Earlier validation on 2026-12-12
 
+- A local sample of 134 development modules passed strict parsing and
+  checks of bytes, token positions and traversal.
 - The macOS Debug and Release suites each passed 489 tests. The external
   Examples package passed 31 tests and its document self-check passed five.
   Generated output was deterministic.
-- The 420 documents retained their bytes and 422 typed outer modules.
-  The strict reader accepted 391. All 422 module edits passed native checks.
-  The hosted Examples job also checks per-path SANY baselines.
+- The document runner preserved bytes and positions and checked each edited
+  tree against a full reparse. The hosted Examples job enforced per-path
+  native and SANY baselines.
 - The independent comparison matched 36 typed structures and eight expected
   native rejections. Tree-sitter disagreed on four cases. The native grammar
   model results matched all 69 SANY controls.
@@ -116,10 +155,10 @@ passed before Wave 33 integration.
 - [ ] Close justified SwiftSyntax architectural differences.
 - [ ] Complete diagnostics and recovery.
 - [x] Reuse untouched sibling modules against full document reparses.
-- [ ] Extend incremental parsing inside edited modules and overlays.
-- [ ] Complete builders and interpolation.
+- [x] Add opt-in reuse of eligible operator declarations in edited modules.
+- [ ] Extend incremental reuse to more declaration and overlay forms.
+- [x] Add typed expression templates and authored expression layout checks.
 - [x] Establish initial same-machine timing and peak RSS budgets.
 - [x] Compile external clients on macOS and Ubuntu, including both syntax and parser pairs.
 - [x] Validate macOS and Ubuntu on the draft branch. Recheck each new head.
-- [ ] Prepare API documentation and examples.
-- [ ] Establish release readiness.
+- [ ] Extend API documentation and examples.
