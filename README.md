@@ -167,6 +167,37 @@ Use `file.syntaxTextBytes` for exact recovery, including malformed UTF-8. A stri
 
 The [Reader](Examples/Reader) client inspects the typed guard and invariant, reconstructs the source from token bytes, replaces the guard occurrence and reparses the result. The [comparison tool](Tools/Conformance) checks independent syntax trees and named errors. See [coverage](Documentation/Coverage.md) for precise limitations.
 
+### Rewriting expressions throughout a module
+
+`SyntaxRewriter` visits expressions in postorder, including those inside
+local definitions, functions and theorem statements. Return the original
+expression for nodes you want to keep. A no-op keeps the module's revision.
+
+```swift
+import TLAPlusParser
+import TLAPlusSyntax
+import TLAPlusSyntaxBuilder
+
+final class ReplaceOne: SyntaxRewriter {
+  override func visit(_ node: IntegerLiteralExprSyntax) -> ExprSyntax {
+    node.literal.text == "1" ? .integer(2) : node.expression
+  }
+}
+
+let source = "---- MODULE Demo ----\nLimit == (* keep *) 1\n====\n"
+let original = try Parser.parse(source: source).requireSingleCompleteModule()
+let edited = try ReplaceOne().rewriteChecked(original)
+print(edited.description)
+// Limit == (* keep *) 2
+```
+
+Use `rewriteChecked(_:)` from `TLAPlusSyntaxBuilder` when every replacement
+must fit its role and preserve comments. It checks each replacement and
+reparses the completed module to verify its layout. The lower-level
+`rewrite(_:)` in `TLAPlusSyntax` leaves invalid operator names unchanged,
+can discard comments inside replaced expressions, and skips modules with
+source diagnostics.
+
 ### Previewing a delimiter fix
 
 `ParseDiagnosticsGenerator` pairs diagnostics from a file or fragment with
@@ -191,6 +222,8 @@ if let edit = reports.first?.fixIts.first?.edits.first {
 
 The generator offers a closing `)`, `]` or `}` only when the recovered
 tree identifies a single insertion site with a complete interior.
+For example, it can insert `]` before `==` in `F[x \in S == x` when the
+header and body are complete and the edit preserves line layout.
 Ambiguous cases retain their diagnostics with an empty `fixIts` array.
 
 ### Building and editing modules
