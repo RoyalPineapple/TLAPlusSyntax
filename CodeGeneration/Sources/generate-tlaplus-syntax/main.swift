@@ -189,7 +189,7 @@ for view in applications {
 let expressionTypes =
   applications.map(\.name) + simpleExpressions.map(\.name) + layouts.map(\.name) + [
     "InfixOperatorExprSyntax", "IntegerLiteralExprSyntax", "JunctionListExprSyntax", "PrefixOperatorExprSyntax",
-    "LetInExprSyntax", "ExceptExprSyntax", "SetEnumerationExprSyntax", "QuantifiedExprSyntax", "RecordExprSyntax", "SetMapExprSyntax",
+    "LetInExprSyntax", "ExceptExprSyntax", "SetEnumerationExprSyntax", "QuantifiedExprSyntax", "RecordExprSyntax", "SetMapExprSyntax", "CartesianProductExprSyntax",
   ]
 print(
   """

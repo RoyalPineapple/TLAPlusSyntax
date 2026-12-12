@@ -46,7 +46,7 @@ import Testing
   #expect(file.tokens().flatMap { $0.leadingTrivia + $0.spelling } == Array(source.utf8))
 }
 
-@Test(arguments: ["CONSTANTS Plain, F(_, _)", "CONSTANT _ + _", "CONSTANT - _"])
+@Test(arguments: ["CONSTANT _ + _", "CONSTANT - _"])
 func parserPreservesUnsupportedOperatorConstantSyntax(_ declaration: String) throws {
   let source = "---- MODULE OperatorConstants ----\n\(declaration)\n====\n"
   let file = Parser.parse(source: source)

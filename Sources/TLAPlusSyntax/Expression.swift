@@ -48,7 +48,7 @@ public struct ExprSyntax: SyntaxProtocol {
   public enum Kind: Sendable, Equatable {
     case reference, integer, missing, stringLiteral, prime, parentheses, conditional, tuple, qualifiedReference,
       alwaysStuttering, booleanLiteral, labeled, setEnumeration, quantified
-    case setFilter, setMap, builtinSet
+    case setFilter, setMap, builtinSet, cartesianProduct
     case memberAccess, functionConstructor, functionSet, recordLiteral, recordSet
     case infix(Operator)
     case junctionList(Operator)
@@ -98,6 +98,11 @@ public struct ExprSyntax: SyntaxProtocol {
   func grouped(under parent: Kind, at index: Int? = nil) -> Self {
     if parent == .functionEvaluation || parent == .memberAccess, index == 0 { return groupedAsCallee }
     switch (parent, expressionKind) {
+    case (.prime, .cartesianProduct), (.prefix, .cartesianProduct), (.infix, .cartesianProduct),
+      (.cartesianProduct, .infix), (.cartesianProduct, .cartesianProduct), (.cartesianProduct, .letIn),
+      (.cartesianProduct, .quantified), (.cartesianProduct, .conditional), (.cartesianProduct, .junctionList),
+      (.cartesianProduct, .prefix), (.cartesianProduct, .labeled), (.cartesianProduct, .alwaysStuttering):
+      return .parentheses(self)
     case (.prime, .quantified), (.prefix, .quantified), (.infix, .quantified),
       (.prime, .labeled), (.prefix, .labeled), (.infix, .labeled),
       (.prime, .prefix), (.prime, .letIn), (.infix, .letIn), (.infix, .prefix),
@@ -215,5 +220,26 @@ public struct SetEnumerationExprSyntax: SyntaxProtocol {
     }
     fields.append(.leaf("}"))
     expression = ExprSyntax(node: RawSyntax(.expression(.setEnumeration), fields))
+  }
+}
+
+/// SANY treats a product chain as one n-ary operation.
+public struct CartesianProductExprSyntax: SyntaxProtocol {
+  public let expression: ExprSyntax
+  public var _syntaxNode: Syntax { expression._syntaxNode }
+  public var elements: [ExprSyntax] { expression.operands }
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard let expression = ExprSyntax(node), expression.expressionKind == .cartesianProduct else { return nil }
+    self.expression = expression
+  }
+
+  public init(_ first: ExprSyntax, _ second: ExprSyntax, rest: [ExprSyntax] = []) {
+    var fields = [first.grouped(under: .cartesianProduct).node]
+    for element in [second] + rest {
+      fields.append(.leaf("\\X", space: " "))
+      fields.append(element.grouped(under: .cartesianProduct).node.prefixed(" "))
+    }
+    expression = ExprSyntax(node: RawSyntax(.expression(.cartesianProduct), fields))
   }
 }
