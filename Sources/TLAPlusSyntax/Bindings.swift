@@ -52,12 +52,16 @@ public struct PrefixOperatorExprSyntax: SyntaxProtocol {
   }
 
   public init(operator op: ExprSyntax.PrefixOperator, operand: ExprSyntax) {
+    self.init(operator: op, operand: operand, grouping: .conservative)
+  }
+
+  public init(operator op: ExprSyntax.PrefixOperator, operand: ExprSyntax, grouping: ExprSyntax.Grouping) {
     let kind = ExprSyntax.Kind.prefix(op)
     let keyword = IdentifierSyntax.reserved.contains(op.rawValue)
     let spelling = RawSyntax.leaf(op.rawValue, keyword ? .keyword : .punctuation)
     let space = keyword || operand.expressionKind == .prefix(.negative) ? " " : ""
     expression = ExprSyntax(
-      node: RawSyntax(.expression(kind), [spelling, operand.grouped(under: kind).node.prefixed(space)])
+      node: RawSyntax(.expression(kind), [spelling, operand.grouped(under: kind, grouping: grouping).node.prefixed(space)])
     )
   }
 
@@ -191,6 +195,13 @@ public struct QuantifiedExprSyntax: SyntaxProtocol {
   }
 
   public init(_ quantifier: Quantifier, bindings: [QuantifierBindingSyntax], body: ExprSyntax) throws {
+    try self.init(quantifier, bindings: bindings, body: body, colonTrivia: [])
+  }
+
+  public init(
+    _ quantifier: Quantifier, bindings: [QuantifierBindingSyntax], body: ExprSyntax, colonTrivia: Trivia,
+    bodyTrivia: Trivia = .space
+  ) throws {
     guard let first = bindings.first else { throw SyntaxError.emptyList }
     if quantifier == .temporalUniversal || quantifier == .temporalExistential {
       guard bindings.count == 1, first.domain == nil else { throw SyntaxError.invalidQuantifierBindings }
@@ -204,8 +215,8 @@ public struct QuantifiedExprSyntax: SyntaxProtocol {
       if index > 0 { fields.append(.leaf(",")) }
       fields.append(binding._syntaxNode.raw.prefixed(" "))
     }
-    fields.append(.leaf(":"))
-    fields.append(body.node.prefixed(" "))
+    fields.append(.leaf(":").withLeadingTrivia(try checkedExpressionTrivia(colonTrivia)))
+    fields.append(body.node.withLeadingTrivia(try checkedExpressionTrivia(bodyTrivia) + body.node.leadingTrivia))
     expression = ExprSyntax(node: RawSyntax(.expression(.quantified), fields))
   }
 }
@@ -273,13 +284,26 @@ public struct LambdaExprSyntax: SyntaxProtocol {
   }
 
   public init(parameters: [IdentifierSyntax], body: ExprSyntax) throws {
+    try self.init(parameters: parameters, body: body, colonTrivia: [])
+  }
+
+  public init(
+    parameters: [IdentifierSyntax], body: ExprSyntax, colonTrivia: Trivia, bodyTrivia: Trivia = .space
+  ) throws {
     guard !parameters.isEmpty else { throw SyntaxError.emptyList }
     var fields: [RawSyntax] = [.leaf("LAMBDA", .keyword)]
     for (index, parameter) in parameters.enumerated() {
       if index > 0 { fields.append(.leaf(",")) }
       fields.append(parameter.node.prefixed(" "))
     }
-    fields += [.leaf(":"), body.node.prefixed(" ")]
+    fields.append(.leaf(":").withLeadingTrivia(try checkedExpressionTrivia(colonTrivia)))
+    fields.append(body.node.withLeadingTrivia(try checkedExpressionTrivia(bodyTrivia) + body.node.leadingTrivia))
     expression = ExprSyntax(node: RawSyntax(.expression(.lambda), fields))
   }
+}
+
+private func checkedExpressionTrivia(_ trivia: Trivia) throws -> [UInt8] {
+  let bytes = trivia.syntaxTextBytes
+  guard ModuleSyntax.acceptsLeadingTrivia(bytes) else { throw SyntaxError.invalidTrivia }
+  return bytes
 }
