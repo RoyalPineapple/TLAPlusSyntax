@@ -42,7 +42,9 @@ In total, the native runner verified 422 edits. SANY accepted 397 original/edit 
 
 ## PlusCal
 
-The C-style Counter reader recognizes one variable, a labeled while loop and a single assignment. It supports a label edit and validates the translated results separately. The P-style dialect, fair algorithms, multiple variables and general procedures remain outside this subset. The Examples manifest marks 35 modules as containing PlusCal. Thirty-two pass the strict single-module check and all 35 pass the TLA+ document check. This says nothing about the algorithms inside their comments.
+The separate [PlusCal probe](../Tools/ExamplesCorpus/PlusCal.md) finds all 35 manifest algorithms, with no extras and byte equality across 420 files. One complete algorithm passes the native parser, `LearnProofs/AddTwo.tla`. The current C subset accepts one initialized variable and one optionally labeled while loop with one assignment. The label edit retains any existing translation and marks it stale. Loop labels and label tokens are optional, so clients must unwrap them before renaming.
+
+The other 34 first diagnostics concern variable declarations (18), P syntax (6), fairness (5) and statements (5). The pinned official translator completed all 35 independently and preserved each algorithm's bytes. Thirty-two of the enclosing files pass the strict TLA+ single-module check and all 35 pass the TLA+ document check.
 
 ## Reproducing the checks
 
@@ -50,4 +52,4 @@ Run the root Debug and Release suites, then the [Counter reference check](../REA
 
 The Counter edit changed one byte at zero-based offset 94. SANY accepted both outputs. TLC exhausted 4 states before the edit and violated TypeOK at count 4 after it. Deadlock checking reported the original terminal state at count 3. Both builder and reader refinement runs held over 4 states and both shifted substitutions failed the initial property. The PlusCal label change from Advance to Step preserved the visible sequence 0, 1, 2, 3 followed by a control-only transition and terminal stuttering. Each translated module was also read by the Swift parser.
 
-Checkpoint 31 passed 338 tests in each of Debug and Release, 28 corpus tests and five document controls. Native comparison matched 36 typed structures and eight expected rejections. A [separate comparison](../Tools/Conformance/Models/README.md) agreed with SANY on 34 valid and 35 malformed modules. Tree-sitter disagreed on chained equality, trailing text, an unterminated comment and junction indentation. Local TLC used a non-listening RMI socket factory because the sandbox blocks listening sockets. CI runs the unmodified official tools separately from ordinary Swift tests.
+Checkpoint 32 passed 348 tests in each of Debug and Release, 28 corpus tests and five document controls. Native comparison matched 36 typed structures and eight expected rejections. A [separate comparison](../Tools/Conformance/Models/README.md) agreed with SANY on 34 valid and 35 malformed modules. Tree-sitter disagreed on chained equality, trailing text, an unterminated comment and junction indentation. Local TLC used a non-listening RMI socket factory because the sandbox blocks listening sockets. CI runs the unmodified official tools separately from ordinary Swift tests.

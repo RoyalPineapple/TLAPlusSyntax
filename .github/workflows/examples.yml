@@ -67,3 +67,11 @@ jobs:
           swift run -c release --package-path Tools/ExamplesCorpus DocumentCorpus --self-check
           swift run -c release --package-path Tools/ExamplesCorpus DocumentCorpus .build/reference/Examples > .build/documents.jsonl
           swift Tools/ExamplesCorpus/check-documents.swift check .build/documents.jsonl | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Check embedded PlusCal against the manifests and translator
+        run: |
+          set -eo pipefail
+          swift run -c release --package-path Tools/ExamplesCorpus PlusCalCorpus .build/reference/Examples \
+            Tools/ExamplesCorpus/Examples.tsv Tools/ExamplesCorpus/CompleteAlgorithms.txt > .build/pluscal.jsonl
+          tail -1 .build/pluscal.jsonl
+          swift Tools/Conformance/PlusCal/check-examples.swift .build/reference/tla2tools.jar \
+            --java "$JAVA_HOME/bin/java" --corpus .build/reference/Examples
