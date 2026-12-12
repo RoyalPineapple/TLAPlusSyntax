@@ -56,6 +56,29 @@ The following directive retains its comments in the new revision.
 directive's leading trivia before the next directive or EOF. Removing an
 internal comment requires opting in.
 
+For exact composition, pass positioned directives to
+`ConfigurationSyntax(reusing:endOfFileToken:)`. Each directive keeps its
+written bytes and leading trivia, and the supplied EOF token keeps the
+final comments and line endings. Use `endOfFileTrivia:` when supplying
+new final trivia. Use `DirectiveSyntax.withLeadingTrivia(_:)` to place a
+new directive or to carry the trivia from a retained section's EOF
+into the middle of the combined file.
+
+```swift
+let keepDeadlock = try DirectiveSyntax(.checkDeadlock, values: [.init(boolean: false)])
+let positioned = try keepDeadlock.withLeadingTrivia(
+  prelude.endOfFileToken.leadingTriviaPieces + .carriageReturnLineFeed
+)
+let combined = try ConfigurationSyntax(
+  reusing: prelude.directives + [positioned] + postlude.directives,
+  endOfFileToken: postlude.endOfFileToken
+)
+```
+
+Choose the seam trivia explicitly, including the line ending after a
+line comment that moves from EOF. The exact initializer rejects recovery
+nodes, invalid trivia and seams that would merge directive tokens.
+
 ## Limits and validation
 
 The parser bounds set nesting at 128 and diagnostic count at 100. It uses
