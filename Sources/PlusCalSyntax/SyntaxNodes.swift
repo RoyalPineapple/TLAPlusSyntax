@@ -26,6 +26,7 @@ public struct AlgorithmSyntax: SyntaxProtocol {
   public let name: IdentifierSyntax
   public let definitionBlock: DefinitionBlockSyntax?
   public let macros: MacroDeclListSyntax?
+  public let statements: StatementListSyntax?
   public let loop: WhileStmtSyntax?
   public let processes: ProcessListSyntax?
   public var dialect: Dialect { .c }
@@ -40,17 +41,21 @@ public struct AlgorithmSyntax: SyntaxProtocol {
       children[4].is(VariableDeclSyntax.self)
     else { return nil }
     let processes: ProcessListSyntax?
+    let statements: StatementListSyntax?
     let loop: WhileStmtSyntax?
     let declarationsEnd: Int
     if let processList = ProcessListSyntax(children[children.count - 3]) {
       guard !processList.isEmpty else { return nil }
       processes = processList
+      statements = nil
       loop = nil
       declarationsEnd = children.count - 3
     } else {
-      guard children.count >= 10, let sequentialLoop = WhileStmtSyntax(children[children.count - 4]) else { return nil }
+      guard children.count >= 10, let body = StatementListSyntax(children[children.count - 4]), !body.isEmpty
+      else { return nil }
       processes = nil
-      loop = sequentialLoop
+      statements = body
+      loop = body.count == 1 ? body[0].as(WhileStmtSyntax.self) : nil
       declarationsEnd = children.count - 5
     }
     var declarations = children[5..<declarationsEnd]
@@ -64,6 +69,7 @@ public struct AlgorithmSyntax: SyntaxProtocol {
     self.name = name
     self.definitionBlock = definitionBlock
     self.macros = macros
+    self.statements = statements
     self.loop = loop
     self.processes = processes
   }
@@ -89,9 +95,17 @@ public struct AlgorithmSyntax: SyntaxProtocol {
     name: IdentifierSyntax, variable: VariableDeclSyntax, definitionBlock: DefinitionBlockSyntax? = nil,
     macros: [MacroDeclSyntax] = [], isFair: Bool, loop: WhileStmtSyntax
   ) {
-    self.init(name: name, variable: variable, definitionBlock: definitionBlock, macros: macros, isFair: isFair, body: [
-      .leaf("{", space: "\n  "), loop._syntaxNode.raw.prefixed("\n    "), .leaf("}", space: "\n  "),
-    ])
+    self.init(name: name, variable: variable, definitionBlock: definitionBlock, macros: macros, isFair: isFair,
+      body: Self.sequentialBody([.whileLoop(loop)]))
+  }
+
+  public init(
+    name: IdentifierSyntax, variable: VariableDeclSyntax, definitionBlock: DefinitionBlockSyntax? = nil,
+    macros: [MacroDeclSyntax] = [], isFair: Bool = false, statements: [StatementSyntax]
+  ) throws {
+    guard !statements.isEmpty else { throw SyntaxError.emptyList }
+    self.init(name: name, variable: variable, definitionBlock: definitionBlock, macros: macros, isFair: isFair,
+      body: Self.sequentialBody(statements))
   }
 
   public init(
@@ -130,6 +144,10 @@ public struct AlgorithmSyntax: SyntaxProtocol {
   }
 
   public var variable: VariableDeclSyntax { VariableDeclSyntax(children(viewMode: .all)[4])! }
+
+  private static func sequentialBody(_ statements: [StatementSyntax]) -> [RawSyntax] {
+    [.leaf("{", space: "\n  "), StatementListSyntax.formattedBody(statements, prefix: "\n    "), .leaf("}", space: "\n  ")]
+  }
 }
 
 /// A C-style PlusCal `define` block containing TLA+ operator definitions.

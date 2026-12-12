@@ -69,7 +69,7 @@ private func makeCounterAlgorithm(initialValue: ExprSyntax = .integer(0)) throws
   let algorithmLoop = try #require(algorithm.loop)
   var loopChildren = algorithmLoop._syntaxNode.raw.children
   loopChildren[0] = .leaf("Advance", .identifier, space: "\r\n\t(* λ *)\t")
-  algorithmChildren[6] = RawSyntax(.plusCalWhileStmt, loopChildren)
+  algorithmChildren[6] = RawSyntax(.plusCalStatementList, [RawSyntax(.plusCalWhileStmt, loopChildren)])
   let raw = RawSyntax(.plusCalAlgorithm, algorithmChildren)
 
   let prefix = Array("\\* 🪴\r\n".utf8)

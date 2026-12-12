@@ -175,7 +175,8 @@ func plusCalKeepsAnOptionalTerminalWithSeparator(_ terminal: String) throws {
 @Test(arguments: [
   ("if (TRUE) { }", "}"),
   ("if (TRUE) { skip } else { }", "}"),
-  ("if (TRUE) { skip } else skip", "skip"),
+  ("if (TRUE) { skip }; else skip", "else"),
+  ("if (TRUE) { skip } else ;", ";"),
   ("with (v = 1) { if (TRUE) { skip } else { Nested: skip } }", "Nested"),
   ("with (v = 1) { if (TRUE) { while (TRUE) { skip } } }", "while"),
 ])

@@ -113,7 +113,9 @@ public enum StatementSyntax: SyntaxProtocol {
   static func terminatorOwnerChild(in node: RawSyntax) -> Int? {
     switch node.kind {
     case .plusCalLabeledStmt: node.children.indices.last
-    case .plusCalIfStmt where node.children.count == 9: 8
+    case .plusCalIfStmt, .plusCalWithStmt:
+      node.children.last?.kind == .plusCalStatementList || node.children.last?.kind == .plusCalIfStmt
+        ? node.children.indices.last : nil
     case .plusCalEitherStmt where node.children.count == 2
       && node.children[1].children.last?.children.last?.kind == .plusCalStatementList: 1
     case .plusCalEitherClauseList, .plusCalEitherClause, .plusCalStatementList:
@@ -195,6 +197,42 @@ public struct StatementListSyntax: SyntaxProtocol, RandomAccessCollection {
   }
 }
 
+/// A grammar slot holding a braced statement list or a single bare statement.
+struct StatementBodyLayout {
+  let list: Syntax
+  let leftBrace: TokenSyntax?
+  let rightBrace: TokenSyntax?
+  let end: Int
+
+  var isBraced: Bool { leftBrace != nil }
+
+  init?(_ children: [Syntax], at index: Int) {
+    guard children.indices.contains(index) else { return nil }
+    let first = children[index]
+    if first.kind == .plusCalStatementList {
+      guard first.raw.children.count == 1 else { return nil }
+      self.list = first
+      self.leftBrace = nil
+      self.rightBrace = nil
+      self.end = index + 1
+    } else {
+      guard children.indices.contains(index + 2), let leftBrace = punctuation(first, "{"),
+        StatementListSyntax.isNonemptyLayout(children[index + 1]),
+        let rightBrace = punctuation(children[index + 2], "}")
+      else { return nil }
+      self.list = children[index + 1]
+      self.leftBrace = leftBrace
+      self.rightBrace = rightBrace
+      self.end = index + 3
+    }
+  }
+
+  static func formatted(_ statements: [StatementSyntax], braced: Bool) -> [RawSyntax] {
+    let list = StatementListSyntax.formattedBody(statements, prefix: " ")
+    return braced ? [.leaf("{", space: " "), list, .leaf("}", space: " ")] : [list]
+  }
+}
+
 /// A PlusCal `await` or `when` statement and its embedded TLA+ condition.
 public struct GuardStmtSyntax: SyntaxProtocol {
   public enum Keyword: String, Sendable {
@@ -228,7 +266,7 @@ public struct GuardStmtSyntax: SyntaxProtocol {
   }
 }
 
-/// A C-style PlusCal `with` statement with positioned bindings and a braced body.
+/// A C-style PlusCal `with` statement with positioned bindings and a braced or bare body.
 public struct WithStmtSyntax: SyntaxProtocol {
   public enum BindingOperator: String, Sendable {
     case equals = "="
@@ -238,59 +276,64 @@ public struct WithStmtSyntax: SyntaxProtocol {
   public let _syntaxNode: Syntax
   public let keyword: TokenSyntax
   public let bindings: VariableBindingListSyntax
-  public let trailingSemicolon: TokenSyntax?
-  private let statementLayout: Syntax
+  private let body: StatementBodyLayout
 
   public init?(_ node: some SyntaxProtocol) {
     guard node.kind == .plusCalWithStmt else { return nil }
     let children = node.children(viewMode: .all)
-    guard (7...8).contains(children.count), let keyword = TokenSyntax(children[0]),
+    guard (5...8).contains(children.count), let keyword = TokenSyntax(children[0]),
       keyword.tokenKind == .keyword, keyword.text == "with", punctuation(children[1], "(") != nil,
       let bindings = VariableBindingListSyntax(children[2]), !bindings.isEmpty,
       bindings.allSatisfy({ $0.initialValue != nil }),
       bindings.dropLast().allSatisfy({ $0.trailingSeparator != nil }), punctuation(children[3], ")") != nil,
-      punctuation(children[4], "{") != nil, StatementListSyntax.isNonemptyLayout(children[5]),
-      punctuation(children[6], "}") != nil
+      let body = StatementBodyLayout(children, at: 4)
     else { return nil }
-    let semicolon = children.count == 8 ? punctuation(children[7], ";") : nil
-    guard children.count == 7 || semicolon != nil else { return nil }
+    if children.count != body.end {
+      guard body.isBraced, children.count == body.end + 1, punctuation(children[body.end], ";") != nil else { return nil }
+    }
     self._syntaxNode = node._syntaxNode
     self.keyword = keyword
     self.bindings = bindings
-    self.statementLayout = children[5]
-    self.trailingSemicolon = semicolon
+    self.body = body
   }
 
   public init(
     name: IdentifierSyntax, bindingOperator: BindingOperator, domain: ExprSyntax,
-    statements: [StatementSyntax], trailingSemicolon: Bool = false
+    statements: [StatementSyntax], isBraced: Bool = true, trailingSemicolon: Bool = false
   ) throws {
     let initializer: VariableBindingSyntax.Initializer = bindingOperator == .equals ? .equals : .membership
     let binding = VariableBindingSyntax(name: name, initialValue: domain, initializer: initializer)
-    try self.init(bindings: [binding], statements: statements, trailingSemicolon: trailingSemicolon)
+    try self.init(bindings: [binding], statements: statements, isBraced: isBraced, trailingSemicolon: trailingSemicolon)
   }
 
   /// Construct a group, supplying commas between bindings that lack a separator.
-  public init(bindings: [VariableBindingSyntax], statements: [StatementSyntax], trailingSemicolon: Bool = false) throws {
+  public init(
+    bindings: [VariableBindingSyntax], statements: [StatementSyntax], isBraced: Bool = true, trailingSemicolon: Bool = false
+  ) throws {
     guard !bindings.isEmpty, !statements.isEmpty else { throw SyntaxError.emptyList }
     guard bindings.allSatisfy({ $0.initialValue != nil }) else { throw PlusCalSyntaxError.expectedInitializedWithBinding }
-    var children: [RawSyntax] = [
+    guard isBraced || statements.count == 1 else { throw PlusCalSyntaxError.expectedSingleBareStatement }
+    let children: [RawSyntax] = [
       .leaf("with", .keyword), .leaf("(", space: " "),
       VariableBindingListSyntax.formattedBindings(bindings, firstPrefix: ""), .leaf(")"),
-      .leaf("{", space: " "), StatementListSyntax.formattedBody(statements, prefix: " "), .leaf("}", space: " "),
-    ]
-    if trailingSemicolon { children.append(.leaf(";")) }
-    self = Self(Syntax(root: RawSyntax(.plusCalWithStmt, children)))!
+    ] + StatementBodyLayout.formatted(statements, braced: isBraced)
+    var raw = RawSyntax(.plusCalWithStmt, children)
+    if trailingSemicolon, StatementSyntax.trailingSemicolon(of: Syntax(root: raw)) == nil {
+      raw = StatementListSyntax.appendingSemicolon(to: raw)
+    }
+    self = Self(Syntax(root: raw))!
   }
 
   // Cast only the direct statements on access so nested bodies do not recurse while casting a parent.
-  public var statements: StatementListSyntax { StatementListSyntax(statementLayout)! }
+  public var statements: StatementListSyntax { StatementListSyntax(body.list)! }
+  public var isBraced: Bool { body.isBraced }
   public var name: IdentifierSyntax { bindings[0].name }
   public var nameToken: TokenSyntax { bindings[0].nameToken }
   public var bindingOperator: TokenSyntax { bindings[0].initializerOperator! }
   public var domain: ExprSyntax { bindings[0].initialValue! }
   public var leftParen: TokenSyntax { TokenSyntax(children(viewMode: .all)[1])! }
   public var rightParen: TokenSyntax { TokenSyntax(children(viewMode: .all)[3])! }
-  public var leftBrace: TokenSyntax { TokenSyntax(children(viewMode: .all)[4])! }
-  public var rightBrace: TokenSyntax { TokenSyntax(children(viewMode: .all)[6])! }
+  public var leftBrace: TokenSyntax? { body.leftBrace }
+  public var rightBrace: TokenSyntax? { body.rightBrace }
+  public var trailingSemicolon: TokenSyntax? { StatementSyntax.trailingSemicolon(of: _syntaxNode) }
 }

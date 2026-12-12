@@ -15,95 +15,114 @@
 
 import TLAPlusSyntax
 
-/// A C-style PlusCal `if` with a braced then body and an optional alternative.
+/// A C-style PlusCal `if` with a braced or bare then body and an optional alternative.
 public struct IfStmtSyntax: SyntaxProtocol {
   public let _syntaxNode: Syntax
   public let keyword: TokenSyntax
   public let condition: ExprSyntax
   public let elseKeyword: TokenSyntax?
-  private let thenLayout: Syntax
-  private let elseLayout: Syntax?
+  private let thenBody: StatementBodyLayout
+  private let elseBody: StatementBodyLayout?
   private let elseIfLayout: Syntax?
 
   public init?(_ node: some SyntaxProtocol) {
     guard node.kind == .plusCalIfStmt else { return nil }
     let children = node.children(viewMode: .all)
-    guard [7, 8, 9, 11, 12].contains(children.count), let keyword = TokenSyntax(children[0]),
+    guard (5...12).contains(children.count), let keyword = TokenSyntax(children[0]),
       keyword.tokenKind == .keyword, keyword.text == "if", punctuation(children[1], "(") != nil,
       let condition = ExprSyntax(children[2]), punctuation(children[3], ")") != nil,
-      punctuation(children[4], "{") != nil, StatementListSyntax.isNonemptyLayout(children[5]),
-      punctuation(children[6], "}") != nil
+      let thenBody = StatementBodyLayout(children, at: 4)
     else { return nil }
 
-    let elseKeyword: TokenSyntax?
-    let elseLayout: Syntax?
-    let elseIfLayout: Syntax?
-    if children.count >= 9 {
-      guard let keyword = TokenSyntax(children[7]), keyword.tokenKind == .keyword, keyword.text == "else"
-      else { return nil }
+    var end = thenBody.end
+    var elseKeyword: TokenSyntax?
+    var elseBody: StatementBodyLayout?
+    var elseIfLayout: Syntax?
+    if children.indices.contains(end), let keyword = TokenSyntax(children[end]),
+      keyword.tokenKind == .keyword, keyword.text == "else"
+    {
       elseKeyword = keyword
-      if children.count == 9 {
-        guard children[8].kind == .plusCalIfStmt else { return nil }
-        elseLayout = nil
-        elseIfLayout = children[8]
+      end += 1
+      guard children.indices.contains(end) else { return nil }
+      if children[end].kind == .plusCalIfStmt {
+        elseIfLayout = children[end]
+        end += 1
       } else {
-        guard punctuation(children[8], "{") != nil, StatementListSyntax.isNonemptyLayout(children[9]),
-          punctuation(children[10], "}") != nil
-        else { return nil }
-        elseLayout = children[9]
-        elseIfLayout = nil
+        guard let alternative = StatementBodyLayout(children, at: end) else { return nil }
+        elseBody = alternative
+        end = alternative.end
       }
-    } else {
-      elseKeyword = nil
-      elseLayout = nil
-      elseIfLayout = nil
     }
-    if children.count == 8 || children.count == 12 {
-      guard let last = children.last, punctuation(last, ";") != nil else { return nil }
+    let hasTerminalBrace = elseKeyword == nil ? thenBody.isBraced : elseBody?.isBraced == true
+    if children.count != end {
+      guard hasTerminalBrace, children.count == end + 1, punctuation(children[end], ";") != nil else { return nil }
     }
     self._syntaxNode = node._syntaxNode
     self.keyword = keyword
     self.condition = condition
     self.elseKeyword = elseKeyword
-    self.thenLayout = children[5]
-    self.elseLayout = elseLayout
+    self.thenBody = thenBody
+    self.elseBody = elseBody
     self.elseIfLayout = elseIfLayout
   }
 
   public init(
-    condition: ExprSyntax, thenStatements: [StatementSyntax], elseStatements: [StatementSyntax]? = nil,
-    trailingSemicolon: Bool = false
+    condition: ExprSyntax, thenStatements: [StatementSyntax], thenBraced: Bool = true,
+    elseStatements: [StatementSyntax]? = nil, elseBraced: Bool = true, trailingSemicolon: Bool = false
   ) throws {
     guard !thenStatements.isEmpty, elseStatements?.isEmpty != true else { throw SyntaxError.emptyList }
-    var fields = Self.headerAndThenBody(condition: condition, statements: thenStatements)
+    guard thenBraced || thenStatements.count == 1,
+      elseBraced || elseStatements == nil || elseStatements?.count == 1
+    else { throw PlusCalSyntaxError.expectedSingleBareStatement }
+    let braceThenBody = thenBraced || (elseStatements != nil && Self.hasUnmatchedIf(thenStatements[0]))
+    var fields = Self.headerAndThenBody(condition: condition, statements: thenStatements, braced: braceThenBody)
     if let elseStatements {
       fields.append(.leaf("else", .keyword, space: " "))
-      fields.append(contentsOf: Self.bracedBody(elseStatements))
+      if !elseBraced, case .ifStatement(let nested) = elseStatements[0] {
+        fields.append(nested._syntaxNode.raw.prefixed(" "))
+      } else {
+        fields.append(contentsOf: StatementBodyLayout.formatted(elseStatements, braced: elseBraced))
+      }
     }
-    if trailingSemicolon { fields.append(.leaf(";")) }
-    self = Self(Syntax(root: RawSyntax(.plusCalIfStmt, fields)))!
+    var raw = RawSyntax(.plusCalIfStmt, fields)
+    if trailingSemicolon, StatementSyntax.trailingSemicolon(of: Syntax(root: raw)) == nil {
+      raw = StatementListSyntax.appendingSemicolon(to: raw)
+    }
+    self = Self(Syntax(root: raw))!
   }
 
-  public init(condition: ExprSyntax, thenStatements: [StatementSyntax], elseIf: IfStmtSyntax) throws {
-    guard !thenStatements.isEmpty else { throw SyntaxError.emptyList }
-    let fields = Self.headerAndThenBody(condition: condition, statements: thenStatements) + [
-      .leaf("else", .keyword, space: " "), elseIf._syntaxNode.raw.prefixed(" "),
-    ]
-    self = Self(Syntax(root: RawSyntax(.plusCalIfStmt, fields)))!
+  public init(condition: ExprSyntax, thenStatements: [StatementSyntax], thenBraced: Bool = true, elseIf: IfStmtSyntax) throws {
+    try self.init(condition: condition, thenStatements: thenStatements, thenBraced: thenBraced,
+      elseStatements: [.ifStatement(elseIf)], elseBraced: false)
   }
 
   // Open direct statements and alternatives on access without traversing nested conditionals.
-  public var thenStatements: StatementListSyntax { StatementListSyntax(thenLayout)! }
-  public var elseStatements: StatementListSyntax? { elseLayout.flatMap { StatementListSyntax($0) } }
+  public var thenStatements: StatementListSyntax { StatementListSyntax(thenBody.list)! }
+  public var elseStatements: StatementListSyntax? { elseBody.flatMap { StatementListSyntax($0.list) } }
   public var elseIf: IfStmtSyntax? { elseIfLayout.flatMap { IfStmtSyntax($0) } }
+  public var isThenBraced: Bool { thenBody.isBraced }
+  public var isElseBraced: Bool? { elseBody?.isBraced }
   /// The terminator at the end of the conditional, including an `else if` chain.
   public var trailingSemicolon: TokenSyntax? { StatementSyntax.trailingSemicolon(of: _syntaxNode) }
 
-  private static func headerAndThenBody(condition: ExprSyntax, statements: [StatementSyntax]) -> [RawSyntax] {
-    [.leaf("if", .keyword), .leaf("(", space: " "), condition._syntaxNode.raw, .leaf(")")] + bracedBody(statements)
+  private static func headerAndThenBody(condition: ExprSyntax, statements: [StatementSyntax], braced: Bool) -> [RawSyntax] {
+    [.leaf("if", .keyword), .leaf("(", space: " "), condition._syntaxNode.raw, .leaf(")")]
+      + StatementBodyLayout.formatted(statements, braced: braced)
   }
 
-  private static func bracedBody(_ statements: [StatementSyntax]) -> [RawSyntax] {
-    [.leaf("{", space: " "), StatementListSyntax.formattedBody(statements, prefix: " "), .leaf("}", space: " ")]
+  /// Follow bare statement slots that can consume a following `else`.
+  private static func hasUnmatchedIf(_ statement: StatementSyntax) -> Bool {
+    var raw = statement._syntaxNode.raw
+    while true {
+      let children = raw.children
+      if raw.kind == .plusCalIfStmt {
+        let alternative = children[4].kind == .plusCalStatementList ? 5 : 7
+        if !children.indices.contains(alternative) || children[alternative].kind != .token(.keyword) {
+          return true
+        }
+      }
+      guard let child = StatementSyntax.terminatorOwnerChild(in: raw), children.indices.contains(child) else { return false }
+      raw = children[child]
+    }
   }
 }
