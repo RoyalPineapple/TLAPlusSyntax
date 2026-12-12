@@ -18,6 +18,9 @@ private struct Inspection: Encodable {
     let range: [Int]
   }
 
+  let dialect: String?
+  let fair: Bool?
+  let body: String?
   let algorithmName: String?
   let label: String?
   let translationStatus: String
@@ -85,8 +88,24 @@ struct PlusCalCounter {
       throw CounterError("The overlay changed input bytes during parsing")
     }
     let algorithm = try? file.requireSingleCompleteAlgorithm()
-    let label = algorithm?.loop?.label?.text
-    if algorithm != nil, label == nil {
+    var label = algorithm?.loop?.label?.text
+    var body: String?
+    if let algorithm, algorithm.variable == nil, let list = algorithm.statements, list.count == 1 {
+      switch list[0] {
+      case .skip: body = "skip"
+      case .labeled(let labeled):
+        if case .skip = labeled.statement {
+          label = labeled.label.text
+          body = "skip"
+        }
+      case .whileLoop(let loop):
+        if loop.statements.count == 1, case .skip = loop.statements[0] {
+          body = "while " + loop.condition.trimmedDescription + " do skip"
+        }
+      default: break
+      }
+    }
+    if algorithm?.name.text == "CounterPCal", label == nil {
       throw CounterError("The Counter loop must have a label")
     }
     if let label, file.translationRange != nil {
@@ -108,6 +127,9 @@ struct PlusCalCounter {
       else { throw CounterError("Unexpected translated TLA+ action or control structure") }
     }
     let report = Inspection(
+      dialect: algorithm.map { $0.dialect == .p ? "P" : "C" },
+      fair: algorithm?.isFair,
+      body: body,
       algorithmName: algorithm?.name.text,
       label: label,
       translationStatus: String(describing: file.translationStatus),
@@ -145,8 +167,7 @@ struct PlusCalCounter {
   }
 
   private static func verify(_ algorithm: AlgorithmSyntax, in source: [UInt8], label: String) throws -> TokenSyntax {
-    let variable = algorithm.variable
-    guard let loop = algorithm.loop, algorithm.name.text == "CounterPCal", variable.name.text == "count",
+    guard let variable = algorithm.variable, let loop = algorithm.loop, algorithm.name.text == "CounterPCal", variable.name.text == "count",
       variable.initialValue?.as(IntegerLiteralExprSyntax.self)?.literal.text == "0",
       loop.label?.text == label, let labelToken = loop.labelToken,
       let assignment = loop.assignment, assignment.target.text == "count",

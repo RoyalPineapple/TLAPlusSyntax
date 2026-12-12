@@ -57,6 +57,9 @@ private struct Inspection: Decodable {
     let range: [Int]
   }
 
+  let dialect: String?
+  let fair: Bool?
+  let body: String?
   let algorithmName: String?
   let label: String?
   let translationStatus: String
@@ -155,14 +158,14 @@ private func checkCorpus(_ corpus: URL, executable: URL, evidence: URL) throws {
   try files.createDirectory(at: directory, withIntermediateDirectories: false)
   let inputs = [
     ("official/structure.txt", [
-      "PlusCal Minimal Unlabeled P": "plusCal.unsupportedDialect",
-      "PlusCal Minimal Unlabeled C": "plusCal.unsupportedVariableDeclaration",
-      "PlusCal Minimal Fair Labeled P": "plusCal.unsupportedDialect",
-      "PlusCal Minimal Fair Labeled C": "plusCal.unsupportedVariableDeclaration",
+      "PlusCal Minimal Unlabeled P": "P",
+      "PlusCal Minimal Unlabeled C": "C",
+      "PlusCal Minimal Fair Labeled P": "P",
+      "PlusCal Minimal Fair Labeled C": "C",
     ]),
     ("community/while.txt", [
-      "PlusCal P-Syntax While": "plusCal.unsupportedDialect",
-      "PlusCal C-Syntax While": "plusCal.unsupportedVariableDeclaration",
+      "PlusCal P-Syntax While": "P",
+      "PlusCal C-Syntax While": "C",
     ]),
   ]
   for (relative, expectations) in inputs {
@@ -198,10 +201,13 @@ private func checkCorpus(_ corpus: URL, executable: URL, evidence: URL) throws {
       let path = directory.appendingPathComponent(serial + ".tla")
       try Data(source.utf8).write(to: path)
       let observation = try inspect(path, executable: executable, in: directory, log: serial)
-      try require(observation.algorithmName == nil && observation.diagnostics.contains {
-        $0.code == expected && $0.range.count == 2 && $0.range[0] >= 0 && $0.range[1] <= source.utf8.count
-      }, "\(name) should be rejected with \(expected)")
-      print("\(relative) · \(name) — \(expected)")
+      let fair = name.contains("Fair Labeled")
+      let expectedBody = family == "official" ? "skip" : "while x do skip"
+      try require(observation.diagnostics.isEmpty && observation.algorithmName == "Test"
+        && observation.dialect == expected && observation.fair == fair
+        && observation.label == (fair ? "lbl" : nil) && observation.body == expectedBody,
+        "\(name) must preserve its dialect, marker, label and exact statement shape")
+      print("\(relative) · \(name) — typed \(expected) \(expectedBody)")
       tested.insert(name)
     }
     try require(tested == Set(expectations.keys), "Missing fixture in \(relative)")
