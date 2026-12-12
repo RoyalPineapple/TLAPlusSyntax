@@ -75,6 +75,31 @@ public struct EitherStmtSyntax: SyntaxProtocol {
     self = Self(Syntax(root: raw))!
   }
 
+  /// Set whitespace at one C-style clause's braced body, its `or` keyword, or both.
+  /// The first clause starts after `either` and has no `or` keyword.
+  public func withClauseTrivia(
+    at index: Int, beforeOr: Trivia? = nil, body: BracedBodyTrivia? = nil
+  ) throws -> Self {
+    guard dialect == .c, clauses.indices.contains(index) else { throw PlusCalSyntaxError.expectedAlternative }
+    let clause = clauses[index]
+    let children = clause.children(viewMode: .all)
+    var clauseFields = clause._syntaxNode.raw.children
+    if let beforeOr {
+      guard clause.orKeyword != nil else { throw PlusCalSyntaxError.expectedAlternative }
+      clauseFields[0] = try replacingKeywordWhitespace(
+        of: clauseFields[0], after: clauses[index - 1].tokens().last, with: beforeOr
+      )
+    }
+    if let body {
+      try body.apply(to: &clauseFields, children: children, list: clause.statementLayout)
+    }
+    var fields = _syntaxNode.raw.children
+    var clauseList = fields[1].children
+    clauseList[index] = RawSyntax(.plusCalEitherClause, clauseFields)
+    fields[1] = RawSyntax(.plusCalEitherClauseList, clauseList)
+    return Self(Syntax(root: RawSyntax(.plusCalEitherStmt, fields)))!
+  }
+
   /// The final terminator, which belongs to the wrapped statement when the last clause is bare.
   public var trailingSemicolon: TokenSyntax? { StatementSyntax.trailingSemicolon(of: _syntaxNode) }
 }
@@ -129,7 +154,7 @@ public struct EitherClauseSyntax: SyntaxProtocol {
   public let rightBrace: TokenSyntax?
   /// The explicit separator after a nonfinal braced alternative.
   public let postBraceSemicolon: TokenSyntax?
-  private let statementLayout: Syntax
+  fileprivate let statementLayout: Syntax
 
   public init?(_ node: some SyntaxProtocol) {
     guard node.kind == .plusCalEitherClause else { return nil }

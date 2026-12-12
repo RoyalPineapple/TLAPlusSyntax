@@ -23,6 +23,7 @@ public enum PlusCalSyntaxError: Error, Equatable, Sendable {
   case invalidPhysicalComment
   case invalidLayoutTrivia
   case expectedBracedBody
+  case expectedAlternative
   case unscopedPreviousValue
   case unexpectedExpressionDelimiter
 }
