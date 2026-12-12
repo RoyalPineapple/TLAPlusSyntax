@@ -26,6 +26,8 @@ public enum PlusCalSyntaxError: Error, Equatable, Sendable {
   case expectedAlternative
   case unscopedPreviousValue
   case unexpectedExpressionDelimiter
+  case expectedTranslationRegion
+  case invalidTranslationBody
 }
 
 /// A TLA+ document with an optional typed PlusCal view of one physical comment.
@@ -35,7 +37,7 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     case absent
     /// The input contains a translation whose correspondence has not been checked.
     case unverified
-    /// The translation bytes were retained after an algorithm edit.
+    /// An algorithm or translation body edit changed the source revision.
     case stale
   }
 
@@ -485,6 +487,24 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
       translationRange: translationRange,
       translationRegion: translationRegion,
       translationStatus: translationRange == nil ? .absent : .stale
+    )
+  }
+
+  /// Install a region already checked against the edited source by PlusCalParser.
+  package func recordingTranslationBodyEdit(source: [UInt8], region: TranslationRegion) throws -> Self {
+    var documentChildren = root.raw.children
+    guard let algorithmRange, translationRegion != nil, documentChildren.count == 3,
+      algorithmRange.upperBound <= region.range.lowerBound, region.range.upperBound <= source.count
+    else { throw PlusCalSyntaxError.expectedTranslationRegion }
+    documentChildren[2] = Self.uninterpreted(source[algorithmRange.upperBound...])
+    return Self(
+      root: Syntax(root: RawSyntax(.plusCalSourceFile, documentChildren)),
+      diagnostics: diagnostics,
+      algorithmRange: algorithmRange,
+      dialect: dialect,
+      translationRange: region.range,
+      translationRegion: region,
+      translationStatus: .stale
     )
   }
 
