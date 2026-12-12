@@ -56,6 +56,8 @@ func checkGrammarModels() -> Int {
     ("ProofBareInstanceMissingModule", .rejected("missingIdentifier")),
     ("GroupedFunction", .typed("grouped indexed function bindings", hasGroupedFunction)),
     ("GroupedFunctionMissingDomain", .rejected("missingExpression")),
+    ("StructuralSelectors", .typed("structural selectors and a numbered proof base", hasStructuralSelectors)),
+    ("NavigationDanglingBang", .rejected("missingIdentifier")),
     ("NumericSelector", .typed("single and chained numeric selectors", hasNumericSelectors)),
     ("NumericSelectorDanglingBang", .rejected("missingIdentifier")),
     ("ArgumentSelector", .typed("argument selectors and mixed selector chains", hasArgumentSelectors)),
@@ -431,6 +433,21 @@ private func hasGroupedFunction(_ module: ModuleSyntax) -> Bool {
     && pair.bindings.first?.domain?.trimmedDescription == "1..2"
     && call.base.as(DeclReferenceExprSyntax.self)?.baseName.text == "Pair"
     && call.arguments.map(\.trimmedDescription) == ["2", "1"]
+}
+
+private func hasStructuralSelectors(_ module: ModuleSyntax) -> Bool {
+  let declarations = module.operatorDeclarations
+  guard let first = declarations.first(where: { $0.name.text == "First" })?.body.as(SubexpressionNavigationExprSyntax.self),
+    let last = declarations.first(where: { $0.name.text == "Last" })?.body.as(SubexpressionNavigationExprSyntax.self),
+    let bound = declarations.first(where: { $0.name.text == "Bound" })?.body.as(OperatorApplicationExprSyntax.self),
+    let argument = bound.arguments.first?.as(SubexpressionNavigationExprSyntax.self),
+    let facts = module.theoremDeclarations.first?.structuredProof?.steps.last?.terminalProof?.useBody?.facts,
+    let selected = facts.first?.as(SubexpressionIndexExprSyntax.self)
+  else { return false }
+  return first.selector == .left && last.selector == .right && argument.selector == .atSign
+    && first.base.trimmedDescription == "Formula" && last.base.trimmedDescription == "Formula"
+    && argument.base.trimmedDescription == "Q" && selected.index.text == "1"
+    && selected.base.as(ProofStepReferenceExprSyntax.self)?.trimmedDescription == "<1>a"
 }
 
 private func hasNumericSelectors(_ module: ModuleSyntax) -> Bool {

@@ -493,6 +493,13 @@ extension Parser {
 
   private mutating func parseProofReference(isDefinition: Bool, allowingStepReferences: Bool) -> RawSyntax {
     if allowingStepReferences, atProofStepReference {
+      // Keep bare facts in their existing layout. A selector makes the
+      // numbered reference the base of an expression instead.
+      var lookahead = lexemes
+      for _ in 0..<3 { _ = lookahead.next() }
+      if lookahead.peek().text == "!" {
+        return parseSequenceExpression(stoppingBefore: Self.isProofListSeparator, allowingProofStepReferences: true)
+      }
       return parseProofStepReference()
     }
     if atProofUseBodyBoundary || Self.isProofListSeparator(currentToken) {

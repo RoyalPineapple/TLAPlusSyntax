@@ -175,6 +175,8 @@ private func main(_ arguments: [String]) throws {
     ("ProofBareInstanceMissingModule", .syntaxError(line: 5)),
     ("GroupedFunction", .accepted),
     ("GroupedFunctionMissingDomain", .syntaxError(line: 4)),
+    ("StructuralSelectors", .accepted),
+    ("NavigationDanglingBang", .syntaxError(line: 4)),
     ("NumericSelector", .accepted),
     ("NumericSelectorDanglingBang", .syntaxError(line: 7)),
     ("ArgumentSelector", .accepted),

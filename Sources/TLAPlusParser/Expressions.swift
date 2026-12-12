@@ -248,6 +248,11 @@ extension Parser {
           } else if !atSuffixBoundary, at(.integer), currentToken.spelling.allSatisfy({ (48...57).contains($0) }) {
             let indexToken = consumeAnyToken()
             frames[index].appendOperand(RawSyntax(.expression(.subexpressionIndex), [base, bang, indexToken]))
+          } else if !atLayoutBoundary, at(.punctuation),
+            SubexpressionNavigationExprSyntax.Selector(rawValue: currentToken.text) != nil
+          {
+            let selector = consumeAnyToken()
+            frames[index].appendOperand(RawSyntax(.expression(.subexpressionNavigation), [base, bang, selector]))
           } else if !atLayoutBoundary, let colon = consume(if: .punctuation, ":") {
             // After a bang the colon is the selector, including inside a PICK bound.
             frames[index].appendOperand(RawSyntax(.expression(.subexpressionColon), [base, bang, colon]))
@@ -1492,6 +1497,8 @@ private struct ExpressionSequence {
       || operands.last?.kind == .expression(.subexpressionIndex)
       || operands.last?.kind == .expression(.subexpressionApplication)
       || operands.last?.kind == .expression(.subexpressionColon)
+      || operands.last?.kind == .expression(.subexpressionNavigation)
+      || operands.last?.kind == .expression(.proofStepReference)
   }
 
   /// SANY requires the label to annotate a subexpression that would have
