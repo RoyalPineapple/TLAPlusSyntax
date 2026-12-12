@@ -14,6 +14,7 @@ public enum PlusCalSyntaxError: Error, Equatable, Sendable {
   case expectedAssertCondition
   case expectedGotoTarget
   case expectedInitializedWithBinding
+  case expectedSingleBareStatement
   case invalidPhysicalComment
 }
 
@@ -140,8 +141,9 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
   public func replacingLabel(_ id: SyntaxIdentifier, with label: IdentifierSyntax) throws -> Self {
     let algorithm = try self.requireSingleCompleteAlgorithm()
     guard let target = self.root.node(at: id) else { throw SyntaxError.staleOccurrence }
-    let statementLabel = target.parent?.as(LabeledStmtSyntax.self)?.labelToken
-    guard let labelToken = statementLabel ?? algorithm.loop?.labelToken, id == labelToken.id else {
+    let parent = target.parent
+    let statementLabel = parent?.as(LabeledStmtSyntax.self)?.labelToken
+    guard let labelToken = statementLabel ?? parent?.as(WhileStmtSyntax.self)?.labelToken, id == labelToken.id else {
       throw PlusCalSyntaxError.expectedLabel
     }
     guard label.text != labelToken.text else { return self }

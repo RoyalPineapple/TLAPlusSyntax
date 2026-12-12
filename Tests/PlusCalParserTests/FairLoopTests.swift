@@ -149,7 +149,7 @@ func plusCalBoundsNestedProcessLoops(_ depth: Int) throws {
 }
 
 @Test(arguments: [
-  ("{ while (TRUE) { Interior: skip } }", "Interior"),
+  ("{ while (TRUE) { with (v = 0) { Interior: skip } } }", "Interior"),
   ("process (p = 1) { Outer: with (v = 0) { while (TRUE) { skip } } }", "while"),
 ])
 func plusCalPreservesExistingLoopContextBoundaries(_ body: String, _ offendingToken: String) throws {
