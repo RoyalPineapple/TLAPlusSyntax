@@ -7,7 +7,9 @@ swift run -c release --package-path Tools/ExamplesCorpus ExamplesCorpus \
   --corpus .build/reference/Examples > .build/examples-corpus.jsonl
 ~~~
 
-Each regular `.tla` file gets one JSON record in relative path order. The scanner skips symbolic links and `.git` directories. The final JSON record contains totals and first-failure counts sorted from most to least frequent. File diagnostics carry half-open UTF-8 byte ranges. For the failure ranking, the runner takes the earliest diagnostic by byte offset and records its code and the source token at or immediately after that offset. A strict rejection without a diagnostic has a separate `strictModuleRejected` entry.
+Each regular `.tla` file gets one JSON record in relative path order. The scanner skips symbolic links and `.git` directories. File diagnostics carry half-open UTF-8 byte ranges. The runner takes each file's earliest diagnostic by byte offset and records its code and the source token at or immediately after that offset. A strict rejection without a diagnostic has a separate `strictModuleRejected` entry.
+
+The summary's `rankedFailures` groups those entries by diagnostic code and token. `rankedFailureFamilies` groups related blockers, such as operator parameters. `rankedFailureDetails` divides each family by the observed form, such as `CASE`, `LAMBDA`, `BY` or an indexed LET definition. Each ranking counts a file once and sorts by frequency. A first failure can hide later gaps in the same file.
 
 The per-file record distinguishes diagnostic-free parsing, strict single-module acceptance, printer and token byte equality, token positions, and visitor traversal. The visitor's token order and expression visits are checked against the tree, including balanced callbacks. An edit requires all those checks to pass. The runner wraps the first eligible natural literal in parentheses. It can use a boolean or the bare reference that forms an operator definition's entire body when there is no eligible natural. It verifies that only those two characters were added, the previous occurrence ID is stale, and the edited module reparses strictly with the expected typed group. The summary distinguishes verified, failed, ineligible and unattempted edits.
 
@@ -24,7 +26,9 @@ swift run -c release --package-path Tools/ExamplesCorpus ExamplesCorpus \
   > .build/examples-corpus-sany.jsonl
 ~~~
 
-For each verified edit, the runner copies regular sibling `.tla` files into a temporary directory, invokes `tla2sany.SANY` on the original bytes, then checks the exact edited bytes under the same module filename. The separate baseline status identifies files that need additional module dependencies or fail semantic checks before any edit. Each invocation has a 30-second limit. The runner uses SANY's parsing and semantic processing entry point and discards the temporary copy after the check.
+For each verified edit, the runner copies regular sibling `.tla` files into a temporary directory and invokes `tla2sany.SANY` on the original bytes. When SANY accepts the original, the runner writes the exact edited bytes to the same module filename and checks them. An original rejection ends the probe with `baselineRejected`. An accepted original followed by a rejected edit reports `editedRejected`. Both versions must pass for `accepted`. Each invocation has a 30-second limit. The runner uses SANY's parsing and semantic processing entry point and discards the temporary copy after the check.
+
+Rejections carry `sany.reason` with a value of `missingModule`, `rootSyntax`, `dependencySyntax`, `semantic` or `unknown`. Syntax reasons require a parse diagnostic and a reported failing file. An explicit unresolved-import diagnostic supplies `sany.missingModule` and may refer to a transitive import. The missing name is the first one SANY reported with the sibling files and reference JAR available to that run. Resolving it may expose further missing imports or semantic errors. Ambiguous output is classified as `unknown`. Timeouts and invocation failures have their own statuses.
 
 ## Self-test fixtures
 
@@ -38,7 +42,7 @@ The fixture run produces three file records. Two are strict modules, one has a v
 
 ## Per-file regression check
 
-The [Examples workflow](../../.github/workflows/examples.yml) checks out the pinned repository separately from the Swift package. It runs the SANY-enabled command above and reports the first blocking family for each failing path. A first failure can hide later gaps in the same file. Counts include model wrappers and Toolbox files as separate inputs.
+The [Examples workflow](../../.github/workflows/examples.yml) checks out the pinned repository separately from the Swift package. It runs the SANY-enabled command above and reports first-blocker families and details, SANY reasons for rejected originals, and first unresolved imports. Counts include model wrappers and Toolbox files as separate inputs.
 
 Run `swift Tools/ExamplesCorpus/check.swift check .build/examples-corpus-sany.jsonl` to compare against [Examples.tsv](Examples.tsv). Each path has a minimum result. Recovered files must preserve bytes, token positions and traversal. Typed files must also pass the strict query without diagnostics. Edited files additionally pass the structural edit and reparse, but SANY rejected their original input. Accepted files pass SANY both before and after the edit. A missing file, failed edit, timeout, invocation error or newly rejected edit fails the check. Gains elsewhere cannot offset a regression.
 
