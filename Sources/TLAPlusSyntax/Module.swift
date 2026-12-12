@@ -125,32 +125,6 @@ public struct TheoremDeclSyntax: Sendable {
   }
 }
 
-public struct FunctionDeclSyntax: Sendable {
-  public let name: IdentifierSyntax
-  public let bindings: [QuantifierBindingSyntax]
-  public let body: ExprSyntax
-
-  /// First bound name and domain for single-parameter callers.
-  public let binder: IdentifierSyntax
-  public let domain: ExprSyntax
-
-  public init(name: IdentifierSyntax, binder: IdentifierSyntax, domain: ExprSyntax, body: ExprSyntax) {
-    // One named, bounded binding satisfies the general initializer's invariants.
-    try! self.init(name: name, bindings: [QuantifierBindingSyntax(names: [binder], domain: domain)], body: body)
-  }
-
-  public init(name: IdentifierSyntax, bindings: [QuantifierBindingSyntax], body: ExprSyntax) throws {
-    guard let first = bindings.first, let token = first.names.first, let domain = first.domain,
-      bindings.allSatisfy({ !$0.names.isEmpty && $0.domain != nil })
-    else { throw SyntaxError.invalidQuantifierBindings }
-    self.name = name
-    self.bindings = bindings
-    self.binder = try IdentifierSyntax(validating: token.text)
-    self.domain = domain
-    self.body = body
-  }
-}
-
 extension UseOrHideDeclSyntax {
   public var keyword: TokenSyntax { TokenSyntax(children(viewMode: .all).first!)! }
   public var useBody: ProofUseBodySyntax { ProofUseBodySyntax(children(viewMode: .all).last!)! }
@@ -216,9 +190,7 @@ public enum DeclSyntax: Sendable {
       guard let decl = UseOrHideDeclSyntax(syntax) else { return nil }
       self = .useOrHide(decl)
     case .functionDeclaration:
-      let bindings = fields.compactMap { QuantifierBindingSyntax($0) }
-      guard fields.count >= 6, let id = name(fields[0]), let body = ExprSyntax(fields[fields.count - 1]),
-        let decl = try? FunctionDeclSyntax(name: id, bindings: bindings, body: body) else { return nil }
+      guard let decl = FunctionDeclSyntax(syntax) else { return nil }
       self = .function(decl)
     case .moduleSeparator:
       guard fields.count == 1, let token = TokenSyntax(fields[0]) else { return nil }
@@ -268,14 +240,7 @@ public enum DeclSyntax: Sendable {
       if let proof = item.structuredProof { fields.append(proof._syntaxNode.raw.prefixed("\n")) }
       return RawSyntax(.theoremDeclaration, fields)
     case .useOrHide(let item): return item._syntaxNode.raw
-    case .function(let item):
-      var fields = [item.name.node, .leaf("[")]
-      for (index, binding) in item.bindings.enumerated() {
-        if index > 0 { fields.append(.leaf(",")) }
-        fields.append(binding._syntaxNode.raw.withLeadingTrivia(index == 0 ? [] : [32]))
-      }
-      fields += [.leaf("]"), .leaf("==", space: " "), item.body.node.withExpressionTrivia([32])]
-      return RawSyntax(.functionDeclaration, fields)
+    case .function(let item): return item._syntaxNode.raw
     case .instance(let item): return item.node
     case .unnamedInstance(let item): return item.node
     case .separator(let token): return RawSyntax(.moduleSeparator, [token._syntaxNode.raw])
