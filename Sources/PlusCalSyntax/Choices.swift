@@ -190,7 +190,9 @@ public struct EitherClauseSyntax: SyntaxProtocol {
 
   public init(bare statement: StatementSyntax) {
     let body = RawSyntax(.plusCalStatementList, [statement._syntaxNode.raw])
-    self = Self(Syntax(root: RawSyntax(.plusCalEitherClause, [body])))!
+    let fields: [RawSyntax] = statement.kind == .plusCalBlockStmt
+      ? [.leaf("{"), body.prefixed(" "), .leaf("}", space: " ")] : [body]
+    self = Self(Syntax(root: RawSyntax(.plusCalEitherClause, fields)))!
   }
 
   public init(pStyle statements: [StatementSyntax]) throws {

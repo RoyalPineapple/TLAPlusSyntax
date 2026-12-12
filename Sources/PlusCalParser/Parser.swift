@@ -513,8 +513,7 @@ public struct Parser {
     let leftParen = try expect("(")
     let condition = try parseExpression(stoppingBefore: [")"])
     let rightParen = try expect(")")
-    let open = try expect("{", code: code)
-    return [whileKeyword, leftParen, condition, rightParen, open]
+    return [whileKeyword, leftParen, condition, rightParen]
   }
 
   private struct StatementFrame {
@@ -582,7 +581,9 @@ public struct Parser {
       {
         let atIncompleteStandaloneBlock = frames.last?.kind == .plusCalBlockStmt
           && tla.currentToken.tokenKind == .endOfFile
-        guard !statements.isEmpty || atIncompleteStandaloneBlock else {
+        let atEmptyPElse = isPStyle && atBlockEnd && frames.last?.kind == .plusCalIfStmt
+          && frames.last?.alternative == .branch
+        guard !statements.isEmpty || atIncompleteStandaloneBlock || atEmptyPElse else {
           if frames.last?.choice != nil {
             throw diagnostic("plusCal.invalidEitherClause", "Expected a statement in the either clause.")
           }
@@ -706,7 +707,7 @@ public struct Parser {
           var choice = StatementFrame.Choice(clauseHeader: [], isBraced: false)
           startEitherClause(in: &choice)
           frame.choice = choice
-        } else if !isPStyle && (kind == .plusCalWhileStmt || kind == .plusCalBlockStmt) {
+        } else if kind == .plusCalBlockStmt {
           frame.isBraced = true
         } else if !isPStyle {
           startStatementBody(in: &frame)

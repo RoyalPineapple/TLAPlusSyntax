@@ -46,7 +46,8 @@ public struct IfStmtSyntax: SyntaxProtocol {
         index += 1
       }
       let elseKeyword = children.indices.contains(index) ? keywordToken(children[index], "else") : nil
-      let elseBody = elseKeyword == nil ? nil : StatementBodyLayout(children, at: index + 1, keywordDelimited: true)
+      let elseBody = elseKeyword == nil ? nil
+        : StatementBodyLayout(children, at: index + 1, keywordDelimited: true, allowsEmpty: true)
       guard elseKeyword == nil || elseBody != nil else { return nil }
       let end = elseBody?.end ?? index
       guard (2...3).contains(children.count - end), let endKeyword = keywordToken(children[end], "end"),
@@ -125,7 +126,7 @@ public struct IfStmtSyntax: SyntaxProtocol {
     elseStatements: [StatementSyntax]? = nil, elseBraced: Bool = true, dialect: AlgorithmSyntax.Dialect = .c,
     trailingSemicolon: Bool = false, thenSemicolon: Bool = false
   ) throws {
-    guard !thenStatements.isEmpty, elseStatements?.isEmpty != true else { throw SyntaxError.emptyList }
+    guard !thenStatements.isEmpty, dialect == .p || elseStatements?.isEmpty != true else { throw SyntaxError.emptyList }
     try StatementSyntax.checkDialect(dialect, in: thenStatements)
     if let elseStatements { try StatementSyntax.checkDialect(dialect, in: elseStatements) }
     if dialect == .p {
@@ -147,7 +148,8 @@ public struct IfStmtSyntax: SyntaxProtocol {
     guard thenBraced || thenStatements.count == 1,
       elseBraced || elseStatements == nil || elseStatements?.count == 1
     else { throw PlusCalSyntaxError.expectedSingleBareStatement }
-    let braceThenBody = thenBraced || (elseStatements != nil && Self.hasUnmatchedIf(thenStatements[0]))
+    let braceThenBody = thenBraced || thenStatements[0].kind == .plusCalBlockStmt
+      || (elseStatements != nil && Self.hasUnmatchedIf(thenStatements[0]))
     var fields = Self.headerAndThenBody(condition: condition, statements: thenStatements, braced: braceThenBody)
     guard !thenSemicolon || (braceThenBody && elseStatements != nil) else { throw PlusCalSyntaxError.invalidThenSemicolon }
     if let elseStatements {
