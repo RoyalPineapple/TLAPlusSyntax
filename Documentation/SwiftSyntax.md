@@ -74,3 +74,14 @@ use this operation to group an expression without reformatting its interior.
 A complete outer module ends at its own closing delimiter. Its parse starts with a fresh parser and consumes no following trivia. This boundary permits reuse without per-node lookahead lengths. The new tree references immutable raw layouts and assigns a fresh revision. The callback receives occurrences from the previous tree. No chain of previous source trees is stored in the result. Single-module parsing, declarations inside changed modules and PlusCal overlays have no incremental reuse yet.
 
 The document edit runner compares every node’s kind, ranges, child count and token presence against a full reparse. It also checks exact output, diagnostics, fresh IDs and the set of sibling modules reported as reused.
+
+## TLC configuration files
+
+The configuration products share the positioned tree, raw layouts and
+SwiftParser-style lexer cursor. `TLCParser/Lexer.swift` classifies words
+according to the configuration grammar. It consumes the shared lexeme
+sequence directly, so reading a configuration does not parse a TLA+ module.
+`TLCSyntax` has no parser dependency. The generated directive vocabulary
+and visitor follow the pinned `KeywordFile.swift` and `SyntaxVisitorFile.swift`
+templates. The visitor uses the same iterative walk and typed dispatch as
+the PlusCal overlay. A configuration has an independent file root and EOF.
