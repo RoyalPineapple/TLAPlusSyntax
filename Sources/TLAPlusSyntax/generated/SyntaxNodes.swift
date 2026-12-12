@@ -531,6 +531,12 @@ public struct OperatorApplicationExprSyntax: SyntaxProtocol {
   public var arguments: [ExprSyntax] { Array(expression.operands.dropFirst()) }
 }
 
+// Keep the shared walker independent of the PlusCal product.
+package protocol OverlaySyntaxVisitor {
+  func enterOverlay(_ node: Syntax) -> SyntaxVisitorContinueKind
+  func leaveOverlay(_ node: Syntax)
+}
+
 open class SyntaxVisitor {
   public let viewMode: SyntaxTreeViewMode
 
@@ -652,7 +658,7 @@ open class SyntaxVisitor {
     case .exceptUpdate: return ExceptUpdateSyntax(node).map { visit($0) } ?? .visitChildren
     case .exceptField: return ExceptFieldSyntax(node).map { visit($0) } ?? .visitChildren
     case .exceptPath: return ExceptPathSyntax(node).map { visit($0) } ?? .visitChildren
-    default: return .visitChildren
+    default: return (self as? any OverlaySyntaxVisitor)?.enterOverlay(node) ?? .visitChildren
     }
   }
 
@@ -694,7 +700,7 @@ open class SyntaxVisitor {
     case .exceptUpdate: if let typed = ExceptUpdateSyntax(node) { visitPost(typed) }
     case .exceptField: if let typed = ExceptFieldSyntax(node) { visitPost(typed) }
     case .exceptPath: if let typed = ExceptPathSyntax(node) { visitPost(typed) }
-    default: break
+    default: (self as? any OverlaySyntaxVisitor)?.leaveOverlay(node)
     }
   }
   open func visit(_ node: FunctionEvaluationExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }

@@ -118,3 +118,163 @@ public struct ReturnStmtSyntax: SyntaxProtocol {
     return children.count == 1 ? nil : TokenSyntax(children[1])
   }
 }
+
+/// Visits positioned PlusCal nodes and the TLA+ expressions embedded in them.
+/// Start with the algorithm obtained from a PlusCal source file.
+open class PlusCalSyntaxVisitor: SyntaxVisitor, OverlaySyntaxVisitor {
+  open func visit(_ node: AlgorithmSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: AlgorithmSyntax) {}
+  open func visit(_ node: VariableDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: VariableDeclSyntax) {}
+  open func visit(_ node: VariableBindingListSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: VariableBindingListSyntax) {}
+  open func visit(_ node: VariableBindingSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: VariableBindingSyntax) {}
+  open func visit(_ node: DefinitionBlockSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: DefinitionBlockSyntax) {}
+  open func visit(_ node: DefinitionListSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: DefinitionListSyntax) {}
+  open func visit(_ node: MacroDeclListSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: MacroDeclListSyntax) {}
+  open func visit(_ node: MacroDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: MacroDeclSyntax) {}
+  open func visit(_ node: MacroParameterListSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: MacroParameterListSyntax) {}
+  open func visit(_ node: MacroArgumentListSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: MacroArgumentListSyntax) {}
+  open func visit(_ node: MacroCallStmtSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: MacroCallStmtSyntax) {}
+  open func visit(_ node: WhileStmtSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: WhileStmtSyntax) {}
+  open func visit(_ node: StatementListSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: StatementListSyntax) {}
+  open func visit(_ node: AssignmentStmtSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: AssignmentStmtSyntax) {}
+  open func visit(_ node: GuardStmtSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: GuardStmtSyntax) {}
+  open func visit(_ node: WithStmtSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: WithStmtSyntax) {}
+  open func visit(_ node: IfStmtSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: IfStmtSyntax) {}
+  open func visit(_ node: EitherStmtSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: EitherStmtSyntax) {}
+  open func visit(_ node: EitherClauseListSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: EitherClauseListSyntax) {}
+  open func visit(_ node: EitherClauseSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: EitherClauseSyntax) {}
+  open func visit(_ node: ProcessListSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: ProcessListSyntax) {}
+  open func visit(_ node: ProcessDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: ProcessDeclSyntax) {}
+  open func visit(_ node: LabeledStmtSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: LabeledStmtSyntax) {}
+  open func visit(_ node: IndexedAssignmentTargetSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: IndexedAssignmentTargetSyntax) {}
+  open func visit(_ node: ElsifClauseSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: ElsifClauseSyntax) {}
+  open func visit(_ node: MultipleAssignmentStmtSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: MultipleAssignmentStmtSyntax) {}
+  open func visit(_ node: AssignmentPathSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: AssignmentPathSyntax) {}
+  open func visit(_ node: AssignmentIndexSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: AssignmentIndexSyntax) {}
+  open func visit(_ node: AssignmentFieldSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: AssignmentFieldSyntax) {}
+  open func visit(_ node: ProcedureListSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: ProcedureListSyntax) {}
+  open func visit(_ node: ProcedureDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: ProcedureDeclSyntax) {}
+  open func visit(_ node: CallStmtSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: CallStmtSyntax) {}
+  open func visit(_ node: AssertStmtSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: AssertStmtSyntax) {}
+  open func visit(_ node: GotoStmtSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: GotoStmtSyntax) {}
+  open func visit(_ node: SkipStmtSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: SkipStmtSyntax) {}
+  open func visit(_ node: ReturnStmtSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: ReturnStmtSyntax) {}
+  package func enterOverlay(_ node: Syntax) -> SyntaxVisitorContinueKind {
+    switch node.kind {
+    case .plusCalAlgorithm: return AlgorithmSyntax(node).map { visit($0) } ?? .visitChildren
+    case .plusCalVariableDecl: return VariableDeclSyntax(node).map { visit($0) } ?? .visitChildren
+    case .plusCalVariableBindingList: return VariableBindingListSyntax(node).map { visit($0) } ?? .visitChildren
+    case .plusCalVariableBinding: return VariableBindingSyntax(node).map { visit($0) } ?? .visitChildren
+    case .plusCalDefinitionBlock: return DefinitionBlockSyntax(node).map { visit($0) } ?? .visitChildren
+    case .plusCalDefinitionList: return DefinitionListSyntax(node).map { visit($0) } ?? .visitChildren
+    case .plusCalMacroDeclList: return MacroDeclListSyntax(node).map { visit($0) } ?? .visitChildren
+    case .plusCalMacroDecl: return MacroDeclSyntax(node).map { visit($0) } ?? .visitChildren
+    case .plusCalMacroParameterList: return MacroParameterListSyntax(node).map { visit($0) } ?? .visitChildren
+    case .plusCalMacroArgumentList: return MacroArgumentListSyntax(node).map { visit($0) } ?? .visitChildren
+    case .plusCalMacroCallStmt: return MacroCallStmtSyntax(node).map { visit($0) } ?? .visitChildren
+    case .plusCalWhileStmt: return WhileStmtSyntax(node).map { visit($0) } ?? .visitChildren
+    case .plusCalStatementList: return StatementListSyntax(node).map { visit($0) } ?? .visitChildren
+    case .plusCalAssignmentStmt: return AssignmentStmtSyntax(node).map { visit($0) } ?? .visitChildren
+    case .plusCalGuardStmt: return GuardStmtSyntax(node).map { visit($0) } ?? .visitChildren
+    case .plusCalWithStmt: return WithStmtSyntax(node).map { visit($0) } ?? .visitChildren
+    case .plusCalIfStmt: return IfStmtSyntax(node).map { visit($0) } ?? .visitChildren
+    case .plusCalEitherStmt: return EitherStmtSyntax(node).map { visit($0) } ?? .visitChildren
+    case .plusCalEitherClauseList: return EitherClauseListSyntax(node).map { visit($0) } ?? .visitChildren
+    case .plusCalEitherClause: return EitherClauseSyntax(node).map { visit($0) } ?? .visitChildren
+    case .plusCalProcessList: return ProcessListSyntax(node).map { visit($0) } ?? .visitChildren
+    case .plusCalProcessDecl: return ProcessDeclSyntax(node).map { visit($0) } ?? .visitChildren
+    case .plusCalLabeledStmt: return LabeledStmtSyntax(node).map { visit($0) } ?? .visitChildren
+    case .plusCalIndexedAssignmentTarget: return IndexedAssignmentTargetSyntax(node).map { visit($0) } ?? .visitChildren
+    case .plusCalElsifClause: return ElsifClauseSyntax(node).map { visit($0) } ?? .visitChildren
+    case .plusCalMultipleAssignmentStmt: return MultipleAssignmentStmtSyntax(node).map { visit($0) } ?? .visitChildren
+    case .plusCalAssignmentPath: return AssignmentPathSyntax(node).map { visit($0) } ?? .visitChildren
+    case .plusCalAssignmentIndex: return AssignmentIndexSyntax(node).map { visit($0) } ?? .visitChildren
+    case .plusCalAssignmentField: return AssignmentFieldSyntax(node).map { visit($0) } ?? .visitChildren
+    case .plusCalProcedureList: return ProcedureListSyntax(node).map { visit($0) } ?? .visitChildren
+    case .plusCalProcedureDecl: return ProcedureDeclSyntax(node).map { visit($0) } ?? .visitChildren
+    case .plusCalCallStmt: return CallStmtSyntax(node).map { visit($0) } ?? .visitChildren
+    case .plusCalAssertStmt: return AssertStmtSyntax(node).map { visit($0) } ?? .visitChildren
+    case .plusCalGotoStmt: return GotoStmtSyntax(node).map { visit($0) } ?? .visitChildren
+    case .plusCalSkipStmt: return SkipStmtSyntax(node).map { visit($0) } ?? .visitChildren
+    case .plusCalReturnStmt: return ReturnStmtSyntax(node).map { visit($0) } ?? .visitChildren
+    default: return .visitChildren
+    }
+  }
+
+  package func leaveOverlay(_ node: Syntax) {
+    switch node.kind {
+    case .plusCalAlgorithm: if let typed = AlgorithmSyntax(node) { visitPost(typed) }
+    case .plusCalVariableDecl: if let typed = VariableDeclSyntax(node) { visitPost(typed) }
+    case .plusCalVariableBindingList: if let typed = VariableBindingListSyntax(node) { visitPost(typed) }
+    case .plusCalVariableBinding: if let typed = VariableBindingSyntax(node) { visitPost(typed) }
+    case .plusCalDefinitionBlock: if let typed = DefinitionBlockSyntax(node) { visitPost(typed) }
+    case .plusCalDefinitionList: if let typed = DefinitionListSyntax(node) { visitPost(typed) }
+    case .plusCalMacroDeclList: if let typed = MacroDeclListSyntax(node) { visitPost(typed) }
+    case .plusCalMacroDecl: if let typed = MacroDeclSyntax(node) { visitPost(typed) }
+    case .plusCalMacroParameterList: if let typed = MacroParameterListSyntax(node) { visitPost(typed) }
+    case .plusCalMacroArgumentList: if let typed = MacroArgumentListSyntax(node) { visitPost(typed) }
+    case .plusCalMacroCallStmt: if let typed = MacroCallStmtSyntax(node) { visitPost(typed) }
+    case .plusCalWhileStmt: if let typed = WhileStmtSyntax(node) { visitPost(typed) }
+    case .plusCalStatementList: if let typed = StatementListSyntax(node) { visitPost(typed) }
+    case .plusCalAssignmentStmt: if let typed = AssignmentStmtSyntax(node) { visitPost(typed) }
+    case .plusCalGuardStmt: if let typed = GuardStmtSyntax(node) { visitPost(typed) }
+    case .plusCalWithStmt: if let typed = WithStmtSyntax(node) { visitPost(typed) }
+    case .plusCalIfStmt: if let typed = IfStmtSyntax(node) { visitPost(typed) }
+    case .plusCalEitherStmt: if let typed = EitherStmtSyntax(node) { visitPost(typed) }
+    case .plusCalEitherClauseList: if let typed = EitherClauseListSyntax(node) { visitPost(typed) }
+    case .plusCalEitherClause: if let typed = EitherClauseSyntax(node) { visitPost(typed) }
+    case .plusCalProcessList: if let typed = ProcessListSyntax(node) { visitPost(typed) }
+    case .plusCalProcessDecl: if let typed = ProcessDeclSyntax(node) { visitPost(typed) }
+    case .plusCalLabeledStmt: if let typed = LabeledStmtSyntax(node) { visitPost(typed) }
+    case .plusCalIndexedAssignmentTarget: if let typed = IndexedAssignmentTargetSyntax(node) { visitPost(typed) }
+    case .plusCalElsifClause: if let typed = ElsifClauseSyntax(node) { visitPost(typed) }
+    case .plusCalMultipleAssignmentStmt: if let typed = MultipleAssignmentStmtSyntax(node) { visitPost(typed) }
+    case .plusCalAssignmentPath: if let typed = AssignmentPathSyntax(node) { visitPost(typed) }
+    case .plusCalAssignmentIndex: if let typed = AssignmentIndexSyntax(node) { visitPost(typed) }
+    case .plusCalAssignmentField: if let typed = AssignmentFieldSyntax(node) { visitPost(typed) }
+    case .plusCalProcedureList: if let typed = ProcedureListSyntax(node) { visitPost(typed) }
+    case .plusCalProcedureDecl: if let typed = ProcedureDeclSyntax(node) { visitPost(typed) }
+    case .plusCalCallStmt: if let typed = CallStmtSyntax(node) { visitPost(typed) }
+    case .plusCalAssertStmt: if let typed = AssertStmtSyntax(node) { visitPost(typed) }
+    case .plusCalGotoStmt: if let typed = GotoStmtSyntax(node) { visitPost(typed) }
+    case .plusCalSkipStmt: if let typed = SkipStmtSyntax(node) { visitPost(typed) }
+    case .plusCalReturnStmt: if let typed = ReturnStmtSyntax(node) { visitPost(typed) }
+    default: break
+    }
+  }
+}
