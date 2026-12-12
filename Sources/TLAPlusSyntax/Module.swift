@@ -460,27 +460,8 @@ public struct ModuleSyntax: SyntaxProtocol {
     discardingInternalComments: Bool = false
   ) throws -> Self {
     guard id.rootId === _syntaxNode.arena.revision else { throw SyntaxError.staleOccurrence }
-    guard let target = node(at: id), case .expression = target.kind else {
-      throw SyntaxError.expectedExpression
-    }
-    if !discardingInternalComments,
-      target.tokens().dropFirst().contains(where: { token in
-        token.leadingTrivia.contains(40) || token.leadingTrivia.contains(92)
-      })
-    {
-      throw SyntaxError.wouldDiscardComments
-    }
-    var changed = replacement.node
-    let index = target.layoutIndexInParent
-    if let parent = target.parent, case .expression(let kind) = parent.kind {
-      if index == 0, !kind.acceptsBase(replacement.expressionKind) {
-        throw SyntaxError.expectedOperatorName
-      }
-      changed = replacement.grouped(under: kind, at: index).node
-    } else if target.parent?.kind == .caseArm {
-      changed = replacement.grouped(under: .caseExpression).node
-    }
-    changed = changed.withExpressionTrivia(target.raw.leadingTrivia, below: target.parent)
+    guard let target = node(at: id) else { throw SyntaxError.expectedExpression }
+    let changed = try target.preparedExpressionReplacement(with: replacement, discardingInternalComments: discardingInternalComments)
     guard let raw = _syntaxNode.replacingRawDescendant(target, with: changed) else {
       throw SyntaxError.staleOccurrence
     }
