@@ -216,6 +216,36 @@ and the end-of-file token to the full initializer. Use `positionedElements` to
 select a declaration. After an edit, obtain occurrence IDs from the new tree.
 Tokens expose both the original `leadingTrivia` bytes and `leadingTriviaPieces`.
 
+### Inspecting declarations and editing a signature
+
+`FunctionDeclSyntax` and `TheoremDeclSyntax` retain their position in the
+parsed tree. For example, use a function’s `nameToken`, `bindings` and
+`rightSquare` to locate its header. A theorem’s `nameToken` and `equalEqual`
+are optional. A `SyntaxVisitor` can visit these declarations directly.
+
+To replace a named signature, select its occurrence in the current module.
+Use `positionedSignatures` for constants and `signatures` for recursive
+declarations. Both bare names and higher-order signatures can be selected.
+
+```swift
+import TLAPlusParser
+import TLAPlusSyntax
+import TLAPlusSyntaxBuilder
+
+let source = "---- MODULE Demo ----\nCONSTANTS S, (* keep *) Op\n====\n"
+let module = try Parser.parse(source: source).requireSingleCompleteModule()
+if let target = module.constantDeclarations.first?.positionedSignatures.last {
+  let op = OperatorSignatureSyntax(name: try IdentifierSyntax(validating: "Op"), arity: 1)
+  let edited = try module.replacingSignature(target.id, with: op)
+  print(edited.description)
+  // CONSTANTS S, (* keep *) Op(_)
+}
+```
+
+The edit preserves separators and leading trivia and validates the whole
+module. It throws if a comment inside the old signature would be lost
+unless you pass `discardingInternalComments: true`.
+
 ### Combining typed declarations with existing source sections
 
 Parse each existing TLA+ section as a complete declaration list. Insert its

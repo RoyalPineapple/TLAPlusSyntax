@@ -299,7 +299,7 @@ extension ModuleSyntax {
     return try Self.assembled(fields, offset: position.utf8Offset)
   }
 
-  func checkSourceDiagnostics() throws {
+  package func checkSourceDiagnostics() throws {
     let sourceRange = position.utf8Offset..<endPosition.utf8Offset
     if let diagnostic = _syntaxNode.arena.diagnostics.first(where: {
       $0.range.overlaps(sourceRange) || ($0.range.isEmpty && sourceRange.contains($0.range.lowerBound))
