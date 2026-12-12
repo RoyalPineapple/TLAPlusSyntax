@@ -346,15 +346,19 @@ extension ModuleSyntax {
   }
 
   static func merges(_ left: TokenSyntax?, with right: TokenSyntax?) -> Bool {
+    merges(left?._syntaxNode.raw.token, with: right?._syntaxNode.raw.token)
+  }
+
+  static func merges(_ left: RawTokenSyntax?, with right: RawTokenSyntax?) -> Bool {
     guard let left, let right, right.leadingTrivia.isEmpty,
       let lastByte = left.spelling.last, let firstByte = right.spelling.first
     else { return false }
-    if (left.tokenKind == .delimiter || right.tokenKind == .delimiter), lastByte == firstByte,
+    if (left.kind == .delimiter || right.kind == .delimiter), lastByte == firstByte,
       lastByte == 45 || lastByte == 61
     {
       return true
     }
-    switch left.tokenKind {
+    switch left.kind {
     case .identifier, .integer, .keyword:
       if left.text == "WF_" || left.text == "SF_" { return false }
       return isWordByte(lastByte) && isWordByte(firstByte)

@@ -36,11 +36,39 @@ extension SyntaxVisitor {
 extension SyntaxRewriter {
   /// Visit expressions in postorder, including the bodies of local declarations.
   /// An unchanged subtree keeps its original positioning and raw storage.
-  /// Rebuilt subtrees start at zero. An invalid operator name replacement leaves the name intact.
+  /// Rebuilt subtrees start at zero. Replacements with incompatible roles or
+  /// token boundaries are skipped.
   public func rewrite(_ root: ExprSyntax) -> ExprSyntax {
+    ExprSyntax(rewriteTree(Syntax(root), onUnseparatedTokens: {}) { _, _, _ in })!
+  }
+
+  /// Apply the expression callbacks throughout a module in postorder.
+  /// A module with source diagnostics or no applicable changes is returned
+  /// with its original revision and positions.
+  public func rewrite(_ root: ModuleSyntax) -> ModuleSyntax {
+    (try? rewriteModule(root) { _, _, _ in }) ?? root
+  }
+
+  /// A nil placement means the supplied expression cannot occupy that role.
+  package func rewriteModule(
+    _ root: ModuleSyntax, onUnseparatedTokens: () throws -> Void = {},
+    checkingGraft: (_ previous: Syntax, _ supplied: Syntax, _ placed: RawSyntax?) throws -> Void
+  ) throws -> ModuleSyntax {
+    try root.checkSourceDiagnostics()
+    let rewritten = try rewriteTree(
+      Syntax(root), onUnseparatedTokens: onUnseparatedTokens, checkingGraft: checkingGraft
+    )
+    guard rewritten.id != root.id else { return root }
+    guard let module = ModuleSyntax(rewritten) else { throw SyntaxError.incompleteModule }
+    return module
+  }
+
+  private func rewriteTree(
+    _ root: Syntax, onUnseparatedTokens: () throws -> Void, checkingGraft: (Syntax, Syntax, RawSyntax?) throws -> Void
+  ) rethrows -> Syntax {
     let rootID = root.id
-    var pending: [Step<Syntax>] = [.enter(Syntax(root))]
-    var results: [(node: Syntax, changed: Bool, replaced: Bool)] = []
+    var pending: [Step<Syntax>] = [.enter(root)]
+    var results: [(node: Syntax, changed: Bool, previous: Syntax?)] = []
     while let step = pending.popLast() {
       switch step {
       case .enter(let node):
@@ -56,13 +84,19 @@ extension SyntaxRewriter {
           let result = results.removeLast()
           guard result.changed else { continue }
           var replacement = result.node.raw
-          if result.replaced, let expr = ExprSyntax(result.node) {
-            guard let grouped = expr.groupedForReplacement(in: original, at: index, within: rootID) else { continue }
-            replacement = grouped.node
+          if let previous = result.previous, let expr = ExprSyntax(result.node) {
+            guard let grouped = expr.groupedForReplacement(in: original, at: index, within: rootID) else {
+              try checkingGraft(previous, result.node, nil)
+              continue
+            }
+            replacement = grouped.node.withExpressionTrivia(children[index].leadingTrivia, below: original)
+            guard original.preservesTokenBoundaries(of: replacement, replacing: index, among: children, within: rootID) else {
+              try onUnseparatedTokens()
+              continue
+            }
+            try checkingGraft(previous, result.node, replacement)
           }
-          children[index] = result.replaced
-            ? replacement.withExpressionTrivia(children[index].leadingTrivia, below: original)
-            : replacement
+          children[index] = replacement
           changed = true
         }
         if changed { raw.children = children }
@@ -70,12 +104,12 @@ extension SyntaxRewriter {
         if let expression = ExprSyntax(rebuilt) {
           let transformed = transform(expression)
           let replaced = transformed.id != expression.id
-          results.append((Syntax(transformed), changed || replaced, replaced))
+          results.append((Syntax(transformed), changed || replaced, replaced ? rebuilt : nil))
         } else {
-          results.append((rebuilt, changed, false))
+          results.append((rebuilt, changed, nil))
         }
       }
     }
-    return ExprSyntax(results[0].node)!
+    return results[0].node
   }
 }
