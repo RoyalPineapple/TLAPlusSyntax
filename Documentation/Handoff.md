@@ -4,29 +4,33 @@
 
 Use an ordinary clone of the private RoyalPineapple/TLAPlusSyntax repository.
 Fetch `development/language-coverage` and check its tip against draft PR #1.
-The Wave 39 code and controls end at `0d42763`. The branch also contains
+The Wave 41 code and controls end at `99d871e`. The branch also contains
 the recovery of Waves 33–35, parent references, trimmed expressions and
 typed TLA+ symbolic postfix construction. Keep the PR in draft. Do not merge,
 release or modify SwiftTLA.
 
 ## Integrated capabilities
 
-The [native inventory](../Tools/ExamplesCorpus/PlusCal.md) protects 11
-strict C-style algorithms plus a separate document case for Consensus.
-Clients must unwrap `algorithm.loop` and `loop.assignment` when present.
-Processes, labeled statements, indexed targets, macros, guards, skip,
-braced conditionals and grouped with statements share the positioned overlay and TLA+
-expression parser. Compound statement parsing uses an explicit stack.
-The depth regression covers 127 accepted levels and rejects the next level.
+The [native inventory](../Tools/ExamplesCorpus/PlusCal.md) protects 17 strict
+C-style algorithms plus four byzpaxos document cases. Those four require
+an independently supplied end position before prose. Clients must unwrap
+`algorithm.loop` and `loop.assignment` when present. The overlay supports
+fair processes, initialized locals, assertions, braced conditionals,
+grouped bindings, mixed choices, labeled loops, macros and indexed writes.
+The shared TLA+ parser allows `@` in an indexed write's value. It does not
+infer this context across macro expansion. The depth regression covers
+127 accepted levels and rejects the next level.
+
+Generated TLA+ declaration lists, EXTENDS and VARIABLE(S) retain positions.
 The [benchmark](../Tools/Benchmarks/README.md) records faster parent access
 and the measured increase in full traversal time.
 
 ## Next work
 
-Start with either/or and verified prose boundaries in the three remaining
-byzpaxos examples. Preserve the restriction on labels within a with body. Remaining areas include process locals,
-process and label fairness, simultaneous assignment, control transfer,
-procedures and the P dialect. Keep strict and document counts separate.
+Start with goto, label modifiers and uninitialized locals in Bakery,
+Boulanger and the three DijkstraMutex files. Each needs a verified prose
+boundary. Then handle bare conditional and with bodies, general sequential
+bodies, simultaneous assignment, procedures and the P dialect.
 Use [coverage](Coverage.md) and the [architecture review](ArchitectureReview.md)
 for independent TLA+ and storage work.
 
@@ -49,7 +53,7 @@ passed before Wave 33 integration.
 
 ## Validation on 2026-12-12
 
-- The macOS Debug and Release suites each passed 419 tests. The external
+- The macOS Debug and Release suites each passed 439 tests. The external
   Examples package passed 28 tests and its document self-check passed five.
   Generated output was deterministic.
 - The 420 documents retained their bytes and 422 typed outer modules.
@@ -60,12 +64,12 @@ passed before Wave 33 integration.
   model results matched all 69 SANY controls.
 - Counter, refinement, deadlock, mutated guard, shifted substitution and
   PlusCal Counter controls passed. All 35 embedded originals translated.
-  Twelve native edits passed retranslation and SANY on both versions.
+  Twenty-one native edits passed retranslation and SANY on both versions.
   TLC checked both versions of Consensus, Simple, Lock, Peterson,
-  Barriers, MCQuicksort and MCBinarySearch.
-- Reproduce the [12 edit checks](../Tools/ExamplesCorpus/PlusCal.md#reproduction)
+  Barriers, MCQuicksort, MCBinarySearch, VoteProof, Echo and MCChangRoberts.
+- Reproduce the [21 edit checks](../Tools/ExamplesCorpus/PlusCal.md#reproduction)
   with the pinned JAR, Java 21 and verified libraries. The extra theorem
-  module belongs only on the fair-loop classpath.
+  module is isolated from the general TLA+ corpus classpath.
 
 ## Checklist
 
@@ -74,6 +78,7 @@ passed before Wave 33 integration.
 - [x] Add C-style definition blocks and sequential assignments.
 - [x] Add macros, process loops, indexed writes, guards, skip and fair algorithm markers.
 - [x] Add braced conditionals, else-if chains and grouped with bindings.
+- [x] Add mixed choices, process fairness, initialized locals, assertions and indexed previous values.
 - [ ] Complete PlusCal corpus coverage, tracked separately from marker detection.
 - [ ] Complete TLA+ grammar coverage.
 - [ ] Complete typed construction and rewriting coverage.
@@ -84,6 +89,6 @@ passed before Wave 33 integration.
 - [ ] Establish performance and memory regression budgets.
 - [x] Compile a macOS client that imports both syntax and parser pairs.
 - [ ] Validate external Swift clients across platforms.
-- [ ] Validate macOS and Ubuntu.
+- [x] Validate macOS and Ubuntu on the draft branch. Recheck each new head.
 - [ ] Prepare API documentation and examples.
 - [ ] Establish release readiness.
