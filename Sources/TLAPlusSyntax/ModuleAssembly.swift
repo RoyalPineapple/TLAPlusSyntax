@@ -345,7 +345,7 @@ extension ModuleSyntax {
     return true
   }
 
-  private static func merges(_ left: TokenSyntax?, with right: TokenSyntax?) -> Bool {
+  static func merges(_ left: TokenSyntax?, with right: TokenSyntax?) -> Bool {
     guard let left, let right, right.leadingTrivia.isEmpty,
       let lastByte = left.spelling.last, let firstByte = right.spelling.first
     else { return false }
