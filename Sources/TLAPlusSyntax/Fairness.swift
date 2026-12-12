@@ -18,9 +18,7 @@ public struct FairnessExprSyntax: SyntaxProtocol {
   }
 
   public init(_ strength: Strength, frame: ExprSyntax, action: ExprSyntax) throws {
-    guard [.reference, .qualifiedReference, .tuple].contains(frame.expressionKind) else {
-      throw SyntaxError.invalidActionFrame
-    }
+    guard frame.expressionKind.isActionFrameSubscript else { throw SyntaxError.invalidActionFrame }
     expression = ExprSyntax(node: RawSyntax(.expression(.fairness), [
       .leaf(strength.rawValue, .keyword), frame.node, .leaf("("), action.node, .leaf(")"),
     ]))

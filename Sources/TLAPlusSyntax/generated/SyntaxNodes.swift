@@ -38,6 +38,32 @@ public struct IfThenElseExprSyntax: SyntaxProtocol {
   public var elseExpression: ExprSyntax { expression.operands[2] }
 }
 
+public struct ProofStepReferenceExprSyntax: SyntaxProtocol {
+  public let expression: ExprSyntax
+  public var _syntaxNode: Syntax { expression._syntaxNode }
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard let expression = ExprSyntax(node), expression.expressionKind == .proofStepReference else { return nil }
+    let children = node.children(viewMode: .all)
+    guard children.count == 1, children[0].is(ProofStepReferenceSyntax.self) else { return nil }
+    self.expression = expression
+  }
+  public var reference: ProofStepReferenceSyntax { ProofStepReferenceSyntax(children(viewMode: .all)[0])! }
+}
+
+public struct PreviousFactExprSyntax: SyntaxProtocol {
+  public let expression: ExprSyntax
+  public var _syntaxNode: Syntax { expression._syntaxNode }
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard let expression = ExprSyntax(node), expression.expressionKind == .previousFact else { return nil }
+    let children = node.children(viewMode: .all)
+    guard children.count == 1, children[0].is(TokenSyntax.self) else { return nil }
+    self.expression = expression
+  }
+  public var atSign: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+}
+
 public struct SubexpressionColonExprSyntax: SyntaxProtocol {
   public let expression: ExprSyntax
   public var _syntaxNode: Syntax { expression._syntaxNode }
@@ -404,6 +430,10 @@ open class SyntaxVisitor {
   open func visitPost(_ node: FunctionEvaluationExprSyntax) { visitPost(node.expression) }
   open func visit(_ node: OperatorApplicationExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
   open func visitPost(_ node: OperatorApplicationExprSyntax) { visitPost(node.expression) }
+  open func visit(_ node: ProofStepReferenceExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
+  open func visitPost(_ node: ProofStepReferenceExprSyntax) { visitPost(node.expression) }
+  open func visit(_ node: PreviousFactExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
+  open func visitPost(_ node: PreviousFactExprSyntax) { visitPost(node.expression) }
   open func visit(_ node: SubexpressionColonExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
   open func visitPost(_ node: SubexpressionColonExprSyntax) { visitPost(node.expression) }
   open func visit(_ node: PostfixOperatorExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
@@ -478,6 +508,8 @@ open class SyntaxVisitor {
   func enter(_ node: ExprSyntax) -> SyntaxVisitorContinueKind {
     if let typed = FunctionEvaluationExprSyntax(node) { return visit(typed) }
     if let typed = OperatorApplicationExprSyntax(node) { return visit(typed) }
+    if let typed = ProofStepReferenceExprSyntax(node) { return visit(typed) }
+    if let typed = PreviousFactExprSyntax(node) { return visit(typed) }
     if let typed = SubexpressionColonExprSyntax(node) { return visit(typed) }
     if let typed = PostfixOperatorExprSyntax(node) { return visit(typed) }
     if let typed = OperatorReferenceExprSyntax(node) { return visit(typed) }
@@ -519,6 +551,8 @@ open class SyntaxVisitor {
   func leave(_ node: ExprSyntax) {
     if let typed = FunctionEvaluationExprSyntax(node) { return visitPost(typed) }
     if let typed = OperatorApplicationExprSyntax(node) { return visitPost(typed) }
+    if let typed = ProofStepReferenceExprSyntax(node) { return visitPost(typed) }
+    if let typed = PreviousFactExprSyntax(node) { return visitPost(typed) }
     if let typed = SubexpressionColonExprSyntax(node) { return visitPost(typed) }
     if let typed = PostfixOperatorExprSyntax(node) { return visitPost(typed) }
     if let typed = OperatorReferenceExprSyntax(node) { return visitPost(typed) }
@@ -565,6 +599,8 @@ open class SyntaxRewriter {
   open func visit(_ node: ExprSyntax) -> ExprSyntax { node }
   open func visit(_ node: FunctionEvaluationExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: OperatorApplicationExprSyntax) -> ExprSyntax { visit(node.expression) }
+  open func visit(_ node: ProofStepReferenceExprSyntax) -> ExprSyntax { visit(node.expression) }
+  open func visit(_ node: PreviousFactExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: SubexpressionColonExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: PostfixOperatorExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: OperatorReferenceExprSyntax) -> ExprSyntax { visit(node.expression) }
@@ -604,6 +640,8 @@ open class SyntaxRewriter {
   func transform(_ node: ExprSyntax) -> ExprSyntax {
     if let typed = FunctionEvaluationExprSyntax(node) { return visit(typed) }
     if let typed = OperatorApplicationExprSyntax(node) { return visit(typed) }
+    if let typed = ProofStepReferenceExprSyntax(node) { return visit(typed) }
+    if let typed = PreviousFactExprSyntax(node) { return visit(typed) }
     if let typed = SubexpressionColonExprSyntax(node) { return visit(typed) }
     if let typed = PostfixOperatorExprSyntax(node) { return visit(typed) }
     if let typed = OperatorReferenceExprSyntax(node) { return visit(typed) }

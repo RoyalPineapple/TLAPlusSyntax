@@ -67,7 +67,7 @@ extension Parser {
         disallowedProofAfter = "INSTANCE"
         fields.append(parseInstance())
       } else {
-        fields.append(parseProofAssertion())
+        fields.append(parseProofAssertion(allowingPreviousFact: frames[index].fields.last?.kind == .proofStep))
       }
       if !hasAbandonedParsing {
         let startsTerminalProof = atTerminalProofStart
@@ -147,7 +147,7 @@ extension Parser {
     return RawSyntax(.proofDefine, fields)
   }
 
-  private mutating func parseProofAssertion() -> RawSyntax {
+  private mutating func parseProofAssertion(allowingPreviousFact: Bool = false) -> RawSyntax {
     if at(.keyword, "ASSUME") {
       return parseAssumeProve()
     }
@@ -155,7 +155,7 @@ extension Parser {
       abandonParsing("unsupportedAssumeProve", "Boxed ASSUME/PROVE statements are outside the supported grammar.")
       return RawSyntax(.expression(.missing), [])
     }
-    return parseSequenceExpression()
+    return parseSequenceExpression(allowingPreviousFact: allowingPreviousFact, allowingProofStepReferences: true)
   }
 
   private mutating func parsePickProofStep() -> RawSyntax {

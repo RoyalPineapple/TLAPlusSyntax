@@ -15,8 +15,8 @@ extension ExprSyntax {
       case .negative: 120...120
       case .not: 40...40
       case .unchanged, .enabled, .always, .eventually: 40...150
-      case .domain: 90...90
-      case .subset, .union: 80...80
+      // The pinned SANY 1.7.4 JAR loads these ranges from Configuration.
+      case .domain, .subset, .union: 100...130
       }
     }
 
@@ -112,6 +112,13 @@ public struct LetInExprSyntax: SyntaxProtocol {
     children(viewMode: .all).compactMap { child in
       guard case .recursive(let declaration) = DeclSyntax(child) else { return nil }
       return declaration
+    }
+  }
+
+  public var instanceDefinitions: [InstanceDeclSyntax] {
+    children(viewMode: .all).compactMap { child in
+      guard case .instance(let definition) = DeclSyntax(child) else { return nil }
+      return definition
     }
   }
 
