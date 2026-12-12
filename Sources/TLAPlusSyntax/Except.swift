@@ -32,18 +32,32 @@ extension ExceptPathSyntax {
   public enum Component: Sendable {
     case field(IdentifierSyntax)
     case index(ExprSyntax)
+    /// Multiple arguments in one pair of brackets.
+    case indices([ExprSyntax])
   }
 
   public init(_ components: [Component]) throws {
     guard !components.isEmpty else { throw SyntaxError.emptyList }
     var fields: [RawSyntax] = [.leaf("!")]
     for component in components {
+      let indices: [ExprSyntax]
       switch component {
       case .field(let name):
         fields.append(RawSyntax(.exceptField, [.leaf("."), name.node]))
+        continue
       case .index(let expression):
-        fields.append(RawSyntax(.exceptIndex, [.leaf("["), expression.node, .leaf("]")]))
+        indices = [expression]
+      case .indices(let expressions):
+        indices = expressions
       }
+      guard !indices.isEmpty else { throw SyntaxError.emptyList }
+      var indexFields: [RawSyntax] = [.leaf("[")]
+      for (position, expression) in indices.enumerated() {
+        if position > 0 { indexFields.append(.leaf(",")) }
+        indexFields.append(position == 0 ? expression.node : expression.node.prefixed(" "))
+      }
+      indexFields.append(.leaf("]"))
+      fields.append(RawSyntax(.exceptIndex, indexFields))
     }
     _syntaxNode = Syntax(root: RawSyntax(.exceptPath, fields))
   }
@@ -79,4 +93,11 @@ extension PreviousValueExprSyntax {
   public init() {
     expression = ExprSyntax(node: RawSyntax(.expression(.previousValue), [.leaf("@")]))
   }
+}
+
+extension ExceptIndexSyntax {
+  public var leftSquare: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+  public var indices: [ExprSyntax] { children(viewMode: .all).compactMap { ExprSyntax($0) } }
+  public var index: ExprSyntax { ExprSyntax(children(viewMode: .all)[1])! }
+  public var rightSquare: TokenSyntax { TokenSyntax(children(viewMode: .all).last!)! }
 }

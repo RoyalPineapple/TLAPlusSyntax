@@ -71,11 +71,11 @@ private func referenceName(_ node: ExprSyntax) -> String? {
   #expect(referenceName(application.arguments[0]) == "x")
 }
 
-@Test func extendedReaderRejectsUnsupportedTupleChoose() {
-  let bytes = Array((header + #"CHOOSE <<x, y>> \in S : TRUE"# + footer).utf8)
+@Test func extendedReaderRejectsMalformedTupleChoose() {
+  let bytes = Array((header + #"CHOOSE <<x, y,>> \in S : TRUE"# + footer).utf8)
   let file = Parser.parse(source: bytes)
   #expect(throws: (any Error).self) { try file.requireSingleCompleteModule() }
-  #expect(file.diagnostics.contains { $0.code == "unsupportedQuantifierBinding" })
+  #expect(file.diagnostics.contains { $0.code == "missingIdentifier" })
   #expect(file.syntaxTextBytes == bytes)
   #expect(file.tokens(viewMode: .sourceAccurate).flatMap { $0.leadingTrivia + $0.spelling } == bytes)
 }

@@ -60,3 +60,13 @@ The script checks the JAR digest, invokes SANY separately on each temporary copy
 | NumericSelectorDanglingBang | Syntax rejection at line 7 | A dangling `!` after a numeric selector needs another selector. |
 | ArgumentSelector | Accepted | An argument selector with two arguments and one following a numeric selector. |
 | ArgumentSelectorMissingTerm | Syntax rejection at line 5 | A comma requires another selector argument. |
+| TupleBindings | Accepted | Tuple destructuring in an indexed definition, a bounded quantifier, and a set filter. |
+| TupleBindingMissingName | Syntax rejection at line 5 | A tuple binder comma requires another name. |
+| MixedFunctionConstructor | Accepted | Two names share one domain and another name has its own domain. |
+| MixedFunctionConstructorMissingDomain | Syntax rejection at line 4 | The last binding needs a domain before `|->`. |
+| MultiIndexExcept | Accepted | One EXCEPT component takes two indices. A second example appends a separate one-index component. |
+| MultiIndexExceptMissingIndex | Syntax rejection at line 5 | A comma requires another index before `]`. |
+| PostfixDefinitions | Accepted | Ordinary `^+` and `^*` declarations, `LOCAL` `^#`, and expressions with all three operators. |
+| PostfixBeforeOperand | Syntax rejection at line 3 | A postfix marker has to follow its operand name. |
+| PrefixDefinition | Accepted | A prefix minus declaration uses `-.`, ordinary unary use spells `-`, and an operator argument uses `-.`. |
+| PrefixAfterOperand | Syntax rejection at line 3 | A prefix marker has to precede its operand name. |

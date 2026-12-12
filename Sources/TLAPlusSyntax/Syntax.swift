@@ -20,7 +20,7 @@ final class Revision: Sendable, Hashable {
 
 public enum SyntaxKind: Sendable, Equatable {
   case sourceFile, unexpectedNodes, extramodularText, module, declarationList, extendsDeclaration, variablesDeclaration,
-    operatorDeclaration, infixOperatorDeclaration
+    operatorDeclaration, infixOperatorDeclaration, prefixOperatorDeclaration, postfixOperatorDeclaration
   case instanceDeclaration, substitution, theoremDeclaration, functionDeclaration, constantsDeclaration, assumptionDeclaration
   case recursiveDeclaration, operatorSignature
   case recordField, localDeclaration, terminalProof

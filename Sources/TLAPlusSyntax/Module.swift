@@ -152,6 +152,8 @@ public enum DeclSyntax: Sendable {
   case extends(ExtendsDeclSyntax)
   case variables(VariablesDeclSyntax)
   case definition(OperatorDeclSyntax)
+  case prefixDefinition(PrefixOperatorDeclSyntax)
+  case postfixDefinition(PostfixOperatorDeclSyntax)
   case infixDefinition(InfixOperatorDeclSyntax)
   case instance(InstanceDeclSyntax)
   case unnamedInstance(UnnamedInstanceDeclSyntax)
@@ -224,6 +226,12 @@ public enum DeclSyntax: Sendable {
     case .moduleSeparator:
       guard fields.count == 1, let token = TokenSyntax(fields[0]) else { return nil }
       self = .separator(token)
+    case .prefixOperatorDeclaration:
+      guard let declaration = PrefixOperatorDeclSyntax(syntax) else { return nil }
+      self = .prefixDefinition(declaration)
+    case .postfixOperatorDeclaration:
+      guard let declaration = PostfixOperatorDeclSyntax(syntax) else { return nil }
+      self = .postfixDefinition(declaration)
     case .infixOperatorDeclaration:
       guard let declaration = InfixOperatorDeclSyntax(syntax) else { return nil }
       self = .infixDefinition(declaration)
@@ -315,6 +323,8 @@ public enum DeclSyntax: Sendable {
     case .instance(let item): return item.node
     case .unnamedInstance(let item): return item.node
     case .separator(let token): return RawSyntax(.moduleSeparator, [token._syntaxNode.raw])
+    case .prefixDefinition(let item): return item._syntaxNode.raw
+    case .postfixDefinition(let item): return item._syntaxNode.raw
     case .infixDefinition(let item): return item._syntaxNode.raw
     case .definition(let item):
       var fields = definitionHead(item.name, parameters: item.parameterSignatures)

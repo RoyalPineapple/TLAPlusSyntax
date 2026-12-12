@@ -94,11 +94,15 @@ import Testing
   #expect(throws: ParseDiagnostic.self) { try file.requireSingleCompleteModule() }
 }
 
-@Test(arguments: [#"[x \in S, y \in T |-> x]"#, #"[x, y \in S |-> x]"#, "1.25"])
-func parserStillDiagnosesUnsupportedBracketFormsAndDecimals(_ expression: String) throws {
+@Test(arguments: [
+  (#"[x \in S, y |-> x]"#, "missingQuantifierMembership"),
+  (#"[x, y \in |-> x]"#, "missingExpression"),
+  ("1.25", "unsupportedExpression"),
+])
+func parserDiagnosesMalformedFunctionConstructorsAndUnsupportedDecimals(_ expression: String, _ diagnostic: String) {
   let source = "---- MODULE Brackets ----\nX == " + expression + "\n===="
   let file = Parser.parse(source: source)
-  #expect(file.diagnostics.first?.code == "unsupportedExpression")
+  #expect(file.diagnostics.first?.code == diagnostic)
   #expect(file.syntaxTextBytes == Array(source.utf8))
   #expect(throws: ParseDiagnostic.self) { try file.requireSingleCompleteModule() }
 }

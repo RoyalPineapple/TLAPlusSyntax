@@ -16,10 +16,19 @@ extension FunctionSetExprSyntax {
 
 extension FunctionConstructorExprSyntax {
   public init(name: IdentifierSyntax, domain: ExprSyntax, body: ExprSyntax) throws {
-    let binding = try QuantifierBindingSyntax(names: [name], domain: domain)
-    expression = ExprSyntax(node: RawSyntax(.expression(.functionConstructor), [
-      .leaf("["), binding._syntaxNode.raw, .leaf("|->", space: " "), body.node.prefixed(" "), .leaf("]"),
-    ]))
+    try self.init(bindings: [QuantifierBindingSyntax(names: [name], domain: domain)], body: body)
+  }
+
+  public init(bindings: [QuantifierBindingSyntax], body: ExprSyntax) throws {
+    guard !bindings.isEmpty else { throw SyntaxError.emptyList }
+    var fields = [RawSyntax.leaf("[")]
+    for (index, binding) in bindings.enumerated() {
+      guard binding.domain != nil else { throw SyntaxError.invalidQuantifierBindings }
+      if index > 0 { fields.append(.leaf(",")) }
+      fields.append(binding._syntaxNode.raw.prefixed(index == 0 ? "" : " "))
+    }
+    fields += [.leaf("|->", space: " "), body.node.prefixed(" "), .leaf("]")]
+    expression = ExprSyntax(node: RawSyntax(.expression(.functionConstructor), fields))
   }
 }
 

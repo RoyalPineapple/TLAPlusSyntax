@@ -38,6 +38,37 @@ public struct IfThenElseExprSyntax: SyntaxProtocol {
   public var elseExpression: ExprSyntax { expression.operands[2] }
 }
 
+public struct SubexpressionColonExprSyntax: SyntaxProtocol {
+  public let expression: ExprSyntax
+  public var _syntaxNode: Syntax { expression._syntaxNode }
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard let expression = ExprSyntax(node), expression.expressionKind == .subexpressionColon else { return nil }
+    let children = node.children(viewMode: .all)
+    guard children.count == 3, children[0].is(ExprSyntax.self), children[1].is(TokenSyntax.self),
+      children[2].is(TokenSyntax.self)
+    else { return nil }
+    self.expression = expression
+  }
+  public var base: ExprSyntax { ExprSyntax(children(viewMode: .all)[0])! }
+  public var exclamationMark: TokenSyntax { TokenSyntax(children(viewMode: .all)[1])! }
+  public var colon: TokenSyntax { TokenSyntax(children(viewMode: .all)[2])! }
+}
+
+public struct PostfixOperatorExprSyntax: SyntaxProtocol {
+  public let expression: ExprSyntax
+  public var _syntaxNode: Syntax { expression._syntaxNode }
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard let expression = ExprSyntax(node), expression.expressionKind == .postfixOperator else { return nil }
+    let children = node.children(viewMode: .all)
+    guard children.count == 2, children[0].is(ExprSyntax.self), children[1].is(TokenSyntax.self) else { return nil }
+    self.expression = expression
+  }
+  public var operand: ExprSyntax { ExprSyntax(children(viewMode: .all)[0])! }
+  public var `operator`: TokenSyntax { TokenSyntax(children(viewMode: .all)[1])! }
+}
+
 public struct OperatorReferenceExprSyntax: SyntaxProtocol {
   public let expression: ExprSyntax
   public var _syntaxNode: Syntax { expression._syntaxNode }
@@ -179,16 +210,28 @@ public struct FunctionConstructorExprSyntax: SyntaxProtocol {
   public init?(_ node: some SyntaxProtocol) {
     guard let expression = ExprSyntax(node), expression.expressionKind == .functionConstructor else { return nil }
     let children = node.children(viewMode: .all)
-    guard children.count == 5, children[0].is(TokenSyntax.self), children[1].is(QuantifierBindingSyntax.self),
-      children[2].is(TokenSyntax.self), children[3].is(ExprSyntax.self), children[4].is(TokenSyntax.self)
+    let count = children.count
+    guard count >= 5, count % 2 == 1, children[0].is(TokenSyntax.self),
+      children[count - 3].is(TokenSyntax.self), children[count - 2].is(ExprSyntax.self),
+      children[count - 1].is(TokenSyntax.self)
     else { return nil }
+    for (index, child) in children.dropFirst().dropLast(3).enumerated() {
+      if index.isMultiple(of: 2) {
+        guard child.is(QuantifierBindingSyntax.self) else { return nil }
+      } else {
+        guard TokenSyntax(child)?.text == "," else { return nil }
+      }
+    }
     self.expression = expression
   }
   public var leftSquare: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
   public var binding: QuantifierBindingSyntax { QuantifierBindingSyntax(children(viewMode: .all)[1])! }
-  public var mapsTo: TokenSyntax { TokenSyntax(children(viewMode: .all)[2])! }
-  public var body: ExprSyntax { ExprSyntax(children(viewMode: .all)[3])! }
-  public var rightSquare: TokenSyntax { TokenSyntax(children(viewMode: .all)[4])! }
+  public var bindings: [QuantifierBindingSyntax] {
+    children(viewMode: .all).compactMap { QuantifierBindingSyntax($0) }
+  }
+  public var mapsTo: TokenSyntax { TokenSyntax(children(viewMode: .all).dropLast(2).last!)! }
+  public var body: ExprSyntax { expression.operands.last! }
+  public var rightSquare: TokenSyntax { TokenSyntax(children(viewMode: .all).last!)! }
 }
 
 public struct BooleanLiteralExprSyntax: SyntaxProtocol {
@@ -361,6 +404,10 @@ open class SyntaxVisitor {
   open func visitPost(_ node: FunctionEvaluationExprSyntax) { visitPost(node.expression) }
   open func visit(_ node: OperatorApplicationExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
   open func visitPost(_ node: OperatorApplicationExprSyntax) { visitPost(node.expression) }
+  open func visit(_ node: SubexpressionColonExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
+  open func visitPost(_ node: SubexpressionColonExprSyntax) { visitPost(node.expression) }
+  open func visit(_ node: PostfixOperatorExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
+  open func visitPost(_ node: PostfixOperatorExprSyntax) { visitPost(node.expression) }
   open func visit(_ node: OperatorReferenceExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
   open func visitPost(_ node: OperatorReferenceExprSyntax) { visitPost(node.expression) }
   open func visit(_ node: SubexpressionIndexExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
@@ -431,6 +478,8 @@ open class SyntaxVisitor {
   func enter(_ node: ExprSyntax) -> SyntaxVisitorContinueKind {
     if let typed = FunctionEvaluationExprSyntax(node) { return visit(typed) }
     if let typed = OperatorApplicationExprSyntax(node) { return visit(typed) }
+    if let typed = SubexpressionColonExprSyntax(node) { return visit(typed) }
+    if let typed = PostfixOperatorExprSyntax(node) { return visit(typed) }
     if let typed = OperatorReferenceExprSyntax(node) { return visit(typed) }
     if let typed = SubexpressionIndexExprSyntax(node) { return visit(typed) }
     if let typed = QualifiedReferenceExprSyntax(node) { return visit(typed) }
@@ -470,6 +519,8 @@ open class SyntaxVisitor {
   func leave(_ node: ExprSyntax) {
     if let typed = FunctionEvaluationExprSyntax(node) { return visitPost(typed) }
     if let typed = OperatorApplicationExprSyntax(node) { return visitPost(typed) }
+    if let typed = SubexpressionColonExprSyntax(node) { return visitPost(typed) }
+    if let typed = PostfixOperatorExprSyntax(node) { return visitPost(typed) }
     if let typed = OperatorReferenceExprSyntax(node) { return visitPost(typed) }
     if let typed = SubexpressionIndexExprSyntax(node) { return visitPost(typed) }
     if let typed = QualifiedReferenceExprSyntax(node) { return visitPost(typed) }
@@ -514,6 +565,8 @@ open class SyntaxRewriter {
   open func visit(_ node: ExprSyntax) -> ExprSyntax { node }
   open func visit(_ node: FunctionEvaluationExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: OperatorApplicationExprSyntax) -> ExprSyntax { visit(node.expression) }
+  open func visit(_ node: SubexpressionColonExprSyntax) -> ExprSyntax { visit(node.expression) }
+  open func visit(_ node: PostfixOperatorExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: OperatorReferenceExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: SubexpressionIndexExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: QualifiedReferenceExprSyntax) -> ExprSyntax { visit(node.expression) }
@@ -551,6 +604,8 @@ open class SyntaxRewriter {
   func transform(_ node: ExprSyntax) -> ExprSyntax {
     if let typed = FunctionEvaluationExprSyntax(node) { return visit(typed) }
     if let typed = OperatorApplicationExprSyntax(node) { return visit(typed) }
+    if let typed = SubexpressionColonExprSyntax(node) { return visit(typed) }
+    if let typed = PostfixOperatorExprSyntax(node) { return visit(typed) }
     if let typed = OperatorReferenceExprSyntax(node) { return visit(typed) }
     if let typed = SubexpressionIndexExprSyntax(node) { return visit(typed) }
     if let typed = QualifiedReferenceExprSyntax(node) { return visit(typed) }
@@ -678,6 +733,15 @@ public struct ProofQedSyntax: SyntaxProtocol {
   }
 }
 
+public struct ExceptIndexSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .exceptIndex else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+}
+
 public struct SufficesProofStepSyntax: SyntaxProtocol {
   public let _syntaxNode: Syntax
 
@@ -746,6 +810,24 @@ public struct InfixOperatorDeclSyntax: SyntaxProtocol {
 
   public init?(_ node: some SyntaxProtocol) {
     guard node.kind == .infixOperatorDeclaration else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+}
+
+public struct PrefixOperatorDeclSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .prefixOperatorDeclaration else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+}
+
+public struct PostfixOperatorDeclSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .postfixOperatorDeclaration else { return nil }
     self._syntaxNode = node._syntaxNode
   }
 }
@@ -1162,19 +1244,4 @@ public struct ExceptFieldSyntax: SyntaxProtocol {
   }
   public var period: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
   public var name: TokenSyntax { TokenSyntax(children(viewMode: .all)[1])! }
-}
-
-public struct ExceptIndexSyntax: SyntaxProtocol {
-  public let _syntaxNode: Syntax
-  public init?(_ node: some SyntaxProtocol) {
-    guard node.kind == .exceptIndex else { return nil }
-    let children = node.children(viewMode: .all)
-    guard children.count == 3, children[0].is(TokenSyntax.self), children[1].is(ExprSyntax.self),
-      children[2].is(TokenSyntax.self)
-    else { return nil }
-    self._syntaxNode = node._syntaxNode
-  }
-  public var leftSquare: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
-  public var index: ExprSyntax { ExprSyntax(children(viewMode: .all)[1])! }
-  public var rightSquare: TokenSyntax { TokenSyntax(children(viewMode: .all)[2])! }
 }

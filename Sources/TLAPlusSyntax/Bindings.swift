@@ -107,10 +107,22 @@ public struct LetInExprSyntax: SyntaxProtocol {
       return value
     }
   }
+
+  public var recursiveDeclarations: [RecursiveDeclSyntax] {
+    children(viewMode: .all).compactMap { child in
+      guard case .recursive(let declaration) = DeclSyntax(child) else { return nil }
+      return declaration
+    }
+  }
+
   public var body: ExprSyntax { expression.operands[0] }
 }
 
 extension QuantifierBindingSyntax {
+  public var isTuple: Bool {
+    children(viewMode: .all).first.flatMap { TokenSyntax($0) }?.text == "<<"
+  }
+
   public var names: [TokenSyntax] {
     children(viewMode: .all).compactMap { TokenSyntax($0) }.filter { $0.tokenKind == .identifier }
   }
@@ -120,12 +132,21 @@ extension QuantifierBindingSyntax {
   }
 
   public init(names: [IdentifierSyntax], domain: ExprSyntax? = nil) throws {
+    try self.init(names: names, domain: domain, isTuple: false)
+  }
+
+  public init(tupleNames: [IdentifierSyntax], domain: ExprSyntax? = nil) throws {
+    try self.init(names: tupleNames, domain: domain, isTuple: true)
+  }
+
+  private init(names: [IdentifierSyntax], domain: ExprSyntax?, isTuple: Bool) throws {
     guard !names.isEmpty else { throw SyntaxError.emptyList }
-    var fields = [RawSyntax]()
+    var fields: [RawSyntax] = isTuple ? [.leaf("<<")] : []
     for (index, name) in names.enumerated() {
       if index > 0 { fields.append(.leaf(",")) }
       fields.append(name.node.prefixed(index == 0 ? "" : " "))
     }
+    if isTuple { fields.append(.leaf(">>")) }
     if let domain {
       fields.append(.leaf("\\in", space: " "))
       fields.append(domain.node.prefixed(" "))
@@ -164,7 +185,8 @@ public struct QuantifiedExprSyntax: SyntaxProtocol {
       guard bindings.count == 1, first.domain == nil else { throw SyntaxError.invalidQuantifierBindings }
     }
     guard bindings.allSatisfy({ ($0.domain == nil) == (first.domain == nil) }),
-      quantifier != .choose || (bindings.count == 1 && first.names.count == 1)
+      quantifier == .choose || bindings.allSatisfy({ !$0.isTuple || $0.domain != nil }),
+      quantifier != .choose || (bindings.count == 1 && (first.isTuple || first.names.count == 1))
     else { throw SyntaxError.invalidQuantifierBindings }
     var fields = [RawSyntax.leaf(quantifier.rawValue, quantifier == .choose ? .keyword : .punctuation)]
     for (index, binding) in bindings.enumerated() {

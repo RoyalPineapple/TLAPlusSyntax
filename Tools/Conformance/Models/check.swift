@@ -173,6 +173,16 @@ private func main(_ arguments: [String]) throws {
     ("NumericSelectorDanglingBang", .syntaxError(line: 7)),
     ("ArgumentSelector", .accepted),
     ("ArgumentSelectorMissingTerm", .syntaxError(line: 5)),
+    ("TupleBindings", .accepted),
+    ("TupleBindingMissingName", .syntaxError(line: 5)),
+    ("MixedFunctionConstructor", .accepted),
+    ("MixedFunctionConstructorMissingDomain", .syntaxError(line: 4)),
+    ("MultiIndexExcept", .accepted),
+    ("MultiIndexExceptMissingIndex", .syntaxError(line: 5)),
+    ("PostfixDefinitions", .accepted),
+    ("PostfixBeforeOperand", .syntaxError(line: 3)),
+    ("PrefixDefinition", .accepted),
+    ("PrefixAfterOperand", .syntaxError(line: 3)),
   ]
   var failures = 0
   for (module, expected) in fixtures {

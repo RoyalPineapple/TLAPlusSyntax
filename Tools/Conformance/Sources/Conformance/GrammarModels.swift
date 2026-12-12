@@ -60,6 +60,16 @@ func checkGrammarModels() -> Int {
     ("NumericSelectorDanglingBang", .rejected("missingIdentifier")),
     ("ArgumentSelector", .typed("argument selectors and mixed selector chains", hasArgumentSelectors)),
     ("ArgumentSelectorMissingTerm", .rejected("missingExpression")),
+    ("TupleBindings", .typed("tuple binders in three expression and declaration positions", hasTupleBindings)),
+    ("TupleBindingMissingName", .rejected("missingIdentifier")),
+    ("MixedFunctionConstructor", .typed("mixed groups of function constructor binders", hasMixedConstructor)),
+    ("MixedFunctionConstructorMissingDomain", .rejected("missingExpression")),
+    ("MultiIndexExcept", .typed("multi-index and consecutive EXCEPT path components", hasMultiIndexExcept)),
+    ("MultiIndexExceptMissingIndex", .rejected("missingExpression")),
+    ("PostfixDefinitions", .typed("postfix definitions and expression uses", hasPostfixDefinitions)),
+    ("PostfixBeforeOperand", .rejected("unexpectedModuleMember")),
+    ("PrefixDefinition", .typed("prefix minus definition, expression, and operator argument", hasPrefixDefinition)),
+    ("PrefixAfterOperand", .rejected("unexpectedModuleMember")),
   ]
 
   var typed = 0
@@ -438,4 +448,86 @@ private func hasArgumentSelectors(_ module: ModuleSyntax) -> Bool {
     && chained.arguments.map(\.trimmedDescription) == ["3"]
     && [direct.exclamationMark.text, direct.leftParen.text, direct.rightParen.text] == ["!", "(", ")"]
     && middle.index.text == "2" && middle.base.as(DeclReferenceExprSyntax.self)?.baseName.text == "Formula"
+}
+
+private func hasTupleBindings(_ module: ModuleSyntax) -> Bool {
+  let declarations = module.operatorDeclarations
+  guard let score = module.functionDeclarations.first, score.name.text == "Score", score.bindings.count == 1,
+    let indexing = declarations.first(where: { $0.name.text == "Selected" })?.body.as(FunctionEvaluationExprSyntax.self),
+    let quantified = declarations.first(where: { $0.name.text == "All" })?.body.as(QuantifiedExprSyntax.self),
+    quantified.bindings.count == 1,
+    let filter = declarations.first(where: { $0.name.text == "Diagonal" })?.body.as(SetFilterExprSyntax.self)
+  else { return false }
+  let bindings = [score.bindings[0], quantified.bindings[0], filter.binding]
+  return bindings.allSatisfy {
+    $0.isTuple && $0.names.map(\.text) == ["row", "col"] && $0.domain?.trimmedDescription == "Cells"
+  } && score.body.expressionKind == .infix(.add) && filter.predicate.expressionKind == .infix(.equal)
+    && indexing.base.as(DeclReferenceExprSyntax.self)?.baseName.text == "Score"
+    && indexing.arguments.map(\.expressionKind) == [.tuple]
+    && indexing.arguments[0].operands.map(\.trimmedDescription) == ["1", "2"]
+}
+
+private func hasMixedConstructor(_ module: ModuleSyntax) -> Bool {
+  let declarations = module.operatorDeclarations
+  guard let grid = declarations.first(where: { $0.name.text == "Grid" }),
+    let constructor = grid.body.as(FunctionConstructorExprSyntax.self),
+    let selected = declarations.first(where: { $0.name.text == "Selected" }),
+    let evaluation = selected.body.as(FunctionEvaluationExprSyntax.self)
+  else { return false }
+  return constructor.bindings.map { $0.names.map(\.text) } == [["row", "col"], ["depth"]]
+    && constructor.bindings.map { $0.domain?.trimmedDescription } == ["1..2", "{3}"]
+    && constructor.body.expressionKind == .tuple && constructor.body.operands.map(\.trimmedDescription) == ["row", "col", "depth"]
+    && evaluation.base.as(DeclReferenceExprSyntax.self)?.baseName.text == "Grid"
+    && evaluation.arguments.map(\.trimmedDescription) == ["1", "2", "3"]
+}
+
+private func hasMultiIndexExcept(_ module: ModuleSyntax) -> Bool {
+  let declarations = module.operatorDeclarations
+  guard let updated = declarations.first(where: { $0.name.text == "Updated" })?.body.as(ExceptExprSyntax.self),
+    let deep = declarations.first(where: { $0.name.text == "Deep" })?.body.as(ExceptExprSyntax.self),
+    updated.updates.count == 2, deep.updates.count == 1
+  else { return false }
+  let updates = updated.updates + deep.updates
+  let indices = updates.map { update in
+    update.path.components.compactMap { $0.as(ExceptIndexSyntax.self)?.indices.map(\.trimmedDescription) }
+  }
+  return updates.map { $0.path.components.count } == [1, 1, 2]
+    && indices == [[["1", "2"]], [["2", "1"]], [["1", "2"], ["1"]]]
+    && [updated.base.trimmedDescription, deep.base.trimmedDescription] == ["Matrix", "Nested"]
+    && updated.updates.map(\.value.expressionKind) == [.infix(.add), .infix(.subtract)]
+    && deep.updates[0].value.as(PrefixOperatorExprSyntax.self)?.operator.text == "~"
+    && updates.map { $0.value.operands.first?.as(PreviousValueExprSyntax.self)?.trimmedDescription } == ["@", "@", "@"]
+}
+
+private func hasPostfixDefinitions(_ module: ModuleSyntax) -> Bool {
+  let declarations = module.declarations
+  guard declarations.count == 4,
+    case .postfixDefinition(let plus) = declarations[0],
+    case .postfixDefinition(let star) = declarations[1],
+    case .local(.postfixDefinition(let sharp)) = declarations[2],
+    let values = module.operatorDeclarations.first?.body, values.expressionKind == .tuple, values.operands.count == 3
+  else { return false }
+  let operators = ["^+", "^*", "^#"]
+  let names = ["p", "q", "r"]
+  let definitions = [plus, star, sharp]
+  let uses = values.operands.compactMap { $0.as(PostfixOperatorExprSyntax.self) }
+  return definitions.map(\.operator.text) == operators && definitions.map(\.parameter.text) == names
+    && definitions.compactMap { $0.body.as(DeclReferenceExprSyntax.self)?.baseName.text } == names
+    && uses.map(\.operator.text) == operators
+    && uses.map { $0.operand.as(BooleanLiteralExprSyntax.self)?.literal.text } == ["TRUE", "FALSE", "TRUE"]
+}
+
+private func hasPrefixDefinition(_ module: ModuleSyntax) -> Bool {
+  let declarations = module.operatorDeclarations
+  guard case .prefixDefinition(let prefix)? = module.declarations.first,
+    let direct = declarations.first(where: { $0.name.text == "Direct" })?.body.as(PrefixOperatorExprSyntax.self),
+    let passed = declarations.first(where: { $0.name.text == "Passed" })?.body.as(OperatorApplicationExprSyntax.self),
+    let argument = passed.arguments.first?.as(OperatorReferenceExprSyntax.self)
+  else { return false }
+  return prefix.operator.text == "-." && prefix.parameter.text == "item"
+    && prefix.body.as(DeclReferenceExprSyntax.self)?.baseName.text == "item"
+    && direct.operator.text == "-" && direct.expression.expressionKind == .prefix(.negative)
+    && direct.operand.as(BooleanLiteralExprSyntax.self)?.literal.text == "TRUE"
+    && passed.base.as(DeclReferenceExprSyntax.self)?.baseName.text == "Apply" && passed.arguments.count == 2
+    && argument.operator.text == "-." && passed.arguments[1].as(BooleanLiteralExprSyntax.self)?.literal.text == "FALSE"
 }

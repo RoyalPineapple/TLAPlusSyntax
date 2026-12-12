@@ -76,16 +76,16 @@ import Testing
   #expect(file.tokens().flatMap { $0.leadingTrivia + $0.spelling } == Array(source.utf8))
 }
 
-@Test func parserDiagnosesUnsupportedTuplePickBinding() {
+@Test func parserDiagnosesMalformedTuplePickBinding() {
   let source = #"""
     ---- MODULE TuplePick ----
     THEOREM T == TRUE
-    <1>a. PICK <<x, y>> \in {} : TRUE
+    <1>a. PICK <<x, y,>> \in {} : TRUE
     <1>. QED OBVIOUS
     ====
     """#
   let file = Parser.parse(source: source)
   #expect(throws: ParseDiagnostic.self) { try file.requireSingleCompleteModule() }
-  #expect(file.diagnostics.map(\.code) == ["unsupportedQuantifierBinding"])
+  #expect(file.diagnostics.map(\.code) == ["missingIdentifier"])
   #expect(file.tokens().flatMap { $0.leadingTrivia + $0.spelling } == Array(source.utf8))
 }

@@ -22,8 +22,8 @@ extension ExprSyntax.Kind {
     case .operatorApplication:
       return base == .reference || base == .qualifiedReference
     case .qualifiedReference:
-      return [.operatorApplication, .qualifiedReference, .subexpressionIndex, .subexpressionApplication].contains(base)
-    case .subexpressionIndex, .subexpressionApplication:
+      return [.operatorApplication, .qualifiedReference, .subexpressionIndex, .subexpressionColon, .subexpressionApplication].contains(base)
+    case .subexpressionIndex, .subexpressionColon, .subexpressionApplication:
       return base == .reference || Self.qualifiedReference.acceptsBase(base)
     default:
       return true
