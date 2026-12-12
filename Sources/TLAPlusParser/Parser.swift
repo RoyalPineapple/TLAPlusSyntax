@@ -28,8 +28,8 @@ public struct Parser {
   let maximumNestingLevel = 128
   private let maximumDiagnosticCount = 100
 
-  package init(_ source: [UInt8], startingAt offset: Int = 0, endingBefore upperBound: Int? = nil) {
-    var lexemes = Lexer.tokenize(source, startingAt: offset, endingBefore: upperBound)
+  package init(_ source: [UInt8], startingAt offset: Int = 0, endingBefore upperBound: Int? = nil, startingColumn: Int? = nil) {
+    var lexemes = Lexer.tokenize(source, startingAt: offset, endingBefore: upperBound, startingColumn: startingColumn)
     currentToken = lexemes.next() ?? lexemes.peek()
     self.lexemes = lexemes
   }

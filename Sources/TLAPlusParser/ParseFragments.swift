@@ -129,7 +129,21 @@ extension Parser {
   }
 
   public static func parseExpression(source: [UInt8]) -> FragmentParseResult<ExprSyntax> {
-    var parser = Parser(source)
+    parseExpression(using: Parser(source))
+  }
+
+  /// Check a fragment at its insertion column while keeping diagnostics and
+  /// source positions relative to the fragment's own bytes.
+  package static func parseExpression(source: [UInt8], startingColumn: Int) throws -> FragmentParseResult<ExprSyntax> {
+    // A tab can advance the column by as much as eight per source byte.
+    guard startingColumn >= 0, source.count <= (Int.max - startingColumn) / 8 else {
+      throw SyntaxError.invalidIndentation
+    }
+    return parseExpression(using: Parser(source, startingColumn: startingColumn))
+  }
+
+  private static func parseExpression(using parser: Parser) -> FragmentParseResult<ExprSyntax> {
+    var parser = parser
     let expression = parser.parseSequenceExpression()
     return parser.finishFragment(expression) { ExprSyntax($0) }
   }
