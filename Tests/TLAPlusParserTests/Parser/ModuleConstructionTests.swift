@@ -106,3 +106,20 @@ import Testing
   #expect(CartesianProductExprSyntax(op.body)?.elements.count == 3)
   #expect(op.body.trimmedDescription == #"(1 \X 2) \X 3 \X 4"#)
 }
+
+@Test func caseConstructionPreservesNestedAlternatives() throws {
+  let first = CaseArmSyntax(condition: .boolean(true), value: .integer(1))
+  let fallback = CaseArmSyntax(condition: nil, value: .integer(2))
+  let inner = try CaseExprSyntax(arms: [first, fallback])
+  let outer = try CaseExprSyntax(arms: [
+    CaseArmSyntax(condition: .boolean(false), value: inner.expression), fallback,
+  ])
+  let module = try ModuleSyntax(name: "Cases") {
+    try OperatorDeclSyntax("Value", body: outer.expression)
+  }
+  let parsed = try Parser.parse(source: module.syntaxTextBytes).requireSingleCompleteModule()
+  let body = try #require(parsed.operatorDeclarations.first?.body)
+  #expect(CaseExprSyntax(body)?.arms.count == 2)
+  #expect(body.trimmedDescription == "CASE FALSE -> (CASE TRUE -> 1 [] OTHER -> 2) [] OTHER -> 2")
+  #expect(throws: SyntaxError.invalidCaseArms) { try CaseExprSyntax(arms: [fallback, first]) }
+}

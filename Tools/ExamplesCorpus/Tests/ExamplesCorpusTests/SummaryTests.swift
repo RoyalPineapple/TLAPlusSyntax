@@ -63,6 +63,51 @@ import Testing
   #expect(comparison.count == 3)
 }
 
+@Test func corpusRanksObservedBlockerDetailsWithinTheirFamilies() throws {
+  let fixtures = [
+    ("Case.tla", "Value == CASE TRUE -> 1 [] OTHER -> 2"),
+    ("Lambda.tla", "Value == LAMBDA v : v"),
+    ("OrdinaryConflict.tla", "Value == a = b = c"),
+    ("ProofBy.tla", "THEOREM T == TRUE BY Fact"),
+    ("ProofCommentBy.tla", "THEOREM T == TRUE\nPROOF \\* <1>1. a comment\n  BY Fact"),
+    ("ProofCommentSteps.tla", "THEOREM T == TRUE\nPROOF (* BY Fact *)\n  <1>1. TRUE"),
+    ("ProofSteps.tla", "THEOREM T == TRUE\n<2>1. TRUE"),
+    ("SetInLet.tla", "Value == LET F[k \\in S] == k IN F[1]"),
+    ("Strict.tla", "THEOREM T == TRUE OBVIOUS"),
+  ]
+  var summary = Summary()
+  for (path, body) in fixtures {
+    let source = Data("---- MODULE Detail ----\n\(body)\n====\n".utf8)
+    var file = FileRecord(path: path, sany: .disabled)
+    _ = inspect(Array(source), record: &file)
+    if ["Case.tla", "ProofBy.tla", "ProofCommentBy.tla", "Strict.tla"].contains(path) {
+      #expect(file.strictTypedModule)
+    }
+    #expect(file.byteEquality && file.tokenByteEquality && file.traversal)
+    summary.add(file, source: source)
+  }
+
+  let report = summary.report
+  #expect(report.strictTypedModules == 4)
+  #expect(report.rankedFailureDetails.map(\.count).reduce(0, +) == fixtures.count - 4)
+  let totalsByFamily = Dictionary(grouping: report.rankedFailureDetails, by: \.family)
+    .mapValues { $0.reduce(0) { $0 + $1.count } }
+  #expect(totalsByFamily == Dictionary(uniqueKeysWithValues: report.rankedFailureFamilies.map { ($0.family, $0.count) }))
+
+  let details = Dictionary(uniqueKeysWithValues: report.rankedFailureDetails.map { ("\($0.family)/\($0.detail)", $0.count) })
+  #expect(details == [
+    "functionDefinitionBinders/LET indexed definition": 1,
+    "precedenceConflict/=": 1,
+    "unsupportedExpression/LAMBDA": 1,
+    "unsupportedProof/structured proof step": 2,
+  ])
+  let firstStep = try #require(report.rankedFailureDetails.first {
+    $0.family == "unsupportedProof" && $0.detail == "structured proof step"
+  })
+  #expect(firstStep.firstPath == "ProofCommentSteps.tla")
+  #expect(report.rankedFailures.filter { $0.family == "unsupportedProof" }.map(\.token) == ["PROOF", "<"])
+}
+
 private struct ObservedFailure {
   let path: String
   let text: String
@@ -79,4 +124,14 @@ private struct ObservedFailure {
     self.code = code
     self.message = message
   }
+}
+
+@Test func corpusCanCompareEarlierUnsupportedCaseAndByReports() {
+  var summary = Summary()
+  for (family, token) in [("unsupportedExpression", "CASE"), ("unsupportedProof", "BY")] {
+    var file = FileRecord(path: token + ".tla", sany: .disabled)
+    file.firstFailure = Failure(family: family, offset: 0, tokenKind: "keyword", token: token)
+    summary.add(file, source: Data(token.utf8))
+  }
+  #expect(summary.report.rankedFailureDetails.map(\.detail) == ["CASE", "BY"])
 }

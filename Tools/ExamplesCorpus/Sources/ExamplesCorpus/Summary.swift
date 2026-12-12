@@ -22,6 +22,13 @@ struct Summary {
     var count: Int
   }
 
+  struct RankedDetail: Encodable {
+    let family: String
+    let detail: String
+    let firstPath: String
+    var count: Int
+  }
+
   struct Report: Encodable {
     let record = "summary"
     let files: Int
@@ -36,12 +43,18 @@ struct Summary {
     let sany: [String: Int]
     let rankedFailures: [RankedFailure]
     let rankedFailureFamilies: [RankedFamily]
+    let rankedFailureDetails: [RankedDetail]
   }
 
   private struct FailureKey: Hashable {
     let family: String
     let tokenKind: String?
     let token: String?
+  }
+
+  private struct DetailKey: Hashable {
+    let family: String
+    let detail: String
   }
 
   private var files = 0
@@ -56,6 +69,7 @@ struct Summary {
   private var sany = Dictionary(uniqueKeysWithValues: SANYReport.Status.allCases.map { ($0.rawValue, 0) })
   private var failures: [FailureKey: RankedFailure] = [:]
   private var families: [String: RankedFamily] = [:]
+  private var details: [DetailKey: RankedDetail] = [:]
 
   mutating func add(_ result: FileRecord, source: Data? = nil) {
     files += 1
@@ -80,6 +94,11 @@ struct Summary {
       )].count += 1
       let family = failureFamily(failure, diagnostics: result.diagnostics, source: source)
       families[family, default: RankedFamily(family: family, firstPath: result.path, count: 0)].count += 1
+      let detail = failureDetail(failure, family: family, source: source)
+      let detailKey = DetailKey(family: family, detail: detail)
+      details[detailKey, default: RankedDetail(
+        family: family, detail: detail, firstPath: result.path, count: 0
+      )].count += 1
     }
   }
 
@@ -93,10 +112,15 @@ struct Summary {
       if $0.count != $1.count { return $0.count > $1.count }
       return $0.family < $1.family
     }
+    let detailRanks = details.values.sorted {
+      if $0.count != $1.count { return $0.count > $1.count }
+      return ($0.family, $0.detail) < ($1.family, $1.detail)
+    }
     return Report(
       files: files, readFailures: readFailures, noDiagnostics: noDiagnostics, strictTypedModules: strictTypedModules,
       byteEquality: byteEquality, tokenByteEquality: tokenByteEquality, tokenPositions: tokenPositions,
-      traversal: traversal, edit: edit, sany: sany, rankedFailures: ranks, rankedFailureFamilies: familyRanks
+      traversal: traversal, edit: edit, sany: sany, rankedFailures: ranks, rankedFailureFamilies: familyRanks,
+      rankedFailureDetails: detailRanks
     )
   }
 }
@@ -134,6 +158,49 @@ private func failureFamily(_ failure: Failure, diagnostics: [Diagnostic], source
   default:
     return failure.family
   }
+}
+
+private func failureDetail(_ failure: Failure, family: String, source: Data?) -> String {
+  if family == "proofSteps" {
+    return "structured proof step"
+  }
+  if failure.family == "unsupportedProof" {
+    if failure.token == "BY" || failure.token == "PROOF" && failure.followingToken?.text == "BY" {
+      return "BY"
+    }
+    if failure.token == "<", hasProofMarker(at: failure.offset, in: source) {
+      return "structured proof step"
+    }
+    if failure.token == "PROOF", let next = failure.followingToken, next.text == "<",
+      hasProofMarker(at: next.offset, in: source)
+    {
+      return "structured proof step"
+    }
+  }
+  if failure.family == "unsupportedLetDefinition", failure.tokenKind == "identifier" {
+    if failure.followingToken?.text == "[" || followingByte(of: failure, in: source) == 91 {
+      return "LET indexed definition"
+    }
+    if failure.followingToken?.text == "(" || followingByte(of: failure, in: source) == 40 {
+      return "LET parameterized definition"
+    }
+  }
+  if let token = failure.token, failure.tokenKind == "keyword" || failure.tokenKind == "punctuation" {
+    return token
+  }
+  return "other"
+}
+
+private func hasProofMarker(at offset: Int?, in source: Data?) -> Bool {
+  guard let source, let offset, offset >= 0, offset < source.count, source.dropFirst(offset).first == 60 else {
+    return false
+  }
+  let suffix = source.dropFirst(offset + 1)
+  let digits = suffix.prefix(while: { (48...57).contains($0) })
+  if !digits.isEmpty {
+    return suffix.dropFirst(digits.count).first == 62
+  }
+  return suffix.starts(with: [42, 62]) || suffix.starts(with: [43, 62])
 }
 
 private func followingByte(of failure: Failure, in source: Data?) -> UInt8? {

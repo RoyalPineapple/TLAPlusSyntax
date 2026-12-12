@@ -55,6 +55,8 @@ extension SyntaxRewriter {
               ![.reference, .qualifiedReference].contains(expr.expressionKind)
             { continue }
             replacement = expr.grouped(under: parent, at: index).node
+          } else if result.replaced, raw.kind == .caseArm, let expr = ExprSyntax(result.node) {
+            replacement = expr.grouped(under: .caseExpression).node
           }
           children[index] = replacement.withLeadingTrivia(children[index].leadingTrivia)
           changed = true

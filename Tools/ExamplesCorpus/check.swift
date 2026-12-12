@@ -11,7 +11,9 @@ struct Record: Decodable {
 struct Report: Decodable {
   struct Blocker: Decodable { let count: Int; let family, firstPath: String }
   let files: Int
+  struct Detail: Decodable { let count: Int; let family, detail, firstPath: String }
   let rankedFailureFamilies: [Blocker]
+  let rankedFailureDetails: [Detail]
 }
 
 enum Level: Int, Comparable, CaseIterable {
@@ -62,6 +64,17 @@ print("Strict typed reads \(typed) · Verified edits \(edits) · SANY accepted p
 print("| First blocker | Files | Example |\n|---|---:|---|")
 for blocker in report.rankedFailureFamilies {
   print("| \(blocker.family) | \(blocker.count) | \(blocker.firstPath) |")
+}
+let detailCounts = Dictionary(grouping: report.rankedFailureDetails, by: \.family)
+  .mapValues { $0.reduce(0) { $0 + $1.count } }
+guard detailCounts.count == report.rankedFailureFamilies.count,
+  report.rankedFailureFamilies.allSatisfy({ detailCounts[$0.family] == $0.count })
+else { fail("Failure details do not match the family totals") }
+
+print("\n| First blocker | Observed form | Files | Example |\n|---|---|---:|---|")
+for item in report.rankedFailureDetails {
+  let form = item.detail.replacingOccurrences(of: "|", with: "\\|")
+  print("| \(item.family) | `\(form)` | \(item.count) | \(item.firstPath) |")
 }
 var expected: [String: Level] = [:]
 if args[1] == "check" || FileManager.default.fileExists(atPath: baseline.path) {

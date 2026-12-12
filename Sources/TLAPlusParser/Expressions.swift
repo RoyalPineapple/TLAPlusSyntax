@@ -32,8 +32,7 @@ extension Parser {
     // frame. Closing a frame can synthesize its delimiter at the same offset.
     while true {
       let index = frames.count - 1
-      let usesCallerTerminator = frames[index].usesCallerTerminator
-        && frames[index].quantifierBinding == nil && frames[index].localDefinitionHeader == nil
+      let usesCallerTerminator = frames[index].allowsCallerTerminator
       let atCallerTerminator = !hasAbandonedParsing && usesCallerTerminator && isTerminator(currentToken)
       let column = currentToken.column
       let outdented = column <= frames[index].layoutColumn
@@ -60,7 +59,19 @@ extension Parser {
             frames[index].appendOperand(RawSyntax(.expression(.missing), []))
             continue
           }
+          if frames[index].group == .caseExpression {
+            diagnoseMissing("missingExpression", "Expected an expression in the CASE arm.")
+            frames[index].appendOperand(RawSyntax(.expression(.missing), []))
+            continue
+          }
           abandonParsing("missingJunctionOperand", "Expected an expression to the right of the bullet.")
+        }
+        if !hasAbandonedParsing, !atCallerTerminator, frames[index].group == .caseExpression,
+          atCaseSeparator, peek().tokenKind == .keyword, peek().text == "OTHER"
+        {
+          diagnoseMissing("missingExpression", "Expected an expression before the OTHER arm.")
+          frames[index].appendOperand(RawSyntax(.expression(.missing), []))
+          continue
         }
         if !hasAbandonedParsing, !atCallerTerminator,
           atLabelStart(after: frames[index].layoutColumn, stoppingBefore: { usesCallerTerminator && isTerminator($0) })
@@ -106,7 +117,8 @@ extension Parser {
               var frame = ExpressionSequence(
                 group: kind, fields: [open], layoutColumn: frames[index].layoutColumn,
                 inheritedPreviousValue: frames[index].allowsPreviousValue,
-                usesCallerTerminator: (kind == .quantified || kind == .letIn) && usesCallerTerminator
+                usesCallerTerminator: (kind == .quantified || kind == .letIn || kind == .caseExpression)
+                  && usesCallerTerminator
               )
               if kind == .alwaysStuttering {
                 frame.fields.append(consumeAnyToken())
@@ -116,6 +128,9 @@ extension Parser {
               }
               if kind == .setEnumeration {
                 startSetFrame(in: &frame)
+              }
+              if kind == .caseExpression {
+                startCaseArm(in: &frame, first: true)
               }
               if kind == .letIn {
                 if atLocalDefinitionStart {
@@ -208,6 +223,10 @@ extension Parser {
       var expression = finished.finish()
       if let phase = finished.bracketPhase {
         finishBracketPhase(phase, in: &frames, frame: &finished, expression: expression, outdented: outdented)
+        continue
+      }
+      if let phase = finished.casePhase {
+        finishCasePhase(phase, in: &frames, frame: &finished, expression: expression, outdented: outdented)
         continue
       }
       if let phase = finished.setPhase {
@@ -379,7 +398,7 @@ extension Parser {
       || at(.keyword, "THEN") || at(.keyword, "ELSE") || at(.keyword, "IN") || at(.keyword, "EXCEPT")
       || at(.punctuation, "]") || at(.punctuation, "]_") || at(.punctuation, ">>") || at(.punctuation, "}")
       || at(.punctuation, ",")
-      || at(.punctuation, ":") || atMapsto || atFunctionSetArrow
+      || at(.punctuation, ":") || atMapsto || atRightArrow
     {
       diagnoseMissing("missingExpression", "Expected an expression.")
       return RawSyntax(.expression(.missing), [])
@@ -437,6 +456,7 @@ extension Parser {
     if at(.punctuation, "{") { return .setEnumeration }
     if at(.punctuation, "[") { return .except }
     if at(.keyword, "IF") { return .conditional }
+    if at(.keyword, "CASE") { return .caseExpression }
     if at(.keyword, "LET") { return .letIn }
     if at(.keyword, "CHOOSE") || at(.punctuation) && ["\\A", "\\E", "∀", "∃"].contains(currentToken.text) {
       return .quantified
@@ -538,8 +558,60 @@ extension Parser {
     at(.punctuation, "|->") || at(.punctuation, "↦")
   }
 
-  private var atFunctionSetArrow: Bool {
+  private var atRightArrow: Bool {
     at(.punctuation, "->") || at(.punctuation, "→")
+  }
+
+  private var atCaseSeparator: Bool {
+    at(.punctuation, "[]") || at(.punctuation, "□")
+  }
+
+  private mutating func startCaseArm(in frame: inout ExpressionSequence, first: Bool = false) {
+    if !hasAbandonedParsing, currentToken.column > frame.layoutColumn, at(.keyword, "OTHER") {
+      if first {
+        diagnose("caseStartsWithOther", "Expected a conditional arm before OTHER.")
+      }
+      let other = consumeAnyToken()
+      let arrow = expectCaseArrow(after: frame.layoutColumn)
+      frame.casePhase = .value(condition: other, arrow: arrow, isOther: true)
+    } else {
+      frame.casePhase = .condition
+    }
+  }
+
+  private mutating func expectCaseArrow(after layoutColumn: Int) -> RawSyntax {
+    if !hasAbandonedParsing, currentToken.column > layoutColumn, atRightArrow {
+      return consumeAnyToken()
+    }
+    if !hasAbandonedParsing {
+      diagnoseMissing("missingCaseArrow", "Expected '->' in the CASE arm.")
+    }
+    return missingToken(.punctuation, "->")
+  }
+
+  private mutating func finishCasePhase(
+    _ phase: CasePhase, in frames: inout [ExpressionSequence], frame: inout ExpressionSequence,
+    expression: RawSyntax, outdented: Bool
+  ) {
+    switch phase {
+    case .condition:
+      let arrow = expectCaseArrow(after: frame.layoutColumn)
+      frame.casePhase = .value(condition: expression, arrow: arrow, isOther: false)
+      frame.resetOperands()
+      frames.append(frame)
+    case .value(let condition, let arrow, let isOther):
+      frame.fields.append(RawSyntax(.caseArm, [condition, arrow, expression]))
+      if !isOther, !hasAbandonedParsing, !outdented, atCaseSeparator {
+        frame.fields.append(consumeAnyToken())
+        startCaseArm(in: &frame)
+        frame.resetOperands()
+        frames.append(frame)
+      } else {
+        let parentIndex = frames.count - 1
+        let caseExpression = RawSyntax(.expression(.caseExpression), frame.fields)
+        frames[parentIndex].appendOperand(caseExpression)
+      }
+    }
   }
 
   /// Dispatch identifier-led bracket forms before the first expression. An
@@ -631,7 +703,7 @@ extension Parser {
     switch phase {
     case .base:
       frame.fields.append(expression)
-      if !hasAbandonedParsing, !outdented, atFunctionSetArrow {
+      if !hasAbandonedParsing, !outdented, atRightArrow {
         frame.fields.append(consumeAnyToken())
         frame.bracketPhase = .functionSetRange
       } else if !hasAbandonedParsing, !outdented, let keyword = consume(if: .keyword, "EXCEPT") {
@@ -782,6 +854,11 @@ private enum SetPhase {
   case mapDomain([RawSyntax])
 }
 
+private enum CasePhase {
+  case condition
+  case value(condition: RawSyntax, arrow: RawSyntax, isOther: Bool)
+}
+
 private enum SequenceOperator: Equatable {
   case infix(ExprSyntax.Operator)
   case prefix(ExprSyntax.PrefixOperator)
@@ -824,6 +901,7 @@ private struct ExpressionSequence {
   var quantifierAllowsMultipleBindings = false
   var bracketPhase: BracketPhase?
   var setPhase: SetPhase?
+  var casePhase: CasePhase?
   var exceptPath: [RawSyntax] = []
   private(set) var expectsOperand = true
   private var operands: [RawSyntax] = []
@@ -843,6 +921,11 @@ private struct ExpressionSequence {
   var allowsPreviousValue: Bool {
     if case .exceptValue = bracketPhase { return true }
     return inheritedPreviousValue
+  }
+
+  var allowsCallerTerminator: Bool {
+    if case .condition = casePhase { return false }
+    return usesCallerTerminator && quantifierBinding == nil && localDefinitionHeader == nil
   }
 
   /// The action body and its closing delimiter have been retained in fields.
