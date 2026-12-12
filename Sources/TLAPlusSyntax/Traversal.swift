@@ -38,8 +38,26 @@ extension SyntaxRewriter {
   /// An unchanged subtree keeps its original positioning and raw storage.
   /// Rebuilt subtrees start at zero. An invalid operator name replacement leaves the name intact.
   public func rewrite(_ root: ExprSyntax) -> ExprSyntax {
+    ExprSyntax(rewriteTree(Syntax(root)))!
+  }
+
+  /// Apply the expression callbacks throughout a module in postorder.
+  /// A module with source diagnostics or no applicable changes is returned
+  /// with its original revision and positions.
+  public func rewrite(_ root: ModuleSyntax) -> ModuleSyntax {
+    do {
+      try root.checkSourceDiagnostics()
+    } catch {
+      return root
+    }
+    let rewritten = rewriteTree(Syntax(root))
+    guard rewritten.id != root.id else { return root }
+    return ModuleSyntax(rewritten) ?? root
+  }
+
+  private func rewriteTree(_ root: Syntax) -> Syntax {
     let rootID = root.id
-    var pending: [Step<Syntax>] = [.enter(Syntax(root))]
+    var pending: [Step<Syntax>] = [.enter(root)]
     var results: [(node: Syntax, changed: Bool, replaced: Bool)] = []
     while let step = pending.popLast() {
       switch step {
@@ -76,6 +94,6 @@ extension SyntaxRewriter {
         }
       }
     }
-    return ExprSyntax(results[0].node)!
+    return results[0].node
   }
 }
