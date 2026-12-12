@@ -102,23 +102,47 @@ extension FragmentParseResult where Value == ExprSyntax {
     }
 
     let existing = root.tokens()
-    let before = existing.last { $0.endPosition <= target.position }
-    let after = existing.first { $0.position >= target.endPosition }
-    let inserted = Syntax(root: changed).tokens()
-    guard Self.keepsTokenBoundary(before, inserted.first), Self.keepsTokenBoundary(inserted.last, after) else {
+    let before = existing.prefix { $0.endPosition <= target.position }
+    let after = existing.dropFirst(before.count).drop { $0.position < target.endPosition }
+    guard Self.keepsTokenBoundaries(before: before, inserting: Syntax(root: changed), after: after) else {
       throw FragmentParseError.unseparatedTokens
     }
     guard let updated = root.replacingRawDescendant(target, with: changed) else { throw SyntaxError.staleOccurrence }
     return Self(children: updated.children, diagnostics: [], projecting: { ExprSyntax($0) })
   }
 
-  private static func keepsTokenBoundary(_ left: TokenSyntax?, _ right: TokenSyntax?) -> Bool {
-    guard let left, let right, right.tokenKind != .endOfFile, right.leadingTrivia.isEmpty else { return true }
-    var lexemes = Lexer.tokenize(left.spelling + right.spelling)
-    guard let first = lexemes.next(), first.spelling == left.spelling, first.tokenKind == left.tokenKind,
-      let second = lexemes.next(), second.spelling == right.spelling, second.tokenKind == right.tokenKind
-    else { return false }
-    return true
+  private static func keepsTokenBoundaries(
+    before: ArraySlice<TokenSyntax>, inserting inserted: Syntax, after: ArraySlice<TokenSyntax>
+  ) -> Bool {
+    let touchesLeft = !before.isEmpty && inserted.positionAfterSkippingLeadingTrivia == inserted.position
+    let touchesRight = after.first.map { $0.tokenKind != .endOfFile && $0.leadingTrivia.isEmpty } ?? false
+    guard touchesLeft || touchesRight else { return true }
+
+    // Re-lex both seams together. For example, `(`, `+`, and `)` can form one
+    // lexeme even when neither adjacent pair does. Include the compact run
+    // on either side, extending through the first trivia-bearing token.
+    let start = before.lastIndex { !$0.leadingTrivia.isEmpty } ?? before.startIndex
+    let end = after.firstIndex { !$0.leadingTrivia.isEmpty }.map { after.index(after: $0) } ?? after.endIndex
+    let parts = [
+      before[start...].flatMap { $0.leadingTrivia + $0.spelling },
+      inserted.syntaxTextBytes,
+      after[..<end].flatMap { $0.leadingTrivia + $0.spelling },
+    ]
+
+    // Compare lexer partitions. Parser-level tokens can have contextual
+    // kinds or span more than one lexeme, such as a field named []ASSUME.
+    var joined = Lexer.tokenize(parts.flatMap { $0 })
+    for part in parts {
+      var separate = Lexer.tokenize(part)
+      while let expected = separate.next(), expected.tokenKind != .endOfFile {
+        guard let actual = joined.next(), actual.tokenKind == expected.tokenKind,
+          actual.spelling == expected.spelling, actual.leadingTrivia == expected.leadingTrivia,
+          actual.diagnostics.isEmpty
+        else { return false }
+      }
+    }
+    guard let eof = joined.next(), eof.tokenKind == .endOfFile else { return false }
+    return eof.diagnostics.isEmpty
   }
 }
 
