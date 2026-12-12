@@ -226,12 +226,9 @@ extension Parser {
       fields.append(expectIdentifier())
       fields.append(consumeAnyToken())
     }
-    if at(.keyword, "ASSUME") {
+    if atAssumeProveStart {
       fields.append(parseAssumeProve())
     } else {
-      if atBoxedProofKeyword("ASSUME") {
-        abandonParsing("unsupportedAssumeProve", "Boxed ASSUME/PROVE statements are outside the supported grammar.")
-      }
       fields.append(parseSequenceExpression())
     }
     if !hasAbandonedParsing {
@@ -249,9 +246,7 @@ extension Parser {
     var frames: [(label: [RawSyntax], fields: [RawSyntax])] = [([], [consumeAnyToken()])]
     while true {
       if !hasAbandonedParsing, let start = nestedAssumeProveStart {
-        if start == .boxed {
-          abandonParsing("unsupportedAssumeProve", "Boxed ASSUME/PROVE statements are outside the supported grammar.")
-        } else if frames.count >= maximumNestingLevel {
+        if frames.count >= maximumNestingLevel {
           abandonParsing("maximumNestingLevel", "Nested ASSUME/PROVE premises exceed the parser limit.")
         } else {
           let label = start == .labeled ? [consumeAnyToken(), consumeAnyToken()] : []
@@ -281,11 +276,8 @@ extension Parser {
 
   private mutating func finishAssumeProve(_ premises: [RawSyntax], nestingLevel: Int) -> RawSyntax {
     var fields = premises
-    if !hasAbandonedParsing, atBoxedProofKeyword("PROVE") {
-      abandonParsing("unsupportedAssumeProve", "Boxed ASSUME/PROVE statements are outside the supported grammar.")
-    }
-    if !hasAbandonedParsing, let prove = consume(if: .keyword, "PROVE") {
-      fields.append(prove)
+    if !hasAbandonedParsing, at(.keyword, "PROVE") || at(.keyword, "[]PROVE") {
+      fields.append(consumeAnyToken())
       fields.append(
         parseSequenceExpression(
           stoppingBefore: { nestingLevel > 0 && Self.isAssumeProveSeparator($0) }, nestingLevel: nestingLevel
@@ -302,9 +294,6 @@ extension Parser {
   }
 
   private mutating func parseAssumeProvePremise(nestingLevel: Int) -> RawSyntax {
-    if !hasAbandonedParsing, atBoxedProofKeyword("PROVE") {
-      abandonParsing("unsupportedAssumeProve", "Boxed ASSUME/PROVE statements are outside the supported grammar.")
-    }
     if hasAbandonedParsing { return RawSyntax(.expression(.missing), []) }
     if at(.keyword, "NEW") || newProofSymbolQualifier != nil {
       return parseNewProofSymbol(nestingLevel: nestingLevel)
@@ -395,32 +384,26 @@ extension Parser {
     return RawSyntax(.operatorSignature, [op, expect(.punctuation, "_", diagnostic: "missingOperatorPlaceholder")])
   }
 
-  private enum NestedAssumeProveStart: Equatable {
-    case bare, labeled, boxed
+  var atAssumeProveStart: Bool {
+    at(.keyword, "ASSUME") || at(.keyword, "[]ASSUME")
   }
 
+  private enum NestedAssumeProveStart { case bare, labeled }
+
   private var nestedAssumeProveStart: NestedAssumeProveStart? {
-    if at(.keyword, "ASSUME") { return .bare }
-    if atBoxedProofKeyword("ASSUME") { return .boxed }
+    if atAssumeProveStart { return .bare }
     guard at(.identifier), peek().text == "::" else { return nil }
     var lookahead = lexemes
     _ = lookahead.next()
-    guard let next = lookahead.next() else { return nil }
-    if next.tokenKind == .keyword && next.text == "ASSUME" { return .labeled }
-    if next.tokenKind == .punctuation, ["[]", "□"].contains(next.text), lookahead.peek().text == "ASSUME" {
-      return .boxed
-    }
-    return nil
-  }
-
-  func atBoxedProofKeyword(_ keyword: String) -> Bool {
-    guard at(.punctuation, "[]") || at(.punctuation, "□") else { return false }
-    let following = peek()
-    return following.tokenKind == .keyword && following.text == keyword
+    guard let next = lookahead.next(), next.tokenKind == .keyword,
+      next.text == "ASSUME" || next.text == "[]ASSUME"
+    else { return nil }
+    return .labeled
   }
 
   private static func isAssumeProveSeparator(_ token: Lexer.Lexeme) -> Bool {
-    token.tokenKind == .punctuation && token.text == "," || token.tokenKind == .keyword && token.text == "PROVE"
+    token.tokenKind == .punctuation && token.text == ","
+      || token.tokenKind == .keyword && (token.text == "PROVE" || token.text == "[]PROVE")
   }
 
   var atTerminalProofStart: Bool {

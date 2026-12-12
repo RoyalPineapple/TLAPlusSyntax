@@ -241,6 +241,8 @@ extension Lexer.Cursor {
       self.input[self.offset...].starts(with: $0)
     }) {
       self.offset += punctuation.count
+      // The two fixed spellings beginning with a box are proof keywords.
+      if punctuation.count > 2, punctuation.starts(with: "[]".utf8) { return .keyword }
       return .punctuation
     }
     guard let scalar = self.advanceValidatingUTF8Character() else {

@@ -133,6 +133,8 @@ private func main(_ arguments: [String]) throws {
     ("CaseBranches", .accepted),
     ("CaseMissingArrow", .syntaxError(line: 5)),
     ("ProofOnly", .accepted),
+    ("BoxedProofSteps", .accepted),
+    ("BoxedSpaced", .syntaxError(line: 2)),
     ("ProofMissingFact", .syntaxError(line: 8)),
     ("ProofMissingDefinition", .syntaxError(line: 10)),
     ("IndexedLet", .accepted),
