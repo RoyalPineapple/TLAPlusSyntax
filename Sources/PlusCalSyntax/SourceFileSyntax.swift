@@ -22,6 +22,7 @@ public enum PlusCalSyntaxError: Error, Equatable, Sendable {
   case expectedCallArgument
   case invalidPhysicalComment
   case unscopedPreviousValue
+  case unexpectedExpressionDelimiter
 }
 
 /// A TLA+ document with an optional typed PlusCal view of one physical comment.
@@ -256,7 +257,7 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     guard let current = legacyIndex ?? pathIndex, current.id == id else { throw PlusCalSyntaxError.expectedAssignmentIndex }
     return try self.replacingExpression(
       current, with: groupEmbeddedExpression(index, protecting: ","), in: algorithm, protecting: ":=",
-      discardingInternalComments: discardingInternalComments
+      afterIndexSeparator: true, discardingInternalComments: discardingInternalComments
     )
   }
 
@@ -347,7 +348,7 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
   private func replacingExpression(
     _ current: ExprSyntax, with expression: ExprSyntax, in algorithm: AlgorithmSyntax,
     protecting delimiter: String? = nil, separatingFromWord: Bool = false,
-    allowingPreviousValue: Bool = false, discardingInternalComments: Bool
+    allowingPreviousValue: Bool = false, afterIndexSeparator: Bool = false, discardingInternalComments: Bool
   ) throws -> Self {
     guard !Self.containsRecoverySyntax(Syntax(expression)) else { throw PlusCalSyntaxError.incompleteAlgorithm }
     guard allowingPreviousValue || !Self.containsUnscopedPreviousValue(expression) else {
@@ -361,6 +362,9 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     let joinsPreviousWord = checkFirstToken && tokens.first.map(Self.isWordToken) == true
     let joinsFollowingWord = checkLastToken && tokens.last.map(Self.isWordToken) == true
     let expression = joinsPreviousWord || joinsFollowingWord ? .parentheses(protectedExpression.trimmed) : protectedExpression
+    guard PlusCalExpressionBoundary.firstDelimiter(in: expression, afterIndexSeparator: afterIndexSeparator) == nil else {
+      throw PlusCalSyntaxError.unexpectedExpressionDelimiter
+    }
     let newRaw = expression._syntaxNode.raw
     let currentSpelling = current.syntaxTextBytes.dropFirst(currentRaw.leadingTrivia.count)
     let newSpelling = expression.syntaxTextBytes.dropFirst(newRaw.leadingTrivia.count)

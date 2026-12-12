@@ -69,3 +69,21 @@ func plusCalKeepsTheVariableDeclarationBoundaryOutOfItsBindings(_ body: String, 
   #expect(algorithm.procedures?.first?.localVariables?.bindings.map(\.name.text) == ["x", "define"])
   #expect(file.syntaxTextBytes == source)
 }
+
+@Test func plusCalEditsEnforceTheReadersDelimiterRulesInContext() throws {
+  let source = Array("(* --algorithm Example variables x = (0)begin x[1] := (2)end algorithm *)".utf8)
+  let file = Parser.parse(source: source)
+  let algorithm = try file.requireSingleCompleteAlgorithm()
+  let assignment = try #require(algorithm.statements?.first?.as(AssignmentStmtSyntax.self))
+  let reserved = ExprSyntax.reference(try IdentifierSyntax(validating: "then"))
+  #expect(throws: PlusCalSyntaxError.unexpectedExpressionDelimiter) {
+    try file.replacingAssignmentValue(assignment.value.id, with: reserved)
+  }
+  let index = try #require(assignment.index)
+  let changed = try file.replacingAssignmentIndex(index.id, with: reserved)
+  let reloaded = try Parser.parse(source: changed.syntaxTextBytes).requireSingleCompleteAlgorithm()
+  #expect(reloaded.statements?.first?.as(AssignmentStmtSyntax.self)?.index?.trimmedDescription == "then")
+  let compact = try file.replacingAssignmentValue(assignment.value.id, with: .integer(3))
+  let reread = try Parser.parse(source: compact.syntaxTextBytes).requireSingleCompleteAlgorithm()
+  #expect(reread.statements?.first?.as(AssignmentStmtSyntax.self)?.value.trimmedDescription == "(3)")
+}

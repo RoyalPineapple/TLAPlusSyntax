@@ -292,13 +292,6 @@ public struct Parser {
     .union([",", ";", "}"])
   private static let procedureLocalInitializerTerminators: Set<String> = ["begin", ",", ";", "}"]
 
-  // PlusCal v1.7.4 Tokenize.IsDelimiter reserves these identifier spellings
-  // inside embedded expressions. Ordinary TLA+ treats them as identifiers.
-  private static let expressionDelimiterIdentifiers: Set<String> = [
-    "assert", "begin", "call", "define", "do", "either", "else", "elsif", "end", "fair", "goto", "if", "or",
-    "print", "procedure", "process", "return", "skip", "then", "variable", "variables", "while", "with",
-  ]
-
   private var atVariableDeclStart: Bool {
     at("variable", kind: .identifier) || at("variables", kind: .identifier)
   }
@@ -1125,22 +1118,13 @@ public struct Parser {
   private mutating func diagnoseExpressionDelimiterIdentifiers(
     in expression: some SyntaxProtocol, afterIndexSeparator: Bool = false
   ) {
-    // The translator leaves potential record fields alone after '.', '['
-    // and ','. A subscript expression is parsed separately from its '[' or ','.
-    var permitsDelimiterIdentifier = afterIndexSeparator
-    for token in expression.tokens() {
-      if token.tokenKind == .identifier, !permitsDelimiterIdentifier,
-        Self.expressionDelimiterIdentifiers.contains(token.text)
-      {
-        let start = token.positionAfterSkippingLeadingTrivia.utf8Offset
-        recordDiagnostic(ParseDiagnostic(
-          code: "plusCal.invalidExpression", message: "Unexpected PlusCal delimiter '\(token.text)' in a TLA+ expression.",
-          range: start..<(start + token.spelling.count)
-        ))
-        return
-      }
-      permitsDelimiterIdentifier = token.tokenKind == .punctuation && [".", "[", ","].contains(token.text)
-    }
+    guard let token = PlusCalExpressionBoundary.firstDelimiter(in: expression, afterIndexSeparator: afterIndexSeparator)
+    else { return }
+    let start = token.positionAfterSkippingLeadingTrivia.utf8Offset
+    recordDiagnostic(ParseDiagnostic(
+      code: "plusCal.invalidExpression", message: "Unexpected PlusCal delimiter '\(token.text)' in a TLA+ expression.",
+      range: start..<(start + token.spelling.count)
+    ))
   }
 
   private mutating func recoverMissingExpression(_ message: String) -> RawSyntax {
