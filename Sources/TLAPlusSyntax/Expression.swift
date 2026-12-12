@@ -2,9 +2,13 @@ public enum SyntaxError: Error, Equatable, Sendable {
   case invalidIdentifier(String, utf8Offset: Int)
   case reservedIdentifier(String)
   case emptyList
+  case invalidQuantifierBindings, invalidCaseArms, invalidActionFrame
   case misplacedExtends
   case staleOccurrence
   case expectedExpression
+  case expectedOperatorName
+  case incompleteModule
+  case wouldDiscardComments
   case duplicateSubstitution(String)
 }
 
@@ -22,13 +26,13 @@ public struct IdentifierSyntax: Hashable, Sendable {
       }
     }
     guard hasLetter else { throw SyntaxError.invalidIdentifier(text, utf8Offset: 0) }
-    guard !Self.reserved.contains(text) else { throw SyntaxError.reservedIdentifier(text) }
+    guard !text.hasPrefix("WF_"), !text.hasPrefix("SF_"), !Self.reserved.contains(text) else { throw SyntaxError.reservedIdentifier(text) }
     self.text = text
   }
 
-  private static let reserved: Set<String> = [
+  package static let reserved: Set<String> = [
     "ACTION", "ASSUME", "ASSUMPTION", "AXIOM", "BY", "CASE", "CHOOSE", "CONSTANT",
-    "CONSTANTS", "COROLLARY", "DEF", "DEFINE", "DOMAIN", "ELSE", "ENABLED", "EXCEPT",
+    "CONSTANTS", "COROLLARY", "DEF", "DEFS", "DEFINE", "DOMAIN", "ELSE", "ENABLED", "EXCEPT",
     "EXTENDS", "HAVE", "HIDE", "IF", "IN", "INSTANCE", "LAMBDA", "LEMMA", "LET", "LOCAL",
     "MODULE", "NEW", "OBVIOUS", "OMITTED", "ONLY", "OTHER", "PICK", "PROOF", "PROPOSITION",
     "PROVE", "QED", "RECURSIVE", "STATE", "SUBSET", "SUFFICES", "TAKE", "TEMPORAL", "THEN",
@@ -40,39 +44,23 @@ public struct IdentifierSyntax: Hashable, Sendable {
 }
 
 public struct ExprSyntax: SyntaxProtocol {
-  public enum Operator: String, Sendable {
-    case add = "+"
-    case subtract = "-"
-    case multiply = "*"
-    case equal = "="
-    case lessThan = "<"
-    case member = "\\in"
-    case range = ".."
-    case and = "/\\"
-    case or = "\\/"
-
-    // Only the unambiguous single-rank subset exposed by the construction API.
-    var rank: Int {
-      switch self {
-      case .multiply: 130
-      case .subtract: 110
-      case .add: 100
-      case .range: 90
-      case .equal, .lessThan, .member: 50
-      case .and, .or: 30
-      }
-    }
-  }
 
   public enum Kind: Sendable, Equatable {
-    case reference, integer, prime, parentheses, conditional, tuple, qualifiedReference, alwaysStuttering
+    case previousFact, proofStepReference, subexpressionIndex, subexpressionApplication, subexpressionColon, operatorReference, postfixOperator
+    case reference, integer, missing, stringLiteral, prime, parentheses, conditional, tuple, qualifiedReference,
+      alwaysStuttering, booleanLiteral, labeled, setEnumeration, quantified
+    case setFilter, setMap, builtinSet, cartesianProduct, caseExpression, lambda, stutteringAction, nonstutteringAction, fairness, assumeProve
+    case memberAccess, functionConstructor, functionSet, recordLiteral, recordSet
     case infix(Operator)
+    case junctionList(Operator)
+    case prefix(PrefixOperator)
+    case functionEvaluation, operatorApplication, letIn, except, previousValue
   }
 
   public let _syntaxNode: Syntax
   var node: RawSyntax { _syntaxNode.raw }
 
-  init(node: RawSyntax) { _syntaxNode = Syntax(root: node) }
+  package init(node: RawSyntax, offset: Int = 0) { _syntaxNode = Syntax(root: node, offset: offset) }
   public init?(_ node: some SyntaxProtocol) {
     guard case .expression = node._syntaxNode.raw.kind else { return nil }
     _syntaxNode = node._syntaxNode
@@ -81,6 +69,12 @@ public struct ExprSyntax: SyntaxProtocol {
   public var expressionKind: Kind {
     guard case .expression(let kind) = node.kind else { preconditionFailure("Invalid expression") }
     return kind
+  }
+
+  /// A detached expression with the first token's leading trivia removed.
+  /// Trivia between tokens stays intact, including comments and line breaks.
+  public var trimmed: Self {
+    Self(node: node.withLeadingTrivia([]))
   }
 
   public var operands: [Self] {
@@ -95,18 +89,41 @@ public struct ExprSyntax: SyntaxProtocol {
     Self(node: RawSyntax(.expression(.integer), [.leaf(String(value), .integer)]))
   }
 
+  public static func boolean(_ value: Bool) -> Self {
+    Self(node: RawSyntax(.expression(.booleanLiteral), [.leaf(value ? "TRUE" : "FALSE", .keyword)]))
+  }
+
+  public static func labeled(_ label: IdentifierSyntax, body: Self) -> Self {
+    Self(node: RawSyntax(.expression(.labeled), [label.node, .leaf("::", space: " "), body.node.prefixed(" ")]))
+  }
+
   public static func parentheses(_ expression: Self) -> Self {
     Self(node: RawSyntax(.expression(.parentheses), [.leaf("("), expression.node, .leaf(")")]))
   }
 
   /// Preserve the operand tree, including same-precedence children.
-  func grouped(under parent: Kind) -> Self {
+  func grouped(under parent: Kind, at index: Int? = nil) -> Self {
+    if parent == .postfixOperator { return grouped(under: .prime, at: index) }
+    if parent == .functionEvaluation || parent == .memberAccess, index == 0 { return groupedAsCallee }
     switch (parent, expressionKind) {
+    case (.infix, .caseExpression), (.prime, .caseExpression), (.prefix, .caseExpression),
+      (.cartesianProduct, .caseExpression), (.caseExpression, .caseExpression),
+      (.prime, .cartesianProduct), (.prefix, .cartesianProduct), (.infix, .cartesianProduct),
+      (.cartesianProduct, .infix), (.cartesianProduct, .cartesianProduct), (.cartesianProduct, .letIn),
+      (.cartesianProduct, .quantified), (.cartesianProduct, .conditional), (.cartesianProduct, .junctionList),
+      (.cartesianProduct, .prefix), (.cartesianProduct, .labeled), (.cartesianProduct, .alwaysStuttering):
+      return .parentheses(self)
+    case (.prime, .quantified), (.prefix, .quantified), (.infix, .quantified),
+      (.prime, .labeled), (.prefix, .labeled), (.infix, .labeled),
+      (.prime, .prefix), (.prime, .letIn), (.infix, .letIn), (.infix, .prefix),
+      (.prefix, .infix), (.prefix, .conditional), (.prefix, .letIn), (.prefix, .prefix),
+      (.prefix, .prime), (.prime, .junctionList), (.infix, .junctionList):
+      return .parentheses(self)
     case (.prime, .infix), (.prime, .conditional), (.infix, .conditional),
       (.prime, .alwaysStuttering), (.infix, .alwaysStuttering):
       return .parentheses(self)
     case (.infix(let outer), .infix(let inner)):
-      if outer == .and || outer == .or || inner.rank <= outer.rank {
+      if outer == .and || outer == .or || inner.binding.lowerBound <= outer.binding.upperBound {
         return .parentheses(self)
       }
       return self
@@ -175,4 +192,64 @@ public struct IntegerLiteralExprSyntax: SyntaxProtocol {
 
   public init(_ value: UInt) { expression = .integer(value) }
   public var literal: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+}
+
+/// Bullets and their operands are interleaved in lexical order.
+public struct JunctionListExprSyntax: SyntaxProtocol {
+  public let expression: ExprSyntax
+  public let junction: ExprSyntax.Operator
+  public var _syntaxNode: Syntax { expression._syntaxNode }
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard let expression = ExprSyntax(node), case .junctionList(let junction) = expression.expressionKind else {
+      return nil
+    }
+    self.expression = expression
+    self.junction = junction
+  }
+
+  public var bullets: [TokenSyntax] { children(viewMode: .all).compactMap { TokenSyntax($0) } }
+  public var elements: [ExprSyntax] { expression.operands }
+}
+
+public struct SetEnumerationExprSyntax: SyntaxProtocol {
+  public let expression: ExprSyntax
+  public var _syntaxNode: Syntax { expression._syntaxNode }
+  public var elements: [ExprSyntax] { expression.operands }
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard let expression = ExprSyntax(node), expression.expressionKind == .setEnumeration else { return nil }
+    self.expression = expression
+  }
+
+  public init(elements: [ExprSyntax]) {
+    var fields: [RawSyntax] = [.leaf("{")]
+    for (index, element) in elements.enumerated() {
+      if index > 0 { fields.append(.leaf(",")) }
+      fields.append(index == 0 ? element.node : element.node.prefixed(" "))
+    }
+    fields.append(.leaf("}"))
+    expression = ExprSyntax(node: RawSyntax(.expression(.setEnumeration), fields))
+  }
+}
+
+/// SANY treats a product chain as one n-ary operation.
+public struct CartesianProductExprSyntax: SyntaxProtocol {
+  public let expression: ExprSyntax
+  public var _syntaxNode: Syntax { expression._syntaxNode }
+  public var elements: [ExprSyntax] { expression.operands }
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard let expression = ExprSyntax(node), expression.expressionKind == .cartesianProduct else { return nil }
+    self.expression = expression
+  }
+
+  public init(_ first: ExprSyntax, _ second: ExprSyntax, rest: [ExprSyntax] = []) {
+    var fields = [first.grouped(under: .cartesianProduct).node]
+    for element in [second] + rest {
+      fields.append(.leaf("\\X", space: " "))
+      fields.append(element.grouped(under: .cartesianProduct).node.prefixed(" "))
+    }
+    expression = ExprSyntax(node: RawSyntax(.expression(.cartesianProduct), fields))
+  }
 }

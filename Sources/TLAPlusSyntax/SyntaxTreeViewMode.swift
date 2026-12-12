@@ -38,7 +38,7 @@ public enum SyntaxTreeViewMode: Sendable {
       }
       return true
     case .fixedUp:
-      return node.kind != .token(.unexpected)
+      return node.kind != .unexpectedNodes && node.kind != .token(.unexpected)
     case .all:
       return true
     }

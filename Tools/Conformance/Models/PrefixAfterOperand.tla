@@ -1,0 +1,5 @@
+---- MODULE PrefixAfterOperand ----
+
+item -. == item
+
+====

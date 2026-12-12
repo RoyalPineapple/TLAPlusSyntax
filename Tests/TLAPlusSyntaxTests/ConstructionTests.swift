@@ -160,3 +160,62 @@ import Testing
   #expect(child.root.node(at: child.id) == Syntax(child))
   #expect(child.tokens().first?.root == child.root)
 }
+
+@Test func buildsOrderedRecordAndFunctionUpdates() throws {
+  let name = try IdentifierSyntax(validating: "a")
+  let field = try IdentifierSyntax(validating: "x")
+  let path = try ExceptPathSyntax([.field(field), .index(.integer(1))])
+  let update = ExceptUpdateSyntax(path: path, value: .add(PreviousValueExprSyntax().expression, .integer(1)))
+  let second = try ExceptUpdateSyntax(path: ExceptPathSyntax([.index(.integer(2))]), value: .integer(0))
+  let expression = try ExceptExprSyntax(base: .reference(name), updates: [update, second])
+  #expect(expression.description == "[a EXCEPT !.x[1] = @ + 1, ![2] = 0]")
+  #expect(expression.updates.map(\.path.components.count) == [2, 1])
+  #expect(expression.updates.first?.value.operands.first?.as(PreviousValueExprSyntax.self)?.atSign.text == "@")
+  #expect(throws: SyntaxError.emptyList) { try ExceptPathSyntax([]) }
+  #expect(throws: SyntaxError.emptyList) { try ExceptExprSyntax(base: .reference(name), updates: []) }
+}
+
+@Test func positionedParentChainOutlivesRootAndReleasesIteratively() throws {
+  let depth = 20_000
+  func leaves() -> [Syntax] {
+    var raw = RawSyntax(.declarationList, [.leaf("a"), .leaf("b")])
+    for _ in 0..<depth { raw = RawSyntax(.declarationList, [raw]) }
+    var cursor = Syntax(root: raw, offset: 71)
+    for _ in 0..<depth { cursor = cursor.children(viewMode: .all)[0] }
+    return cursor.children(viewMode: .all)
+  }
+
+  var siblings = leaves()
+  #expect(siblings[0].parent == siblings[1].parent)
+  siblings.removeFirst()
+  let leaf = try #require(siblings.first)
+  #expect(leaf.position.utf8Offset == 72)
+  var cursor = leaf
+  var count = 0
+  while let parent = cursor.parent {
+    count += 1
+    cursor = parent
+  }
+  #expect(count == depth + 1)
+  #expect(cursor == leaf.root)
+  #expect(!cursor.hasParent)
+  #expect(cursor.position.utf8Offset == 71)
+  #expect(cursor.node(at: leaf.id) == leaf)
+}
+
+@Test func trimmedExpressionDetachesWithoutReformattingInternalTrivia() throws {
+  let left = RawSyntax.leaf("0", .integer, space: " (* before *)\r\n")
+  let right = RawSyntax.leaf("1", .integer, space: "(* λ *)")
+  let raw = RawSyntax(.expression(.setEnumeration), [
+    .leaf("{", space: "\t"), left, .leaf(","), right, .leaf("}"),
+  ])
+  let parent = Syntax(root: RawSyntax(.declarationList, [raw]))
+  let original = try #require(ExprSyntax(parent.children(viewMode: .all)[0]))
+  let trimmed = original.trimmed
+  #expect(trimmed.description == "{ (* before *)\r\n0,(* λ *)1}")
+  #expect(original.description == "\t" + trimmed.description)
+  #expect(!trimmed.hasParent)
+  #expect(trimmed.id != original.id)
+  #expect(trimmed.position.utf8Offset == 0)
+  #expect(ExprSyntax.parentheses(trimmed).description == "(" + trimmed.description + ")")
+}

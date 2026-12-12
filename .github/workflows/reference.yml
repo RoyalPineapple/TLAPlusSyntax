@@ -1,0 +1,43 @@
+name: Reference tools
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Fetch pinned reference inputs
+        run: |
+          set -eu
+          mkdir -p .build/reference/{corpus,pluscal/{official,community}}
+          cd .build/reference
+          curl -fsSL --retry 3 https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar -o tla2tools.jar
+          echo '936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88  tla2tools.jar' | sha256sum -c -
+          base=https://raw.githubusercontent.com
+          for file in modules except jlist; do
+            curl -fsSL --retry 3 "$base/tlaplus/rfcs/f917f9c83769b99253d04f089fd40a3d9efd1beb/language_standard/tests/tlaplus_syntax/$file.txt" -o "corpus/$file.txt"
+          done
+          curl -fsSL --retry 3 "$base/tlaplus/tlaplus/308bdb6df1b3f4e3cea97d274c9624d41c70d884/tlatools/org.lamport.tlatools/test/pcal/parser/corpus/structure.txt" -o pluscal/official/structure.txt
+          curl -fsSL --retry 3 "$base/tlaplus-community/tree-sitter-tlaplus/add40814fda369f6efd989977b2c498aaddde984/test/corpus/pluscal/while.txt" -o pluscal/community/while.txt
+      - name: Check builder, reader and refinement models
+        run: |
+          set -eo pipefail
+          python3 Tools/check-counter.py .build/reference/tla2tools.jar | tee .build/reference/counter.log
+          models=$(sed -n 's/^Inputs and logs: //p' .build/reference/counter.log)
+          swift run --package-path Tools/Conformance Conformance .build/reference/corpus "$models/reader/Counter.tla" "$models/reader-mutation/Counter.tla"
+      - name: Translate and check both PlusCal versions
+        run: swift Tools/Conformance/PlusCal/check.swift .build/reference/tla2tools.jar
+      - name: Check SANY grammar controls
+        run: swift Tools/Conformance/Models/check.swift .build/reference/tla2tools.jar

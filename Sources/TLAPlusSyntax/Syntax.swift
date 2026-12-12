@@ -19,8 +19,24 @@ final class Revision: Sendable, Hashable {
 }
 
 public enum SyntaxKind: Sendable, Equatable {
-  case module, declarationList, extendsDeclaration, variablesDeclaration, operatorDeclaration
-  case instanceDeclaration, substitution
+  case sourceFile, unexpectedNodes, extramodularText, module, declarationList, extendsDeclaration, variablesDeclaration,
+    operatorDeclaration, infixOperatorDeclaration, prefixOperatorDeclaration, postfixOperatorDeclaration
+  case instanceDeclaration, substitution, theoremDeclaration, functionDeclaration, constantsDeclaration, assumptionDeclaration
+  case recursiveDeclaration, operatorSignature
+  case recordField, localDeclaration, terminalProof
+  case structuredProof, proofStep, proofStepMarker, proofStepReference, proofQed, proofSuffices, proofCase, proofDefine, proofPick, proofTake, proofWitness, proofHave, newProofSymbol
+  case useOrHideDeclaration, caseArm, proofUseBody, proofFactList, proofDefinitionList, proofModuleReference, proofOperatorReference
+  case moduleSeparator, unnamedInstanceDeclaration, quantifierBinding
+  case exceptUpdate, exceptPath, exceptField, exceptIndex
+  case plusCalSourceFile, plusCalAlgorithm, plusCalVariableDecl, plusCalVariableBindingList, plusCalVariableBinding
+  case plusCalDefinitionBlock, plusCalDefinitionList
+  case plusCalMacroDeclList, plusCalMacroDecl, plusCalMacroParameterList, plusCalMacroArgumentList, plusCalMacroCallStmt
+  case plusCalWhileStmt, plusCalStatementList, plusCalAssignmentStmt
+  case plusCalGuardStmt, plusCalAssertStmt, plusCalGotoStmt, plusCalWithStmt, plusCalSkipStmt, plusCalIfStmt
+  case plusCalEitherStmt, plusCalEitherClauseList, plusCalEitherClause
+  case plusCalProcessList, plusCalProcessDecl, plusCalLabeledStmt, plusCalIndexedAssignmentTarget
+  case plusCalElsifClause, plusCalMultipleAssignmentStmt
+  case plusCalAssignmentPath, plusCalAssignmentIndex, plusCalAssignmentField
   case expression(ExprSyntax.Kind)
   case token(TokenKind)
 }
@@ -28,15 +44,41 @@ public enum SyntaxKind: Sendable, Equatable {
 /// A tree owns a single revision. Raw subtrees can be reused in many trees.
 final class SyntaxDataArena: Sendable {
   let root: RawSyntax
+  let offset: Int
+  let diagnostics: [ParseDiagnostic]
   let revision = Revision()
 
-  init(root: RawSyntax) { self.root = root }
+  init(root: RawSyntax, diagnostics: [ParseDiagnostic] = [], offset: Int = 0) {
+    self.root = root
+    self.offset = offset
+    self.diagnostics = diagnostics
+  }
 }
 
 struct SyntaxData: Sendable {
   let raw: RawSyntax
   let absoluteInfo: AbsoluteSyntaxInfo
-  let parentIndex: Int?
+  var parent: SyntaxDataReference?
+}
+
+/// Siblings share one positioned parent. Only teardown can detach a link,
+/// and only after its last observable owner has gone away.
+final class SyntaxDataReference: @unchecked Sendable {
+  private(set) var data: SyntaxData
+
+  init(_ data: SyntaxData) {
+    self.data = data
+  }
+
+  deinit {
+    // Releasing a retained leaf must not recurse through a deep path.
+    var pending = data.parent
+    data.parent = nil
+    while isKnownUniquelyReferenced(&pending), let ancestor = pending {
+      pending = ancestor.data.parent
+      ancestor.data.parent = nil
+    }
+  }
 }
 
 /// Type-erased syntax. The same raw node can occur at multiple positions.
@@ -49,16 +91,16 @@ public struct Syntax: SyntaxProtocol {
     self.data = data
   }
 
-  init(root: RawSyntax) {
+  package init(root: RawSyntax, diagnostics: [ParseDiagnostic] = [], offset: Int = 0) {
     self.init(
-      arena: SyntaxDataArena(root: root),
-      data: SyntaxData(raw: root, absoluteInfo: .forRoot(root), parentIndex: nil)
+      arena: SyntaxDataArena(root: root, diagnostics: diagnostics, offset: offset),
+      data: SyntaxData(raw: root, absoluteInfo: .forRoot(root, offset: offset), parent: nil)
     )
   }
 
   public init(_ node: some SyntaxProtocol) { self = node._syntaxNode }
   public var _syntaxNode: Syntax { self }
-  var raw: RawSyntax { data.raw }
+  package var raw: RawSyntax { data.raw }
   var absoluteInfo: AbsoluteSyntaxInfo { data.absoluteInfo }
   var layoutIndexInParent: Int { absoluteInfo.layoutIndexInParent }
 
@@ -67,18 +109,23 @@ public struct Syntax: SyntaxProtocol {
   }
 
   public var root: Self {
-    Self(arena: arena, data: SyntaxData(raw: arena.root, absoluteInfo: .forRoot(arena.root), parentIndex: nil))
+    Self(
+      arena: arena,
+      data: SyntaxData(raw: arena.root, absoluteInfo: .forRoot(arena.root, offset: arena.offset), parent: nil)
+    )
   }
 
   public var parent: Self? {
-    guard let index = data.parentIndex else { return nil }
-    return root.descendant(at: index)
+    data.parent.map { Self(arena: arena, data: $0.data) }
   }
 
   func childNodes(_ viewMode: SyntaxTreeViewMode) -> [Self] {
+    let children = raw.children
+    guard !children.isEmpty else { return [] }
+    let parent = SyntaxDataReference(data)
     var info = absoluteInfo.advancedToFirstChild()
     var result: [Self] = []
-    for child in raw.children {
+    for child in children {
       if viewMode.shouldTraverse(node: child) {
         result.append(
           Self(
@@ -86,7 +133,7 @@ public struct Syntax: SyntaxProtocol {
             data: SyntaxData(
               raw: child,
               absoluteInfo: info,
-              parentIndex: absoluteInfo.indexInTree
+              parent: parent
             )
           )
         )
@@ -102,11 +149,46 @@ public struct Syntax: SyntaxProtocol {
     else { return nil }
     var current = self
     while current.absoluteInfo.indexInTree < index {
-      guard let next = current.childNodes(.all).last(where: { $0.absoluteInfo.indexInTree <= index })
-      else { return nil }
-      current = next
+      var info = current.absoluteInfo.advancedToFirstChild()
+      for child in current.raw.children {
+        if index < info.indexInTree + child.totalNodes {
+          current = Self(
+            arena: arena,
+            data: SyntaxData(raw: child, absoluteInfo: info, parent: SyntaxDataReference(current.data))
+          )
+          break
+        }
+        info = info.advancedBySibling(child)
+      }
     }
     return current
   }
 
+  /// Rebuild the ancestor path through this node, retaining all other raw children.
+  package func replacingRawDescendant(_ target: Self, with replacement: RawSyntax) -> RawSyntax? {
+    let index = target.absoluteInfo.indexInTree
+    guard arena === target.arena, index >= absoluteInfo.indexInTree,
+      index < absoluteInfo.indexInTree + raw.totalNodes
+    else { return nil }
+
+    var cursor = target
+    var result = replacement
+    while cursor.absoluteInfo.indexInTree != absoluteInfo.indexInTree {
+      guard let parent = cursor.parent else { return nil }
+      var layout = parent.raw
+      layout.children[cursor.layoutIndexInParent] = result
+      result = layout
+      cursor = parent
+    }
+    return result
+  }
+}
+
+extension OperatorDeclSyntax {
+  package init?(positioned syntax: Syntax) {
+    guard case .definition(let declaration)? = DeclSyntax(syntax) else { return nil }
+    self = declaration
+  }
+
+  package var rawSyntax: RawSyntax { DeclSyntax.definition(self).node }
 }
