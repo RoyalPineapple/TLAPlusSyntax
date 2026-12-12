@@ -1,11 +1,16 @@
+specifications/KeyValueStore/KVsnap.tla
 specifications/LearnProofs/AddTwo.tla
 specifications/LearnProofs/FindHighest.tla
 specifications/LoopInvariance/BinarySearch.tla
 specifications/LoopInvariance/Quicksort.tla
 specifications/LoopInvariance/SumSequence.tla
+specifications/MisraReachability/ParReach.tla
 specifications/MisraReachability/Reachable.tla
 specifications/TeachingConcurrency/Simple.tla
 specifications/TeachingConcurrency/SimpleRegular.tla
 specifications/barriers/Barriers.tla
+specifications/echo/Echo.tla
+specifications/ewd687a/EWD687aPlusCal.tla
+specifications/ewd998/EWD998PCal.tla
 specifications/locks_auxiliary_vars/Lock.tla
 specifications/locks_auxiliary_vars/Peterson.tla
