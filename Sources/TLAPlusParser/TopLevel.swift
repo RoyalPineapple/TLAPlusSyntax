@@ -246,18 +246,51 @@ extension Parser {
 
   /// ASSUME/PROVE is a statement production whose premises can introduce symbols.
   mutating func parseAssumeProve() -> RawSyntax {
-    var fields = [consumeAnyToken()]
-    repeat {
-      fields.append(parseAssumeProvePremise())
-      guard !hasAbandonedParsing, let comma = consume(if: .punctuation, ",") else { break }
-      fields.append(comma)
-    } while true
+    var frames: [(label: [RawSyntax], fields: [RawSyntax])] = [([], [consumeAnyToken()])]
+    while true {
+      if !hasAbandonedParsing, let start = nestedAssumeProveStart {
+        if start == .boxed {
+          abandonParsing("unsupportedAssumeProve", "Boxed ASSUME/PROVE statements are outside the supported grammar.")
+        } else if frames.count >= maximumNestingLevel {
+          abandonParsing("maximumNestingLevel", "Nested ASSUME/PROVE premises exceed the parser limit.")
+        } else {
+          let label = start == .labeled ? [consumeAnyToken(), consumeAnyToken()] : []
+          frames.append((label, [consumeAnyToken()]))
+          continue
+        }
+      }
+
+      let premise = parseAssumeProvePremise(nestingLevel: frames.count - 1)
+      frames[frames.count - 1].fields.append(premise)
+
+      // A comma starts the next premise of the current frame. When closing
+      // an inner frame, resume here without consuming the parent's delimiter.
+      while true {
+        if !hasAbandonedParsing, let comma = consume(if: .punctuation, ",") {
+          frames[frames.count - 1].fields.append(comma)
+          break
+        }
+        let frame = frames.removeLast()
+        let obligation = finishAssumeProve(frame.fields, nestingLevel: frames.count)
+        guard !frames.isEmpty else { return obligation }
+        let completed = frame.label.isEmpty ? obligation : RawSyntax(.expression(.labeled), frame.label + [obligation])
+        frames[frames.count - 1].fields.append(completed)
+      }
+    }
+  }
+
+  private mutating func finishAssumeProve(_ premises: [RawSyntax], nestingLevel: Int) -> RawSyntax {
+    var fields = premises
     if !hasAbandonedParsing, atBoxedProofKeyword("PROVE") {
       abandonParsing("unsupportedAssumeProve", "Boxed ASSUME/PROVE statements are outside the supported grammar.")
     }
     if !hasAbandonedParsing, let prove = consume(if: .keyword, "PROVE") {
       fields.append(prove)
-      fields.append(parseSequenceExpression())
+      fields.append(
+        parseSequenceExpression(
+          stoppingBefore: { nestingLevel > 0 && Self.isAssumeProveSeparator($0) }, nestingLevel: nestingLevel
+        )
+      )
     } else {
       if !hasAbandonedParsing {
         diagnoseMissing("missingProve", "Expected 'PROVE' after the assumptions.")
@@ -268,20 +301,18 @@ extension Parser {
     return RawSyntax(.expression(.assumeProve), fields)
   }
 
-  private mutating func parseAssumeProvePremise() -> RawSyntax {
+  private mutating func parseAssumeProvePremise(nestingLevel: Int) -> RawSyntax {
+    if !hasAbandonedParsing, atBoxedProofKeyword("PROVE") {
+      abandonParsing("unsupportedAssumeProve", "Boxed ASSUME/PROVE statements are outside the supported grammar.")
+    }
+    if hasAbandonedParsing { return RawSyntax(.expression(.missing), []) }
     if at(.keyword, "NEW") {
-      return parseNewProofSymbol()
+      return parseNewProofSymbol(nestingLevel: nestingLevel)
     }
-    if atNestedAssumeProve || atBoxedProofKeyword("PROVE") {
-      abandonParsing(
-        "unsupportedAssumeProve", "Nested or boxed ASSUME/PROVE clauses are outside the supported grammar."
-      )
-      return RawSyntax(.expression(.missing), [])
-    }
-    return parseSequenceExpression(stoppingBefore: Self.isAssumeProveSeparator)
+    return parseSequenceExpression(stoppingBefore: Self.isAssumeProveSeparator, nestingLevel: nestingLevel)
   }
 
-  private mutating func parseNewProofSymbol() -> RawSyntax {
+  private mutating func parseNewProofSymbol(nestingLevel: Int) -> RawSyntax {
     var fields = [consumeAnyToken()]
     if let constant = consume(if: .keyword, "CONSTANT") {
       fields.append(constant)
@@ -307,19 +338,27 @@ extension Parser {
         diagnose("invalidNewSymbolDomain", "An operator signature cannot have a membership domain.")
       }
       fields.append(consumeAnyToken())
-      fields.append(parseSequenceExpression(stoppingBefore: Self.isAssumeProveSeparator))
+      fields.append(parseSequenceExpression(stoppingBefore: Self.isAssumeProveSeparator, nestingLevel: nestingLevel))
     }
     return RawSyntax(.newProofSymbol, fields)
   }
 
-  private var atNestedAssumeProve: Bool {
-    if at(.keyword, "ASSUME") || atBoxedProofKeyword("ASSUME") { return true }
-    guard at(.identifier), peek().text == "::" else { return false }
+  private enum NestedAssumeProveStart: Equatable {
+    case bare, labeled, boxed
+  }
+
+  private var nestedAssumeProveStart: NestedAssumeProveStart? {
+    if at(.keyword, "ASSUME") { return .bare }
+    if atBoxedProofKeyword("ASSUME") { return .boxed }
+    guard at(.identifier), peek().text == "::" else { return nil }
     var lookahead = lexemes
     _ = lookahead.next()
-    guard let next = lookahead.next() else { return false }
-    if next.tokenKind == .keyword { return next.text == "ASSUME" }
-    return next.tokenKind == .punctuation && ["[]", "□"].contains(next.text) && lookahead.peek().text == "ASSUME"
+    guard let next = lookahead.next() else { return nil }
+    if next.tokenKind == .keyword && next.text == "ASSUME" { return .labeled }
+    if next.tokenKind == .punctuation, ["[]", "□"].contains(next.text), lookahead.peek().text == "ASSUME" {
+      return .boxed
+    }
+    return nil
   }
 
   func atBoxedProofKeyword(_ keyword: String) -> Bool {
