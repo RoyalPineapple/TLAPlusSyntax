@@ -40,57 +40,6 @@ public struct OperatorDeclSyntax: SyntaxProtocol {
   }
 }
 
-public struct ConstantsDeclSyntax: SyntaxProtocol {
-  public enum Spelling: String, Sendable {
-    case constant = "CONSTANT"
-    case constants = "CONSTANTS"
-  }
-
-  public let _syntaxNode: Syntax
-  public var keyword: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
-  public var spelling: Spelling { Spelling(rawValue: keyword.text)! }
-  /// Bare identifier tokens and higher-order signatures in their source positions.
-  public var positionedSignatures: [Syntax] {
-    children(viewMode: .all).dropFirst().filter(OperatorSignatureSyntax.isDeclarationField)
-  }
-  public var signatures: [OperatorSignatureSyntax] {
-    positionedSignatures.compactMap(OperatorSignatureSyntax.forDeclarationField)
-  }
-  public var names: [IdentifierSyntax] { signatures.compactMap(\.identifier) }
-
-  public init?(_ node: some SyntaxProtocol) {
-    guard node.kind == .constantsDeclaration else { return nil }
-    let fields = node.children(viewMode: .all)
-    guard let keyword = fields.first.flatMap({ TokenSyntax($0) }), keyword.tokenKind == .keyword,
-      Spelling(rawValue: keyword.text) != nil,
-      fields.dropFirst().contains(where: { OperatorSignatureSyntax.forDeclarationField($0) != nil })
-    else { return nil }
-    _syntaxNode = node._syntaxNode
-  }
-
-  public init(_ names: [IdentifierSyntax]) throws {
-    try self.init(names, spelling: .constants)
-  }
-
-  public init(_ names: [IdentifierSyntax], spelling: Spelling) throws {
-    try self.init(signatures: names.map { OperatorSignatureSyntax(name: $0, arity: 0) }, spelling: spelling)
-  }
-
-  public init(signatures: [OperatorSignatureSyntax]) throws {
-    try self.init(signatures: signatures, spelling: .constants)
-  }
-
-  public init(signatures: [OperatorSignatureSyntax], spelling: Spelling) throws {
-    guard !signatures.isEmpty else { throw SyntaxError.emptyList }
-    var fields: [RawSyntax] = [.leaf(spelling.rawValue, .keyword)]
-    for (index, signature) in signatures.enumerated() {
-      if index > 0 { fields.append(.leaf(",")) }
-      fields.append(signature.declarationNode.withLeadingTrivia([32]))
-    }
-    _syntaxNode = Syntax(root: RawSyntax(.constantsDeclaration, fields))
-  }
-}
-
 public struct AssumptionDeclSyntax: SyntaxProtocol {
   public let _syntaxNode: Syntax
   public var keyword: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
@@ -338,7 +287,7 @@ public enum DeclSyntax: Sendable {
   }
 }
 
-func definitionHead(_ name: IdentifierSyntax, parameters: [OperatorSignatureSyntax]) -> [RawSyntax] {
+package func definitionHead(_ name: IdentifierSyntax, parameters: [OperatorSignatureSyntax]) -> [RawSyntax] {
   var fields = [name.node]
   if !parameters.isEmpty {
     fields.append(.leaf("("))
@@ -486,7 +435,7 @@ public struct ModuleSyntax: SyntaxProtocol {
 }
 
 extension OperatorSignatureSyntax {
-  fileprivate static func isDeclarationField(_ field: Syntax) -> Bool {
+  static func isDeclarationField(_ field: Syntax) -> Bool {
     field.kind == .operatorSignature || field.kind == .token(.identifier)
   }
 
@@ -497,7 +446,7 @@ extension OperatorSignatureSyntax {
   }
 
   var identifier: IdentifierSyntax? { try? IdentifierSyntax(validating: name.text) }
-  fileprivate var declarationNode: RawSyntax { arity == 0 ? name._syntaxNode.raw : _syntaxNode.raw }
+  var declarationNode: RawSyntax { arity == 0 ? name._syntaxNode.raw : _syntaxNode.raw }
   public var name: TokenSyntax {
     let fields = children(viewMode: .all)
     let first = TokenSyntax(fields[0])!
