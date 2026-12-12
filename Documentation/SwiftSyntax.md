@@ -50,3 +50,13 @@ The expression stack replaces recursive grouping after a reproducible Debug stac
 The lexer tests follow SwiftParserTest/LexerTests.swift with Swift Testing assertions. The local generator still emits Swift source without a development dependency. It generates expression views, dispatch, a declaration list, the conditional initializer and infix data. Bootstrap module declarations and PlusCal wrappers remain handwritten.
 
 The expression rewriter follows SwiftSyntax's generated SyntaxRewriter pattern of rebuilding changed paths. Its explicit stack visits local declaration bodies as well as direct operands. An unchanged rewrite preserves the original positioned root. The generated function evaluation and operator application views adapt the called-expression and argument layouts of SyntaxSupport/ExprNodes.swift, using explicit TLA+ separators.
+
+## Expression construction and trivia
+
+The postfix initializer follows the operand and operator order in SwiftSyntax's
+`SyntaxNodesOP.swift`. The symbolic postfix enum is shared with the parser,
+and prime retains its separate expression kind. As in SwiftSyntax's
+`SyntaxProtocol.trimmed`, `ExprSyntax.trimmed` detaches the expression from
+its parent. The TLA+ lexer attaches inter-token trivia to the following token,
+so only the first token's leading trivia needs removal. The PlusCal controls
+use this operation to group an expression without reformatting its interior.

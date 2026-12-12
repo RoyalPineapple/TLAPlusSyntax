@@ -26,6 +26,6 @@ extension Parser {
   }
 
   static func isPostfixOperator(_ text: String) -> Bool {
-    ["'", "^+", "^*", "^#"].contains(text)
+    text == "'" || ExprSyntax.PostfixOperator(rawValue: text) != nil
   }
 }

@@ -71,6 +71,12 @@ public struct ExprSyntax: SyntaxProtocol {
     return kind
   }
 
+  /// A detached expression with the first token's leading trivia removed.
+  /// Trivia between tokens stays intact, including comments and line breaks.
+  public var trimmed: Self {
+    Self(node: node.withLeadingTrivia([]))
+  }
+
   public var operands: [Self] {
     children(viewMode: .all).compactMap { ExprSyntax($0) }
   }

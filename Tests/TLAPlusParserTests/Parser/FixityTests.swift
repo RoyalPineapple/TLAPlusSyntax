@@ -40,3 +40,29 @@ import TLAPlusParser
   #expect(file.module?.operatorDeclarations.first?.name.text == "Tail")
   #expect(file.syntaxTextBytes == Array(source.utf8))
 }
+
+@Test(arguments: ExprSyntax.PostfixOperator.allCases)
+func constructsPostfixDefinitionAndGroupedUse(_ op: ExprSyntax.PostfixOperator) throws {
+  let parameter = try IdentifierSyntax(validating: "item")
+  let definition = PostfixOperatorDeclSyntax(parameter: parameter, operator: op, body: .reference(parameter))
+  let applied = PostfixOperatorExprSyntax(operand: .add(.integer(1), .integer(2)), operator: op)
+  let module = try ModuleSyntax(name: IdentifierSyntax(validating: "Constructed"), declarations: [
+    .postfixDefinition(definition), .definition(try OperatorDeclSyntax("Value", body: applied.expression)),
+  ])
+  #expect(definition.description == "item\(op.rawValue) == item")
+  #expect(applied.description == "(1 + 2)\(op.rawValue)")
+  let parsed = try Parser.parse(source: module.syntaxTextBytes).requireSingleCompleteModule()
+  #expect(parsed.syntaxTextBytes == module.syntaxTextBytes)
+  guard case .postfixDefinition(let head)? = parsed.declarations.first else {
+    Issue.record("Expected a constructed postfix declaration")
+    return
+  }
+  let value = try #require(parsed.operatorDeclarations.first?.body.as(PostfixOperatorExprSyntax.self))
+  #expect(head.operator.text == op.rawValue)
+  #expect(value.operator.text == op.rawValue)
+  #expect(head.operator.id != value.operator.id)
+  #expect(value.operand.expressionKind == .parentheses)
+  let edited = try parsed.replacing(value.operand.id, with: .add(.integer(3), .integer(4)))
+  let reread = try Parser.parse(source: edited.syntaxTextBytes).requireSingleCompleteModule()
+  #expect(reread.operatorDeclarations.first?.body.trimmedDescription == "(3 + 4)\(op.rawValue)")
+}

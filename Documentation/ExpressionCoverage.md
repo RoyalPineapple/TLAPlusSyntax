@@ -20,7 +20,7 @@ The inventory follows the RFC's expression alternatives and their supporting pro
 | Parentheses | Yes | Yes | Bytes | `ParenthesizedExprSyntax` | Expression | Missing expression or closer | Explicit grouping fixtures |
 | Prefix operators | RFC expression spellings and four Unicode aliases | Nine identities | Bytes | `PrefixOperatorExprSyntax` | Operand | Missing operand or precedence conflict | Negation projection, translated Counter |
 | Infix operators | All RFC ASCII and 61 generated Unicode spellings | 85 identities | Bytes | `InfixOperatorExprSyntax`; period is member access | Operands | Missing operand or precedence conflict | Counter, GH87 and precedence controls |
-| Postfix operators `'`, `^+`, `^*` and `^#` | All RFC ASCII | Prime construction | Bytes | `PrimeExprSyntax`, `PostfixOperatorExprSyntax` | Base | Missing operand or invalid placement | Prime projections and PostfixDefinitions and PostfixBeforeOperand SANY controls |
+| Postfix operators `'`, `^+`, `^*` and `^#` | All RFC ASCII | Prime and all three symbolic postfix operators | Bytes | `PrimeExprSyntax`, `PostfixOperatorExprSyntax` | Base | Missing operand or invalid placement | Prime projections and PostfixDefinitions and PostfixBeforeOperand SANY controls |
 | Label without parameters | ASCII `::` | Yes | Bytes | `LabeledExprSyntax` | Body | Missing name/body, precedence conflict | RFC GH87 |
 | Label with parameters or Unicode `∷` | Parameters tokenize; `∷` is unexpected | — | Opaque | — | — | Generic | — |
 | Bounded ordinary quantifiers | `\A`, `\E`, `∀`, `∃`, `\in`, `∈` | Names and domain groups | Bytes | `QuantifiedExprSyntax`, `QuantifierBindingSyntax` | Domains and body | Missing name, domain or colon | — |

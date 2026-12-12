@@ -35,7 +35,7 @@ extension ExprSyntax {
 
   var groupedAsCallee: Self {
     switch expressionKind {
-    case .infix, .conditional, .letIn, .prefix, .junctionList, .alwaysStuttering, .prime, .labeled, .quantified, .cartesianProduct, .caseExpression:
+    case .infix, .conditional, .letIn, .prefix, .junctionList, .alwaysStuttering, .prime, .postfixOperator, .labeled, .quantified, .cartesianProduct, .caseExpression:
       return .parentheses(self)
     default: return self
     }
