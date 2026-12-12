@@ -21,6 +21,10 @@ public struct IfStmtSyntax: SyntaxProtocol {
   public let keyword: TokenSyntax
   public let condition: ExprSyntax
   public let elseKeyword: TokenSyntax?
+  public let dialect: AlgorithmSyntax.Dialect
+  public let thenKeyword: TokenSyntax?
+  public let endKeyword: TokenSyntax?
+  public let endIfKeyword: TokenSyntax?
   private let thenBody: StatementBodyLayout
   private let elseBody: StatementBodyLayout?
   private let elseIfLayout: Syntax?
@@ -28,8 +32,33 @@ public struct IfStmtSyntax: SyntaxProtocol {
   public init?(_ node: some SyntaxProtocol) {
     guard node.kind == .plusCalIfStmt else { return nil }
     let children = node.children(viewMode: .all)
-    guard (5...12).contains(children.count), let keyword = TokenSyntax(children[0]),
-      keyword.tokenKind == .keyword, keyword.text == "if", punctuation(children[1], "(") != nil,
+    guard (5...12).contains(children.count), let keyword = keywordToken(children[0], "if") else { return nil }
+    if let condition = ExprSyntax(children[1]) {
+      guard (6...9).contains(children.count), let thenKeyword = keywordToken(children[2], "then"),
+        let thenBody = StatementBodyLayout(children, at: 3, keywordDelimited: true)
+      else { return nil }
+      let elseKeyword = keywordToken(children[4], "else")
+      let elseBody = elseKeyword == nil ? nil : StatementBodyLayout(children, at: 5, keywordDelimited: true)
+      guard elseKeyword == nil || elseBody != nil else { return nil }
+      let end = elseBody?.end ?? thenBody.end
+      guard (2...3).contains(children.count - end), let endKeyword = keywordToken(children[end], "end"),
+        let endIfKeyword = keywordToken(children[end + 1], "if"),
+        children.count == end + 2 || punctuation(children[end + 2], ";") != nil
+      else { return nil }
+      self._syntaxNode = node._syntaxNode
+      self.keyword = keyword
+      self.condition = condition
+      self.thenBody = thenBody
+      self.elseKeyword = elseKeyword
+      self.elseBody = elseBody
+      self.elseIfLayout = nil
+      self.dialect = .p
+      self.thenKeyword = thenKeyword
+      self.endKeyword = endKeyword
+      self.endIfKeyword = endIfKeyword
+      return
+    }
+    guard punctuation(children[1], "(") != nil,
       let condition = ExprSyntax(children[2]), punctuation(children[3], ")") != nil,
       let thenBody = StatementBodyLayout(children, at: 4)
     else { return nil }
@@ -64,13 +93,31 @@ public struct IfStmtSyntax: SyntaxProtocol {
     self.thenBody = thenBody
     self.elseBody = elseBody
     self.elseIfLayout = elseIfLayout
+    self.dialect = .c
+    self.thenKeyword = nil
+    self.endKeyword = nil
+    self.endIfKeyword = nil
   }
 
   public init(
     condition: ExprSyntax, thenStatements: [StatementSyntax], thenBraced: Bool = true,
-    elseStatements: [StatementSyntax]? = nil, elseBraced: Bool = true, trailingSemicolon: Bool = false
+    elseStatements: [StatementSyntax]? = nil, elseBraced: Bool = true, dialect: AlgorithmSyntax.Dialect = .c,
+    trailingSemicolon: Bool = false
   ) throws {
     guard !thenStatements.isEmpty, elseStatements?.isEmpty != true else { throw SyntaxError.emptyList }
+    if dialect == .p {
+      var fields: [RawSyntax] = [
+        .leaf("if", .keyword), condition._syntaxNode.raw.prefixed(" "), .leaf("then", .keyword, space: " "),
+        StatementListSyntax.formattedBody(thenStatements, prefix: "\n      "),
+      ]
+      if let elseStatements {
+        fields += [.leaf("else", .keyword, space: "\n    "), StatementListSyntax.formattedBody(elseStatements, prefix: "\n      ")]
+      }
+      fields += [.leaf("end", .keyword, space: "\n    "), .leaf("if", .keyword, space: " ")]
+      if trailingSemicolon { fields.append(.leaf(";")) }
+      self = Self(Syntax(root: RawSyntax(.plusCalIfStmt, fields)))!
+      return
+    }
     guard thenBraced || thenStatements.count == 1,
       elseBraced || elseStatements == nil || elseStatements?.count == 1
     else { throw PlusCalSyntaxError.expectedSingleBareStatement }
@@ -116,6 +163,7 @@ public struct IfStmtSyntax: SyntaxProtocol {
     while true {
       let children = raw.children
       if raw.kind == .plusCalIfStmt {
+        guard children[1].kind == .token(.punctuation) else { return false }
         let alternative = children[4].kind == .plusCalStatementList ? 5 : 7
         if !children.indices.contains(alternative) || children[alternative].kind != .token(.keyword) {
           return true

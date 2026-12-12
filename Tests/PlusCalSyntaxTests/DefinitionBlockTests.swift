@@ -32,8 +32,8 @@ private final class DefinitionBodyVisitor: SyntaxVisitor {
     } *)
     """)
   #expect(block.keyword.text == "define")
-  #expect(block.leftBrace.text == "{")
-  #expect(block.rightBrace.text == "}")
+  #expect(block.leftBrace?.text == "{")
+  #expect(block.rightBrace?.text == "}")
   #expect(block.trailingSemicolon?.text == ";")
   #expect(block.children(viewMode: .all).map(\.kind) == [
     .token(.keyword), .token(.punctuation), .plusCalDefinitionList, .token(.punctuation), .token(.punctuation),

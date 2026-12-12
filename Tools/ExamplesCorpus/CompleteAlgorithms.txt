@@ -1,11 +1,14 @@
 specifications/KeyValueStore/KVsnap.tla
 specifications/LearnProofs/AddTwo.tla
 specifications/LearnProofs/FindHighest.tla
+specifications/LeastCircularSubstring/LeastCircularSubstring.tla
 specifications/LoopInvariance/BinarySearch.tla
 specifications/LoopInvariance/Quicksort.tla
 specifications/LoopInvariance/SumSequence.tla
 specifications/MisraReachability/ParReach.tla
 specifications/MisraReachability/Reachable.tla
+specifications/N-Queens/QueensPluscal.tla
+specifications/N-Queens/QueensPluscal.toolbox/FourQueens/QueensPluscal.tla
 specifications/TLC/TLCMC.tla
 specifications/TeachingConcurrency/Simple.tla
 specifications/TeachingConcurrency/SimpleRegular.tla

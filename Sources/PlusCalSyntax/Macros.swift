@@ -179,6 +179,11 @@ func punctuation(_ node: Syntax, _ spelling: String) -> TokenSyntax? {
   return token
 }
 
+func keywordToken(_ node: Syntax, _ spelling: String) -> TokenSyntax? {
+  guard let token = TokenSyntax(node), token.tokenKind == .keyword, token.text == spelling else { return nil }
+  return token
+}
+
 private func commaSeparatedElements<Element>(
   in node: some SyntaxProtocol, casting element: (Syntax) -> Element?
 ) -> [Element]? {
