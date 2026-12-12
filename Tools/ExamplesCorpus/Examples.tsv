@@ -14,7 +14,7 @@ accepted	specifications/Chameneos/Chameneos.tla
 recovered	specifications/CheckpointCoordination/CheckpointCoordination.tla
 recovered	specifications/CheckpointCoordination/MCCheckpointCoordination.tla
 accepted	specifications/CigaretteSmokers/APCigaretteSmokers.tla
-recovered	specifications/CigaretteSmokers/CigaretteSmokers.tla
+accepted	specifications/CigaretteSmokers/CigaretteSmokers.tla
 recovered	specifications/CigaretteSmokers/CigaretteSmokers_proof.tla
 typed	specifications/CoffeeCan/APCoffeeCan.tla
 accepted	specifications/CoffeeCan/CoffeeCan.tla
@@ -62,7 +62,7 @@ accepted	specifications/GermanProtocol/MCGermanControl.tla
 typed	specifications/GermanProtocol/MCGermanData.tla
 edited	specifications/Huang/Huang.tla
 accepted	specifications/KeyValueStore/APKeyValueStore.tla
-recovered	specifications/KeyValueStore/ClientCentric.tla
+edited	specifications/KeyValueStore/ClientCentric.tla
 recovered	specifications/KeyValueStore/KVsnap.tla
 accepted	specifications/KeyValueStore/KeyValueStore.tla
 recovered	specifications/KeyValueStore/KeyValueStore_proof.tla
@@ -140,9 +140,9 @@ accepted	specifications/ReadersWriters/MC.tla
 accepted	specifications/ReadersWriters/ReadersWriters.tla
 recovered	specifications/ReadersWriters/ReadersWriters_proof.tla
 edited	specifications/SDP_Verification/SDP_Attack_New_Solution_Spec/MC.tla
-recovered	specifications/SDP_Verification/SDP_Attack_New_Solution_Spec/SPA_Attack_New.tla
+edited	specifications/SDP_Verification/SDP_Attack_New_Solution_Spec/SPA_Attack_New.tla
 edited	specifications/SDP_Verification/SDP_Attack_Spec/MC.tla
-recovered	specifications/SDP_Verification/SDP_Attack_Spec/SPA_Attack.tla
+edited	specifications/SDP_Verification/SDP_Attack_Spec/SPA_Attack.tla
 recovered	specifications/SimplifiedFastPaxos/FastPaxos.tla
 recovered	specifications/SimplifiedFastPaxos/Paxos.tla
 accepted	specifications/SingleLaneBridge/APSingleLaneBridge.tla
@@ -257,7 +257,7 @@ recovered	specifications/SpecifyingSystems/TLC/MCAlternatingBit.tla
 accepted	specifications/Stones/Stones.tla
 accepted	specifications/TLC/MCReachability.tla
 edited	specifications/TLC/StateGraphs.tla
-recovered	specifications/TLC/TLCMC.tla
+accepted	specifications/TLC/TLCMC.tla
 recovered	specifications/TLC/TestGraphs.tla
 typed	specifications/TLC/TestMCReachability.tla
 recovered	specifications/TeachingConcurrency/Simple.tla
@@ -358,7 +358,7 @@ recovered	specifications/ewd840/SyncTerminationDetection_proof.tla
 accepted	specifications/ewd998/AsyncTerminationDetection.tla
 recovered	specifications/ewd998/AsyncTerminationDetection_proof.tla
 recovered	specifications/ewd998/EWD998.tla
-recovered	specifications/ewd998/EWD998Chan.tla
+edited	specifications/ewd998/EWD998Chan.tla
 recovered	specifications/ewd998/EWD998ChanID.tla
 recovered	specifications/ewd998/EWD998ChanID_export.tla
 recovered	specifications/ewd998/EWD998ChanID_shiviz.tla
