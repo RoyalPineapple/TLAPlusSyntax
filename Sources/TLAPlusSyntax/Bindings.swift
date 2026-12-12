@@ -79,14 +79,7 @@ public struct LetInExprSyntax: SyntaxProtocol {
   }
 
   public init(definitions: [OperatorDeclSyntax], body: ExprSyntax) throws {
-    guard !definitions.isEmpty else { throw SyntaxError.emptyList }
-    var fields: [RawSyntax] = [.leaf("LET", .keyword)]
-    for definition in definitions {
-      fields.append(DeclSyntax.definition(definition).node.prefixed(" "))
-    }
-    fields.append(.leaf("IN", .keyword, space: " "))
-    fields.append(body.node.prefixed(" "))
-    expression = ExprSyntax(node: RawSyntax(.expression(.letIn), fields))
+    try self.init(declarations: definitions.map { .definition($0) }, body: body)
   }
 
   public var functionDefinitions: [FunctionDeclSyntax] {
@@ -97,12 +90,7 @@ public struct LetInExprSyntax: SyntaxProtocol {
   }
 
   public init(functionDefinitions: [FunctionDeclSyntax], body: ExprSyntax) throws {
-    guard !functionDefinitions.isEmpty else { throw SyntaxError.emptyList }
-    var fields: [RawSyntax] = [.leaf("LET", .keyword)]
-    fields += functionDefinitions.map { DeclSyntax.function($0).node.prefixed(" ") }
-    fields.append(.leaf("IN", .keyword, space: " "))
-    fields.append(body.node.prefixed(" "))
-    expression = ExprSyntax(node: RawSyntax(.expression(.letIn), fields))
+    try self.init(declarations: functionDefinitions.map { .function($0) }, body: body)
   }
 
   public var definitions: [OperatorDeclSyntax] {
@@ -302,7 +290,7 @@ public struct LambdaExprSyntax: SyntaxProtocol {
   }
 }
 
-private func checkedExpressionTrivia(_ trivia: Trivia) throws -> [UInt8] {
+func checkedExpressionTrivia(_ trivia: Trivia) throws -> [UInt8] {
   let bytes = trivia.syntaxTextBytes
   guard ModuleSyntax.acceptsLeadingTrivia(bytes) else { throw SyntaxError.invalidTrivia }
   return bytes

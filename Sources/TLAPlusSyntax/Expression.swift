@@ -4,6 +4,7 @@ public enum SyntaxError: Error, Equatable, Sendable {
   case emptyList
   case invalidQuantifierBindings, invalidCaseArms, invalidActionFrame
   case invalidTrivia, invalidIndentation
+  case invalidLetDeclaration, invalidLetLayout
   case misplacedExtends
   case staleOccurrence
   case expectedExpression
