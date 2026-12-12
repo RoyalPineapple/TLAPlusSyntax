@@ -50,6 +50,52 @@ These are medians of five local macOS Release samples using the parser
 at `f21cdf7`. The edit in a single module leaves no sibling to reuse.
 These synthetic timings do not predict performance on the Examples corpus.
 
+## Large module assembly and editing
+
+```sh
+swift run --package-path Tools/Benchmarks -c release ModuleBenchmarks 3
+swift run --package-path Tools/Benchmarks -c release ModuleBenchmarks 3 /path/to/module.tla
+```
+
+The first command exercises 120 nested groups and modules with 1,000 and
+10,000 definitions. The wide inputs use CRLF, two ordered imports and no
+final newline. The second command reads and measures one complete module
+from disk. The sample count defaults to three, with one warm-up per input.
+
+CSV times cover byte parsing, a source-accurate visitor walk, typed assembly
+using the parsed frame and declaration layouts, insertion of one typed
+definition, and printing. The edit targets the middle declaration by
+occurrence when it is an operator definition on a new line. Otherwise the
+edit appends a definition before the footer. The inserted definition starts
+with one LF. All existing bytes, including the footer trivia, stay in place.
+
+Every sample checks the original and reassembled bytes, the exact inserted
+byte range, the edited module's strict reparse and its token, expression and
+declaration counts. Synthetic workloads have independent expected counts.
+A supplied file must pass strict parsing under the current parser nesting
+limit. Use `SyntaxBenchmarks` to measure deeper typed construction. The
+separate parse and visitor phases follow the pinned SwiftSyntax
+[parsing](https://github.com/swiftlang/swift-syntax/blob/51d9b4a7d007e6e63c95ab1ce9e34c3cced6ffee/Tests/PerformanceTest/ParsingPerformanceTests.swift)
+and [visitor](https://github.com/swiftlang/swift-syntax/blob/51d9b4a7d007e6e63c95ab1ce9e34c3cced6ffee/Tests/PerformanceTest/VisitorPerformanceTests.swift)
+controls.
+
+Build separately from the measured process when collecting peak resident
+memory. Use a fresh build directory to record clean client build time on each
+host, and record the Swift version, architecture and revision with the CSV.
+
+```sh
+swift build --package-path Tools/Benchmarks -c release --product ModuleBenchmarks
+module_benchmark_bin=$(swift build --package-path Tools/Benchmarks -c release --show-bin-path)/ModuleBenchmarks
+
+# macOS
+/usr/bin/time -l "$module_benchmark_bin" 3 /path/to/module.tla
+# Ubuntu with GNU time
+/usr/bin/time -v "$module_benchmark_bin" 3 /path/to/module.tla
+```
+
+The process peak includes parsing, reassembly, editing and all verification.
+Report local observations alongside the input byte and node counts.
+
 ## Same-machine regression budgets
 
 Build the two revisions in separate directories. In each checkout, run the
@@ -82,3 +128,23 @@ for wide declarations. Median peak RSS increased 2.5% for syntax and 0.7%
 for documents. The wide traversal change warrants investigation. These
 measurements cover the visitor changes after the parent reference baseline.
 They do not supersede the earlier comparison against `1de1612`.
+
+## TLC configuration construction and reparse
+
+```sh
+swift run --package-path Tools/Benchmarks -c release ConfigurationBenchmarks 3
+```
+
+Each workload warms up once before printing CSV samples. The executable
+measures typed construction, exact printing, reparsing and traversal for a
+128-level set and sets with 1,000 or 10,000 elements. The optional argument
+sets the sample count and defaults to three. Every sample checks bytes,
+directive order, integer order and set depth against independent expectations.
+
+Before timing, the executable constructs and prints 129- and 1,024-level
+sets. The parser must retain those bytes and the following invariant directive
+while reporting its current nesting limit. A separate grammar control checks
+that the builder rejects a set as an override target and that the parser
+retains the invalid source, a missing target and the following directive.
+Control status is written to stderr. Measurements have no pass/fail timing
+threshold.
