@@ -35,3 +35,11 @@ swift run --package-path Tools/ExamplesCorpus ExamplesCorpus \
 ~~~
 
 The fixture run produces three file records. Two are strict modules, one has a verified edit, and one strict module has no eligible edit. The remaining file retains its bytes and reports a missing module terminator. The edited fixture imports a sibling and can exercise the opt-in SANY path.
+
+## Per-file regression check
+
+The [Examples workflow](../../.github/workflows/examples.yml) checks out the pinned repository separately from the Swift package. It runs the SANY-enabled command above and reports the first blocking family for each failing path. A first failure can hide later gaps in the same file. Counts include model wrappers and Toolbox files as separate inputs.
+
+Run `swift Tools/ExamplesCorpus/check.swift check .build/examples-corpus-sany.jsonl` to compare against [Examples.tsv](Examples.tsv). Each path has a minimum result. Recovered files must preserve bytes, token positions and traversal. Typed files must also pass the strict query without diagnostics. Edited files additionally pass the structural edit and reparse, but SANY rejected their original input. Accepted files pass SANY both before and after the edit. A missing file, failed edit, timeout, invocation error or newly rejected edit fails the check. Gains elsewhere cannot offset a regression.
+
+After reviewing new successes, use the same command with `record` instead of `check`. Recording refuses to lower any existing result. Review and commit the baseline diff alongside the new grammar support. Keep the revision in the workflow and this guide in sync when upgrading the corpus.
