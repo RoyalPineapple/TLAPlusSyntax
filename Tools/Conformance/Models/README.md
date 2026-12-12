@@ -72,6 +72,8 @@ The script checks the JAR digest, invokes SANY separately on each temporary copy
 | PrefixAfterOperand | Syntax rejection at line 3 | A prefix marker has to precede its operand name. |
 | SymbolicWith | Accepted | A named INSTANCE substitutes standalone prefix, infix and postfix operators and an identifier. |
 | SymbolicWithInvalidTarget | Syntax rejection at line 2 | Period is member access punctuation in this position. |
+| UnqualifiedSymbolicCall | Accepted | Nonfix infix and postfix operators, explicit `-.`, compact `(+)`, and Cartesian product. |
+| UnqualifiedSymbolicCallGroupedSymbol | Syntax rejection at line 3 | Adding spaces inside `(+)` changes its token boundary. |
 | QuantifiedSubsetDifference | Accepted | `SUBSET` binds before set difference inside a quantified domain. |
 | LetUnionChain | Accepted | Two `UNION` prefix expressions are operands of binary union in a LET body. |
 | JunctionUnionChain | Accepted | Repeated binary union associates to the left within a junction. |

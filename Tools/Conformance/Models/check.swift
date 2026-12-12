@@ -195,6 +195,8 @@ private func main(_ arguments: [String]) throws {
     ("PrefixAfterOperand", .syntaxError(line: 3)),
     ("SymbolicWith", .accepted),
     ("SymbolicWithInvalidTarget", .syntaxError(line: 2)),
+    ("UnqualifiedSymbolicCall", .accepted),
+    ("UnqualifiedSymbolicCallGroupedSymbol", .syntaxError(line: 3)),
     ("QuantifiedSubsetDifference", .accepted),
     ("LetUnionChain", .accepted),
     ("JunctionUnionChain", .accepted),

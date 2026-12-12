@@ -686,13 +686,18 @@ for view in applications {
 
       public init(base: ExprSyntax, arguments: [ExprSyntax]) throws {
         guard !arguments.isEmpty else { throw SyntaxError.emptyList }
-        \(view.kind == "operatorApplication" ? "guard [.reference, .qualifiedReference].contains(base.expressionKind) else { throw SyntaxError.expectedOperatorName }" : "")
+        \(view.kind == "operatorApplication" ? "guard base.isOperatorApplicationBase else { throw SyntaxError.expectedOperatorName }" : "")
+        let close = RawSyntax.leaf("\(view.close)")
         var children = [base.groupedAsCallee.node, RawSyntax.leaf("\(view.open)")]
         for (index, argument) in arguments.enumerated() {
-          if index > 0 { children.append(.leaf(",")) }
-          children.append(index == 0 ? argument.node : argument.node.prefixed(" "))
+          if index == 0 {
+            children.append(\(view.kind == "operatorApplication" ? "argument.node.separatedAfter(children[1], before: arguments.count == 1 ? close : nil)" : "argument.node"))
+          } else {
+            children.append(.leaf(","))
+            children.append(argument.node.prefixed(" "))
+          }
         }
-        children.append(.leaf("\(view.close)"))
+        children.append(close)
         expression = ExprSyntax(node: RawSyntax(.expression(.\(view.kind)), children))
       }
 

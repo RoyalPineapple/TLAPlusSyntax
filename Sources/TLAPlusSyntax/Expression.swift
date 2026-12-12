@@ -102,7 +102,9 @@ public struct ExprSyntax: SyntaxProtocol {
   }
 
   public static func parentheses(_ expression: Self) -> Self {
-    Self(node: RawSyntax(.expression(.parentheses), [.leaf("("), expression.node, .leaf(")")]))
+    let open = RawSyntax.leaf("(")
+    let close = RawSyntax.leaf(")")
+    return Self(node: RawSyntax(.expression(.parentheses), [open, expression.node.separatedAfter(open, before: close), close]))
   }
 
   public enum Grouping: Sendable {
