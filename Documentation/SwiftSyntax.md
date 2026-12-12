@@ -47,7 +47,7 @@ The PlusCal syntax views adapt the fixed layouts and casts of SwiftSyntax's Synt
 
 The expression stack replaces recursive grouping after a reproducible Debug stack overflow on the 2,048-parenthesis fixture. Each group, tuple, conditional and junction has a bounded frame. The infix table uses the [pinned SANY definitions](References.md) for aliases and precedence intervals. The layout column follows JunctionListContext's scalar counting, with tabs advanced to eight-column stops. Physical source positions always count UTF-8 bytes.
 
-The lexer tests follow SwiftParserTest/LexerTests.swift with Swift Testing assertions. The local generator still emits Swift source without a development dependency. It generates expression views, dispatch, a declaration list, the conditional initializer and infix data. Bootstrap module declarations and PlusCal wrappers remain handwritten.
+The lexer tests follow SwiftParserTest/LexerTests.swift with Swift Testing assertions. The local generator still emits Swift source without a development dependency. It generates expression views, dispatch, a positioned declaration list, EXTENDS and VARIABLE(S) layouts, the conditional initializer and infix data. Other declaration values and PlusCal wrappers remain handwritten.
 
 Visitor generation follows SwiftSyntax’s SyntaxVisitorFile.swift. The generated kind switches call typed visit and post-visit methods for lightweight views. ModuleSyntax still eagerly decodes members, so the walker descends through a module without building a second declaration tree.
 

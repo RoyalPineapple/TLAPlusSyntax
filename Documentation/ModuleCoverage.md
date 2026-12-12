@@ -6,11 +6,11 @@ The production names follow the [pinned RFC grammar, lines 94–303](https://git
 
 | RFC production or alternative | Lexical | Construction | Lossless | Typed read | Edit | Recovery | Independent acceptance |
 |---|---|---|---|---|---|---|---|
-| Outer `Module` with header, footer and optional `EXTENDS` name list | Tokens | `ModuleSyntax`, `ExtendsDeclSyntax` | Bytes | Ordered units, single EOF | Expr in members | Missing header or footer, missing list name, extra module or trailing input | RFC module fixtures and Counter SANY/TLC |
+| Outer `Module` with header, footer and optional `EXTENDS` name list | Tokens | `ModuleSyntax`, `ExtendsDeclSyntax` | Bytes | Positioned declaration list, EXTENDS keyword, names and commas, single EOF | Append a member or edit an expression in a member | Missing header or footer, missing list name, extra module or trailing input | RFC module fixtures and Counter SANY/TLC |
 | Whole document with sibling modules and exterior text | Separate exterior tokens | — | Bytes | `SourceFileSyntax.modules`, `topLevelItems`, `extramodularText` and root EOF | — | Body diagnostics retained | [Boundary audit](ModuleBoundaries.md) |
 | Nested `Module` unit, including siblings | Tokens | Nested `ModuleSyntax` | Bytes | Six fields, with EOF on the enclosing file | Expr in members | Missing footer or depth diagnostic | Nested, sequential and following-definition RFC fixtures |
 | Dash-only unit | Delimiter token | `DeclSyntax.separator` | Bytes | Positioned delimiter token | — | Preserves order around adjacent units | — |
-| `VARIABLE` / `VARIABLES` identifier list | Tokens | `VariablesDeclSyntax` | Bytes | Names | — | Missing name | Counter SANY/TLC |
+| `VARIABLE` / `VARIABLES` identifier list | Tokens | `VariablesDeclSyntax` | Bytes | Positioned keyword, names, commas and missing name tokens | — | Missing name | Counter SANY/TLC |
 | `CONSTANT` / `CONSTANTS` names and nonfix signatures such as `F(_,_)` | Tokens | `ConstantsDeclSyntax`, `OperatorSignatureSyntax` | Bytes | Names and arities | — | Missing name, placeholder or delimiter | — |
 | Infix operator parameters such as `_+_` in named module and local heads | Placeholders and supported infix spellings | `OperatorSignatureSyntax(infixOperator:)` | Bytes | Positioned operator, placeholders and binary arity | Expr in the dependent definition body | Missing placeholder preserves the following parameter and definition | — |
 | Symbolic signatures in constants and `RECURSIVE`, plus prefix and postfix operator parameters | Placeholder and supported operator spellings | — | Bytes | — | — | Opaque | — |
