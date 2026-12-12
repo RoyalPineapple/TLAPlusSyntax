@@ -258,6 +258,8 @@ let views = [
   (name: "ProofQedSyntax", kind: "proofQed"),
   (name: "SufficesProofStepSyntax", kind: "proofSuffices"),
   (name: "CaseProofStepSyntax", kind: "proofCase"),
+  (name: "DefineProofStepSyntax", kind: "proofDefine"),
+  (name: "InfixOperatorDeclSyntax", kind: "infixOperatorDeclaration"),
   (name: "NewProofSymbolSyntax", kind: "newProofSymbol"),
   (name: "UseOrHideDeclSyntax", kind: "useOrHideDeclaration"),
   (name: "CaseArmSyntax", kind: "caseArm"),

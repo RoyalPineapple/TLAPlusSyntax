@@ -36,10 +36,13 @@ extension Parser {
       var fields = [marker]
       let qed = consume(if: .keyword, "QED")
       let isUseOrHide = qed == nil && atUseOrHideKeyword
+      let isDefinitionStep = qed == nil && (at(.keyword, "DEFINE") || atProofDefinitionStart)
       if let qed {
         fields.append(RawSyntax(.proofQed, [qed]))
       } else if isUseOrHide {
         fields.append(parseUseOrHide(inProof: true))
+      } else if isDefinitionStep {
+        fields.append(parseProofDefinitions())
       } else if at(.keyword, "SUFFICES") {
         let keyword = consumeAnyToken()
         fields.append(RawSyntax(.proofSuffices, [keyword, parseProofAssertion()]))
@@ -47,21 +50,22 @@ extension Parser {
         let keyword = consumeAnyToken()
         fields.append(RawSyntax(.proofCase, [keyword, parseSequenceExpression()]))
       } else if atUnsupportedProofStep {
-        abandonParsing("unsupportedProofStep", "Expected an assertion, SUFFICES, CASE, USE, HIDE, or QED.")
+        abandonParsing("unsupportedProofStep", "Expected an assertion, SUFFICES, CASE, DEFINE, USE, HIDE, or QED.")
         fields.append(RawSyntax(.expression(.missing), []))
       } else {
         fields.append(parseProofAssertion())
       }
       if !hasAbandonedParsing {
-        if atTerminalProofStart {
-          if isUseOrHide {
-            diagnose("unexpectedStepProof", "Expected the next proof step after USE or HIDE.")
-          }
+        let startsTerminalProof = atTerminalProofStart
+        let startsNestedProof = !startsTerminalProof
+          && (at(.keyword, "PROOF") || (nextNumberedProofLevel.map { $0 > level } ?? false))
+        if (startsTerminalProof || startsNestedProof) && (isUseOrHide || isDefinitionStep) {
+          let previousStep = isDefinitionStep ? "a definition step" : "USE or HIDE"
+          diagnose("unexpectedStepProof", "Expected the next proof step after \(previousStep).")
+        }
+        if startsTerminalProof {
           fields.append(parseTerminalProof(allowingStepReferences: true))
-        } else if at(.keyword, "PROOF") || (nextNumberedProofLevel.map { $0 > level } ?? false) {
-          if isUseOrHide {
-            diagnose("unexpectedStepProof", "Expected the next proof step after USE or HIDE.")
-          }
+        } else if startsNestedProof {
           if frames.count < maximumNestingLevel {
             frames[index].pending = (fields, qed != nil)
             frames.append(startNumberedProof())
@@ -105,10 +109,35 @@ extension Parser {
   }
 
   private var atUnsupportedProofStep: Bool {
-    if atDefinitionStart || atParameterizedDefinitionStart { return true }
     return at(.keyword)
-      && ["INSTANCE", "DEFINE", "HAVE", "WITNESS", "TAKE", "PICK"]
+      && ["INSTANCE", "HAVE", "WITNESS", "TAKE", "PICK"]
         .contains(currentToken.text)
+  }
+
+  private var atProofDefinitionStart: Bool {
+    atDefinitionStart || atParameterizedDefinitionStart || atIndexedLocalDefinitionStart
+  }
+
+  private mutating func parseProofDefinitions() -> RawSyntax {
+    var fields: [RawSyntax] = []
+    if let keyword = consume(if: .keyword, "DEFINE") {
+      fields.append(keyword)
+    }
+    if !atProofDefinitionStart {
+      if atProofStart || atProofMarkerMissingEnd || at(.delimiter) || at(.endOfFile) {
+        diagnoseMissing("missingProofDefinition", "Expected an operator, function, or module definition after DEFINE.")
+      } else {
+        abandonParsing("unsupportedProofStep", "Expected a supported definition after DEFINE.")
+      }
+    }
+    while !hasAbandonedParsing, atProofDefinitionStart {
+      guard let declaration = parseDefinition() else {
+        abandonParsing("unsupportedProofStep", "Expected a supported definition in the proof step.")
+        break
+      }
+      fields.append(declaration)
+    }
+    return RawSyntax(.proofDefine, fields)
   }
 
   private mutating func parseProofAssertion() -> RawSyntax {
