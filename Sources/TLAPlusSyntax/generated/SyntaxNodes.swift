@@ -370,6 +370,8 @@ open class SyntaxVisitor {
   open func visitPost(_ node: LambdaExprSyntax) { visitPost(node.expression) }
   open func visit(_ node: ActionFrameExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
   open func visitPost(_ node: ActionFrameExprSyntax) { visitPost(node.expression) }
+  open func visit(_ node: FairnessExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
+  open func visitPost(_ node: FairnessExprSyntax) { visitPost(node.expression) }
 
   func enter(_ node: ExprSyntax) -> SyntaxVisitorContinueKind {
     if let typed = FunctionEvaluationExprSyntax(node) { return visit(typed) }
@@ -402,6 +404,7 @@ open class SyntaxVisitor {
     if let typed = CaseExprSyntax(node) { return visit(typed) }
     if let typed = LambdaExprSyntax(node) { return visit(typed) }
     if let typed = ActionFrameExprSyntax(node) { return visit(typed) }
+    if let typed = FairnessExprSyntax(node) { return visit(typed) }
     return visit(node)
   }
 
@@ -436,6 +439,7 @@ open class SyntaxVisitor {
     if let typed = CaseExprSyntax(node) { return visitPost(typed) }
     if let typed = LambdaExprSyntax(node) { return visitPost(typed) }
     if let typed = ActionFrameExprSyntax(node) { return visitPost(typed) }
+    if let typed = FairnessExprSyntax(node) { return visitPost(typed) }
     visitPost(node)
   }
 }
@@ -475,6 +479,7 @@ open class SyntaxRewriter {
   open func visit(_ node: CaseExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: LambdaExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: ActionFrameExprSyntax) -> ExprSyntax { visit(node.expression) }
+  open func visit(_ node: FairnessExprSyntax) -> ExprSyntax { visit(node.expression) }
 
   func transform(_ node: ExprSyntax) -> ExprSyntax {
     if let typed = FunctionEvaluationExprSyntax(node) { return visit(typed) }
@@ -507,6 +512,7 @@ open class SyntaxRewriter {
     if let typed = CaseExprSyntax(node) { return visit(typed) }
     if let typed = LambdaExprSyntax(node) { return visit(typed) }
     if let typed = ActionFrameExprSyntax(node) { return visit(typed) }
+    if let typed = FairnessExprSyntax(node) { return visit(typed) }
     return visit(node)
   }
 }

@@ -3,18 +3,35 @@ import TLAPlusSyntax
 extension Parser {
   /// Follow SANY's numbered proof production through the closing QED step.
   mutating func parseStructuredProof() -> RawSyntax {
-    var steps: [RawSyntax] = []
-    if let keyword = consume(if: .keyword, "PROOF") {
-      steps.append(keyword)
-    }
-    var proofLevel: Int?
-    var loopProgress = LoopProgressCondition()
-    while !hasAbandonedParsing, atProofStepStart || atProofMarkerMissingEnd, hasProgressed(&loopProgress) {
-      guard let level = Int(peek().text), proofLevel == nil || level == proofLevel else {
-        abandonParsing("unsupportedProof", "Expected a flat sequence of steps at one numeric proof level.")
+    var frames = [startNumberedProof()]
+    // Each iteration consumes a step, closes a proof before the same token, or stops parsing.
+    while !hasAbandonedParsing {
+      let index = frames.count - 1
+      guard atProofStepStart || atProofMarkerMissingEnd else {
+        diagnoseMissing("missingProofQed", "Expected a numbered QED step to close the proof.")
+        if let root = finishNumberedProof(in: &frames) { return root }
+        continue
+      }
+      guard let level = Int(peek().text) else {
+        abandonParsing("unsupportedProof", "Expected an explicit numeric proof level.")
         break
       }
-      proofLevel = level
+      if let currentLevel = frames[index].level, level != currentLevel {
+        if index > 0, level < currentLevel {
+          diagnoseMissing("missingProofQed", "Expected QED at level \(currentLevel) before the enclosing step.")
+          if let root = finishNumberedProof(in: &frames) { return root }
+          continue
+        }
+        abandonParsing("invalidProofLevel", "Expected a step at proof level \(currentLevel).")
+        break
+      }
+      if frames[index].level == nil, index > 0, let parentLevel = frames[index - 1].level, level <= parentLevel {
+        diagnose("invalidProofLevel", "Expected a subproof level greater than \(parentLevel).")
+        if let root = finishNumberedProof(in: &frames) { return root }
+        continue
+      }
+      frames[index].level = level
+
       let marker = parseProofStepMarker()
       var fields = [marker]
       let qed = consume(if: .keyword, "QED")
@@ -35,17 +52,50 @@ extension Parser {
             diagnose("unexpectedStepProof", "Expected the next proof step after USE or HIDE.")
           }
           fields.append(parseTerminalProof(allowingStepReferences: true))
-        } else if at(.keyword, "PROOF") {
-          abandonParsing("unsupportedProof", "Nested proofs are outside the supported grammar.")
+        } else if at(.keyword, "PROOF") || (nextNumberedProofLevel.map { $0 > level } ?? false) {
+          if isUseOrHide {
+            diagnose("unexpectedStepProof", "Expected the next proof step after USE or HIDE.")
+          }
+          if frames.count < maximumNestingLevel {
+            frames[index].pending = (fields, qed != nil)
+            frames.append(startNumberedProof())
+            continue
+          }
+          abandonParsing("maximumNestingLevel", "Proof nesting exceeds the parser limit.")
         }
       }
-      steps.append(RawSyntax(.proofStep, fields))
-      if qed != nil { return RawSyntax(.structuredProof, steps) }
+      frames[index].fields.append(RawSyntax(.proofStep, fields))
+      if qed != nil, let root = finishNumberedProof(in: &frames) { return root }
     }
-    if !hasAbandonedParsing {
-      diagnoseMissing("missingProofQed", "Expected a numbered QED step to close the proof.")
+
+    while true {
+      if let root = finishNumberedProof(in: &frames) { return root }
     }
-    return RawSyntax(.structuredProof, steps)
+  }
+
+  private var nextNumberedProofLevel: Int? {
+    guard atProofStepStart || atProofMarkerMissingEnd else { return nil }
+    return Int(peek().text)
+  }
+
+  private mutating func startNumberedProof() -> NumberedProofFrame {
+    var fields: [RawSyntax] = []
+    if let keyword = consume(if: .keyword, "PROOF") {
+      fields.append(keyword)
+    }
+    return NumberedProofFrame(fields: fields, level: nil, pending: nil)
+  }
+
+  /// A QED with its own subproof closes its frame once that subproof has returned.
+  private func finishNumberedProof(in frames: inout [NumberedProofFrame]) -> RawSyntax? {
+    while true {
+      let completed = RawSyntax(.structuredProof, frames.removeLast().fields)
+      guard let index = frames.indices.last else { return completed }
+      let pending = frames[index].pending!
+      frames[index].pending = nil
+      frames[index].fields.append(RawSyntax(.proofStep, pending.fields + [completed]))
+      if !pending.isQed { return nil }
+    }
   }
 
   private var atUnsupportedProofStep: Bool {
@@ -100,4 +150,11 @@ extension Parser {
   private static func isContiguousProofDots(_ token: Lexer.Lexeme) -> Bool {
     token.tokenKind == .punctuation && token.leadingTrivia.isEmpty && token.spelling.allSatisfy { $0 == 46 }
   }
+}
+
+private struct NumberedProofFrame {
+  var fields: [RawSyntax]
+  var level: Int?
+  /// A step is pending only while the next frame parses its subproof.
+  var pending: (fields: [RawSyntax], isQed: Bool)?
 }

@@ -150,7 +150,7 @@ import Testing
   #expect(file.tokens().flatMap { $0.leadingTrivia + $0.spelling } == Array(source.utf8))
 }
 
-@Test func parserReportsNestedProofsOutsideTheFlatProofSlice() {
+@Test func parserReadsNestedProofOnAssertion() throws {
   let source = """
     ---- MODULE Nested ----
     THEOREM T == TRUE
@@ -160,7 +160,7 @@ import Testing
     ====
     """
   let file = Parser.parse(source: source)
-  #expect(throws: ParseDiagnostic.self) { try file.requireSingleCompleteModule() }
-  #expect(file.diagnostics.map(\.code) == ["unsupportedProof"])
+  let module = try file.requireSingleCompleteModule()
+  #expect(module.theoremDeclarations.first?.structuredProof?.steps.first?.structuredProof?.steps.first?.isQed == true)
   #expect(file.tokens().flatMap { $0.leadingTrivia + $0.spelling } == Array(source.utf8))
 }

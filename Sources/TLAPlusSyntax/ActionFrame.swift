@@ -15,7 +15,7 @@ public struct ActionFrameExprSyntax: SyntaxProtocol {
   }
 
   public init(action: ExprSyntax, frame: ExprSyntax, allowsStuttering: Bool) throws {
-    guard [.reference, .tuple].contains(frame.expressionKind) else { throw SyntaxError.invalidActionFrame }
+    guard [.reference, .qualifiedReference, .tuple].contains(frame.expressionKind) else { throw SyntaxError.invalidActionFrame }
     let kind: ExprSyntax.Kind = allowsStuttering ? .stutteringAction : .nonstutteringAction
     expression = ExprSyntax(node: RawSyntax(.expression(kind), [
       .leaf(allowsStuttering ? "[" : "<<"), action.node, .leaf(allowsStuttering ? "]_" : ">>_"), frame.node,

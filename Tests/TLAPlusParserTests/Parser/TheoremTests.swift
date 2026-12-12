@@ -90,7 +90,7 @@ import Testing
 }
 
 @Test(arguments: [
-  "<1>1. TRUE\n<2> QED", "<*>step. TRUE\n<*> QED", "<+>step. TRUE\n<*> QED",
+  "<*>step. TRUE\n<*> QED", "<+>step. TRUE\n<*> QED",
 ])
 func parserDiagnosesUnsupportedTheoremProofs(_ proof: String) {
   let source = "---- MODULE Proofs ----\nTHEOREM T == TRUE\n\(proof)\n====\n"
@@ -124,4 +124,12 @@ func parserDiagnosesUnsupportedAssumeProveTheorems(_ statement: String) {
   #expect(proof.steps.count == 2)
   #expect(proof.steps.last?.isQed == true)
   #expect(module.syntaxTextBytes == Array(source.utf8))
+}
+
+@Test func nestedQedDoesNotCloseTheOuterProof() {
+  let source = "---- MODULE Proofs ----\nTHEOREM T == TRUE\n<1>1. TRUE\n<2> QED\n====\n"
+  let file = Parser.parse(source: source)
+  #expect(throws: ParseDiagnostic.self) { try file.requireSingleCompleteModule() }
+  #expect(file.diagnostics.map(\.code) == ["missingProofQed"])
+  #expect(file.syntaxTextBytes == Array(source.utf8))
 }

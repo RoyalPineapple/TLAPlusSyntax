@@ -45,7 +45,7 @@ extension Parser {
 
       if frames[index].expectsOperand {
         if frames[index].isParsingActionFrame, hasAbandonedParsing || outdented || !at(.punctuation, "<<") {
-          let subscriptExpression = parseActionFrameName(outdented: outdented)
+          let subscriptExpression = parseActionFrameName(after: frames[index].layoutColumn)
           frames[index].appendOperand(subscriptExpression)
           continue
         }
@@ -138,6 +138,9 @@ extension Parser {
               if kind == .alwaysStuttering {
                 frame.fields.append(consumeAnyToken())
                 frame.actionPhase = .alwaysBody
+              }
+              if kind == .fairness {
+                frame.actionPhase = .fairnessFrame
               }
               if kind == .except {
                 startBracketFrame(in: &frame)
@@ -444,10 +447,21 @@ extension Parser {
     }
   }
 
-  private mutating func parseActionFrameName(outdented: Bool) -> RawSyntax {
+  private mutating func parseActionFrameName(after layoutColumn: Int) -> RawSyntax {
     if !hasAbandonedParsing {
-      if !outdented, at(.identifier), !atExpressionDefinitionStart {
-        return RawSyntax(.expression(.reference), [expectIdentifier()])
+      if currentToken.column > layoutColumn, at(.identifier), !atExpressionDefinitionStart {
+        let name = expectIdentifier()
+        if currentToken.column > layoutColumn, let bang = consume(if: .punctuation, "!") {
+          let member: RawSyntax
+          if currentToken.column > layoutColumn, !atExpressionDefinitionStart {
+            member = expectIdentifier()
+          } else {
+            diagnoseMissing("missingIdentifier", "Expected a qualified action frame name.")
+            member = missingToken(.identifier)
+          }
+          return RawSyntax(.expression(.qualifiedReference), [name, bang, member])
+        }
+        return RawSyntax(.expression(.reference), [name])
       }
       diagnoseMissing("missingActionFrameExpression", "Expected a name or tuple for the action subscript.")
     }
@@ -475,7 +489,28 @@ extension Parser {
       frame.fields.append(expression)
       let parentIndex = frames.count - 1
       frames[parentIndex].appendOperand(RawSyntax(.expression(kind), frame.fields))
+    case .fairnessFrame:
+      let open = expectFairnessDelimiter("(", diagnostic: "missingFairnessLeftParen", outdented: outdented)
+      frame.fields.append(contentsOf: [expression, open])
+      frame.actionPhase = .fairnessAction
+      frame.resetOperands()
+      frames.append(frame)
+    case .fairnessAction:
+      let close = expectFairnessDelimiter(")", diagnostic: "missingFairnessRightParen", outdented: outdented)
+      frame.fields.append(contentsOf: [expression, close])
+      let parentIndex = frames.count - 1
+      frames[parentIndex].appendOperand(RawSyntax(.expression(.fairness), frame.fields))
     }
+  }
+
+  private mutating func expectFairnessDelimiter(_ text: String, diagnostic: String, outdented: Bool) -> RawSyntax {
+    if !hasAbandonedParsing, outdented {
+      abandonParsing("invalidJunctionIndentation", "Fairness delimiter falls outside the junction item.")
+    }
+    if hasAbandonedParsing {
+      return missingToken(.punctuation, text)
+    }
+    return expect(.punctuation, text, diagnostic: diagnostic)
   }
 
   private func atLabelStart(after layoutColumn: Int, stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool) -> Bool {
@@ -494,6 +529,7 @@ extension Parser {
     if at(.punctuation, "[") { return .except }
     if at(.keyword, "IF") { return .conditional }
     if at(.keyword, "CASE") { return .caseExpression }
+    if at(.keyword, "WF_") || at(.keyword, "SF_") { return .fairness }
     if at(.keyword, "LET") { return .letIn }
     if allowingLambda, at(.keyword, "LAMBDA") { return .lambda }
     if at(.keyword, "CHOOSE") || at(.punctuation) && ["\\A", "\\E", "\\AA", "\\EE", "∀", "∃"].contains(currentToken.text) {
@@ -1024,6 +1060,8 @@ private enum CasePhase {
 private enum ActionPhase {
   case alwaysBody
   case frame(ExprSyntax.Kind)
+  case fairnessFrame
+  case fairnessAction
 }
 
 private enum LocalDefinitionPhase {
@@ -1115,8 +1153,10 @@ private struct ExpressionSequence {
   }
 
   var isParsingActionFrame: Bool {
-    if case .frame = actionPhase { return true }
-    return false
+    switch actionPhase {
+    case .frame, .fairnessFrame: true
+    default: false
+    }
   }
 
   mutating func resetOperands() {
