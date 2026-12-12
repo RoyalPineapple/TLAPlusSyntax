@@ -6,7 +6,8 @@ extension SyntaxRewriter {
   /// Throws if a replacement cannot occupy its original role or the resulting
   /// module does not strictly reparse with the emitted layout.
   public func rewriteChecked(_ root: ModuleSyntax) throws -> ModuleSyntax {
-    let rewritten = try rewriteModule(root) { previous, supplied, placed in
+    let rewritten = try rewriteModule(root, onUnseparatedTokens: { throw ModuleAssemblyError.unseparatedTokens }) {
+      previous, supplied, placed in
       guard let placed else { throw SyntaxError.expectedOperatorName }
       let existingComments = commentBytes(in: previous)
       let suppliedComments = commentBytes(in: supplied)

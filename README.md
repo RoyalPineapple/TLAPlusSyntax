@@ -194,9 +194,15 @@ print(edited.description)
 Use `rewriteChecked(_:)` from `TLAPlusSyntaxBuilder` when every replacement
 must fit its role and preserve comments. It checks each replacement and
 reparses the completed module to verify its layout. The lower-level
-`rewrite(_:)` in `TLAPlusSyntax` leaves invalid operator names unchanged,
-can discard comments inside replaced expressions, and skips modules with
-source diagnostics.
+`rewrite(_:)` in `TLAPlusSyntax` leaves invalid operator names and edits
+that would join adjacent words unchanged. It can discard comments inside
+replaced expressions and skips modules with source diagnostics.
+
+In compact source such as `DOMAIN(x)`, replacing the entire `(x)` with a
+bare `y` would produce the single identifier `DOMAINy`. Direct module edits
+and checked rewrites throw `ModuleAssemblyError.unseparatedTokens` for this
+case. Select just `x` or supply `.parentheses(.reference(y))` to keep
+`DOMAIN(y)`. Fragment edits report `FragmentParseError.unseparatedTokens`.
 
 ### Previewing a delimiter fix
 
