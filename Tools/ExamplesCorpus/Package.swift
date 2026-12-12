@@ -37,7 +37,12 @@ let package = Package(
     ),
     .testTarget(
       name: "ExamplesCorpusTests",
-      dependencies: ["ExamplesCorpus"],
+      dependencies: [
+        "ExamplesCorpus",
+        .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
+        .product(name: "PlusCalParser", package: "TLAPlusSyntax"),
+        .product(name: "PlusCalSyntax", package: "TLAPlusSyntax"),
+      ],
       resources: [.copy("Fixtures")]
     ),
   ]
