@@ -70,6 +70,16 @@ func checkGrammarModels() -> Int {
     ("PostfixBeforeOperand", .rejected("unexpectedModuleMember")),
     ("PrefixDefinition", .typed("prefix minus definition, expression, and operator argument", hasPrefixDefinition)),
     ("PrefixAfterOperand", .rejected("unexpectedModuleMember")),
+    ("QuantifiedSubsetDifference", .typed("SUBSET before set difference in a quantified domain", hasSubsetDifference)),
+    ("LetUnionChain", .typed("UNION operands inside a LET body", hasLetUnionChain)),
+    ("JunctionUnionChain", .typed("left-associated binary unions inside a junction", hasJunctionUnionChain)),
+    ("PrefixFirstUnion", .typed("prefix UNION on the left of binary union", { hasSetPrefixUnion($0, prefix: .union, index: 0) })),
+    ("PrefixLastUnion", .typed("prefix UNION on the right of binary union", { hasSetPrefixUnion($0, prefix: .union, index: 1) })),
+    ("DomainSetUnion", .typed("DOMAIN before binary union", { hasSetPrefixUnion($0, prefix: .domain, index: 0) })),
+    ("GroupedSetOperators", .typed("explicitly grouped set operators", hasGroupedSetOperators)),
+    ("MixedInfixSets", .rejected("precedenceConflict")),
+    ("RepeatedSetDifference", .rejected("precedenceConflict")),
+    ("PrefixProductOverlap", .rejected("precedenceConflict")),
   ]
 
   var typed = 0
@@ -530,4 +540,66 @@ private func hasPrefixDefinition(_ module: ModuleSyntax) -> Bool {
     && direct.operand.as(BooleanLiteralExprSyntax.self)?.literal.text == "TRUE"
     && passed.base.as(DeclReferenceExprSyntax.self)?.baseName.text == "Apply" && passed.arguments.count == 2
     && argument.operator.text == "-." && passed.arguments[1].as(BooleanLiteralExprSyntax.self)?.literal.text == "FALSE"
+}
+
+private func definitionBody(_ module: ModuleSyntax, _ name: String) -> ExprSyntax? {
+  module.operatorDeclarations.first { $0.name.text == name }?.body
+}
+
+private func hasSubsetDifference(_ module: ModuleSyntax) -> Bool {
+  guard let quantified = definitionBody(module, "Keep")?.as(QuantifiedExprSyntax.self),
+    let domain = quantified.bindings.first?.domain?.as(InfixOperatorExprSyntax.self),
+    let subset = domain.leftOperand.as(PrefixOperatorExprSyntax.self)
+  else { return false }
+  return quantified.bindings.count == 1 && quantified.bindings[0].names.map(\.text) == ["selected"]
+    && domain.expression.expressionKind == .infix(.setDifference)
+    && subset.expression.expressionKind == .prefix(.subset) && subset.operand.trimmedDescription == "Keys"
+    && domain.rightOperand.expressionKind == .setEnumeration && quantified.body.expressionKind == .infix(.notEqual)
+}
+
+private func hasLetUnionChain(_ module: ModuleSyntax) -> Bool {
+  guard let local = definitionBody(module, "Value")?.as(LetInExprSyntax.self),
+    let union = local.body.as(InfixOperatorExprSyntax.self)
+  else { return false }
+  let prefixes = union.expression.operands.compactMap { $0.as(PrefixOperatorExprSyntax.self) }
+  return local.definitions.map(\.name.text) == ["Left", "Right"] && union.expression.expressionKind == .infix(.union)
+    && prefixes.map(\.expression.expressionKind) == [.prefix(.union), .prefix(.union)]
+    && prefixes.map(\.operand.expressionKind) == [.setMap, .setMap]
+}
+
+private func hasJunctionUnionChain(_ module: ModuleSyntax) -> Bool {
+  guard let junction = definitionBody(module, "Value")?.as(JunctionListExprSyntax.self),
+    junction.elements.count == 2, let equality = junction.elements[1].as(InfixOperatorExprSyntax.self),
+    let outer = equality.rightOperand.as(InfixOperatorExprSyntax.self),
+    let inner = outer.leftOperand.as(InfixOperatorExprSyntax.self)
+  else { return false }
+  return junction.expression.expressionKind == .junctionList(.and) && equality.expression.expressionKind == .infix(.equal)
+    && outer.expression.expressionKind == .infix(.union) && inner.expression.expressionKind == .infix(.union)
+    && inner.leftOperand.trimmedDescription == "{}"
+    && inner.rightOperand.expressionKind == .prefix(.union) && outer.rightOperand.expressionKind == .prefix(.union)
+}
+
+private func hasSetPrefixUnion(_ module: ModuleSyntax, prefix: ExprSyntax.PrefixOperator, index: Int) -> Bool {
+  guard let value = definitionBody(module, "Value"), value.expressionKind == .infix(.union),
+    let operand = value.operands[index].as(PrefixOperatorExprSyntax.self)
+  else { return false }
+  return operand.expression.expressionKind == .prefix(prefix) && value.operands[1 - index].expressionKind == .setEnumeration
+}
+
+private func hasGroupedSetOperators(_ module: ModuleSyntax) -> Bool {
+  let controls: [(name: String, outer: ExprSyntax.Operator, index: Int, inner: ExprSyntax.Kind)] = [
+    ("UnionLeft", .union, 0, .prefix(.union)),
+    ("UnionRight", .union, 1, .prefix(.union)),
+    ("Mixed", .union, 0, .infix(.intersection)),
+    ("Difference", .setDifference, 0, .infix(.setDifference)),
+  ]
+  guard let quantified = definitionBody(module, "Keep")?.as(QuantifiedExprSyntax.self),
+    let domain = quantified.bindings.first?.domain?.as(InfixOperatorExprSyntax.self),
+    domain.expression.expressionKind == .infix(.setDifference),
+    domain.leftOperand.as(ParenthesizedExprSyntax.self)?.element.expressionKind == .prefix(.subset)
+  else { return false }
+  return controls.allSatisfy { expected in
+    guard let body = definitionBody(module, expected.name), body.expressionKind == .infix(expected.outer) else { return false }
+    return body.operands[expected.index].as(ParenthesizedExprSyntax.self)?.element.expressionKind == expected.inner
+  }
 }

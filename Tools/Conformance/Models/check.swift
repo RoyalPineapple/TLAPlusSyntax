@@ -22,11 +22,12 @@ private struct ConformanceError: Error, CustomStringConvertible {
 private enum Expectation {
   case accepted
   case syntaxError(line: Int, diagnostic: String? = nil)
+  case precedenceConflict(line: Int, left: String, right: String)
 
   var label: String {
     switch self {
     case .accepted: "accepted"
-    case .syntaxError: "syntax rejection"
+    case .syntaxError, .precedenceConflict: "syntax rejection"
     }
   }
 
@@ -36,15 +37,15 @@ private enum Expectation {
     }
     let semantic = lines.contains("Semantic processing of module \(module)")
     let parseError = lines.contains("***Parse Error***")
+    let syntaxRejected = result.exit == 255 && !semantic && parseError
+      && lines.contains("Could not parse module \(module) from file \(module).tla")
     switch self {
     case .accepted:
       return result.exit == 0 && semantic && !parseError && !lines.contains {
         $0.hasPrefix("Semantic errors:") || $0.hasPrefix("*** Errors:") || $0.hasPrefix("Fatal errors")
       }
     case .syntaxError(let line, let diagnostic):
-      guard result.exit == 255, !semantic, parseError,
-        lines.contains("Could not parse module \(module) from file \(module).tla")
-      else { return false }
+      guard syntaxRejected else { return false }
       if let diagnostic {
         return lines.contains {
           ($0.hasPrefix("line \(line),") && $0.hasSuffix("of module \(module): \(diagnostic)"))
@@ -52,6 +53,11 @@ private enum Expectation {
         }
       }
       return lines.contains { $0.hasPrefix("Encountered ") && $0.contains("at line \(line),") }
+    case .precedenceConflict(let line, let left, let right):
+      return syntaxRejected && lines.contains {
+        $0.hasPrefix("Precedence conflict between ops \(left) in block line \(line), col ")
+          && $0.hasSuffix(" of module \(module) and \(right).")
+      }
     }
   }
 }
@@ -183,6 +189,16 @@ private func main(_ arguments: [String]) throws {
     ("PostfixBeforeOperand", .syntaxError(line: 3)),
     ("PrefixDefinition", .accepted),
     ("PrefixAfterOperand", .syntaxError(line: 3)),
+    ("QuantifiedSubsetDifference", .accepted),
+    ("LetUnionChain", .accepted),
+    ("JunctionUnionChain", .accepted),
+    ("PrefixFirstUnion", .accepted),
+    ("PrefixLastUnion", .accepted),
+    ("DomainSetUnion", .accepted),
+    ("GroupedSetOperators", .accepted),
+    ("MixedInfixSets", .precedenceConflict(line: 3, left: "\\intersect", right: "\\union")),
+    ("RepeatedSetDifference", .precedenceConflict(line: 3, left: "\\", right: "\\")),
+    ("PrefixProductOverlap", .precedenceConflict(line: 3, left: "UNION", right: "\\times")),
   ]
   var failures = 0
   for (module, expected) in fixtures {
