@@ -41,7 +41,7 @@ import Testing
 }
 
 @Test func nestedFormsRecoverWithoutLosingDelimiters() {
-  for body in ["<<1,>>", "<<1,,2>>", "IF x ELSE y", "IF x THEN y", "A!", "[][Next]_", "INSTANCE A WITH x <- 1, x <- 2"]
+  for body in ["<<1,>>", "<<1,,2>>", "IF x ELSE y", "IF x THEN y", "A!", "[][Next]_", "INSTANCE A WITH x <- 1, x 2"]
   {
     let source = "---- MODULE Test ----\nX == " + body + "\n====\n"
     let file = Parser.parse(source: source)

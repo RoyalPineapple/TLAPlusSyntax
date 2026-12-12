@@ -12,15 +12,9 @@ public struct UnnamedInstanceDeclSyntax: Sendable {
   public let module: IdentifierSyntax
   public let substitutions: [SubstitutionSyntax]
 
-  public init(module: IdentifierSyntax, substitutions: [SubstitutionSyntax] = []) throws {
+  public init(module: IdentifierSyntax, substitutions: [SubstitutionSyntax] = []) {
     self.module = module
     self.substitutions = substitutions
-    var seen = Set<IdentifierSyntax>()
-    for binding in substitutions {
-      guard seen.insert(binding.name).inserted else {
-        throw SyntaxError.duplicateSubstitution(binding.name.text)
-      }
-    }
   }
 
   var node: RawSyntax {
@@ -55,7 +49,7 @@ public struct InstanceDeclSyntax: Sendable {
   public init(_ name: String, parameterSignatures: [OperatorSignatureSyntax] = [], module: IdentifierSyntax, substitutions: [SubstitutionSyntax]) throws {
     self.parameterSignatures = parameterSignatures
     self.name = try IdentifierSyntax(validating: name)
-    instance = try UnnamedInstanceDeclSyntax(module: module, substitutions: substitutions)
+    instance = UnnamedInstanceDeclSyntax(module: module, substitutions: substitutions)
   }
 
   var node: RawSyntax {

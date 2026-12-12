@@ -241,9 +241,7 @@ public enum DeclSyntax: Sendable {
         else { return nil }
         self = .instance(instance)
       } else {
-        guard let instance = try? UnnamedInstanceDeclSyntax(module: module, substitutions: bindings)
-        else { return nil }
-        self = .unnamedInstance(instance)
+        self = .unnamedInstance(UnnamedInstanceDeclSyntax(module: module, substitutions: bindings))
       }
     default: return nil
     }

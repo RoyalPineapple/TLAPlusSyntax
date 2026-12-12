@@ -1202,9 +1202,8 @@ extension Parser {
         frame.localDefinitionHeader.append(contentsOf: parseInstantiationHeader())
         if let keyword = consume(if: .keyword, "WITH") {
           frame.localDefinitionHeader.append(keyword)
-          var names: Set<String> = []
-          let header = parseInstanceSubstitutionHeader(seenNames: &names)
-          frame.localDefinition = .instanceSubstitution(header, names)
+          let header = parseInstanceSubstitutionHeader()
+          frame.localDefinition = .instanceSubstitution(header)
         } else {
           finishLocalDeclaration(.instanceDeclaration, in: &frame)
         }
@@ -1241,12 +1240,12 @@ extension Parser {
       frame.localDefinitionHeader.append(expression)
       finishLocalDeclaration(kind, in: &frame)
       startLocalDefinitionOrBody(in: &frame)
-    case .instanceSubstitution(let header, var names):
+    case .instanceSubstitution(let header):
       frame.localDefinitionHeader.append(RawSyntax(.substitution, header + [expression]))
       if !hasAbandonedParsing, !outdented, let comma = consume(if: .punctuation, ",") {
         frame.localDefinitionHeader.append(comma)
-        let next = parseInstanceSubstitutionHeader(seenNames: &names)
-        frame.localDefinition = .instanceSubstitution(next, names)
+        let next = parseInstanceSubstitutionHeader()
+        frame.localDefinition = .instanceSubstitution(next)
       } else {
         finishLocalDeclaration(.instanceDeclaration, in: &frame)
         startLocalDefinitionOrBody(in: &frame)
@@ -1307,7 +1306,7 @@ private enum ActionPhase {
 private enum LocalDefinitionPhase {
   case functionDomain([RawSyntax])
   case body(SyntaxKind)
-  case instanceSubstitution([RawSyntax], Set<String>)
+  case instanceSubstitution([RawSyntax])
 }
 
 private enum SequenceOperator: Equatable {
