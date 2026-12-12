@@ -10,11 +10,23 @@ private struct ControlError: Error, CustomStringConvertible {
 
 private final class StatementVisitor: SyntaxVisitor {
   var ids: [SyntaxIdentifier] = []
+  var processDomains: [SyntaxIdentifier] = []
   var conditions: [SyntaxIdentifier] = []
 
   override func visit(_ node: ExprSyntax) -> SyntaxVisitorContinueKind {
     if node.parent?.kind == .plusCalAssignmentStmt || node.parent?.kind == .plusCalGuardStmt {
       ids.append(node.id)
+    }
+    if node.parent?.kind == .plusCalVariableBinding,
+      node.parent?.parent?.parent?.kind == .plusCalWithStmt {
+      var ancestor = node.parent
+      while let current = ancestor {
+        if current.kind == .plusCalProcessDecl {
+          processDomains.append(node.id)
+          break
+        }
+        ancestor = current.parent
+      }
     }
     if node.parent?.kind == .plusCalIfStmt { conditions.append(node.id) }
     return .visitChildren
@@ -29,11 +41,27 @@ private enum Fixture: String {
   case reachable = "Reachable.tla", barriers = "Barriers.tla", quicksort = "Quicksort.tla"
   case binarySearch = "BinarySearch.tla"
 
+  case bpcon = "BPConProof.tla", pcon = "PConProof.tla", voting = "VoteProof.tla"
+
+  var epilogue: String? {
+    switch self {
+    case .consensus: "The PlusCal translator"
+    case .bpcon: "Below is the TLA+ translation, as produced by the translator."
+    case .pcon: "The translator produces the following TLA+ specification"
+    case .voting: "The following is the TLA+ specification produced by the translation."
+    default: nil
+    }
+  }
+
+  var editsDomain: Bool { self == .bpcon || self == .pcon || self == .voting }
   var editsCondition: Bool { self == .reachable || self == .barriers || self == .quicksort || self == .binarySearch }
   var isFair: Bool { self == .sum || self == .reachable || self == .quicksort || self == .binarySearch }
 
   var name: String {
     switch self {
+    case .bpcon: "BPCon"
+    case .pcon: "PCon"
+    case .voting: "Voting"
     case .increase: "Increase"
     case .highest: "Highest"
     case .consensus: "Consensus"
@@ -51,6 +79,9 @@ private enum Fixture: String {
 
   var anchor: (prefix: String, expression: String) {
     switch self {
+    case .bpcon: (#"with (b \in "#, "Ballot")
+    case .pcon: (#"or     with (S \in "#, "SUBSET Value")
+    case .voting: (#"or     with (v \in "#, "Value")
     case .increase: ("x := ", "x + 2")
     case .highest: ("i := ", "i + 1")
     case .consensus: ("when ", "chosen = {}")
@@ -68,6 +99,8 @@ private enum Fixture: String {
 
   var originalKind: ExprSyntax.Kind {
     switch self {
+    case .bpcon, .voting: .reference
+    case .pcon: .prefix(.subset)
     case .increase, .highest, .sum: .infix(.add)
     case .consensus, .lock, .barriers, .quicksort, .binarySearch: .infix(.equal)
     case .reachable: .infix(.notMember)
@@ -186,12 +219,74 @@ private enum Fixture: String {
     return [branch.condition]
   }
 
+  private func choiceDomains(_ algorithm: AlgorithmSyntax) throws -> (ExprSyntax, [SyntaxIdentifier]) {
+    let names = self == .voting ? ["acceptor"] : (self == .pcon ? ["acceptor", "leader"] : ["acceptor", "leader", "facceptor"])
+    guard let processes = algorithm.processes, processes.map(\.name.text) == names,
+      case .labeled(let acc)? = processes[0].statements.first, acc.label.text == "acc",
+      case .whileLoop(let loop) = acc.statement, case .with(let ballot)? = loop.statements.first,
+      ballot.name.text == "b", let choice = ballot.statements.first?.as(EitherStmtSyntax.self)
+    else { throw ControlError("Expected ballot choice in the acceptor loop") }
+    var domains = [ballot.domain]
+    func check(_ either: EitherStmtSyntax, calls: [String], bindings: [Int: String]) throws {
+      guard either.clauses.count == calls.count else { throw ControlError("Incorrect choice count") }
+      for (index, clause) in either.clauses.enumerated() {
+        guard !clause.isBraced, clause.orKeyword?.text == (index == 0 ? nil : "or"),
+          clause.statements.count == 1, var statement = clause.statements.first
+        else { throw ControlError("Invalid choice clause") }
+        if let name = bindings[index] {
+          guard case .with(let binding) = statement, binding.name.text == name,
+            binding.bindingOperator.text == #"\in"#, binding.statements.count == 1
+          else { throw ControlError("Expected membership binding in choice") }
+          domains.append(binding.domain)
+          statement = binding.statements[0]
+        }
+        guard case .macroCall(let call) = statement, call.name.text == calls[index]
+        else { throw ControlError("Unexpected macro in choice") }
+      }
+    }
+    if self == .voting {
+      try check(choice, calls: ["IncreaseMaxBal", "VoteFor"], bindings: [1: "v"])
+    } else {
+      try check(choice, calls: self == .pcon ? ["Phase1b", "Phase2b"] : ["Phase1b", "Phase2av", "Phase2b", "LearnsSent"], bindings: [:])
+      guard case .labeled(let ldr)? = processes[1].statements.first, ldr.label.text == "ldr",
+        case .whileLoop(let leader) = ldr.statement, let options = leader.statements.first?.as(EitherStmtSyntax.self)
+      else { throw ControlError("Expected a second choice in the leader loop") }
+      if self == .pcon {
+        try check(options, calls: ["Phase1a", "Phase1c", "Phase2a"], bindings: [1: "S", 2: "v"])
+      } else {
+        try check(options, calls: ["Phase1a", "Phase1c"], bindings: [:])
+      }
+    }
+    return (domains[self == .bpcon ? 0 : 1], domains.map(\.id))
+  }
+
+  // Some examples contain nested comments, others place additional comments
+  // between the algorithm and translation. Match the physical delimiter directly.
+  private func commentCloser(in data: Data, after start: Int) -> Range<Int>? {
+    var depth = 1
+    var i = start
+    while i + 1 < data.count {
+      switch (data[i], data[i + 1]) {
+      case (40, 42):
+        depth += 1
+        i += 2
+      case (42, 41):
+        depth -= 1
+        if depth == 0 { return i..<(i + 2) }
+        i += 2
+      default:
+        i += 1
+      }
+    }
+    return nil
+  }
+
   func parse(_ data: Data, edited: Bool) throws -> (PlusCalSyntax.SourceFileSyntax, ExprSyntax, Range<Int>) {
     let spelling = edited ? "(\(anchor.expression))" : anchor.expression
     let directive = isFair ? "--fair algorithm" : "--algorithm"
     guard let marker = data.range(of: Data("\(directive) \(name)".utf8)),
       let opener = data.range(of: Data("(*".utf8), options: .backwards, in: 0..<marker.lowerBound),
-      let closer = data.range(of: Data("*)".utf8), in: marker.upperBound..<data.count),
+      let closer = commentCloser(in: data, after: marker.upperBound),
       let site = data.range(of: Data((anchor.prefix + spelling).utf8), in: marker.upperBound..<closer.lowerBound)
     else { throw ControlError("Missing physical anchors in \(rawValue)") }
     let region = opener.lowerBound..<closer.upperBound
@@ -199,10 +294,10 @@ private enum Fixture: String {
     let bytes = Array(data)
     let strict = Parser.parse(source: bytes)
     let file: PlusCalSyntax.SourceFileSyntax
-    if self == .consensus {
+    if let epilogue {
       guard strict.diagnostics.first?.code == "plusCal.trailingAlgorithmSource",
-        let boundary = data.range(of: Data("\n}\n\nThe PlusCal translator".utf8), in: site.upperBound..<closer.lowerBound)
-      else { throw ControlError("Missing independent Consensus prose boundary") }
+        let boundary = data.range(of: Data("\n}\n\n\(epilogue)".utf8), in: site.upperBound..<closer.lowerBound)
+      else { throw ControlError("Missing independent \(name) prose boundary") }
       file = Parser.parseDocument(source: bytes, algorithmEnd: AbsolutePosition(utf8Offset: boundary.lowerBound + 2))
     } else {
       file = strict
@@ -223,7 +318,9 @@ private enum Fixture: String {
 
     let target: ExprSyntax
     let expectedIDs: [SyntaxIdentifier]
-    if editsCondition {
+    if editsDomain {
+      (target, expectedIDs) = try choiceDomains(algorithm)
+    } else if editsCondition {
       let selected = try conditions(algorithm)
       guard let first = selected.first else { throw ControlError("Missing condition") }
       target = first
@@ -259,7 +356,8 @@ private enum Fixture: String {
     }
     let visitor = StatementVisitor()
     visitor.walk(algorithm)
-    guard (editsCondition ? visitor.conditions : visitor.ids) == expectedIDs, Set(expectedIDs).count == expectedIDs.count,
+    let visited = editsDomain ? visitor.processDomains : (editsCondition ? visitor.conditions : visitor.ids)
+    guard visited == expectedIDs, Set(expectedIDs).count == expectedIDs.count,
       algorithm.root.node(at: target.id) == Syntax(target), target.trimmedDescription == spelling,
       target.trimmedRange.lowerBound.utf8Offset == range.lowerBound,
       target.trimmedRange.upperBound.utf8Offset == range.upperBound,
@@ -273,6 +371,7 @@ private enum Fixture: String {
   func edit(_ file: PlusCalSyntax.SourceFileSyntax, at target: ExprSyntax) throws -> PlusCalSyntax.SourceFileSyntax {
     let id = target.id
     let replacement = ExprSyntax.parentheses(target.trimmed)
+    if editsDomain { return try file.replacingWithDomain(id, with: replacement) }
     if editsCondition { return try file.replacingIfCondition(id, with: replacement) }
     if self == .consensus || self == .lock || self == .peterson {
       return try file.replacingGuardCondition(id, with: replacement)
@@ -282,7 +381,16 @@ private enum Fixture: String {
 }
 
 @main struct PlusCalSequenceControl {
-  static func main() throws {
+  static func main() {
+    do {
+      try run()
+    } catch {
+      FileHandle.standardError.write(Data("PlusCal sequence check failed: \(error)\n".utf8))
+      exit(EXIT_FAILURE)
+    }
+  }
+
+  private static func run() throws {
     guard CommandLine.arguments.count == 3 else {
       throw ControlError("usage: PlusCalSequenceControl source.tla edited/source.tla")
     }
