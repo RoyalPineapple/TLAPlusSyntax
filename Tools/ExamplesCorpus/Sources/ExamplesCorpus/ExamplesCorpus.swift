@@ -18,7 +18,8 @@ struct ExamplesCorpus {
       var summary = Summary()
       for file in files {
         var record = FileRecord(path: file.path, sany: options.sany == nil ? .disabled : .notAttempted)
-        if let source = try? Data(contentsOf: file.url) {
+        let source = try? Data(contentsOf: file.url)
+        if let source {
           let edited = inspect(Array(source), record: &record)
           if let sany = options.sany, let edited, let module = record.module {
             record.sany = sany.validate(file, original: source, edited: Data(edited), module: module)
@@ -26,7 +27,7 @@ struct ExamplesCorpus {
         } else {
           record.readFailed = true
         }
-        summary.add(record)
+        summary.add(record, source: source)
         try write(record, using: encoder)
       }
       try write(summary.report, using: encoder)

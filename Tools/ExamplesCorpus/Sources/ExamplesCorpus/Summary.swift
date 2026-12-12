@@ -1,3 +1,5 @@
+import Foundation
+
 struct Summary {
   struct EditCounts: Encodable {
     var verified = 0
@@ -10,6 +12,12 @@ struct Summary {
     let family: String
     let tokenKind: String?
     let token: String?
+    let firstPath: String
+    var count: Int
+  }
+
+  struct RankedFamily: Encodable {
+    let family: String
     let firstPath: String
     var count: Int
   }
@@ -27,6 +35,7 @@ struct Summary {
     let edit: EditCounts
     let sany: [String: Int]
     let rankedFailures: [RankedFailure]
+    let rankedFailureFamilies: [RankedFamily]
   }
 
   private struct FailureKey: Hashable {
@@ -46,8 +55,9 @@ struct Summary {
   private var edit = EditCounts()
   private var sany = Dictionary(uniqueKeysWithValues: SANYReport.Status.allCases.map { ($0.rawValue, 0) })
   private var failures: [FailureKey: RankedFailure] = [:]
+  private var families: [String: RankedFamily] = [:]
 
-  mutating func add(_ result: FileRecord) {
+  mutating func add(_ result: FileRecord, source: Data? = nil) {
     files += 1
     if result.readFailed { readFailures += 1 }
     if result.noDiagnostics { noDiagnostics += 1 }
@@ -68,6 +78,8 @@ struct Summary {
       failures[key, default: RankedFailure(
         family: failure.family, tokenKind: failure.tokenKind, token: failure.token, firstPath: result.path, count: 0
       )].count += 1
+      let family = failureFamily(failure, diagnostics: result.diagnostics, source: source)
+      families[family, default: RankedFamily(family: family, firstPath: result.path, count: 0)].count += 1
     }
   }
 
@@ -77,10 +89,72 @@ struct Summary {
       return ($0.family, $0.tokenKind ?? "", $0.token ?? "", $0.firstPath)
         < ($1.family, $1.tokenKind ?? "", $1.token ?? "", $1.firstPath)
     }
+    let familyRanks = families.values.sorted {
+      if $0.count != $1.count { return $0.count > $1.count }
+      return $0.family < $1.family
+    }
     return Report(
       files: files, readFailures: readFailures, noDiagnostics: noDiagnostics, strictTypedModules: strictTypedModules,
       byteEquality: byteEquality, tokenByteEquality: tokenByteEquality, tokenPositions: tokenPositions,
-      traversal: traversal, edit: edit, sany: sany, rankedFailures: ranks
+      traversal: traversal, edit: edit, sany: sany, rankedFailures: ranks, rankedFailureFamilies: familyRanks
     )
   }
+}
+
+private func failureFamily(_ failure: Failure, diagnostics: [Diagnostic], source: Data?) -> String {
+  let token = failure.token ?? ""
+  let kind = failure.tokenKind ?? ""
+  switch (failure.family, kind) {
+  case ("unexpectedModuleMember", "delimiter") where token.utf8.count >= 4 && token.utf8.allSatisfy({ $0 == 45 }):
+    return "moduleDividers"
+  case ("unsupportedDeclaration", "identifier"), ("unsupportedLetDefinition", "identifier"):
+    switch followingByte(of: failure, in: source) {
+    case 40: return "operatorParameters"
+    case 91: return "functionDefinitionBinders"
+    default: return failure.family
+    }
+  case ("precedenceConflict", "punctuation") where token == "<" && isProofStep(failure, in: source):
+    return "proofSteps"
+  case ("unsupportedDeclaration", "keyword") where ["LEMMA", "PROOF", "USE"].contains(token):
+    return "proofDeclarations"
+  case ("unsupportedExpression", "punctuation"):
+    let message = diagnostics.first { $0.code == failure.family && $0.range.start == failure.offset }?.message
+    switch (message, token) {
+    case ("This bracket expression is outside the supported grammar.", ":"),
+      ("This bracket expression is outside the supported grammar.", "->"),
+      ("This bracket expression is outside the supported grammar.", "|->"):
+      return "bracketExpressions"
+    case ("This postfix expression is outside the supported grammar.", "."):
+      return "memberAccess"
+    case ("Set comprehensions and filters are outside the supported grammar.", ":"):
+      return "setComprehensions"
+    default:
+      return failure.family
+    }
+  default:
+    return failure.family
+  }
+}
+
+private func followingByte(of failure: Failure, in source: Data?) -> UInt8? {
+  guard let source, let offset = failure.offset, let token = failure.token,
+    offset >= 0, offset < source.count
+  else { return nil }
+  let suffix = source.dropFirst(offset)
+  guard suffix.starts(with: token.utf8) else { return nil }
+  return suffix.dropFirst(token.utf8.count).drop(while: isHorizontalSpace).first
+}
+
+private func isProofStep(_ failure: Failure, in source: Data?) -> Bool {
+  guard let source, let offset = failure.offset, offset >= 0, offset < source.count,
+    source.dropFirst(offset).first == 60
+  else { return false }
+  let suffix = source.dropFirst(offset + 1)
+  let level = suffix.prefix(while: { (48...57).contains($0) })
+  guard !level.isEmpty, suffix.dropFirst(level.count).first == 62 else { return false }
+  return source.prefix(offset).reversed().prefix(while: { $0 != 10 && $0 != 13 }).allSatisfy(isHorizontalSpace)
+}
+
+private func isHorizontalSpace(_ byte: UInt8) -> Bool {
+  byte == 32 || byte == 9
 }
