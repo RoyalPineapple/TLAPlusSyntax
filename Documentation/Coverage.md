@@ -48,6 +48,8 @@ The C-style reader accepts singular or plural global and process-local declarati
 
 P-style overlays retain physical keywords for algorithms, definitions, macros, processes, loops, `with`, `either` and conditionals including `elsif`. Compound targets retain each bracket, comma and field selector. A simultaneous assignment owns its separators and final semicolon. Each member has an independently positioned value.
 
+Outside this corpus, [procedure controls](../Tools/Conformance/PlusCal/Procedures/Findings.md) cover parameters, locals, calls, return and goto, including the semicolon before `else` in a braced C-style conditional. The native tree retains a call followed by return as separate statements. Resolution, matching argument counts and return context belong to the translator. Four official skip examples and two community while examples also exercise algorithms with no global declaration.
+
 All ten strict failures are C-style comment epilogues. The pinned translator completes all 35 originals. The [edit checks](../Tools/ExamplesCorpus/check-pluscal-edits.sh) verify 35 original/edit pairs through translation and SANY. They also run the supplied Consensus, Simple, Lock, Peterson, Barriers, MCQuicksort, MCBinarySearch, VoteProof, Echo, MCChangRoberts, 2PCwithBTM, FourQueens, LeastCircularSubstring and DiningPhilosophers models in both versions. FourQueens must violate the named `NoSolutions` invariant. Thirty-two enclosing files pass the strict TLA+ single-module check and all 35 pass the TLA+ document check.
 
 ## Reproducing the checks
