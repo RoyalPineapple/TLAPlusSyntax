@@ -148,13 +148,7 @@ extension Parser {
   }
 
   private mutating func parseProofAssertion(allowingPreviousFact: Bool = false) -> RawSyntax {
-    if at(.keyword, "ASSUME") {
-      return parseAssumeProve()
-    }
-    if atBoxedProofKeyword("ASSUME") {
-      abandonParsing("unsupportedAssumeProve", "Boxed ASSUME/PROVE statements are outside the supported grammar.")
-      return RawSyntax(.expression(.missing), [])
-    }
+    if atAssumeProveStart { return parseAssumeProve() }
     return parseSequenceExpression(allowingPreviousFact: allowingPreviousFact, allowingProofStepReferences: true)
   }
 

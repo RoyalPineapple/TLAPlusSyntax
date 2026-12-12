@@ -67,11 +67,13 @@ import Testing
 @Test(arguments: [
   "[]ASSUME TRUE []PROVE TRUE", "ASSUME TRUE []PROVE TRUE", "ASSUME L:: []ASSUME TRUE []PROVE TRUE PROVE TRUE",
 ])
-func parserKeepsBoxedAssumeProveOutsideTheBasicSlice(_ statement: String) {
+func parserReadsBoxedAssumeProveTokens(_ statement: String) throws {
   let source = "---- MODULE Deferred ----\nTHEOREM T == \(statement)\n====\n"
   let file = Parser.parse(source: source)
-  #expect(throws: ParseDiagnostic.self) { try file.requireSingleCompleteModule() }
-  #expect(file.diagnostics.map(\.code) == ["unsupportedAssumeProve"])
+  let module = try file.requireSingleCompleteModule()
+  let premise = try #require(module.theoremDeclarations.first?.statement.as(AssumeProveExprSyntax.self))
+  #expect(premise.assumptionKeyword.tokenKind == .keyword)
+  #expect(premise.proveKeyword.tokenKind == .keyword)
   #expect(file.tokens().flatMap { $0.leadingTrivia + $0.spelling } == Array(source.utf8))
 }
 
