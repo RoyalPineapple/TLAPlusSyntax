@@ -100,6 +100,14 @@ public struct LetInExprSyntax: SyntaxProtocol {
     }
   }
 
+  public var prefixDefinitions: [PrefixOperatorDeclSyntax] {
+    children(viewMode: .all).compactMap { PrefixOperatorDeclSyntax($0) }
+  }
+
+  public var postfixDefinitions: [PostfixOperatorDeclSyntax] {
+    children(viewMode: .all).compactMap { PostfixOperatorDeclSyntax($0) }
+  }
+
   public var infixDefinitions: [InfixOperatorDeclSyntax] {
     children(viewMode: .all).compactMap { InfixOperatorDeclSyntax($0) }
   }
