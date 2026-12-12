@@ -251,6 +251,7 @@ let views = [
   (name: "UnexpectedNodesSyntax", kind: "unexpectedNodes"),
   (name: "OperatorSignatureSyntax", kind: "operatorSignature"),
   (name: "TerminalProofSyntax", kind: "terminalProof"),
+  (name: "UseOrHideDeclSyntax", kind: "useOrHideDeclaration"),
   (name: "CaseArmSyntax", kind: "caseArm"),
   (name: "ProofUseBodySyntax", kind: "proofUseBody"),
   (name: "ProofFactListSyntax", kind: "proofFactList"),

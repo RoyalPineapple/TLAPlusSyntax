@@ -85,6 +85,22 @@ public struct LetInExprSyntax: SyntaxProtocol {
     expression = ExprSyntax(node: RawSyntax(.expression(.letIn), fields))
   }
 
+  public var functionDefinitions: [FunctionDeclSyntax] {
+    children(viewMode: .all).compactMap { child in
+      guard case .function(let value) = DeclSyntax(child) else { return nil }
+      return value
+    }
+  }
+
+  public init(functionDefinitions: [FunctionDeclSyntax], body: ExprSyntax) throws {
+    guard !functionDefinitions.isEmpty else { throw SyntaxError.emptyList }
+    var fields: [RawSyntax] = [.leaf("LET", .keyword)]
+    fields += functionDefinitions.map { DeclSyntax.function($0).node.prefixed(" ") }
+    fields.append(.leaf("IN", .keyword, space: " "))
+    fields.append(body.node.prefixed(" "))
+    expression = ExprSyntax(node: RawSyntax(.expression(.letIn), fields))
+  }
+
   public var definitions: [OperatorDeclSyntax] {
     children(viewMode: .all).compactMap { child in
       guard case .definition(let value) = DeclSyntax(child) else { return nil }

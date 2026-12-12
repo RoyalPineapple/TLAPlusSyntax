@@ -39,3 +39,5 @@ jobs:
           swift run --package-path Tools/Conformance Conformance .build/reference/corpus "$models/reader/Counter.tla" "$models/reader-mutation/Counter.tla"
       - name: Translate and check both PlusCal versions
         run: swift Tools/Conformance/PlusCal/check.swift .build/reference/tla2tools.jar
+      - name: Check SANY grammar controls
+        run: swift Tools/Conformance/Models/check.swift .build/reference/tla2tools.jar

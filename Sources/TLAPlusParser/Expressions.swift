@@ -73,6 +73,12 @@ extension Parser {
           frames[index].appendOperand(RawSyntax(.expression(.missing), []))
           continue
         }
+        let isParsingLocalFunctionDomain = frames[index].isParsingLocalFunctionDomain
+        if !hasAbandonedParsing, isParsingLocalFunctionDomain, at(.punctuation, "==") {
+          diagnoseMissing("missingExpression", "Expected a domain in the local function definition.")
+          frames[index].appendOperand(RawSyntax(.expression(.missing), []))
+          continue
+        }
         if !hasAbandonedParsing, !atCallerTerminator,
           atLabelStart(after: frames[index].layoutColumn, stoppingBefore: { usesCallerTerminator && isTerminator($0) })
         {
@@ -133,10 +139,10 @@ extension Parser {
                 startCaseArm(in: &frame, first: true)
               }
               if kind == .letIn {
-                if atLocalDefinitionStart {
-                  frame.localDefinitionHeader = parseLocalDefinitionHeader()
+                if let definitionKind = currentLocalDefinitionKind() {
+                  startLocalDefinition(definitionKind, in: &frame)
                 } else {
-                  abandonParsing("unsupportedLetDefinition", "Expected a local operator definition after LET.")
+                  abandonParsing("unsupportedLetDefinition", "Expected a local operator or function definition after LET.")
                 }
               }
               if kind == .quantified {
@@ -157,7 +163,8 @@ extension Parser {
         }
 
         let operand = parsePrimaryExpression(
-          atCallerTerminator: atCallerTerminator, allowsPreviousValue: frames[index].allowsPreviousValue
+          atCallerTerminator: atCallerTerminator, allowsPreviousValue: frames[index].allowsPreviousValue,
+          isParsingLocalFunctionDomain: isParsingLocalFunctionDomain
         ) {
           usesCallerTerminator && isTerminator($0)
         }
@@ -293,21 +300,8 @@ extension Parser {
         frames.append(finished)
         continue
       }
-      if kind == .letIn, let header = finished.localDefinitionHeader {
-        finished.fields.append(RawSyntax(.operatorDeclaration, header + [expression]))
-        if !hasAbandonedParsing, !outdented, atLocalDefinitionStart {
-          finished.localDefinitionHeader = parseLocalDefinitionHeader()
-        } else {
-          if !hasAbandonedParsing, !outdented, let keyword = consume(if: .keyword, "IN") {
-            finished.fields.append(keyword)
-          } else {
-            if !hasAbandonedParsing {
-              abandonParsing("unsupportedLetDefinition", "Expected IN or another local operator definition.")
-            }
-            finished.fields.append(missingToken(.keyword, "IN"))
-          }
-          finished.localDefinitionHeader = nil
-        }
+      if let phase = finished.localDefinition {
+        finishLocalDefinition(phase, in: &finished, expression: expression, outdented: outdented)
         finished.resetOperands()
         frames.append(finished)
         continue
@@ -384,15 +378,19 @@ extension Parser {
   }
 
   private mutating func parsePrimaryExpression(
-    atCallerTerminator: Bool, allowsPreviousValue: Bool,
+    atCallerTerminator: Bool, allowsPreviousValue: Bool, isParsingLocalFunctionDomain: Bool,
     stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool
   ) -> RawSyntax {
     if hasAbandonedParsing {
       return RawSyntax(.expression(.missing), [])
     }
-    if atCallerTerminator || at(.endOfFile) || at(.delimiter) || at(.punctuation, ")") || atDefinitionStart
-      || atParameterizedDefinitionStart || at(.keyword, "INSTANCE")
-      || atConstantsKeyword || atAssumptionKeyword
+    // Inside a local function domain, allow an expression immediately before
+    // == so the declaration can insert a missing right bracket at that point.
+    let atDefinitionBoundary =
+      !isParsingLocalFunctionDomain && (atDefinitionStart || atParameterizedDefinitionStart || atIndexedLocalDefinitionStart)
+    if atCallerTerminator || at(.endOfFile) || at(.delimiter) || at(.punctuation, ")")
+      || atDefinitionBoundary || at(.keyword, "INSTANCE")
+      || atConstantsKeyword || atAssumptionKeyword || atUseOrHideKeyword
       || at(.keyword, "VARIABLE") || at(.keyword, "VARIABLES") || at(.keyword, "EXTENDS")
       || atTheoremKeyword || at(.keyword, "LOCAL") || atProofStart
       || at(.keyword, "THEN") || at(.keyword, "ELSE") || at(.keyword, "IN") || at(.keyword, "EXCEPT")
@@ -808,18 +806,109 @@ extension Parser {
     return ExprSyntax.PrefixOperator(spelling: currentToken.text)
   }
 
-  private var atLocalDefinitionStart: Bool {
-    atDefinitionStart || atParameterizedDefinitionStart
+  private func currentLocalDefinitionKind() -> SyntaxKind? {
+    if atDefinitionStart || atParameterizedDefinitionStart { return .operatorDeclaration }
+    // After LET or a completed definition, a binding head suffices for recovery.
+    if lookaheadPastIndexedBindingName() != nil {
+      return .functionDeclaration
+    }
+    return nil
   }
 
-  private mutating func parseLocalDefinitionHeader() -> [RawSyntax] {
+  /// Indexed expressions can also begin with a membership expression. Only a
+  /// matching closing bracket followed by == makes one a subsequent definition.
+  private var atIndexedLocalDefinitionStart: Bool {
+    guard var lookahead = lookaheadPastIndexedBindingName() else { return false }
+    var depth = 1
+    while let token = lookahead.next(), token.tokenKind != .endOfFile, token.tokenKind != .delimiter {
+      guard token.tokenKind == .punctuation else { continue }
+      switch token.text {
+      case "[":
+        depth += 1
+      case "]", "]_":
+        depth -= 1
+        if depth == 0 {
+          let next = lookahead.peek()
+          return token.text == "]" && next.tokenKind == .punctuation && next.text == "=="
+        }
+      default:
+        break
+      }
+    }
+    return false
+  }
+
+  private func lookaheadPastIndexedBindingName() -> Lexer.LexemeSequence? {
+    guard at(.identifier), peek().tokenKind == .punctuation, peek().text == "[" else { return nil }
+    var lookahead = lexemes
+    _ = lookahead.next()
+    guard let binder = lookahead.next() else { return nil }
+    if binder.tokenKind == .punctuation, binder.text == "<<" { return lookahead }
+    let separator = lookahead.peek()
+    guard binder.tokenKind == .identifier, separator.tokenKind == .punctuation,
+      ["\\in", "∈", ","].contains(separator.text)
+    else { return nil }
+    return lookahead
+  }
+
+  private mutating func startLocalDefinition(_ kind: SyntaxKind, in frame: inout ExpressionSequence) {
     let name = expectIdentifier()
-    let parameters = parseOperatorParameters()
-    let equals =
-      hasAbandonedParsing
-      ? missingToken(.punctuation, "==")
-      : expect(.punctuation, "==", diagnostic: "missingDefiningOperator")
-    return [name] + parameters + [equals]
+    if kind == .functionDeclaration {
+      let open = consumeAnyToken()
+      frame.localDefinitionHeader = [name, open]
+      startLocalFunctionBinding(in: &frame)
+    } else {
+      let parameters = parseOperatorParameters()
+      let equals =
+        hasAbandonedParsing
+        ? missingToken(.punctuation, "==")
+        : expect(.punctuation, "==", diagnostic: "missingDefiningOperator")
+      frame.localDefinitionHeader = [name] + parameters + [equals]
+      frame.localDefinition = .body(kind)
+    }
+  }
+
+  private mutating func startLocalFunctionBinding(in frame: inout ExpressionSequence) {
+    let binding = parseBindingPrefix(after: frame.layoutColumn, allowsMultipleNames: true, requiresDomain: true)
+    frame.localDefinition = .functionDomain(binding.fields)
+  }
+
+  private mutating func finishLocalDefinition(
+    _ phase: LocalDefinitionPhase, in frame: inout ExpressionSequence, expression: RawSyntax, outdented: Bool
+  ) {
+    switch phase {
+    case .functionDomain(let binding):
+      frame.localDefinitionHeader.append(RawSyntax(.quantifierBinding, binding + [expression]))
+      if !hasAbandonedParsing, !outdented, let comma = consume(if: .punctuation, ",") {
+        frame.localDefinitionHeader.append(comma)
+        startLocalFunctionBinding(in: &frame)
+      } else {
+        let close = closeBracket(outdented: outdented)
+        let equals =
+          hasAbandonedParsing
+          ? missingToken(.punctuation, "==")
+          : expect(.punctuation, "==", diagnostic: "missingDefiningOperator")
+        frame.localDefinitionHeader.append(contentsOf: [close, equals])
+        frame.localDefinition = .body(.functionDeclaration)
+      }
+    case .body(let kind):
+      frame.localDefinitionHeader.append(expression)
+      frame.fields.append(RawSyntax(kind, frame.localDefinitionHeader))
+      frame.localDefinitionHeader = []
+      if !hasAbandonedParsing, !outdented, let next = currentLocalDefinitionKind() {
+        startLocalDefinition(next, in: &frame)
+      } else {
+        if !hasAbandonedParsing, !outdented, let keyword = consume(if: .keyword, "IN") {
+          frame.fields.append(keyword)
+        } else {
+          if !hasAbandonedParsing {
+            abandonParsing("unsupportedLetDefinition", "Expected IN or another local operator or function definition.")
+          }
+          frame.fields.append(missingToken(.keyword, "IN"))
+        }
+        frame.localDefinition = nil
+      }
+    }
   }
 
   private mutating func abandonPrecedenceConflict(_ pending: SequenceOperator, in frame: inout ExpressionSequence) {
@@ -859,6 +948,11 @@ private enum CasePhase {
   case value(condition: RawSyntax, arrow: RawSyntax, isOther: Bool)
 }
 
+private enum LocalDefinitionPhase {
+  case functionDomain([RawSyntax])
+  case body(SyntaxKind)
+}
+
 private enum SequenceOperator: Equatable {
   case infix(ExprSyntax.Operator)
   case prefix(ExprSyntax.PrefixOperator)
@@ -896,7 +990,8 @@ private struct ExpressionSequence {
   let usesCallerTerminator: Bool
   var fields: [RawSyntax]
   var labelRange: Range<Int>?
-  var localDefinitionHeader: [RawSyntax]?
+  var localDefinition: LocalDefinitionPhase?
+  var localDefinitionHeader: [RawSyntax] = []
   var quantifierBinding: [RawSyntax]?
   var quantifierAllowsMultipleBindings = false
   var bracketPhase: BracketPhase?
@@ -925,7 +1020,12 @@ private struct ExpressionSequence {
 
   var allowsCallerTerminator: Bool {
     if case .condition = casePhase { return false }
-    return usesCallerTerminator && quantifierBinding == nil && localDefinitionHeader == nil
+    return usesCallerTerminator && quantifierBinding == nil && localDefinition == nil
+  }
+
+  var isParsingLocalFunctionDomain: Bool {
+    if case .functionDomain = localDefinition { return true }
+    return false
   }
 
   /// The action body and its closing delimiter have been retained in fields.
