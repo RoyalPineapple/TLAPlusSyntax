@@ -16,14 +16,10 @@ import Testing
   #expect(module.syntaxTextBytes == Array(source.utf8))
   let bare = try #require(module.unnamedInstances.first)
   #expect(bare.substitutions.map(\.name.text) == ["-.", #"\prec"#, "^+", "Input"])
-  #expect(bare.substitutions.map { $0.identifier?.text } == [nil, nil, nil, "Input"])
+  #expect(bare.substitutions.map(\.name.tokenKind) == [.punctuation, .punctuation, .punctuation, .identifier])
   #expect(bare.substitutions.map(\.value.trimmedDescription) == ["-.", #"\sqsubset"#, "^*", "TRUE"])
   let named = try #require(module.namedInstances.first?.substitutions.first)
-  guard case .operator(let symbol) = named.name else {
-    Issue.record("Expected the positioned target operator.")
-    return
-  }
-  #expect(symbol.id == named.nameToken.id)
+  let symbol = named.name
   #expect(symbol.tokenKind == .punctuation)
   #expect(symbol.parent?.id == named.id)
   let nameRange = symbol.trimmedRange
@@ -51,11 +47,11 @@ import Testing
   #expect(module.syntaxTextBytes == built.syntaxTextBytes)
   let original = try #require(module.namedInstances.first?.substitutions.last)
   #expect(original.name.text == "⊕")
-  #expect(original.nameToken.leadingTriviaPieces.contains(.blockComment("(* λ *)")))
+  #expect(original.name.leadingTriviaPieces.contains(.blockComment("(* λ *)")))
   let edited = try module.replacingSubstitutionValue(original.id, with: .boolean(false))
   let reparsed = try Parser.parse(source: edited.syntaxTextBytes).requireSingleCompleteModule()
   let updated = try #require(reparsed.namedInstances.first?.substitutions.last)
-  #expect(updated.nameToken.syntaxTextBytes == original.nameToken.syntaxTextBytes)
+  #expect(updated.name.syntaxTextBytes == original.name.syntaxTextBytes)
   #expect(updated.value.trimmedDescription == "FALSE")
   #expect(throws: SyntaxError.staleOccurrence) {
     try edited.replacingSubstitutionValue(original.id, with: .boolean(true))
@@ -83,7 +79,7 @@ func symbolicSubstitutionPreservesKeywordAndCartesianSpellings(_ spelling: Strin
   let target = try IdentifierSyntax(validating: "Target")
   let module = try ModuleSyntax(name: "SymbolicWith") { UnnamedInstanceDeclSyntax(module: target, substitutions: [binding]) }
   let reread = try Parser.parse(source: module.syntaxTextBytes).requireSingleCompleteModule()
-  let name = try #require(reread.unnamedInstances.first?.substitutions.first?.nameToken)
+  let name = try #require(reread.unnamedInstances.first?.substitutions.first?.name)
   #expect(name.tokenKind == kind)
   #expect(name.spelling == Array(spelling.utf8))
   #expect(reread.syntaxTextBytes == module.syntaxTextBytes)

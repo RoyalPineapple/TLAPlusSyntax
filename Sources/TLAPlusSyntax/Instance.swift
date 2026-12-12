@@ -1,29 +1,7 @@
 public struct SubstitutionSyntax: SyntaxProtocol {
-  public enum Name: Sendable {
-    case identifier(IdentifierSyntax)
-    case `operator`(TokenSyntax)
-
-    public var text: String {
-      switch self {
-      case .identifier(let name): name.text
-      case .operator(let symbol): symbol.text
-      }
-    }
-  }
-
   public let _syntaxNode: Syntax
-  /// The original identifier or operator token in the target position.
-  public var nameToken: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
-  public var name: Name {
-    if let identifier { return .identifier(identifier) }
-    return .operator(nameToken)
-  }
-  /// An identifier target, when the substitution does not target an operator.
-  public var identifier: IdentifierSyntax? {
-    let token = nameToken
-    guard token.tokenKind == .identifier else { return nil }
-    return try? IdentifierSyntax(validating: token.text)
-  }
+  /// The positioned identifier or operator before the substitution arrow.
+  public var name: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
   public var arrow: TokenSyntax { TokenSyntax(children(viewMode: .all)[1])! }
   public var value: ExprSyntax { ExprSyntax(children(viewMode: .all)[2])! }
 
