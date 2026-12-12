@@ -30,6 +30,7 @@ let package = Package(
     .executableTarget(
       name: "PlusCalSequenceControl",
       dependencies: [
+        .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
         .product(name: "PlusCalParser", package: "TLAPlusSyntax"),
         .product(name: "PlusCalSyntax", package: "TLAPlusSyntax"),
       ]
