@@ -1,0 +1,242 @@
+import Foundation
+import TLAPlusParser
+import TLAPlusSyntax
+
+struct ConformanceError: Error, CustomStringConvertible {
+  let description: String
+
+  init(_ description: String) {
+    self.description = description
+  }
+}
+
+private struct ReferenceResult: Decodable {
+  let projection: String
+  let hasError: Bool
+}
+
+@main
+struct Conformance {
+  static func main() {
+    do {
+      try run(Array(CommandLine.arguments.dropFirst()))
+    } catch {
+      FileHandle.standardError.write(Data("Conformance: \(error)\n".utf8))
+      exit(EXIT_FAILURE)
+    }
+  }
+
+  private static func run(_ arguments: [String]) throws {
+    guard (3...4).contains(arguments.count) else {
+      throw ConformanceError(
+        "Usage: Conformance corpus-directory original-Counter.tla edited-Counter.tla [TreeSitterConformance]"
+      )
+    }
+    let paths = arguments.map { URL(fileURLWithPath: $0).standardizedFileURL }
+    let reference = paths.count == 4 ? paths[3] : nil
+    let inputs = try paths[1...2].map { try Data(contentsOf: $0) }
+    let samples = try counterSamples(inputs) + localSamples() + readCorpus(paths[0])
+    var counts: [String: Int] = [:]
+    var nativeFailures = 0
+    var referenceFailures = 0
+    if reference == nil { print("Tree-sitter unavailable — optional comparison executable was omitted") }
+    for sample in samples {
+      let native = try checkNative(sample)
+      counts[native.status, default: 0] += 1
+      if !native.passed { nativeFailures += 1 }
+      print("\(sample.name): native \(native.status), \(sample.input.count) input bytes")
+      for detail in native.details { print("  \(detail)") }
+      if let reference {
+        do {
+          let result = try runReference(reference, sample.input)
+          let status: String
+          if sample.expectsSyntaxError {
+            status = result.hasError ? "expected rejection" : "tool disagreement"
+          } else if let expected = sample.expectedTree {
+            status = !result.hasError && matches(actual: result.projection, expected: expected)
+              ? "correct structure" : "tool disagreement"
+          } else {
+            status = "observed"
+          }
+          print("  Tree-sitter \(status)")
+          if status == "tool disagreement" {
+            print("  reference tree \(result.projection)")
+            if let expected = sample.expectedTree { print("  expected tree \(expected)") }
+          }
+        } catch {
+          referenceFailures += 1
+          print("  Tree-sitter harness error — \(error)")
+        }
+      }
+    }
+    for status in counts.keys.sorted() { print("Native \(status): \(counts[status, default: 0])") }
+    guard nativeFailures == 0, referenceFailures == 0 else {
+      throw ConformanceError("\(nativeFailures) native failures and \(referenceFailures) reference harness failures")
+    }
+  }
+}
+
+private func checkNative(_ sample: Sample) throws -> (status: String, passed: Bool, details: [String]) {
+  let input = Array(sample.input)
+  let file = Parser.parse(source: input)
+  let tokens = file.tokens(viewMode: .sourceAccurate)
+  var cursor = 0
+  for token in tokens {
+    let expectedStart = cursor + token.leadingTrivia.count
+    let expectedEnd = expectedStart + token.spelling.count
+    guard token.position.utf8Offset == cursor,
+      token.trimmedRange.lowerBound.utf8Offset == expectedStart,
+      token.trimmedRange.upperBound.utf8Offset == expectedEnd
+    else {
+      return ("recovery mismatch", false, ["Token range mismatch at byte \(cursor)"])
+    }
+    cursor = expectedEnd
+  }
+  guard tokens.flatMap({ $0.leadingTrivia + $0.spelling }) == input,
+    file.syntaxTextBytes == input, cursor == input.count,
+    tokens.last?.tokenKind == .endOfFile, tokens.filter({ $0.tokenKind == .endOfFile }).count == 1
+  else {
+    return ("recovery mismatch", false, ["Token and printer bytes must both equal the input"])
+  }
+  let complete = (try? file.requireSingleCompleteModule()) != nil
+  let diagnostics = file.diagnostics.map { "\($0.code) at bytes \($0.range)" }
+  if let code = sample.nativeDiagnostic {
+    let passed = !complete && file.diagnostics.contains { $0.code == code }
+    let status = passed ? (sample.supportedByNative ? "expected rejection" : "unsupported") : "recovery mismatch"
+    return (status, passed, passed ? diagnostics : ["Expected diagnostic \(code)"] + diagnostics)
+  }
+  guard complete, let expected = sample.expectedTree else {
+    return ("wrong tree", false, diagnostics)
+  }
+  let projection = try project(Syntax(file))
+  guard matches(actual: projection, expected: expected) else {
+    return ("wrong tree", false, ["observed \(projection)", "expected \(expected)"])
+  }
+  return ("correct structure", true, [])
+}
+
+private func runReference(_ executable: URL, _ input: Data) throws -> ReferenceResult {
+  let process = Process()
+  process.executableURL = executable
+  let stdin = Pipe()
+  let stdout = Pipe()
+  process.standardInput = stdin
+  process.standardOutput = stdout
+  try process.run()
+  try stdin.fileHandleForWriting.write(contentsOf: input)
+  try stdin.fileHandleForWriting.close()
+  let data = stdout.fileHandleForReading.readDataToEndOfFile()
+  process.waitUntilExit()
+  guard process.terminationStatus == 0 else {
+    throw ConformanceError("Reference executable exited \(process.terminationStatus)")
+  }
+  return try JSONDecoder().decode(ReferenceResult.self, from: data)
+}
+
+private func counterSamples(_ inputs: [Data]) throws -> [Sample] {
+  let source = #"""
+    ---- MODULE Counter ----
+    EXTENDS Naturals
+    VARIABLES count
+
+    Init == count = 0
+    Next == (count < 3) /\ (count' = count + 1)
+    TypeOK == count \in 0..3
+    ====
+
+    """#
+  let edited = source.replacingOccurrences(of: "count < 3", with: "count < 4")
+  guard inputs == [Data(source.utf8), Data(edited.utf8)] else {
+    throw ConformanceError("Counter inputs differ from the documented baseline or its guard-only edit")
+  }
+  let count = "(identifier_ref)"
+  let integer = "(nat_number)"
+  let prime = "(bound_postfix_op lhs: (identifier_ref) symbol: (prime))"
+  let expected = moduleTree([
+    "(extends (identifier_ref))",
+    "(variable_declaration (identifier))",
+    definition(infix("eq", count, integer)),
+    definition(infix("land",
+      tree("parentheses", [infix("lt", count, integer)]),
+      tree("parentheses", [infix("eq", prime, infix("plus", count, integer))]))),
+    definition(infix("in", count, infix("dots_2", integer, integer))),
+  ])
+  return zip(["Counter · original", "Counter · guard edit"], inputs).map { name, input in
+    Sample(
+      name: name, input: input, expectedTree: expected, expectsSyntaxError: false,
+      supportedByNative: true, nativeDiagnostic: nil
+    )
+  }
+}
+
+private func localSamples() -> [Sample] {
+  let name = "(identifier_ref)"
+  let integer = "(nat_number)"
+  let bounded: [(label: String, body: String, tree: String)] = [
+    ("Natural with leading zeros", "0003", integer),
+    ("Infix precedence", "a + b * c", infix("plus", name, infix("mul", name, name))),
+    ("Explicit left grouping", "(a + b) * c",
+      infix("mul", tree("parentheses", [infix("plus", name, name)]), name)),
+    ("Explicit right grouping", "a - (b - c)",
+      infix("minus", name, tree("parentheses", [infix("minus", name, name)]))),
+    ("Explicit subtraction on the left", "(a - b) - c",
+      infix("minus", tree("parentheses", [infix("minus", name, name)]), name)),
+    ("Postfix on a group", "(a + 1)'",
+      tree("bound_postfix_op", ["lhs: " + tree("parentheses", [infix("plus", name, integer)]), "symbol: (prime)"])),
+  ]
+  let matchingCases = bounded.map {
+    Sample(
+      name: $0.label, input: expressionSource($0.body), expectedTree: moduleTree([definition($0.tree)]),
+      expectsSyntaxError: false, supportedByNative: true, nativeDiagnostic: nil
+    )
+  }
+  let prime = "(bound_postfix_op lhs: (identifier_ref) symbol: (prime))"
+  let unsupported: [(label: String, body: String, tree: String)] = [
+    ("Prefix negation", "-a", "(bound_prefix_op symbol: (negative) rhs: (identifier_ref))"),
+    ("Prime on an application", "f[x]'",
+      "(bound_postfix_op lhs: (function_evaluation (identifier_ref) (identifier_ref)) symbol: (prime))"),
+    ("Prime in an application argument", "f[x']", tree("function_evaluation", [name, prime])),
+    ("LET-scoped definition", "LET X == x IN X",
+      tree("let_in", ["definitions: " + definition(name), "expression: " + name])),
+    ("Qualified operator application", "A!B(x)", tree("prefixed_op", [
+      "prefix: (subexpr_prefix (subexpr_component (identifier_ref)))",
+      "op: (bound_op name: (identifier_ref) parameter: (identifier_ref))",
+    ])),
+  ]
+  let unsupportedCases = unsupported.map {
+    Sample(
+      name: $0.label, input: expressionSource($0.body), expectedTree: moduleTree([definition($0.tree)]),
+      expectsSyntaxError: false, supportedByNative: false, nativeDiagnostic: "unsupportedExpression"
+    )
+  }
+  let malformedCases = [
+    Sample(name: "Non-associative equality chain", input: expressionSource("a = b = c"), expectedTree: nil,
+      expectsSyntaxError: true, supportedByNative: true, nativeDiagnostic: "precedenceConflict"),
+    Sample(name: "Missing definition body", input: expressionSource(""), expectedTree: nil,
+      expectsSyntaxError: true, supportedByNative: true, nativeDiagnostic: "missingExpression"),
+    Sample(name: "Extra trailing token", input: expressionSource("1") + Data("Extra\n".utf8), expectedTree: nil,
+      expectsSyntaxError: true, supportedByNative: true, nativeDiagnostic: "unexpectedAfterModule"),
+    Sample(name: "Unterminated comment", input: expressionSource("1") + Data("(* λ (* inner *)\n".utf8),
+      expectedTree: nil, expectsSyntaxError: true, supportedByNative: true,
+      nativeDiagnostic: "lexer.unterminatedBlockComment"),
+  ]
+  return matchingCases + unsupportedCases + malformedCases
+}
+
+private func expressionSource(_ expression: String) -> Data {
+  Data("---- MODULE Test ----\nOp == \(expression)\n====\n".utf8)
+}
+
+private func moduleTree(_ declarations: [String]) -> String {
+  tree("source_file", [
+    tree("module", ["(header_line)", "name: (identifier)", "(header_line)"] + declarations + ["(double_line)"])
+  ])
+}
+
+private func definition(_ expression: String) -> String {
+  tree("operator_definition", ["name: (identifier)", "(def_eq)", "definition: " + expression])
+}
+
+private func infix(_ symbol: String, _ left: String, _ right: String) -> String {
+  tree("bound_infix_op", ["lhs: " + left, "symbol: (\(symbol))", "rhs: " + right])
+}

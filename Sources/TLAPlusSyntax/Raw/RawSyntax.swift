@@ -28,15 +28,15 @@ private final class RawSyntaxArena: @unchecked Sendable {
 
 /// A token or layout without a parent or absolute position. Raw nodes can
 /// occupy multiple positions. The positioned Syntax wrapper identifies each.
-struct RawSyntax: Sendable {
-  let kind: SyntaxKind
+package struct RawSyntax: Sendable {
+  package let kind: SyntaxKind
   fileprivate var arena: RawSyntaxArena?
   let token: RawTokenSyntax?
   private(set) var leadingTrivia: [UInt8] = []
   private(set) var byteLength: Int
   private(set) var totalNodes: Int
 
-  var children: [RawSyntax] {
+  package internal(set) var children: [RawSyntax] {
     get { arena?.layout ?? [] }
     set {
       precondition(token == nil)
@@ -47,7 +47,7 @@ struct RawSyntax: Sendable {
     }
   }
 
-  init(_ kind: SyntaxKind, _ children: [RawSyntax]) {
+  package init(_ kind: SyntaxKind, _ children: [RawSyntax]) {
     self.kind = kind
     token = nil
     totalNodes = 1
@@ -55,7 +55,7 @@ struct RawSyntax: Sendable {
     self.children = children
   }
 
-  init(_ token: RawTokenSyntax) {
+  package init(_ token: RawTokenSyntax) {
     kind = .token(token.kind)
     self.token = token
     totalNodes = 1
