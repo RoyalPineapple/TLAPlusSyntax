@@ -1,0 +1,61 @@
+# Configuration syntax
+
+`TLCSyntax` constructs and edits configuration trees. It depends only on
+`TLAPlusSyntax`. Add `TLCParser` to read a standalone configuration. Both use
+the same UTF-8 positions, token traversal and revision identities as modules.
+
+```swift
+import TLAPlusSyntax
+import TLCSyntax
+import TLCParser
+
+let limit = try ConstantBindingSyntax(
+  name: IdentifierSyntax(validating: "Limit"), value: ConfigValueSyntax(integer: 3)
+)
+let file = try ConfigurationSyntax(directives: [
+  DirectiveSyntax(.specification, values: [ConfigValueSyntax(identifier: "Spec")]),
+  DirectiveSyntax(.constant, bindings: [limit]),
+  DirectiveSyntax(.checkDeadlock, values: [ConfigValueSyntax(boolean: false)]),
+])
+let parsed = TLCParser.Parser.parse(source: file.syntaxTextBytes)
+if let diagnostic = parsed.diagnostics.first { throw diagnostic }
+for binding in parsed.directives.flatMap(\.bindings) {
+  print(binding.name.text, binding.assignmentOperator.text, binding.value.trimmedDescription)
+}
+```
+
+## Source forms
+
+- Single names follow `SPECIFICATION`, `INIT`, `NEXT`, `VIEW`, `SYMMETRY`,
+  `ALIAS`, `_PERIODIC` and `_RL_REWARD`. `CHECK_DEADLOCK` takes a boolean.
+- Name lists follow singular or plural invariants, properties, constraints,
+  action constraints and postconditions, as well as `_POSSIBLE`.
+- `CONSTANT` and `CONSTANTS` contain ordered assignments and overrides.
+  A binding can include a qualified name, arguments for an assignment,
+  and a bracketed module qualifier after the assignment or override token.
+  Values include words, signed decimal integers, booleans, strings and
+  nested sets. A substitution target is a single scalar token.
+- List directives may be empty. Sections are delimited by directive
+  spellings, independently of physical lines. Repeated directives and
+  assignments remain separate occurrences.
+
+Use `TLCSyntaxVisitor` for typed callbacks. Inspect `tokens(viewMode: .all)`
+for missing tokens and `syntaxTextBytes` for the exact original bytes.
+`ConfigurationSyntax.replacing(_:with:)` changes one value by ID, checks
+its grammatical role, and protects internal comments by default. A change
+that creates a new revision invalidates old occurrence IDs.
+
+## Limits and validation
+
+The parser bounds set nesting at 128 and diagnostic count at 100. It uses
+the TLA+ scanner for strings, comments and identifiers. It does not interpret
+escapes, look up names or enforce configuration consistency. The vocabulary
+follows the pinned [configuration reader](https://github.com/tlaplus/tlaplus/blob/308bdb6df1b3f4e3cea97d274c9624d41c70d884/tlatools/org.lamport.tlatools/src/tlc2/tool/impl/ModelConfig.java).
+Some spellings represented here, including signed numbers and newer directives,
+are rejected by older reference tools.
+
+The `ConfigCorpus` development client checks exact reconstruction,
+positioned traversal, a value edit where possible and reparsing. CI feeds it
+all 235 pinned Examples configurations, including four files with no value
+to edit. To run it on local inputs, pass their paths to
+`swift run --package-path Tools/ExamplesCorpus ConfigCorpus`.
