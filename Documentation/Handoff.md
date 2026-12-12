@@ -4,15 +4,14 @@
 
 Use an ordinary clone of the private RoyalPineapple/TLAPlusSyntax repository.
 Fetch `development/language-coverage` and check its tip against draft PR #1.
-The Wave 43 code and controls end at `eb7e548`. The branch also contains
-the recovery of Waves 33–35, parent references, trimmed expressions and
-typed TLA+ symbolic postfix construction. Keep the PR in draft. Do not merge,
+Wave 45 includes the P-style process implementation at `6892443` and the
+[35 native edit controls](../Tools/ExamplesCorpus/PlusCal.md). Keep the PR in draft. Do not merge,
 release or modify SwiftTLA.
 
 ## Integrated capabilities
 
-The [native inventory](../Tools/ExamplesCorpus/PlusCal.md) protects all
-29 C-style corpus paths. Nineteen parse strictly. Ten require an explicit
+All 35 pinned PlusCal paths have typed edit checks, including six P-style
+examples. Twenty-five parse strictly. Ten require an explicit
 UTF-8 end position before prose or punctuation. Sequential statements are
 available through `algorithm.statements`. The convenience `algorithm.loop`
 and `loop.assignment` are optional. A binding can omit its initializer,
@@ -21,6 +20,8 @@ so `initialValue` and `initializerOperator` are optional as well.
 The overlay supports process fairness, label modifiers, initialized and
 uninitialized locals, goto, assertions, braced and bare conditionals,
 grouped bindings, mixed choices, labeled loops, macros and indexed writes.
+P-style processes retain their physical delimiters. Simultaneous assignments
+have separate members and ordered index and field components.
 An unexpanded macro cannot supply implicit scope for a previous value.
 The reference translator accepts a semicolon between a braced then arm
 and else. The native parser still rejects that form.
@@ -33,10 +34,9 @@ and the measured increase in full traversal time.
 
 ## Next work
 
-Start P-style coverage with QueensPluscal and LeastCircularSubstring.
-Then add process bodies, macros, simultaneous assignments and compound
-targets for Slush, DiningPhilosophers and MultiPaxos. Procedures and calls
-need separate controls. Use [coverage](Coverage.md) and the [architecture
+Next are procedures, calls and return, algorithms without globals,
+and generated statement layouts. Continue measuring parent traversal and
+memory. Use [coverage](Coverage.md) and the [architecture
 review](ArchitectureReview.md) for independent TLA+ and storage work.
 
 ## Recovery record
@@ -58,7 +58,7 @@ passed before Wave 33 integration.
 
 ## Validation on 2026-12-12
 
-- The macOS Debug and Release suites each passed 456 tests. The external
+- The macOS Debug and Release suites each passed 469 tests. The external
   Examples package passed 28 tests and its document self-check passed five.
   Generated output was deterministic.
 - The 420 documents retained their bytes and 422 typed outer modules.
@@ -69,10 +69,11 @@ passed before Wave 33 integration.
   model results matched all 69 SANY controls.
 - Counter, refinement, deadlock, mutated guard, shifted substitution and
   PlusCal Counter controls passed. All 35 embedded originals translated.
-  Twenty-nine native edits passed retranslation and SANY on both versions.
+  All 35 native edits passed retranslation and SANY on both versions.
   TLC checked both versions of Consensus, Simple, Lock, Peterson,
-  Barriers, MCQuicksort, MCBinarySearch, VoteProof, Echo, MCChangRoberts and 2PCwithBTM.
-- Reproduce the [29 edit checks](../Tools/ExamplesCorpus/PlusCal.md#reproduction)
+  Barriers, MCQuicksort, MCBinarySearch, VoteProof, Echo, MCChangRoberts,
+  2PCwithBTM, FourQueens, LeastCircularSubstring and DiningPhilosophers.
+- Reproduce the [35 edit checks](../Tools/ExamplesCorpus/PlusCal.md#reproduction)
   with the pinned JAR, Java 21 and verified libraries. The extra theorem
   module is isolated from the general TLA+ corpus classpath.
 
@@ -85,7 +86,8 @@ passed before Wave 33 integration.
 - [x] Add braced conditionals, else-if chains and grouped with bindings.
 - [x] Add mixed choices, process fairness, initialized locals, assertions and indexed previous values.
 - [x] Add goto, label modifiers, default initialization and all 29 C-style corpus edits.
-- [ ] Complete PlusCal corpus coverage, tracked separately from marker detection.
+- [x] Verify typed edits and reference translations for all 35 PlusCal paths.
+- [ ] Extend PlusCal beyond the pinned examples.
 - [ ] Complete TLA+ grammar coverage.
 - [ ] Complete typed construction and rewriting coverage.
 - [ ] Close justified SwiftSyntax architectural differences.

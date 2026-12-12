@@ -1,6 +1,6 @@
 # SwiftSyntax compatibility review
 
-This review uses [swift-syntax at 51d9b4a7](https://github.com/swiftlang/swift-syntax/tree/51d9b4a7d007e6e63c95ab1ce9e34c3cced6ffee). The [source map](SwiftSyntax.md) records attribution. Run [the macOS import check](../Tools/Compatibility/check.sh) to compile an external program against both parser and syntax pairs. Module qualification resolves the shared names `Parser` and `SourceFileSyntax`. The macOS CI job runs this external client against the compiler host libraries and supports both single-object and per-file Swift build layouts. The library manifest has no SwiftSyntax dependency.
+This review uses [swift-syntax at 51d9b4a7](https://github.com/swiftlang/swift-syntax/tree/51d9b4a7d007e6e63c95ab1ce9e34c3cced6ffee). The [source map](SwiftSyntax.md) records attribution. Run [the import check](../Tools/Compatibility/check.sh) to compile an external program against both parser and syntax pairs. Module qualification resolves the shared names `Parser` and `SourceFileSyntax`. The macOS and Ubuntu jobs run this external client against the compiler host libraries and supports both single-object and per-file Swift build layouts. The library manifest has no SwiftSyntax dependency.
 
 | Upstream location | Current implementation and constraint | Port decision |
 |---|---|---|

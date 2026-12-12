@@ -1,8 +1,8 @@
 #!/bin/bash
-# macOS development check using the compiler's host SwiftSyntax libraries.
-set -eu
+# Development check using the compiler's host SwiftSyntax libraries.
+set -euo pipefail
 cd "$(dirname "$0")/../.."
-host="$(dirname "$(xcrun --find swiftc)")/../lib/swift/host"
+host="$(swiftc -print-target-info | python3 -c 'import json, sys; print(json.load(sys.stdin)["paths"]["runtimeResourcePath"] + "/host")')"
 swift build -c release --target TLAPlusParser
 bin="$(swift build -c release --show-bin-path)"
 # Swift Build emits a module directory and a single object per target.
