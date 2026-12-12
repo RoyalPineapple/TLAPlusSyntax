@@ -112,7 +112,7 @@ import Testing
   ("macro Run() {}", "Run()", "plusCal.unsupportedStatement", "}"),
   ("macro Run() { Inner: x := 1 }", "Run()", "plusCal.unsupportedStatement", "Inner"),
   ("macro Run() { x := 1 }", "Run() x := 2", "plusCal.missingStatementSeparator", "x"),
-  ("macro Run() { x := 1 }", "with (y = 1, z = 2) { Run() }", "plusCal.invalidWithBinding", ","),
+  ("macro Run() { x := 1 }", "with (y = 1,, z = 2) { Run() }", "plusCal.invalidWithBinding", ","),
 ])
 func plusCalDiagnosesInvalidMacroAndWithBoundaries(
   _ macro: String, _ body: String, _ diagnosticCode: String, _ offendingToken: String

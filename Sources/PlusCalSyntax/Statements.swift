@@ -24,6 +24,7 @@ public enum StatementSyntax: SyntaxProtocol {
   case labeled(LabeledStmtSyntax)
   case whileLoop(WhileStmtSyntax)
   case skip(SkipStmtSyntax)
+  case ifStatement(IfStmtSyntax)
 
   public init?(_ node: some SyntaxProtocol) {
     switch node.kind {
@@ -48,6 +49,9 @@ public enum StatementSyntax: SyntaxProtocol {
     case .plusCalSkipStmt:
       guard let statement = SkipStmtSyntax(node) else { return nil }
       self = .skip(statement)
+    case .plusCalIfStmt:
+      guard let statement = IfStmtSyntax(node) else { return nil }
+      self = .ifStatement(statement)
     default:
       return nil
     }
@@ -62,6 +66,7 @@ public enum StatementSyntax: SyntaxProtocol {
     case .labeled(let statement): statement._syntaxNode
     case .whileLoop(let statement): statement._syntaxNode
     case .skip(let statement): statement._syntaxNode
+    case .ifStatement(let statement): statement._syntaxNode
     }
   }
 
@@ -74,15 +79,34 @@ public enum StatementSyntax: SyntaxProtocol {
     case .labeled(let statement): statement.trailingSemicolon
     case .whileLoop(let statement): statement.trailingSemicolon
     case .skip(let statement): statement.trailingSemicolon
+    case .ifStatement(let statement): statement.trailingSemicolon
     }
   }
 
   static func isStatementKind(_ kind: SyntaxKind) -> Bool {
     switch kind {
     case .plusCalAssignmentStmt, .plusCalMacroCallStmt, .plusCalGuardStmt, .plusCalWithStmt,
-      .plusCalLabeledStmt, .plusCalWhileStmt, .plusCalSkipStmt: true
+      .plusCalLabeledStmt, .plusCalWhileStmt, .plusCalSkipStmt, .plusCalIfStmt: true
     default: false
     }
+  }
+
+  static func terminatorOwnerChild(in node: RawSyntax) -> Int? {
+    switch node.kind {
+    case .plusCalLabeledStmt: 2
+    case .plusCalIfStmt where node.children.count == 9: 8
+    default: nil
+    }
+  }
+
+  static func trailingSemicolon(of node: Syntax) -> TokenSyntax? {
+    var owner = node
+    while let index = terminatorOwnerChild(in: owner.raw) {
+      let children = owner.children(viewMode: .all)
+      guard children.indices.contains(index) else { return nil }
+      owner = children[index]
+    }
+    return owner.children(viewMode: .all).last.flatMap { punctuation($0, ";") }
   }
 
   var assignmentNode: AssignmentStmtSyntax? {
@@ -115,6 +139,11 @@ public struct StatementListSyntax: SyntaxProtocol, RandomAccessCollection {
   public var endIndex: Int { elements.endIndex }
   public subscript(index: Int) -> StatementSyntax { elements[index] }
 
+  // Inspect the body slot without recursively casting the statements inside it.
+  static func isNonemptyLayout(_ node: Syntax) -> Bool {
+    node.kind == .plusCalStatementList && !node.raw.children.isEmpty
+  }
+
   static func formattedBody(_ statements: [StatementSyntax], prefix: String) -> RawSyntax {
     let elements = statements.enumerated().map { index, statement -> RawSyntax in
       var raw = statement._syntaxNode.raw
@@ -127,18 +156,17 @@ public struct StatementListSyntax: SyntaxProtocol, RandomAccessCollection {
   }
 
   private static func appendingSemicolon(to statement: RawSyntax) -> RawSyntax {
-    // The label owns its colon. The wrapped statement owns its semicolon.
-    var labels: [[RawSyntax]] = []
+    var wrappers: [(kind: SyntaxKind, children: [RawSyntax], index: Int)] = []
     var raw = statement
-    while raw.kind == .plusCalLabeledStmt {
+    while let index = StatementSyntax.terminatorOwnerChild(in: raw) {
       let children = raw.children
-      labels.append(children)
-      raw = children[2]
+      wrappers.append((raw.kind, children, index))
+      raw = children[index]
     }
     raw = RawSyntax(raw.kind, raw.children + [.leaf(";")])
-    while var children = labels.popLast() {
-      children[2] = raw
-      raw = RawSyntax(.plusCalLabeledStmt, children)
+    while var wrapper = wrappers.popLast() {
+      wrapper.children[wrapper.index] = raw
+      raw = RawSyntax(wrapper.kind, wrapper.children)
     }
     return raw
   }
@@ -177,7 +205,7 @@ public struct GuardStmtSyntax: SyntaxProtocol {
   }
 }
 
-/// A C-style PlusCal `with` statement with one binding and a braced body.
+/// A C-style PlusCal `with` statement with positioned bindings and a braced body.
 public struct WithStmtSyntax: SyntaxProtocol {
   public enum BindingOperator: String, Sendable {
     case equals = "="
@@ -186,33 +214,26 @@ public struct WithStmtSyntax: SyntaxProtocol {
 
   public let _syntaxNode: Syntax
   public let keyword: TokenSyntax
-  public let name: IdentifierSyntax
-  public let nameToken: TokenSyntax
-  public let bindingOperator: TokenSyntax
-  public let domain: ExprSyntax
+  public let bindings: VariableBindingListSyntax
   public let trailingSemicolon: TokenSyntax?
   private let statementLayout: Syntax
 
   public init?(_ node: some SyntaxProtocol) {
     guard node.kind == .plusCalWithStmt else { return nil }
     let children = node.children(viewMode: .all)
-    guard (9...10).contains(children.count), let keyword = TokenSyntax(children[0]),
+    guard (7...8).contains(children.count), let keyword = TokenSyntax(children[0]),
       keyword.tokenKind == .keyword, keyword.text == "with", punctuation(children[1], "(") != nil,
-      let name = identifier(children[2]), let nameToken = TokenSyntax(children[2]),
-      let op = TokenSyntax(children[3]), op.tokenKind == .punctuation, BindingOperator(rawValue: op.text) != nil,
-      let domain = ExprSyntax(children[4]), punctuation(children[5], ")") != nil,
-      punctuation(children[6], "{") != nil, children[7].kind == .plusCalStatementList,
-      !children[7]._syntaxNode.raw.children.isEmpty, punctuation(children[8], "}") != nil
+      let bindings = VariableBindingListSyntax(children[2]), !bindings.isEmpty,
+      bindings.dropLast().allSatisfy({ $0.trailingSeparator != nil }), punctuation(children[3], ")") != nil,
+      punctuation(children[4], "{") != nil, StatementListSyntax.isNonemptyLayout(children[5]),
+      punctuation(children[6], "}") != nil
     else { return nil }
-    let semicolon = children.count == 10 ? punctuation(children[9], ";") : nil
-    guard children.count == 9 || semicolon != nil else { return nil }
+    let semicolon = children.count == 8 ? punctuation(children[7], ";") : nil
+    guard children.count == 7 || semicolon != nil else { return nil }
     self._syntaxNode = node._syntaxNode
     self.keyword = keyword
-    self.name = name
-    self.nameToken = nameToken
-    self.bindingOperator = op
-    self.domain = domain
-    self.statementLayout = children[7]
+    self.bindings = bindings
+    self.statementLayout = children[5]
     self.trailingSemicolon = semicolon
   }
 
@@ -220,10 +241,17 @@ public struct WithStmtSyntax: SyntaxProtocol {
     name: IdentifierSyntax, bindingOperator: BindingOperator, domain: ExprSyntax,
     statements: [StatementSyntax], trailingSemicolon: Bool = false
   ) throws {
-    guard !statements.isEmpty else { throw SyntaxError.emptyList }
+    let initializer: VariableBindingSyntax.Initializer = bindingOperator == .equals ? .equals : .membership
+    let binding = VariableBindingSyntax(name: name, initialValue: domain, initializer: initializer)
+    try self.init(bindings: [binding], statements: statements, trailingSemicolon: trailingSemicolon)
+  }
+
+  /// Construct a group, supplying commas between bindings that lack a separator.
+  public init(bindings: [VariableBindingSyntax], statements: [StatementSyntax], trailingSemicolon: Bool = false) throws {
+    guard !bindings.isEmpty, !statements.isEmpty else { throw SyntaxError.emptyList }
     var children: [RawSyntax] = [
-      .leaf("with", .keyword), .leaf("(", space: " "), .leaf(name.text, .identifier),
-      .leaf(bindingOperator.rawValue, space: " "), domain._syntaxNode.raw.prefixed(" "), .leaf(")"),
+      .leaf("with", .keyword), .leaf("(", space: " "),
+      VariableBindingListSyntax.formattedBindings(bindings, firstPrefix: ""), .leaf(")"),
       .leaf("{", space: " "), StatementListSyntax.formattedBody(statements, prefix: " "), .leaf("}", space: " "),
     ]
     if trailingSemicolon { children.append(.leaf(";")) }
@@ -232,8 +260,12 @@ public struct WithStmtSyntax: SyntaxProtocol {
 
   // Cast only the direct statements on access so nested bodies do not recurse while casting a parent.
   public var statements: StatementListSyntax { StatementListSyntax(statementLayout)! }
+  public var name: IdentifierSyntax { bindings[0].name }
+  public var nameToken: TokenSyntax { bindings[0].nameToken }
+  public var bindingOperator: TokenSyntax { bindings[0].initializerOperator }
+  public var domain: ExprSyntax { bindings[0].initialValue }
   public var leftParen: TokenSyntax { TokenSyntax(children(viewMode: .all)[1])! }
-  public var rightParen: TokenSyntax { TokenSyntax(children(viewMode: .all)[5])! }
-  public var leftBrace: TokenSyntax { TokenSyntax(children(viewMode: .all)[6])! }
-  public var rightBrace: TokenSyntax { TokenSyntax(children(viewMode: .all)[8])! }
+  public var rightParen: TokenSyntax { TokenSyntax(children(viewMode: .all)[3])! }
+  public var leftBrace: TokenSyntax { TokenSyntax(children(viewMode: .all)[4])! }
+  public var rightBrace: TokenSyntax { TokenSyntax(children(viewMode: .all)[6])! }
 }

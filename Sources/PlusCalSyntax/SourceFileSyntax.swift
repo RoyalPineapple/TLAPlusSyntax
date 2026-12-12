@@ -8,6 +8,7 @@ public enum PlusCalSyntaxError: Error, Equatable, Sendable {
   case expectedAssignmentValue
   case expectedAssignmentIndex
   case expectedGuardCondition
+  case expectedIfCondition
   case invalidPhysicalComment
 }
 
@@ -200,8 +201,7 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
       throw PlusCalSyntaxError.expectedAssignmentValue
     }
     return try self.replacingExpression(
-      assignment.value, with: AssignmentStmtSyntax.grouped(value.trimmed, protecting: "||"), in: algorithm,
-      discardingInternalComments: discardingInternalComments
+      assignment.value, with: value, in: algorithm, protecting: "||", discardingInternalComments: discardingInternalComments
     )
   }
 
@@ -216,8 +216,7 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
       throw PlusCalSyntaxError.expectedAssignmentIndex
     }
     return try self.replacingExpression(
-      indexedTarget.index, with: AssignmentStmtSyntax.grouped(index.trimmed, protecting: ":="), in: algorithm,
-      discardingInternalComments: discardingInternalComments
+      indexedTarget.index, with: index, in: algorithm, protecting: ":=", discardingInternalComments: discardingInternalComments
     )
   }
 
@@ -236,10 +235,27 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     )
   }
 
+  /// Replace one `if` condition and invalidate any retained translation.
+  /// Use the identifier of the condition in this file revision.
+  public func replacingIfCondition(
+    _ id: SyntaxIdentifier, with condition: ExprSyntax, discardingInternalComments: Bool = false
+  ) throws -> Self {
+    let algorithm = try self.requireSingleCompleteAlgorithm()
+    guard let target = self.root.node(at: id) else { throw SyntaxError.staleOccurrence }
+    guard let statement = target.parent?.as(IfStmtSyntax.self), statement.condition.id == id else {
+      throw PlusCalSyntaxError.expectedIfCondition
+    }
+    return try self.replacingExpression(
+      statement.condition, with: condition, in: algorithm, discardingInternalComments: discardingInternalComments
+    )
+  }
+
   private func replacingExpression(
-    _ current: ExprSyntax, with expression: ExprSyntax, in algorithm: AlgorithmSyntax, discardingInternalComments: Bool
+    _ current: ExprSyntax, with expression: ExprSyntax, in algorithm: AlgorithmSyntax,
+    protecting delimiter: String? = nil, discardingInternalComments: Bool
   ) throws -> Self {
     guard !Self.containsRecoverySyntax(Syntax(expression)) else { throw PlusCalSyntaxError.incompleteAlgorithm }
+    let expression = delimiter.map { groupEmbeddedExpression(expression.trimmed, protecting: $0) } ?? expression
     let currentRaw = current._syntaxNode.raw
     let newRaw = expression._syntaxNode.raw
     let currentSpelling = current.syntaxTextBytes.dropFirst(currentRaw.leadingTrivia.count)

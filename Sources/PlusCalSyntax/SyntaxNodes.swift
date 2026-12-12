@@ -272,19 +272,9 @@ public struct VariableDeclSyntax: SyntaxProtocol {
   }
 
   private init(nonemptyBindings: [VariableBindingSyntax], keyword: Keyword, terminatingSemicolon: Bool) {
-    let elements = nonemptyBindings.enumerated().map { index, binding -> RawSyntax in
-      var raw = binding._syntaxNode.raw
-      if binding.trailingSeparator == nil {
-        if index < nonemptyBindings.count - 1 {
-          raw = RawSyntax(.plusCalVariableBinding, raw.children + [.leaf(",")])
-        } else if terminatingSemicolon {
-          raw = RawSyntax(.plusCalVariableBinding, raw.children + [.leaf(";")])
-        }
-      }
-      return raw.leadingTrivia.isEmpty ? raw.prefixed(" ") : raw
-    }
     self = Self(Syntax(root: RawSyntax(.plusCalVariableDecl, [
-      .leaf(keyword.rawValue, .keyword), RawSyntax(.plusCalVariableBindingList, elements),
+      .leaf(keyword.rawValue, .keyword),
+      VariableBindingListSyntax.formattedBindings(nonemptyBindings, firstPrefix: " ", terminatingSemicolon: terminatingSemicolon),
     ])))!
   }
 
@@ -323,6 +313,24 @@ public struct VariableBindingListSyntax: SyntaxProtocol, RandomAccessCollection 
   public var startIndex: Int { elements.startIndex }
   public var endIndex: Int { elements.endIndex }
   public subscript(index: Int) -> VariableBindingSyntax { elements[index] }
+
+  static func formattedBindings(
+    _ bindings: [VariableBindingSyntax], firstPrefix: String, terminatingSemicolon: Bool = false
+  ) -> RawSyntax {
+    let elements = bindings.enumerated().map { index, binding -> RawSyntax in
+      var raw = binding._syntaxNode.raw
+      if binding.trailingSeparator == nil {
+        if index < bindings.count - 1 {
+          raw = RawSyntax(.plusCalVariableBinding, raw.children + [.leaf(",")])
+        } else if terminatingSemicolon {
+          raw = RawSyntax(.plusCalVariableBinding, raw.children + [.leaf(";")])
+        }
+      }
+      let prefix = index == 0 ? firstPrefix : " "
+      return raw.leadingTrivia.isEmpty ? raw.prefixed(prefix) : raw
+    }
+    return RawSyntax(.plusCalVariableBindingList, elements)
+  }
 }
 
 /// An initialized variable and the separator that follows it, when present.
@@ -406,7 +414,7 @@ public struct WhileStmtSyntax: SyntaxProtocol {
       return nil
     }
     guard TokenSyntax(children[offset])?.text == "while", let condition = ExprSyntax(children[offset + 2]),
-      children[offset + 5].kind == .plusCalStatementList, !children[offset + 5]._syntaxNode.raw.children.isEmpty
+      StatementListSyntax.isNonemptyLayout(children[offset + 5])
     else { return nil }
     let hasSemicolon = children.count == offset + 8
     let semicolon = hasSemicolon ? punctuation(children[offset + 7], ";") : nil
@@ -526,23 +534,8 @@ public struct AssignmentStmtSyntax: SyntaxProtocol {
     self.init(rawTarget: indexedTarget._syntaxNode.raw, value: value, trailingSemicolon: trailingSemicolon)
   }
 
-  /// Keep an outer TLA+ operator from ending a PlusCal index or value.
-  static func grouped(_ value: ExprSyntax, protecting delimiter: String) -> ExprSyntax {
-    var depth = 0
-    for token in value.tokens() where token.tokenKind == .punctuation {
-      switch token.text {
-      case "(", "[", "{", "<<": depth += 1
-      case ")", "]", "}", ">>", "]_", ">>_": depth -= 1
-      case delimiter where depth == 0:
-        return .parentheses(value)
-      default: break
-      }
-    }
-    return value
-  }
-
   private init(rawTarget: RawSyntax, value: ExprSyntax, trailingSemicolon: Bool) {
-    let value = Self.grouped(value, protecting: "||")
+    let value = groupEmbeddedExpression(value, protecting: "||")
     var fields: [RawSyntax] = [
       rawTarget, .leaf(":=", space: " "), value._syntaxNode.raw.prefixed(" "),
     ]
@@ -557,6 +550,21 @@ public struct AssignmentStmtSyntax: SyntaxProtocol {
     let children = children(viewMode: .all)
     return children.count == 4 ? TokenSyntax(children[3]) : nil
   }
+}
+
+/// Keep an outer TLA+ operator from ending an embedded PlusCal expression.
+func groupEmbeddedExpression(_ expression: ExprSyntax, protecting delimiter: String) -> ExprSyntax {
+  var depth = 0
+  for token in expression.tokens() where token.tokenKind == .punctuation {
+    switch token.text {
+    case "(", "[", "{", "<<": depth += 1
+    case ")", "]", "}", ">>", "]_", ">>_": depth -= 1
+    case delimiter where depth == 0:
+      return .parentheses(expression)
+    default: break
+    }
+  }
+  return expression
 }
 
 func identifier(_ node: Syntax) -> IdentifierSyntax? {
