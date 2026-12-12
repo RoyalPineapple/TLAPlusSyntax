@@ -19,6 +19,13 @@ The following files come from [Sources/SwiftSyntax](https://github.com/swiftlang
 
 The generator is a small Swift program with checked-in output. The reader ports and their adaptations are recorded below. Before adding an upstream file, record its revision, preserve the header, mark adaptations in the file and update this table. Original work uses the [same license and exception](../LICENSE.txt).
 
+The optional `TLAPlusSyntaxBuilder` target adapts SwiftSyntaxBuilder's
+`ListBuilder.swift` and `Syntax+StringInterpolation.swift` at the pinned
+revision. TLA+ argument lists currently store ordered expression arrays.
+Templates use a throwing initializer to report invalid syntax and check
+each parenthesized expression hole. Raw interpolation is intentionally
+absent. Parsing is confined to the builder and parser products.
+
 ## Current differences to keep visible
 
 - `RawSyntaxArena` holds contiguous Swift child records rather than upstream's pointer allocator and C shims. The original individually nested array prototype crashed in `swift_arrayDestroy` at 10,000 levels. The current version drains uniquely owned child layouts iteratively. Preserve that test and the shared-child lifetime test in any allocator port.

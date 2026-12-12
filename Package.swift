@@ -4,6 +4,7 @@ import PackageDescription
 let package = Package(
   name: "TLAPlusSyntax",
   products: [
+    .library(name: "TLAPlusSyntaxBuilder", targets: ["TLAPlusSyntaxBuilder"]),
     .library(name: "TLAPlusSyntax", targets: ["TLAPlusSyntax"]),
     .library(name: "TLAPlusParser", targets: ["TLAPlusParser"]),
     .library(name: "PlusCalSyntax", targets: ["PlusCalSyntax"]),
@@ -12,6 +13,7 @@ let package = Package(
     .library(name: "TLCParser", targets: ["TLCParser"]),
   ],
   targets: [
+    .target(name: "TLAPlusSyntaxBuilder", dependencies: ["TLAPlusSyntax", "TLAPlusParser"]),
     .target(name: "TLAPlusSyntax"),
     .target(name: "TLAPlusParser", dependencies: ["TLAPlusSyntax"]),
     .target(name: "PlusCalSyntax", dependencies: ["TLAPlusSyntax"]),
@@ -26,6 +28,9 @@ let package = Package(
       dependencies: ["PlusCalParser", "PlusCalSyntax", "TLAPlusParser", "TLAPlusSyntax"]
     ),
     .testTarget(name: "TLAPlusParserTests", dependencies: ["TLAPlusParser", "TLAPlusSyntax"]),
+    .testTarget(
+      name: "TLAPlusSyntaxBuilderTests", dependencies: ["TLAPlusSyntaxBuilder", "TLAPlusParser", "TLAPlusSyntax"]
+    ),
     .testTarget(name: "TLAPlusSyntaxTests", dependencies: ["TLAPlusSyntax"]),
   ]
 )
