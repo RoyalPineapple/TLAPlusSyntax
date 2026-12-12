@@ -161,7 +161,7 @@ func inspect(_ bytes: [UInt8], record: inout FileRecord) -> [UInt8]? {
   else { return nil }
   let existingCandidate = visitor.integerCandidate ?? visitor.fallbackCandidate
   guard let candidate = existingCandidate ?? additionalCandidate(in: module, source: bytes) else {
-    return editInstanceWrapper(module, source: bytes, record: &record)
+    return editWrapper(module, source: bytes, record: &record)
   }
   let range = candidate.original.trimmedRange
   let offsets = range.lowerBound.utf8Offset..<range.upperBound.utf8Offset
@@ -178,7 +178,20 @@ func inspect(_ bytes: [UInt8], record: inout FileRecord) -> [UInt8]? {
   }
 }
 
-private func editInstanceWrapper(_ module: ModuleSyntax, source: [UInt8], record: inout FileRecord) -> [UInt8]? {
+private func isSeparatorWrapper(_ module: ModuleSyntax) -> Bool {
+  if case .some(.extends) = module.declarations.first,
+    module.declarations.dropFirst().allSatisfy({ declaration in
+      switch declaration {
+      case .definition, .function, .local(.definition), .local(.function):
+        return true
+      default:
+        return false
+      }
+    })
+  {
+    return true
+  }
+
   var instances = 0
   for declaration in module.declarations {
     switch declaration {
@@ -187,11 +200,14 @@ private func editInstanceWrapper(_ module: ModuleSyntax, source: [UInt8], record
     case .extends, .constants, .variables:
       break
     default:
-      record.edit = EditReport(status: .noCandidate)
-      return nil
+      return false
     }
   }
-  guard instances == 1 else {
+  return instances == 1
+}
+
+private func editWrapper(_ module: ModuleSyntax, source: [UInt8], record: inout FileRecord) -> [UInt8]? {
+  guard isSeparatorWrapper(module) else {
     record.edit = EditReport(status: .noCandidate)
     return nil
   }

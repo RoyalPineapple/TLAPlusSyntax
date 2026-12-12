@@ -36,3 +36,9 @@ extension UseOrHideDeclSyntax {
     children(viewMode: .all).compactMap { TokenSyntax($0) }.first { $0.text == "ONLY" }
   }
 }
+
+extension ProofStepSyntax {
+  public var structuredProof: StructuredProofSyntax? {
+    children(viewMode: .all).last.flatMap { StructuredProofSyntax($0) }
+  }
+}

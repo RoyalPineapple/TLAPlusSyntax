@@ -174,6 +174,13 @@ extension Lexer.Cursor {
       return .endOfFile
     }
     let start = self.offset
+    // WF_ and SF_ introduce a frame even when its spelling is adjacent.
+    if (byte == UInt8(ascii: "W") || byte == UInt8(ascii: "S")),
+      self.peek(at: 1) == UInt8(ascii: "F"), self.peek(at: 2) == UInt8(ascii: "_")
+    {
+      self.offset += 3
+      return .keyword
+    }
     if Self.isIdentifierByte(byte) {
       return self.lexIdentifierOrNatural(diagnostics: &diagnostics)
     }

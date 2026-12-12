@@ -26,7 +26,7 @@ public struct IdentifierSyntax: Hashable, Sendable {
       }
     }
     guard hasLetter else { throw SyntaxError.invalidIdentifier(text, utf8Offset: 0) }
-    guard !Self.reserved.contains(text) else { throw SyntaxError.reservedIdentifier(text) }
+    guard !text.hasPrefix("WF_"), !text.hasPrefix("SF_"), !Self.reserved.contains(text) else { throw SyntaxError.reservedIdentifier(text) }
     self.text = text
   }
 
@@ -48,7 +48,7 @@ public struct ExprSyntax: SyntaxProtocol {
   public enum Kind: Sendable, Equatable {
     case reference, integer, missing, stringLiteral, prime, parentheses, conditional, tuple, qualifiedReference,
       alwaysStuttering, booleanLiteral, labeled, setEnumeration, quantified
-    case setFilter, setMap, builtinSet, cartesianProduct, caseExpression, lambda, stutteringAction, nonstutteringAction
+    case setFilter, setMap, builtinSet, cartesianProduct, caseExpression, lambda, stutteringAction, nonstutteringAction, fairness
     case memberAccess, functionConstructor, functionSet, recordLiteral, recordSet
     case infix(Operator)
     case junctionList(Operator)
