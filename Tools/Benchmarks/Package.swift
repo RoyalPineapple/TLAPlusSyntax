@@ -28,6 +28,7 @@ let package = Package(
       name: "ModuleBenchmarks",
       dependencies: [
         .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
+        .product(name: "TLAPlusSyntaxBuilder", package: "TLAPlusSyntax"),
         .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
       ]
     )

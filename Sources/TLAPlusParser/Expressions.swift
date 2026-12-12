@@ -26,6 +26,7 @@ extension Parser {
     allowingPreviousFact: Bool = false,
     allowingPreviousValue: Bool = false,
     allowingProofStepReferences: Bool = false,
+    recoveringFunctionDomain: Bool = false,
     nestingLevel: Int = 0
   ) -> RawSyntax {
     var frames = [
@@ -46,6 +47,7 @@ extension Parser {
       let atCallerTerminator = !hasAbandonedParsing && usesCallerTerminator && isTerminator(currentToken)
       let column = currentToken.column
       let outdented = column <= frames[index].layoutColumn
+      let recoveringOuterDomain = recoveringFunctionDomain && index == 0
 
       if !hasAbandonedParsing, case .exceptPath = frames[index].bracketPhase {
         parseExceptPathStep(in: &frames, nestingLevel: nestingLevel, outdented: outdented)
@@ -200,7 +202,8 @@ extension Parser {
 
         let operand = parsePrimaryExpression(
           atCallerTerminator: atCallerTerminator, allowsPreviousValue: frames[index].allowsPreviousValue,
-          isParsingLocalFunctionDomain: isParsingLocalFunctionDomain
+          allowingDefinitionHead: isParsingLocalFunctionDomain
+            || (recoveringOuterDomain && !currentTokenStartsNewLine)
         )
         frames[index].appendOperand(operand)
         continue
@@ -249,7 +252,8 @@ extension Parser {
           } else {
             let qualifier = base.kind == .expression(.reference) ? base.children[0] : base
             let member: RawSyntax
-            if atSuffixBoundary || atExpressionDefinitionStart {
+            let atDefinitionBoundary = atExpressionDefinitionStart && (!recoveringOuterDomain || currentTokenStartsNewLine)
+            if atSuffixBoundary || atDefinitionBoundary {
               diagnoseMissing("missingIdentifier", "Expected a qualified member name.")
               member = missingToken(.identifier)
             } else if atQualifiedOperatorMember(
@@ -463,12 +467,12 @@ extension Parser {
   }
 
   private mutating func parsePrimaryExpression(
-    atCallerTerminator: Bool, allowsPreviousValue: Bool, isParsingLocalFunctionDomain: Bool
+    atCallerTerminator: Bool, allowsPreviousValue: Bool, allowingDefinitionHead: Bool
   ) -> RawSyntax {
     if hasAbandonedParsing {
       return RawSyntax(.expression(.missing), [])
     }
-    if atCallerTerminator || atExpressionBoundary(isParsingLocalFunctionDomain: isParsingLocalFunctionDomain) {
+    if atCallerTerminator || atExpressionBoundary(allowingDefinitionHead: allowingDefinitionHead) {
       diagnoseMissing("missingExpression", "Expected an expression.")
       return RawSyntax(.expression(.missing), [])
     }
@@ -496,10 +500,12 @@ extension Parser {
     }
   }
 
-  private func atExpressionBoundary(isParsingLocalFunctionDomain: Bool = false) -> Bool {
-    // Inside a local function domain, allow an expression immediately before
-    // == so the declaration can insert a missing right bracket at that point.
-    let atDefinitionBoundary = !isParsingLocalFunctionDomain && atExpressionDefinitionStart
+  private var currentTokenStartsNewLine: Bool {
+    currentToken.leadingTrivia.contains { $0 == 10 || $0 == 13 }
+  }
+
+  private func atExpressionBoundary(allowingDefinitionHead: Bool = false) -> Bool {
+    let atDefinitionBoundary = !allowingDefinitionHead && atExpressionDefinitionStart
     return at(.endOfFile) || at(.delimiter) || at(.punctuation, ")")
       || atDefinitionBoundary || at(.keyword, "INSTANCE")
       || atConstantsKeyword || atAssumptionKeyword || atUseOrHideKeyword
