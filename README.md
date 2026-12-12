@@ -197,7 +197,7 @@ Use `rewriteChecked(_:)` from `TLAPlusSyntaxBuilder` when every replacement
 must fit its role and preserve comments. It checks each replacement and
 reparses the completed module to verify its layout. The lower-level
 `rewrite(_:)` in `TLAPlusSyntax` leaves invalid operator names and edits
-that would join adjacent words unchanged. It can discard comments inside
+that would merge adjacent tokens unchanged. It can discard comments inside
 replaced expressions and skips modules with source diagnostics.
 
 In compact source such as `DOMAIN(x)`, replacing the entire `(x)` with a
@@ -205,6 +205,30 @@ bare `y` would produce the single identifier `DOMAINy`. Direct module edits
 and checked rewrites throw `ModuleAssemblyError.unseparatedTokens` for this
 case. Select just `x` or supply `.parentheses(.reference(y))` to keep
 `DOMAIN(y)`. Fragment edits report `FragmentParseError.unseparatedTokens`.
+
+The same guard protects compact symbols. Replacing the complete operand in
+`a\o(old)` with `dot(v)` would change the operator to `\odot`. Replacing
+`x` in `F(x) - y` with a bare `+` would turn `(+)` into one token. Fragment
+edits check both boundaries together with the parser's lexer. Direct module
+edits check nearby spellings without a parser dependency. Use
+`validatingLayout()` to check the full assembled tree.
+
+### Inserting a local definition
+
+Use `LetInExprSyntax.positionedDeclarations` to select a direct member by
+occurrence, even when another scope contains an identical definition.
+With `TLAPlusSyntaxBuilder` imported, insert a typed declaration before
+that member. The original member keeps its own comments and whitespace.
+
+```swift
+let member = local.positionedDeclarations[0]  // A member of this module's LET.
+let helper = try OperatorDeclSyntax("Helper", body: .integer(1))
+let changed = try module.insertingLetDeclaration(.definition(helper), before: member.id)
+```
+
+The insertion defaults to one leading space. Supply `leadingTrivia:` for
+a line break or explicit indentation. The operation checks the resulting
+module layout and gives the new tree fresh occurrence IDs.
 
 ### Previewing a delimiter fix
 
