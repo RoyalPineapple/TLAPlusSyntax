@@ -37,6 +37,19 @@ public struct DirectiveSyntax: SyntaxProtocol {
     self = Self(Syntax(root: RawSyntax(.tlcDirective, fields)))!
   }
 
+  /// Reuse a complete directive with the supplied leading trivia.
+  /// The enclosing configuration validates its position and separators.
+  public func withLeadingTrivia(_ trivia: Trivia) throws -> Self {
+    guard ConfigurationSyntax.isCompleteSubtree(self) else {
+      throw ConfigurationSyntaxError.incompleteConfiguration
+    }
+    let bytes = trivia.syntaxTextBytes
+    guard ConfigurationSyntax.acceptsDirectiveTrivia(bytes, atFileStart: true) else {
+      throw SyntaxError.invalidTrivia
+    }
+    return Self(Syntax(root: _syntaxNode.raw.withLeadingTrivia(bytes)))!
+  }
+
   static func accepts(_ value: ConfigValueSyntax, for kind: DirectiveKind) -> Bool {
     if kind == .checkDeadlock { return value.valueKind == .boolean }
     return (kind.isSingleName || kind.isNameList) && value.valueKind == .identifier && value.contextualDirectiveName == nil
