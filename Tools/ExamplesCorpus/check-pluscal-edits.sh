@@ -22,7 +22,8 @@ for path in LearnProofs/AddTwo LearnProofs/FindHighest byzpaxos/Consensus \
     LoopInvariance/SumSequence locks_auxiliary_vars/Lock locks_auxiliary_vars/Peterson \
     MisraReachability/Reachable barriers/Barriers LoopInvariance/Quicksort LoopInvariance/BinarySearch \
     byzpaxos/BPConProof byzpaxos/PConProof byzpaxos/VoteProof \
-    KeyValueStore/KVsnap MisraReachability/ParReach echo/Echo ewd687a/EWD687aPlusCal ewd998/EWD998PCal; do
+    KeyValueStore/KVsnap MisraReachability/ParReach echo/Echo ewd687a/EWD687aPlusCal ewd998/EWD998PCal \
+    chang_roberts/ChangRoberts; do
   "$bin/PlusCalSequenceControl" "$corpus/specifications/$path.tla" "$edits/$(basename "$path").tla"
 done
 
@@ -34,3 +35,4 @@ python3 "$controls/FairLoops/check.py" "${args[@]}" --edited-directory "$edits" 
 python3 "$controls/Conditionals/check.py" "${args[@]}" --edited-directory "$edits" --community-modules "$community" --extra-library "$extra"
 python3 "$controls/Choices/check.py" "${args[@]}" --edited-directory "$edits" --community-modules "$community" --extra-library "$extra"
 python3 "$controls/FairProcesses/check.py" "${args[@]}" --edited-directory "$edits" --community-modules "$community" --extra-library "$extra"
+python3 "$controls/PreviousValue/check.py" "${args[@]}" --edited-directory "$edits" --community-modules "$community" --extra-library "$extra"
