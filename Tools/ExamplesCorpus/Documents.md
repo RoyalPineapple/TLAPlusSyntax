@@ -15,3 +15,9 @@ The probe calls `Parser.parseDocument(source:)` on every `.tla` file in the pinn
 The corpus command measures only document reads. The existing Examples corpus tool continues to measure strict single-module reads, structural edits, and optional SANY validation. The self-check includes a strict compatibility assertion as well as native controls for opaque invalid bytes, sibling and nested modules, recoverable and abandoned bodies, and a document containing only exterior text.
 
 Use `swift Tools/ExamplesCorpus/check-documents.swift check .build/document.jsonl` to verify the inventory against Examples.tsv and each protected sequence of outer module names against Documents.tsv. After reviewing gains, use `record` in place of `check`. The recorder refuses missing files, duplicate paths and regressions.
+
+## Edits across document boundaries
+
+Run `swift run -c release --package-path Tools/ExamplesCorpus ExamplesCorpus --document-edits --corpus .build/reference/Examples`. For paired validation add the same [SANY options](README.md) as the strict run. CI compares the result to [DocumentEdits.tsv](DocumentEdits.tsv). Each row lists the verdict for the first module, the number of verified edits and the path.
+
+This check skips files accepted by the strict reader. It appends a typed separator to each outer module independently, starting from the original each time. It checks the exact insertion, unchanged declarations, exterior and sibling bytes, shifted positions, and the reparsed tree. A missing dependency on the original stops the SANY pair. For a multi-module file, SANY receives the original file and the edit to the first module only. The native check exercises every sibling.
