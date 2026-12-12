@@ -127,3 +127,58 @@ import Testing
     try asserted.replacingAssertCondition(condition.id, with: .boolean(true))
   }
 }
+
+@Test(arguments: [false, true])
+func plusCalEditsMembershipDomainsWithoutMergingTokens(_ hasSpace: Bool) throws {
+  let name = try IdentifierSyntax(validating: "MembershipEdits")
+  let global = try IdentifierSyntax(validating: "x")
+  let local = try IdentifierSyntax(validating: "y")
+  let bound = try IdentifierSyntax(validating: "z")
+  let choices = ExprSyntax.reference(try IdentifierSyntax(validating: "Choices"))
+  let set = SetEnumerationExprSyntax(elements: [.integer(0)]).expression
+
+  func membership(_ name: IdentifierSyntax) throws -> VariableBindingSyntax {
+    let value = hasSpace ? set._syntaxNode.raw.prefixed(" ") : set._syntaxNode.raw
+    return try #require(VariableBindingSyntax(Syntax(root: RawSyntax(.plusCalVariableBinding, [
+      .leaf(name.text, .identifier), .leaf(#"\in"#, space: " "), value,
+    ]))))
+  }
+
+  let variables = try VariableDeclSyntax(bindings: [membership(global)])
+  let locals = try VariableDeclSyntax(bindings: [membership(local)])
+  let withStatement = try WithStmtSyntax(bindings: [membership(bound)], statements: [.skip(SkipStmtSyntax())])
+  let label = LabeledStmtSyntax(label: try IdentifierSyntax(validating: "Step"), statement: .with(withStatement))
+  let process = try ProcessDeclSyntax(name: IdentifierSyntax(validating: "p"), bindingOperator: .equals,
+    domain: .integer(0), localVariables: locals, statements: [.labeled(label)])
+  let algorithm = try AlgorithmSyntax(name: name, variable: variables, processes: [process])
+  let file = algorithm.embedded(in: try ModuleSyntax(name: name, declarations: []))
+
+  let original = try file.requireSingleCompleteAlgorithm()
+  let globalEdit = try file.replacingVariableInitializer(original.variable.initialValue.id, with: choices)
+  let afterGlobal = try globalEdit.requireSingleCompleteAlgorithm()
+  let localValue = try #require(afterGlobal.processes?.first?.localVariables?.initialValue)
+  let localEdit = try globalEdit.replacingVariableInitializer(localValue.id, with: choices)
+  let afterLocal = try localEdit.requireSingleCompleteAlgorithm()
+  let currentLabel = try #require(afterLocal.processes?.first?.statements.first?.as(LabeledStmtSyntax.self))
+  let currentWith = try #require(currentLabel.statement.as(WithStmtSyntax.self))
+  let editedFile = try localEdit.replacingWithDomain(currentWith.domain.id, with: choices)
+  let edited = try editedFile.requireSingleCompleteAlgorithm()
+  let editedProcess = try #require(edited.processes?.first)
+  let editedLabel = try #require(editedProcess.statements.first?.as(LabeledStmtSyntax.self))
+  let editedWith = try #require(editedLabel.statement.as(WithStmtSyntax.self))
+
+  let spelling = hasSpace ? "Choices" : "(Choices)"
+  let domain = hasSpace ? " " + spelling : spelling
+  #expect(edited.variable.initialValue.description == domain)
+  #expect(editedProcess.localVariables?.initialValue.description == domain)
+  #expect(editedWith.domain.description == domain)
+  let originalDomain = hasSpace ? " {0}" : "{0}"
+  var expected = file.syntaxTextBytes
+  let originalBindings = [original.variable.initialValue, localValue, currentWith.domain]
+  #expect(originalBindings.allSatisfy { $0.description == originalDomain })
+  for original in originalBindings {
+    let range = original.trimmedRange.lowerBound.utf8Offset..<original.endPosition.utf8Offset
+    expected.replaceSubrange(range, with: spelling.utf8)
+  }
+  #expect(editedFile.syntaxTextBytes == expected)
+}
