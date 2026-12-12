@@ -42,9 +42,27 @@ extension FunctionEvaluationExprSyntax {
     base: ExprSyntax, argumentList: [ApplicationArgument],
     openingTrivia: Trivia = [], closingTrivia: Trivia = []
   ) throws {
+    try self.init(base: base, argumentList: argumentList, openingTrivia: openingTrivia, closingTrivia: closingTrivia,
+      grouping: .conservative)
+  }
+
+  /// With precedence-based grouping, a complete single-line primed base can
+  /// be indexed directly, as in `f'[i]`.
+  public init(base: ExprSyntax, arguments: [ExprSyntax], grouping: ExprSyntax.Grouping) throws {
+    let layout = arguments.enumerated().map { index, argument in
+      ApplicationArgument(argument, leadingTrivia: index == 0 ? [] : .space)
+    }
+    try self.init(base: base, argumentList: layout, grouping: grouping)
+  }
+
+  /// Choose grouping while specifying the trivia around the brackets and arguments.
+  public init(
+    base: ExprSyntax, argumentList: [ApplicationArgument],
+    openingTrivia: Trivia = [], closingTrivia: Trivia = [], grouping: ExprSyntax.Grouping
+  ) throws {
     expression = try constructApplication(
       kind: .functionEvaluation, base: base, arguments: argumentList,
-      openingTrivia: openingTrivia, closingTrivia: closingTrivia
+      openingTrivia: openingTrivia, closingTrivia: closingTrivia, grouping: grouping
     )
   }
 }
@@ -55,14 +73,14 @@ private func argumentCommas(_ application: some SyntaxProtocol) -> [TokenSyntax]
 
 private func constructApplication(
   kind: ExprSyntax.Kind, base: ExprSyntax, arguments: [ApplicationArgument],
-  openingTrivia: Trivia, closingTrivia: Trivia
+  openingTrivia: Trivia, closingTrivia: Trivia, grouping: ExprSyntax.Grouping = .conservative
 ) throws -> ExprSyntax {
   guard let last = arguments.last else { throw SyntaxError.emptyList }
   guard last.commaTrivia.syntaxTextBytes.isEmpty else { throw SyntaxError.invalidTrivia }
   let isCall = kind == .operatorApplication
   let open = RawSyntax.leaf(isCall ? "(" : "[").withLeadingTrivia(try checkedExpressionTrivia(openingTrivia))
   let close = RawSyntax.leaf(isCall ? ")" : "]").withLeadingTrivia(try checkedExpressionTrivia(closingTrivia))
-  var fields = [base.groupedAsCallee.node, open]
+  var fields = [base.node, open]
   for (index, argument) in arguments.enumerated() {
     let node = argument.expression.node
     guard node.byteLength > node.leadingTrivia.count else { throw SyntaxError.expectedExpression }
@@ -85,5 +103,10 @@ private func constructApplication(
     fields.append(node.withLeadingTrivia(trivia))
   }
   fields.append(close)
+  if isCall || grouping != .byPrecedence || base.expressionKind != .prime
+    || !ExprSyntax.hasCompleteSingleLineLayout(fields)
+  {
+    fields[0] = base.groupedAsCallee.node
+  }
   return ExprSyntax(node: RawSyntax(.expression(kind), fields))
 }

@@ -112,10 +112,17 @@ public struct ExprSyntax: SyntaxProtocol {
     case byPrecedence
   }
 
+  package static let postfixBinding = 150...150
+
   /// Preserve the operand tree, including same-precedence children.
   func grouped(under parent: Kind, at index: Int? = nil, grouping: Grouping = .conservative) -> Self {
     if parent == .postfixOperator { return grouped(under: .prime, at: index) }
     if parent == .functionEvaluation || parent == .memberAccess, index == 0 { return groupedAsCallee }
+    if case .prefix(let op) = parent, op.binding.upperBound >= Self.postfixBinding.lowerBound,
+      hasExposedPrimedIndexBase
+    {
+      return .parentheses(self)
+    }
     if grouping == .byPrecedence {
       switch (parent, expressionKind) {
       case (.infix(let outer), .prefix(let inner)) where inner.binding.lowerBound > outer.binding.upperBound:
@@ -126,11 +133,11 @@ public struct ExprSyntax: SyntaxProtocol {
         (.prefix(.eventually), .prefix(.enabled)), (.prefix(.not), .prefix(.enabled)):
         // These spellings join without changing the lexer tokens. Keep a
         // group when the inner body could capture a following conjunction.
-        if endsBeforeInfixOperator(.and), hasCompleteSingleLineLayout { return self }
+        if endsBeforeInfixOperator(.and), Self.hasCompleteSingleLineLayout([node]) { return self }
       case (.infix(.and), .alwaysStuttering) where index == 2:
         // The action ends at ]_ and the frame uses its own restricted grammar.
         if let action = AlwaysStutteringExprSyntax(self), action.frame.expressionKind.isActionFrameSubscript,
-          hasCompleteSingleLineLayout
+          Self.hasCompleteSingleLineLayout([node])
         {
           return self
         }
@@ -194,9 +201,26 @@ public struct ExprSyntax: SyntaxProtocol {
     return false
   }
 
+  /// Bare brackets and field selectors leave their base in the same parser
+  /// frame as a pending prefix. A prime there may conflict with that prefix.
+  private var hasExposedPrimedIndexBase: Bool {
+    var base = node
+    var hasIndex = false
+    while let child = base.children.first {
+      switch base.kind {
+      case .expression(.functionEvaluation): hasIndex = true
+      case .expression(.memberAccess), .expression(.postfixOperator): break
+      case .expression(.prime): return hasIndex
+      default: return false
+      }
+      base = child
+    }
+    return false
+  }
+
   /// Moving the first token of a multiline operand can change its junction columns.
-  private var hasCompleteSingleLineLayout: Bool {
-    var pending = [node]
+  static func hasCompleteSingleLineLayout(_ fields: [RawSyntax]) -> Bool {
+    var pending = fields
     while let child = pending.popLast() {
       if let token = child.token {
         guard token.presence == .present, token.kind != .unexpected,

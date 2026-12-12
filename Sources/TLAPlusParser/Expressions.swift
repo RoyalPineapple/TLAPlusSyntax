@@ -14,8 +14,6 @@
 
 import TLAPlusSyntax
 
-private let postfixBinding = 150...150
-
 extension Parser {
   /// Parse a sequence of expressions. Each open group has its own sequence
   /// frame, and the fixed operator table determines when infix nodes can fold.
@@ -212,7 +210,7 @@ extension Parser {
         !frames[index].isParsingActionFrame
       {
         if at(.punctuation), Self.isPostfixOperator(currentToken.text) {
-          if let pending = frames[index].reduce(before: postfixBinding) {
+          if let pending = frames[index].reduce(before: ExprSyntax.postfixBinding) {
             abandonPrecedenceConflict(pending, in: &frames[index])
           } else {
             let kind: ExprSyntax.Kind = currentToken.text == "'" ? .prime : .postfixOperator
@@ -1485,7 +1483,7 @@ private struct ExpressionSequence {
     guard let pending = operators.last?.kind.binding else { return false }
     switch body.kind {
     case .expression(.infix(let op)): return pending.upperBound >= op.binding.lowerBound
-    case .expression(.prime): return pending.upperBound >= postfixBinding.lowerBound
+    case .expression(.prime): return pending.upperBound >= ExprSyntax.postfixBinding.lowerBound
     default: return false
     }
   }
