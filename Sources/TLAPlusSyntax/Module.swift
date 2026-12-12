@@ -120,6 +120,7 @@ public enum DeclSyntax: Sendable {
   case separator(TokenSyntax)
   case module(ModuleSyntax)
   case constants(ConstantsDeclSyntax)
+  case recursive(RecursiveDeclSyntax)
   case assumption(AssumptionDeclSyntax)
   indirect case local(DeclSyntax)
   case theorem(TheoremDeclSyntax)
@@ -141,6 +142,9 @@ public enum DeclSyntax: Sendable {
         guard let decl = try? VariablesDeclSyntax(names) else { return nil }
         self = .variables(decl)
       }
+    case .recursiveDeclaration:
+      guard let decl = try? RecursiveDeclSyntax(fields.compactMap { OperatorSignatureSyntax($0) }) else { return nil }
+      self = .recursive(decl)
     case .constantsDeclaration:
       guard let decl = try? ConstantsDeclSyntax(fields.dropFirst().compactMap(name)) else { return nil }
       self = .constants(decl)
@@ -212,6 +216,7 @@ public enum DeclSyntax: Sendable {
     switch self {
     case .extends(let item): return list(.extendsDeclaration, "EXTENDS", item.names)
     case .variables(let item): return list(.variablesDeclaration, "VARIABLES", item.names)
+    case .recursive(let item): return item.node
     case .constants(let item): return list(.constantsDeclaration, "CONSTANTS", item.names)
     case .assumption(let item):
       var fields: [RawSyntax] = [.leaf(item.keyword.text, .keyword)]
@@ -263,6 +268,7 @@ public enum DeclSyntax: Sendable {
 
 @resultBuilder
 public enum ModuleBuilder {
+  public static func buildExpression(_ decl: RecursiveDeclSyntax) -> [DeclSyntax] { [.recursive(decl)] }
   public static func buildExpression(_ decl: UnnamedInstanceDeclSyntax) -> [DeclSyntax] { [.unnamedInstance(decl)] }
   public static func buildExpression(_ decl: ConstantsDeclSyntax) -> [DeclSyntax] { [.constants(decl)] }
   public static func buildExpression(_ decl: AssumptionDeclSyntax) -> [DeclSyntax] { [.assumption(decl)] }
@@ -413,5 +419,50 @@ public struct ModuleSyntax: SyntaxProtocol {
     }
     guard let module = Self(Syntax(root: changed)) else { throw SyntaxError.incompleteModule }
     return module
+  }
+}
+
+extension OperatorSignatureSyntax {
+  public var name: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+  public var arity: Int { tokens(viewMode: .all).filter { $0.text == "_" }.count }
+
+  public init(name: IdentifierSyntax, arity: UInt) {
+    var fields = [name.node]
+    if arity > 0 {
+      fields.append(.leaf("("))
+      for index in 0..<arity {
+        if index > 0 { fields.append(.leaf(",")) }
+        fields.append(.leaf("_", space: index == 0 ? "" : " "))
+      }
+      fields.append(.leaf(")"))
+    }
+    _syntaxNode = Syntax(root: RawSyntax(.operatorSignature, fields))
+  }
+}
+
+public struct RecursiveDeclSyntax: Sendable {
+  public let signatures: [OperatorSignatureSyntax]
+
+  public init(_ signatures: [OperatorSignatureSyntax]) throws {
+    guard !signatures.isEmpty else { throw SyntaxError.emptyList }
+    self.signatures = signatures
+  }
+
+  var node: RawSyntax {
+    var fields: [RawSyntax] = [.leaf("RECURSIVE", .keyword)]
+    for (index, signature) in signatures.enumerated() {
+      if index > 0 { fields.append(.leaf(",")) }
+      fields.append(signature._syntaxNode.raw.prefixed(" "))
+    }
+    return RawSyntax(.recursiveDeclaration, fields)
+  }
+}
+
+extension ModuleSyntax {
+  public var recursiveDeclarations: [RecursiveDeclSyntax] {
+    declarations.compactMap {
+      if case .recursive(let item) = $0 { return item }
+      return nil
+    }
   }
 }

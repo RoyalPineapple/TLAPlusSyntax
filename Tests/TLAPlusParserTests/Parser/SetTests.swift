@@ -30,17 +30,12 @@ import Testing
 }
 
 @Test(arguments: [#"{x \in S : TRUE}"#, #"{x + 1 : x \in S}"#])
-func parserDiagnosesUnsupportedSetComprehensionsAndFilters(_ expression: String) throws {
-  let prefix = "---- MODULE Sets ----\nX == "
-  let source = prefix + expression + "\n====\n"
-  let file = Parser.parse(source: source)
-  let diagnostic = try #require(file.diagnostics.first)
-  let beforeColon = try #require(expression.split(separator: ":", maxSplits: 1).first)
-  let colonOffset = prefix.utf8.count + beforeColon.utf8.count
-  #expect(diagnostic.code == "unsupportedExpression")
-  #expect(diagnostic.range == colonOffset..<(colonOffset + 1))
-  #expect(file.syntaxTextBytes == Array(source.utf8))
-  #expect(throws: ParseDiagnostic.self) { try file.requireSingleCompleteModule() }
+func parserReadsSetComprehensionsAndFilters(_ expression: String) throws {
+  let source = "---- MODULE Sets ----\nX == " + expression + "\n===="
+  let module = try Parser.parse(source: source).requireSingleCompleteModule()
+  let body = try #require(module.operatorDeclarations.first?.body)
+  #expect(body.expressionKind == (expression.contains("+") ? .setMap : .setFilter))
+  #expect(module.syntaxTextBytes == Array(source.utf8))
 }
 
 @Test func parserInsertsMissingSetCloserBeforeNextDefinition() throws {

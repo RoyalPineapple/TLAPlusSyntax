@@ -112,6 +112,9 @@ extension Parser {
     if atConstantsKeyword {
       return parseIdentifierList(.constantsDeclaration)
     }
+    if at(.keyword, "RECURSIVE") {
+      return parseRecursiveDeclaration()
+    }
     if atAssumptionKeyword {
       var fields = [consumeAnyToken()]
       if atDefinitionStart {
@@ -151,6 +154,39 @@ extension Parser {
     if atFunctionDefinitionStart { return parseFunctionDefinition() }
     if at(.keyword, "INSTANCE") { return parseInstance() }
     return nil
+  }
+
+  private mutating func parseRecursiveDeclaration() -> RawSyntax {
+    var fields = [consumeAnyToken()]
+    repeat {
+      if atDefinitionStart || atParameterizedDefinitionStart || atFunctionDefinitionStart {
+        diagnoseMissing("missingIdentifier", "Expected a name in the RECURSIVE declaration.")
+        fields.append(RawSyntax(.operatorSignature, [missingToken(.identifier)]))
+        break
+      }
+      if !at(.identifier), atOperatorDeclaration {
+        abandonParsing("unsupportedDeclaration", "Symbolic RECURSIVE signatures are outside the supported grammar.")
+        break
+      }
+      fields.append(parseOperatorSignature())
+      guard let comma = consume(if: .punctuation, ",") else { break }
+      fields.append(comma)
+    } while true
+    return RawSyntax(.recursiveDeclaration, fields)
+  }
+
+  private mutating func parseOperatorSignature() -> RawSyntax {
+    var fields = [expectIdentifier()]
+    if let open = consume(if: .punctuation, "(") {
+      fields.append(open)
+      repeat {
+        fields.append(expect(.punctuation, "_", diagnostic: "missingOperatorPlaceholder"))
+        guard let comma = consume(if: .punctuation, ",") else { break }
+        fields.append(comma)
+      } while true
+      fields.append(expect(.punctuation, ")", diagnostic: "missingRightParen"))
+    }
+    return RawSyntax(.operatorSignature, fields)
   }
 
   private mutating func parseTheorem() -> RawSyntax {

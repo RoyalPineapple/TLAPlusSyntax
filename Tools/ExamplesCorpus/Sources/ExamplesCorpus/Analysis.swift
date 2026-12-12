@@ -63,7 +63,19 @@ struct EditReport: Encodable {
 private struct Candidate {
   let original: ExprSyntax
   let replacement: ExprSyntax
-  let token: TokenSyntax
+  let spelling: [UInt8]
+
+  var text: String { String(decoding: spelling, as: UTF8.self) }
+
+  init(original: ExprSyntax, atom: ExprSyntax, token: TokenSyntax) {
+    self.init(original: original, replacement: .parentheses(atom), spelling: token.spelling)
+  }
+
+  init(original: ExprSyntax, replacement: ExprSyntax, spelling: [UInt8]) {
+    self.original = original
+    self.replacement = replacement
+    self.spelling = spelling
+  }
 }
 
 private final class AuditVisitor: SyntaxVisitor {
@@ -82,19 +94,19 @@ private final class AuditVisitor: SyntaxVisitor {
       let integer = node.as(IntegerLiteralExprSyntax.self),
       let value = UInt(integer.literal.text), String(value) == integer.literal.text
     {
-      integerCandidate = Candidate(original: node, replacement: .integer(value), token: integer.literal)
+      integerCandidate = Candidate(original: node, atom: .integer(value), token: integer.literal)
     }
     if fallbackCandidate == nil {
       if let boolean = node.as(BooleanLiteralExprSyntax.self) {
         let token = boolean.literal
         if token.text == "TRUE" || token.text == "FALSE" {
-          fallbackCandidate = Candidate(original: node, replacement: .boolean(token.text == "TRUE"), token: token)
+          fallbackCandidate = Candidate(original: node, atom: .boolean(token.text == "TRUE"), token: token)
         }
       } else if node.expressionKind == .reference, node.parent?.kind == .operatorDeclaration,
         let reference = node.as(DeclReferenceExprSyntax.self),
         let name = try? IdentifierSyntax(validating: reference.baseName.text)
       {
-        fallbackCandidate = Candidate(original: node, replacement: .reference(name), token: reference.baseName)
+        fallbackCandidate = Candidate(original: node, atom: .reference(name), token: reference.baseName)
       }
     }
     return .visitChildren
@@ -137,7 +149,8 @@ func inspect(_ bytes: [UInt8], record: inout FileRecord) -> [UInt8]? {
 
   guard let module, record.byteEquality, record.tokenByteEquality, record.tokenPositions, record.traversal
   else { return nil }
-  guard let candidate = visitor.integerCandidate ?? visitor.fallbackCandidate else {
+  let existingCandidate = visitor.integerCandidate ?? visitor.fallbackCandidate
+  guard let candidate = existingCandidate ?? additionalCandidate(in: module, source: bytes) else {
     record.edit = EditReport(status: .noCandidate)
     return nil
   }
@@ -145,11 +158,11 @@ func inspect(_ bytes: [UInt8], record: inout FileRecord) -> [UInt8]? {
   let offsets = range.lowerBound.utf8Offset..<range.upperBound.utf8Offset
   do {
     let edited = try verifyEdit(candidate, at: offsets, in: module, source: bytes)
-    record.edit = EditReport(status: .verified, originalRange: ByteRange(offsets), spelling: candidate.token.text)
+    record.edit = EditReport(status: .verified, originalRange: ByteRange(offsets), spelling: candidate.text)
     return edited
   } catch {
     record.edit = EditReport(
-      status: .failed, originalRange: ByteRange(offsets), spelling: candidate.token.text,
+      status: .failed, originalRange: ByteRange(offsets), spelling: candidate.text,
       failure: String(describing: error)
     )
     return nil
@@ -196,18 +209,76 @@ private func expressionIDs(in root: Syntax) -> [SyntaxIdentifier] {
   return ids
 }
 
-private func verifyEdit(_ candidate: Candidate, at range: Range<Int>, in module: ModuleSyntax, source: [UInt8])
-  throws -> [UInt8]
-{
+private func additionalCandidate(in module: ModuleSyntax, source: [UInt8]) -> Candidate? {
+  // Keep the existing integer, boolean and definition-reference edit selections.
+  var pending = [Syntax(module)]
+  while let node = pending.popLast() {
+    if let expression = ExprSyntax(node) {
+      if let reference = expression.as(DeclReferenceExprSyntax.self), isValueReference(reference),
+        let name = try? IdentifierSyntax(validating: reference.baseName.text)
+      {
+        return Candidate(original: expression, atom: .reference(name), token: reference.baseName)
+      }
+
+      let isDefinitionTuple = expression.expressionKind == .tuple
+        && (node.parent?.kind == .operatorDeclaration || node.parent?.kind == .functionDeclaration)
+      if expression.expressionKind == .stringLiteral || expression.expressionKind == .builtinSet || isDefinitionTuple,
+        let candidate = exactLiteralCandidate(expression, source: source)
+      {
+        return candidate
+      }
+    }
+    pending.append(contentsOf: node.children(viewMode: .sourceAccurate).reversed())
+  }
+  return nil
+}
+
+private func isValueReference(_ reference: DeclReferenceExprSyntax) -> Bool {
+  guard let parent = reference.parent else { return false }
+  switch parent.kind {
+  case .functionDeclaration, .recordField, .quantifierBinding,
+    .expression(.infix), .expression(.prefix), .expression(.prime), .expression(.conditional),
+    .expression(.junctionList), .expression(.parentheses), .expression(.tuple), .expression(.setEnumeration),
+    .expression(.functionSet), .expression(.setFilter), .expression(.setMap):
+    return true
+  case .expression(.functionEvaluation):
+    return parent.as(FunctionEvaluationExprSyntax.self).map { $0.base.id != reference.id } ?? false
+  default:
+    return false
+  }
+}
+
+private func exactLiteralCandidate(_ original: ExprSyntax, source: [UInt8]) -> Candidate? {
+  let range = original.trimmedRange
+  let start = range.lowerBound.utf8Offset
+  let end = range.upperBound.utf8Offset
+  guard start >= 0, start < end, end <= source.count,
+    original.tokens().dropFirst().allSatisfy({ !$0.leadingTrivia.contains(40) && !$0.leadingTrivia.contains(92) })
+  else { return nil }
+  let spelling = Array(source[start..<end])
+
+  // The parsed replacement keeps escapes and interior tuple spacing through the public AST API.
+  let wrapped = Array("---- MODULE EditCandidate ----\nValue == (".utf8) + spelling + Array(")\n====\n".utf8)
+  let file = Parser.parse(source: wrapped)
+  guard let module = try? file.requireSingleCompleteModule(),
+    let group = module.operatorDeclarations.first?.body.as(ParenthesizedExprSyntax.self),
+    group.element.expressionKind == original.expressionKind, group.element.syntaxTextBytes == spelling
+  else { return nil }
+  return Candidate(original: original, replacement: group.expression, spelling: spelling)
+}
+
+private func verifyEdit(
+  _ candidate: Candidate, at range: Range<Int>, in module: ModuleSyntax, source: [UInt8]
+) throws -> [UInt8] {
   guard range.lowerBound >= 0, range.upperBound <= source.count,
-    source[range].elementsEqual(candidate.token.spelling),
+    source[range].elementsEqual(candidate.spelling),
     module.node(at: candidate.original.id) == Syntax(candidate.original)
   else { throw CorpusError("The selected occurrence did not match its source range.") }
 
   var expected = source
   expected.insert(41, at: range.upperBound)
   expected.insert(40, at: range.lowerBound)
-  let changed = try module.replacing(candidate.original.id, with: .parentheses(candidate.replacement))
+  let changed = try module.replacing(candidate.original.id, with: candidate.replacement)
   guard changed.syntaxTextBytes == expected, changed.node(at: candidate.original.id) == nil,
     changed.tokens().flatMap({ $0.leadingTrivia + $0.spelling }) == expected
   else { throw CorpusError("The structural edit changed bytes beyond the expected parentheses.") }
@@ -217,6 +288,9 @@ private func verifyEdit(_ candidate: Candidate, at range: Range<Int>, in module:
   guard reparsed.name.text == module.name.text, reparsed.syntaxTextBytes == edited,
     containsEditedOccurrence(in: reparsed, candidate: candidate, at: range)
   else { throw CorpusError("The expected typed occurrence was absent after reparsing.") }
+  if !hasSameShape(module, as: reparsed, ignoringGroupAt: candidate.original.id) {
+    throw CorpusError("Grouping the selected occurrence changed the surrounding parse.")
+  }
   return edited
 }
 
@@ -227,11 +301,36 @@ private func containsEditedOccurrence(in module: ModuleSyntax, candidate: Candid
       let group = node.as(ParenthesizedExprSyntax.self),
       group.endPosition.utf8Offset == range.upperBound + 2,
       group.element.expressionKind == candidate.original.expressionKind,
-      group.element.tokens().first?.spelling == candidate.token.spelling
+      group.element.syntaxTextBytes == candidate.spelling
     {
       return true
     }
     pending.append(contentsOf: node.children(viewMode: .sourceAccurate).reversed())
   }
   return false
+}
+
+private func hasSameShape(_ original: ModuleSyntax, as edited: ModuleSyntax, ignoringGroupAt target: SyntaxIdentifier)
+  -> Bool
+{
+  var pending = [(Syntax(original), Syntax(edited))]
+  while let (before, after) = pending.popLast() {
+    let comparable: Syntax
+    if before.id == target {
+      guard let group = after.as(ParenthesizedExprSyntax.self) else { return false }
+      comparable = Syntax(group.element)
+    } else {
+      comparable = after
+    }
+
+    guard before.kind == comparable.kind else { return false }
+    if let token = before.as(TokenSyntax.self), token.spelling != comparable.as(TokenSyntax.self)?.spelling {
+      return false
+    }
+    let children = before.children(viewMode: .sourceAccurate)
+    let editedChildren = comparable.children(viewMode: .sourceAccurate)
+    guard children.count == editedChildren.count else { return false }
+    pending.append(contentsOf: zip(children, editedChildren))
+  }
+  return true
 }

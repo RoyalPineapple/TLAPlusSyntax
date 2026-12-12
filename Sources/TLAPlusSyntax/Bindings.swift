@@ -155,3 +155,51 @@ public struct QuantifiedExprSyntax: SyntaxProtocol {
     expression = ExprSyntax(node: RawSyntax(.expression(.quantified), fields))
   }
 }
+
+extension BuiltinSetExprSyntax {
+  public enum Kind: String, Sendable {
+    case boolean = "BOOLEAN"
+    case string = "STRING"
+  }
+
+  public init(_ kind: Kind) {
+    expression = ExprSyntax(node: RawSyntax(.expression(.builtinSet), [.leaf(kind.rawValue, .keyword)]))
+  }
+}
+
+extension SetFilterExprSyntax {
+  public init(name: IdentifierSyntax, domain: ExprSyntax, predicate: ExprSyntax) throws {
+    let binding = try QuantifierBindingSyntax(names: [name], domain: domain)
+    expression = ExprSyntax(node: RawSyntax(.expression(.setFilter), [
+      .leaf("{"), binding._syntaxNode.raw, .leaf(":", space: " "), predicate.node.prefixed(" "), .leaf("}"),
+    ]))
+  }
+}
+
+public struct SetMapExprSyntax: SyntaxProtocol {
+  public let expression: ExprSyntax
+  public var _syntaxNode: Syntax { expression._syntaxNode }
+  public var element: ExprSyntax { expression.operands[0] }
+  public var bindings: [QuantifierBindingSyntax] {
+    children(viewMode: .all).compactMap { QuantifierBindingSyntax($0) }
+  }
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard let expression = ExprSyntax(node), expression.expressionKind == .setMap,
+      expression.node.children.count >= 5, case .expression = expression.node.children[1].kind
+    else { return nil }
+    self.expression = expression
+  }
+
+  public init(element: ExprSyntax, bindings: [QuantifierBindingSyntax]) throws {
+    guard !bindings.isEmpty else { throw SyntaxError.emptyList }
+    var fields: [RawSyntax] = [.leaf("{"), element.node, .leaf(":", space: " ")]
+    for (index, binding) in bindings.enumerated() {
+      guard binding.domain != nil else { throw SyntaxError.invalidQuantifierBindings }
+      if index > 0 { fields.append(.leaf(",")) }
+      fields.append(binding._syntaxNode.raw.prefixed(" "))
+    }
+    fields.append(.leaf("}"))
+    expression = ExprSyntax(node: RawSyntax(.expression(.setMap), fields))
+  }
+}

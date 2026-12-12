@@ -61,3 +61,21 @@ func corpusUsesBooleanAndReferenceEditFallbacks(_ atom: String) throws {
   #expect(record.edit.spelling == atom)
   #expect(String(decoding: edited, as: UTF8.self) == "---- MODULE Test ----\nVARIABLE state\nValue == (\(atom))\n====\n")
 }
+
+@Test(arguments: [#""a\"b""#, "<<x, y>>", "BOOLEAN", "STRING", "x = y"])
+func corpusVerifiesAdditionalEligibleExpressions(_ body: String) {
+  let source = "---- MODULE Eligible ----\nX == " + body + "\n===="
+  var record = FileRecord(path: "Eligible.tla", sany: .disabled)
+  let result = inspect(Array(source.utf8), record: &record)
+  #expect(result != nil)
+  #expect(record.edit.status == .verified)
+}
+
+@Test func corpusAvoidsOperatorArguments() {
+  let source = "---- MODULE HigherOrder ----\nX == Apply(Op)\n===="
+  var record = FileRecord(path: "HigherOrder.tla", sany: .disabled)
+  let result = inspect(Array(source.utf8), record: &record)
+  #expect(record.strictTypedModule)
+  #expect(result == nil)
+  #expect(record.edit.status == .noCandidate)
+}
