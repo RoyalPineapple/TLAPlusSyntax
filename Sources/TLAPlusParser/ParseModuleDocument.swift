@@ -15,7 +15,7 @@ extension Parser {
   static func parseDocument(
     source: [UInt8], parseTransition: IncrementalParseTransition?
   ) -> SourceFileSyntax {
-    let reusable = parseTransition?.reusableModules(in: source) ?? [:]
+    let reusable = parseTransition?.reusableLayouts(in: source) ?? ReusableDocumentLayouts()
     var offset = 0
     var children: [RawSyntax] = []
     var issues: [ParseDiagnostic] = []
@@ -31,14 +31,17 @@ extension Parser {
         foundModule = true
         // Even a byte-identical module can be hidden by a newly opened comment.
         // Look up old layouts only after the current document scanner finds the header.
-        if let module = reusable[start] {
+        if let module = reusable.modules[start] {
           children.append(module.raw)
           parseTransition?.reusedNodeCallback?(module)
           offset = start + module.totalLength.utf8Length
           continue
         }
         var parser = Self(source, startingAt: start)
-        children.append(RawSyntax(.module, parser.parseModule()))
+        let declarationReuse = reusable.declarationsByModule[start].map {
+          ModuleDeclarationReuse(source: source, declarations: $0, callback: parseTransition?.reusedNodeCallback)
+        }
+        children.append(RawSyntax(.module, parser.parseModule(reusingDeclarations: declarationReuse)))
         if parser.hasAbandonedParsing {
           if let remainder = parser.consumeRemainingTokens() {
             children.append(remainder)

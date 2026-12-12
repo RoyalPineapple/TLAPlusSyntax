@@ -82,10 +82,19 @@ public struct VariablesDeclSyntax: SyntaxProtocol {
   public let _syntaxNode: Syntax
   public let names: [IdentifierSyntax]
 
+  public enum Spelling: String, Sendable {
+    case variable = "VARIABLE"
+    case variables = "VARIABLES"
+  }
+
+  public var spelling: Spelling { Spelling(rawValue: keyword.text)! }
+
   public init?(_ node: some SyntaxProtocol) {
     guard node.kind == .variablesDeclaration else { return nil }
     let fields = node.children(viewMode: .all)
-    guard fields.count >= 2, fields.count.isMultiple(of: 2), fields.first?.kind == .token(.keyword) else { return nil }
+    guard fields.count >= 2, fields.count.isMultiple(of: 2), fields.first?.kind == .token(.keyword),
+      let keyword = TokenSyntax(fields[0]), Spelling(rawValue: keyword.text) != nil
+    else { return nil }
     var identifiers: [IdentifierSyntax] = []
     for (index, field) in fields.enumerated().dropFirst() {
       guard let token = TokenSyntax(field) else { return nil }
@@ -104,15 +113,19 @@ public struct VariablesDeclSyntax: SyntaxProtocol {
     names = identifiers
   }
 
-  public init(_ names: [IdentifierSyntax]) throws {
+  public init(_ names: [IdentifierSyntax], spelling: Spelling) throws {
     guard !names.isEmpty else { throw SyntaxError.emptyList }
-    var fields: [RawSyntax] = [.leaf("VARIABLES", .keyword)]
+    var fields: [RawSyntax] = [.leaf(spelling.rawValue, .keyword)]
     for (index, name) in names.enumerated() {
       if index > 0 { fields.append(.leaf(",")) }
       fields.append(name.node.prefixed(" "))
     }
     _syntaxNode = Syntax(root: RawSyntax(.variablesDeclaration, fields))
     self.names = names
+  }
+
+  public init(_ names: [IdentifierSyntax]) throws {
+    try self.init(names, spelling: .variables)
   }
 
   public var keyword: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }

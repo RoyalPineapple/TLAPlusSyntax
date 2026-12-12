@@ -58,7 +58,7 @@ extension Parser {
   }
 
   /// Parse the fields before EOF in the shared module layout.
-  mutating func parseModule() -> [RawSyntax] {
+  mutating func parseModule(reusingDeclarations reuse: ModuleDeclarationReuse? = nil) -> [RawSyntax] {
     var modules = [parseModuleHeader()]
     var loopProgress = LoopProgressCondition()
     while !hasAbandonedParsing, !at(.endOfFile), hasProgressed(&loopProgress) {
@@ -74,6 +74,8 @@ extension Parser {
           break
         }
         modules.append(parseModuleHeader())
+      } else if index == 0, let reuse, let declaration = reuseDeclaration(from: reuse) {
+        modules[index].declarations.append(declaration)
       } else if let declaration = parseModuleDeclaration() {
         modules[index].declarations.append(declaration)
       }
@@ -88,6 +90,19 @@ extension Parser {
       modules[modules.count - 1].declarations.append(RawSyntax(.module, fields))
     }
     return modules.removeLast().fields(terminator: missingTerminator)
+  }
+
+  private mutating func reuseDeclaration(from reuse: ModuleDeclarationReuse) -> RawSyntax? {
+    let start = currentToken.offset - currentToken.leadingTrivia.count
+    guard diagnostics.isEmpty, currentToken.diagnostics.isEmpty, let declaration = reuse.declarations[start] else { return nil }
+    // The parser reached the declaration boundary in the new input. Restart the
+    // lexer at the next token, whose leading trivia is outside this declaration.
+    let end = start + declaration.totalLength.utf8Length
+    var suffix = Lexer.tokenize(reuse.source, startingAt: end)
+    currentToken = suffix.next() ?? suffix.peek()
+    lexemes = suffix
+    reuse.callback?(declaration)
+    return declaration.raw
   }
 
   private mutating func parseModuleHeader() -> ModuleFrame {

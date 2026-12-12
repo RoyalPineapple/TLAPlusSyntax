@@ -6,6 +6,11 @@ import TLAPlusSyntax
 @main
 struct DocumentBenchmarks {
   static func main() throws {
+    let arguments = CommandLine.arguments.dropFirst()
+    if arguments.first == "--declarations" {
+      try DeclarationBenchmarks.run(arguments: arguments.dropFirst())
+      return
+    }
     print("modules,definitions,reused,sample,full_ns,incremental_ns")
     for count in [1, 10, 100] {
       let definitions = (0..<(10_000 / count)).map { "Value\($0) == 1" }.joined(separator: "\n")

@@ -41,8 +41,14 @@ public struct OperatorDeclSyntax: SyntaxProtocol {
 }
 
 public struct ConstantsDeclSyntax: SyntaxProtocol {
+  public enum Spelling: String, Sendable {
+    case constant = "CONSTANT"
+    case constants = "CONSTANTS"
+  }
+
   public let _syntaxNode: Syntax
   public var keyword: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+  public var spelling: Spelling { Spelling(rawValue: keyword.text)! }
   /// Bare identifier tokens and higher-order signatures in their source positions.
   public var positionedSignatures: [Syntax] {
     children(viewMode: .all).dropFirst().filter(OperatorSignatureSyntax.isDeclarationField)
@@ -55,19 +61,28 @@ public struct ConstantsDeclSyntax: SyntaxProtocol {
   public init?(_ node: some SyntaxProtocol) {
     guard node.kind == .constantsDeclaration else { return nil }
     let fields = node.children(viewMode: .all)
-    guard fields.first.flatMap({ TokenSyntax($0) }) != nil,
+    guard let keyword = fields.first.flatMap({ TokenSyntax($0) }), keyword.tokenKind == .keyword,
+      Spelling(rawValue: keyword.text) != nil,
       fields.dropFirst().contains(where: { OperatorSignatureSyntax.forDeclarationField($0) != nil })
     else { return nil }
     _syntaxNode = node._syntaxNode
   }
 
   public init(_ names: [IdentifierSyntax]) throws {
-    try self.init(signatures: names.map { OperatorSignatureSyntax(name: $0, arity: 0) })
+    try self.init(names, spelling: .constants)
+  }
+
+  public init(_ names: [IdentifierSyntax], spelling: Spelling) throws {
+    try self.init(signatures: names.map { OperatorSignatureSyntax(name: $0, arity: 0) }, spelling: spelling)
   }
 
   public init(signatures: [OperatorSignatureSyntax]) throws {
+    try self.init(signatures: signatures, spelling: .constants)
+  }
+
+  public init(signatures: [OperatorSignatureSyntax], spelling: Spelling) throws {
     guard !signatures.isEmpty else { throw SyntaxError.emptyList }
-    var fields: [RawSyntax] = [.leaf("CONSTANTS", .keyword)]
+    var fields: [RawSyntax] = [.leaf(spelling.rawValue, .keyword)]
     for (index, signature) in signatures.enumerated() {
       if index > 0 { fields.append(.leaf(",")) }
       fields.append(signature.declarationNode.withLeadingTrivia([32]))
