@@ -45,3 +45,25 @@ Run `swift Tools/ExamplesCorpus/check.swift check .build/examples-corpus-sany.js
 After reviewing new successes, use the same command with `record` instead of `check`. Recording refuses to lower any existing result. Review and commit the baseline diff alongside the new grammar support. Keep the revision in the workflow and this guide in sync when upgrading the corpus.
 
 The edit probe retains the original candidate order, then tries a string or built-in set, an eligible tuple or a reference in a value position. It avoids substituting parentheses around operator names and direct operator arguments. The reparse must have the same tree shape and token spelling after removing the single inserted group. Files with no eligible occurrence remain a separate count.
+
+## Project coverage report
+
+Run the standalone reporter against the same Examples checkout used to produce the complete corpus JSONL. It prints Markdown for a local report or CI job summary.
+
+~~~sh
+swift Tools/ExamplesCorpus/projects.swift \
+  .build/reference/Examples .build/examples-corpus-sany.jsonl
+~~~
+
+Add a prior TSV to report changes among paths seen in both runs. The reporter accepts the checked-in per-file level baseline and the older TSV format that records `OK` or a first diagnostic. Use the baseline from before the change you want to measure.
+
+~~~sh
+swift Tools/ExamplesCorpus/projects.swift \
+  .build/reference/Examples .build/examples-corpus-sany.jsonl Tools/ExamplesCorpus/Examples.tsv
+~~~
+
+The report uses each `specifications/*/manifest.json` as one project and joins its listed modules to corpus records by exact repository-relative path. A project is fully strict when every listed module has a strict typed module result. The partial count covers projects with a strict result for at least one module and a rejected or missing result for another. Unmatched paths are counted in both directions. Distinct listed paths, including Toolbox copies, count separately.
+
+Model groups come from the manifest metadata. Exhaustive search, generation and simulation are TLC modes. Symbolic-only modules and modules with empty model lists have their own rows. Proof, PlusCal and action composition rows can overlap. Their strict counts measure the TLA+ module read. Model execution, proof checking and parsing embedded PlusCal algorithms have separate checks.
+
+The comparison reports files that gained or lost strict status and counts paths that appear in only one input. The newly strict highlights show up to eight manifest modules with TLC models and eight other manifest modules, ordered by recorded source bytes within each group. The SANY column reports the edit-pair status recorded in the supplied JSONL.
