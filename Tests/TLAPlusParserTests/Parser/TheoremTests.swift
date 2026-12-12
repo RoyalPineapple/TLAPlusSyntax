@@ -90,7 +90,7 @@ import Testing
 }
 
 @Test(arguments: [
-  "BY TRUE", "PROOF BY ONLY TRUE", "<1>1. TRUE\n<1> QED", "<*>step. TRUE\n<*> QED", "<+>step. TRUE\n<*> QED",
+  "<1>1. TRUE\n<1> QED", "<*>step. TRUE\n<*> QED", "<+>step. TRUE\n<*> QED",
 ])
 func parserDiagnosesUnsupportedTheoremProofs(_ proof: String) {
   let source = "---- MODULE Proofs ----\nTHEOREM T == TRUE\n\(proof)\n====\n"

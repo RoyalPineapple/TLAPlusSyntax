@@ -201,20 +201,115 @@ extension Parser {
     }
     fields.append(parseSequenceExpression())
     if !hasAbandonedParsing {
-      if isTerminalProofTerminator(currentToken) {
-        fields.append(RawSyntax(.terminalProof, [consumeAnyToken()]))
-      } else if at(.keyword, "PROOF"), isTerminalProofTerminator(peek()) {
-        let keyword = consumeAnyToken()
-        fields.append(RawSyntax(.terminalProof, [keyword, consumeAnyToken()]))
+      if isTerminalProofKeyword(currentToken) || at(.keyword, "PROOF") && isTerminalProofKeyword(peek()) {
+        fields.append(parseTerminalProof())
       } else if atProofStart {
-        abandonParsing("unsupportedProof", "The supported theorem proofs are OBVIOUS and OMITTED.")
+        abandonParsing("unsupportedProof", "Structured proofs are outside the supported grammar.")
       }
     }
     return RawSyntax(.theoremDeclaration, fields)
   }
 
-  private func isTerminalProofTerminator(_ token: Lexer.Lexeme) -> Bool {
-    token.tokenKind == .keyword && ["OBVIOUS", "OMITTED"].contains(token.text)
+  private func isTerminalProofKeyword(_ token: Lexer.Lexeme) -> Bool {
+    token.tokenKind == .keyword && ["BY", "OBVIOUS", "OMITTED"].contains(token.text)
+  }
+
+  private mutating func parseTerminalProof() -> RawSyntax {
+    var fields: [RawSyntax] = []
+    if let proof = consume(if: .keyword, "PROOF") {
+      fields.append(proof)
+    }
+    let isBy = at(.keyword, "BY")
+    fields.append(consumeAnyToken())
+    if isBy {
+      if let only = consume(if: .keyword, "ONLY") {
+        fields.append(only)
+      }
+      fields.append(parseProofUseBody())
+    }
+    return RawSyntax(.terminalProof, fields)
+  }
+
+  /// As in SANY's UseOrHideOrBy, the optional fact list precedes a DEF list.
+  mutating func parseProofUseBody() -> RawSyntax {
+    var fields: [RawSyntax] = []
+    if atProofUseBodyBoundary {
+      diagnoseMissing("missingProofUseBody", "Expected proof facts or a DEF list.")
+    } else if !Self.isProofDefinitionKeyword(currentToken) {
+      fields.append(RawSyntax(.proofFactList, parseProofReferenceList(isDefinition: false)))
+    }
+    if !hasAbandonedParsing, Self.isProofDefinitionKeyword(currentToken) {
+      let keyword = consumeAnyToken()
+      fields.append(RawSyntax(.proofDefinitionList, [keyword] + parseProofReferenceList(isDefinition: true)))
+    }
+    return RawSyntax(.proofUseBody, fields)
+  }
+
+  private mutating func parseProofReferenceList(isDefinition: Bool) -> [RawSyntax] {
+    var fields: [RawSyntax] = []
+    repeat {
+      fields.append(parseProofReference(isDefinition: isDefinition))
+      guard !hasAbandonedParsing, let comma = consume(if: .punctuation, ",") else { break }
+      fields.append(comma)
+    } while true
+    return fields
+  }
+
+  private mutating func parseProofReference(isDefinition: Bool) -> RawSyntax {
+    if atProofUseBodyBoundary || Self.isProofListSeparator(currentToken) {
+      if isDefinition {
+        diagnoseMissing("missingProofDefinition", "Expected a definition reference.")
+      } else {
+        diagnoseMissing("missingProofFact", "Expected a proof fact.")
+      }
+      return RawSyntax(.expression(.missing), [])
+    }
+    if let keyword = consume(if: .keyword, "MODULE") {
+      let name: RawSyntax
+      if atProofUseBodyBoundary || Self.isProofListSeparator(currentToken) {
+        diagnoseMissing("missingIdentifier", "Expected a module name.")
+        name = missingToken(.identifier)
+      } else {
+        name = expectIdentifier()
+      }
+      return RawSyntax(.proofModuleReference, [keyword, name])
+    }
+    if isDefinition, atStandaloneProofOperator {
+      return RawSyntax(.proofOperatorReference, [consumeAnyToken()])
+    }
+    return parseSequenceExpression(stoppingBefore: Self.isProofListSeparator)
+  }
+
+  private static func isProofListSeparator(_ token: Lexer.Lexeme) -> Bool {
+    token.tokenKind == .punctuation && token.text == "," || isProofDefinitionKeyword(token)
+  }
+
+  private static func isProofDefinitionKeyword(_ token: Lexer.Lexeme) -> Bool {
+    token.tokenKind == .keyword && ["DEF", "DEFS"].contains(token.text)
+  }
+
+  private var atProofUseBodyBoundary: Bool {
+    if at(.keyword) {
+      return atConstantsKeyword || atAssumptionKeyword || atTheoremKeyword || atProofStart
+        || ["EXTENDS", "VARIABLE", "VARIABLES", "RECURSIVE", "INSTANCE", "LOCAL", "USE", "HIDE"]
+          .contains(currentToken.text)
+    }
+    return at(.endOfFile) || at(.delimiter) || atDefinitionStart || atParameterizedDefinitionStart
+      || atProofStepStart
+  }
+
+  private var atStandaloneProofOperator: Bool {
+    guard at(.punctuation) || at(.keyword) else { return false }
+    let spelling = currentToken.text
+    guard ExprSyntax.Operator(spelling: spelling) != nil || ExprSyntax.PrefixOperator(spelling: spelling) != nil
+      || ["-.", "^+", "^*", "^#", "'", "′"].contains(spelling)
+    else { return false }
+
+    // Prefix and junction operators can also start a full expression.
+    var lookahead = self
+    guard let next = lookahead.lexemes.next() else { return false }
+    lookahead.currentToken = next
+    return lookahead.atProofUseBodyBoundary || Self.isProofListSeparator(next)
   }
 
   private mutating func parseOperatorDefinition() -> RawSyntax {

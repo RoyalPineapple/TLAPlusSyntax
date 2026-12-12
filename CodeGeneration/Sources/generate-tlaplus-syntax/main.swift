@@ -189,7 +189,7 @@ for view in applications {
 let expressionTypes =
   applications.map(\.name) + simpleExpressions.map(\.name) + layouts.map(\.name) + [
     "InfixOperatorExprSyntax", "IntegerLiteralExprSyntax", "JunctionListExprSyntax", "PrefixOperatorExprSyntax",
-    "LetInExprSyntax", "ExceptExprSyntax", "SetEnumerationExprSyntax", "QuantifiedExprSyntax", "RecordExprSyntax", "SetMapExprSyntax", "CartesianProductExprSyntax",
+    "LetInExprSyntax", "ExceptExprSyntax", "SetEnumerationExprSyntax", "QuantifiedExprSyntax", "RecordExprSyntax", "SetMapExprSyntax", "CartesianProductExprSyntax", "CaseExprSyntax",
   ]
 print(
   """
@@ -251,6 +251,12 @@ let views = [
   (name: "UnexpectedNodesSyntax", kind: "unexpectedNodes"),
   (name: "OperatorSignatureSyntax", kind: "operatorSignature"),
   (name: "TerminalProofSyntax", kind: "terminalProof"),
+  (name: "CaseArmSyntax", kind: "caseArm"),
+  (name: "ProofUseBodySyntax", kind: "proofUseBody"),
+  (name: "ProofFactListSyntax", kind: "proofFactList"),
+  (name: "ProofDefinitionListSyntax", kind: "proofDefinitionList"),
+  (name: "ProofModuleReferenceSyntax", kind: "proofModuleReference"),
+  (name: "ProofOperatorReferenceSyntax", kind: "proofOperatorReference"),
   (name: "QuantifierBindingSyntax", kind: "quantifierBinding"),
 ]
 for view in views {

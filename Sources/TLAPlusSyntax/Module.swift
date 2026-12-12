@@ -70,7 +70,15 @@ public struct AssumptionDeclSyntax: Sendable {
 }
 
 extension TerminalProofSyntax {
-  public var terminator: TokenSyntax { TokenSyntax(children(viewMode: .all).last!)! }
+  public var terminator: TokenSyntax {
+    children(viewMode: .all).compactMap { TokenSyntax($0) }.first { $0.text != "PROOF" }!
+  }
+  public var onlyKeyword: TokenSyntax? {
+    children(viewMode: .all).compactMap { TokenSyntax($0) }.first { $0.text == "ONLY" }
+  }
+  public var useBody: ProofUseBodySyntax? {
+    children(viewMode: .all).compactMap { ProofUseBodySyntax($0) }.first
+  }
 
   public enum Conclusion: String, Sendable {
     case obvious = "OBVIOUS"
@@ -432,6 +440,8 @@ public struct ModuleSyntax: SyntaxProtocol {
         throw SyntaxError.expectedOperatorName
       }
       changed = replacement.grouped(under: kind, at: index).node
+    } else if ancestors.last?.0.kind == .caseArm {
+      changed = replacement.grouped(under: .caseExpression).node
     }
     changed = changed.withLeadingTrivia(target.raw.leadingTrivia)
     for (var parent, index) in ancestors.reversed() {
@@ -488,4 +498,17 @@ extension ModuleSyntax {
       return nil
     }
   }
+}
+
+extension ProofUseBodySyntax {
+  public var factList: ProofFactListSyntax? {
+    children(viewMode: .all).compactMap { ProofFactListSyntax($0) }.first
+  }
+
+  public var definitionList: ProofDefinitionListSyntax? {
+    children(viewMode: .all).compactMap { ProofDefinitionListSyntax($0) }.first
+  }
+
+  public var facts: [Syntax] { factList?.children(viewMode: .all).filter { TokenSyntax($0) == nil } ?? [] }
+  public var definitions: [Syntax] { definitionList?.children(viewMode: .all).filter { TokenSyntax($0) == nil } ?? [] }
 }

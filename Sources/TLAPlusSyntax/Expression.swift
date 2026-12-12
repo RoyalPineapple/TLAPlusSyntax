@@ -2,7 +2,7 @@ public enum SyntaxError: Error, Equatable, Sendable {
   case invalidIdentifier(String, utf8Offset: Int)
   case reservedIdentifier(String)
   case emptyList
-  case invalidQuantifierBindings
+  case invalidQuantifierBindings, invalidCaseArms
   case misplacedExtends
   case staleOccurrence
   case expectedExpression
@@ -32,7 +32,7 @@ public struct IdentifierSyntax: Hashable, Sendable {
 
   package static let reserved: Set<String> = [
     "ACTION", "ASSUME", "ASSUMPTION", "AXIOM", "BY", "CASE", "CHOOSE", "CONSTANT",
-    "CONSTANTS", "COROLLARY", "DEF", "DEFINE", "DOMAIN", "ELSE", "ENABLED", "EXCEPT",
+    "CONSTANTS", "COROLLARY", "DEF", "DEFS", "DEFINE", "DOMAIN", "ELSE", "ENABLED", "EXCEPT",
     "EXTENDS", "HAVE", "HIDE", "IF", "IN", "INSTANCE", "LAMBDA", "LEMMA", "LET", "LOCAL",
     "MODULE", "NEW", "OBVIOUS", "OMITTED", "ONLY", "OTHER", "PICK", "PROOF", "PROPOSITION",
     "PROVE", "QED", "RECURSIVE", "STATE", "SUBSET", "SUFFICES", "TAKE", "TEMPORAL", "THEN",
@@ -48,7 +48,7 @@ public struct ExprSyntax: SyntaxProtocol {
   public enum Kind: Sendable, Equatable {
     case reference, integer, missing, stringLiteral, prime, parentheses, conditional, tuple, qualifiedReference,
       alwaysStuttering, booleanLiteral, labeled, setEnumeration, quantified
-    case setFilter, setMap, builtinSet, cartesianProduct
+    case setFilter, setMap, builtinSet, cartesianProduct, caseExpression
     case memberAccess, functionConstructor, functionSet, recordLiteral, recordSet
     case infix(Operator)
     case junctionList(Operator)
@@ -98,7 +98,9 @@ public struct ExprSyntax: SyntaxProtocol {
   func grouped(under parent: Kind, at index: Int? = nil) -> Self {
     if parent == .functionEvaluation || parent == .memberAccess, index == 0 { return groupedAsCallee }
     switch (parent, expressionKind) {
-    case (.prime, .cartesianProduct), (.prefix, .cartesianProduct), (.infix, .cartesianProduct),
+    case (.infix, .caseExpression), (.prime, .caseExpression), (.prefix, .caseExpression),
+      (.cartesianProduct, .caseExpression), (.caseExpression, .caseExpression),
+      (.prime, .cartesianProduct), (.prefix, .cartesianProduct), (.infix, .cartesianProduct),
       (.cartesianProduct, .infix), (.cartesianProduct, .cartesianProduct), (.cartesianProduct, .letIn),
       (.cartesianProduct, .quantified), (.cartesianProduct, .conditional), (.cartesianProduct, .junctionList),
       (.cartesianProduct, .prefix), (.cartesianProduct, .labeled), (.cartesianProduct, .alwaysStuttering):

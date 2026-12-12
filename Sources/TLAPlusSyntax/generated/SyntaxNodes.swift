@@ -364,6 +364,8 @@ open class SyntaxVisitor {
   open func visitPost(_ node: SetMapExprSyntax) { visitPost(node.expression) }
   open func visit(_ node: CartesianProductExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
   open func visitPost(_ node: CartesianProductExprSyntax) { visitPost(node.expression) }
+  open func visit(_ node: CaseExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
+  open func visitPost(_ node: CaseExprSyntax) { visitPost(node.expression) }
 
   func enter(_ node: ExprSyntax) -> SyntaxVisitorContinueKind {
     if let typed = FunctionEvaluationExprSyntax(node) { return visit(typed) }
@@ -393,6 +395,7 @@ open class SyntaxVisitor {
     if let typed = RecordExprSyntax(node) { return visit(typed) }
     if let typed = SetMapExprSyntax(node) { return visit(typed) }
     if let typed = CartesianProductExprSyntax(node) { return visit(typed) }
+    if let typed = CaseExprSyntax(node) { return visit(typed) }
     return visit(node)
   }
 
@@ -424,6 +427,7 @@ open class SyntaxVisitor {
     if let typed = RecordExprSyntax(node) { return visitPost(typed) }
     if let typed = SetMapExprSyntax(node) { return visitPost(typed) }
     if let typed = CartesianProductExprSyntax(node) { return visitPost(typed) }
+    if let typed = CaseExprSyntax(node) { return visitPost(typed) }
     visitPost(node)
   }
 }
@@ -460,6 +464,7 @@ open class SyntaxRewriter {
   open func visit(_ node: RecordExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: SetMapExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: CartesianProductExprSyntax) -> ExprSyntax { visit(node.expression) }
+  open func visit(_ node: CaseExprSyntax) -> ExprSyntax { visit(node.expression) }
 
   func transform(_ node: ExprSyntax) -> ExprSyntax {
     if let typed = FunctionEvaluationExprSyntax(node) { return visit(typed) }
@@ -489,6 +494,7 @@ open class SyntaxRewriter {
     if let typed = RecordExprSyntax(node) { return visit(typed) }
     if let typed = SetMapExprSyntax(node) { return visit(typed) }
     if let typed = CartesianProductExprSyntax(node) { return visit(typed) }
+    if let typed = CaseExprSyntax(node) { return visit(typed) }
     return visit(node)
   }
 }
@@ -525,6 +531,60 @@ public struct TerminalProofSyntax: SyntaxProtocol {
 
   public init?(_ node: some SyntaxProtocol) {
     guard node.kind == .terminalProof else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+}
+
+public struct CaseArmSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .caseArm else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+}
+
+public struct ProofUseBodySyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .proofUseBody else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+}
+
+public struct ProofFactListSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .proofFactList else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+}
+
+public struct ProofDefinitionListSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .proofDefinitionList else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+}
+
+public struct ProofModuleReferenceSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .proofModuleReference else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+}
+
+public struct ProofOperatorReferenceSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .proofOperatorReference else { return nil }
     self._syntaxNode = node._syntaxNode
   }
 }

@@ -43,10 +43,20 @@ struct ByteRange: Encodable {
 }
 
 struct Failure: Encodable {
+  struct FollowingToken {
+    let text: String
+    let offset: Int
+  }
+
   let family: String
   let offset: Int?
   let tokenKind: String?
   let token: String?
+  var followingToken: FollowingToken?
+
+  private enum CodingKeys: String, CodingKey {
+    case family, offset, tokenKind, token
+  }
 }
 
 struct EditReport: Encodable {
@@ -172,13 +182,16 @@ func inspect(_ bytes: [UInt8], record: inout FileRecord) -> [UInt8]? {
 private func firstFailure(in diagnostics: [ParseDiagnostic], tokens: [TokenSyntax], strict: Bool) -> Failure? {
   if let first = diagnostics.min(by: { $0.range.lowerBound < $1.range.lowerBound }) {
     let offset = first.range.lowerBound
-    let token = tokens.first {
+    let index = tokens.firstIndex {
       $0.trimmedRange.upperBound.utf8Offset > offset || $0.trimmedRange.lowerBound.utf8Offset >= offset
     }
+    let token = index.map { tokens[$0] }
+    let following = index.map { $0 + 1 }.flatMap { tokens.indices.contains($0) ? tokens[$0] : nil }
     return Failure(
       family: first.code, offset: offset,
       tokenKind: token.map { String(describing: $0.tokenKind) },
-      token: token.map { $0.tokenKind == .endOfFile ? "<eof>" : $0.text }
+      token: token.map { $0.tokenKind == .endOfFile ? "<eof>" : $0.text },
+      followingToken: following.map { Failure.FollowingToken(text: $0.text, offset: $0.trimmedRange.lowerBound.utf8Offset) }
     )
   }
   return strict ? nil : Failure(family: "strictModuleRejected", offset: nil, tokenKind: nil, token: nil)
