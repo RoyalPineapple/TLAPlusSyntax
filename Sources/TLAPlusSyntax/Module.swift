@@ -170,7 +170,7 @@ public enum DeclSyntax: Sendable {
       guard let decl = VariablesDeclSyntax(syntax) else { return nil }
       self = .variables(decl)
     case .recursiveDeclaration:
-      guard let decl = try? RecursiveDeclSyntax(fields.compactMap { OperatorSignatureSyntax($0) }) else { return nil }
+      guard let decl = RecursiveDeclSyntax(syntax) else { return nil }
       self = .recursive(decl)
     case .constantsDeclaration:
       guard let decl = try? ConstantsDeclSyntax(signatures: fields.dropFirst().compactMap(signature)) else { return nil }
@@ -253,7 +253,7 @@ public enum DeclSyntax: Sendable {
     switch self {
     case .extends(let item): return item._syntaxNode.raw
     case .variables(let item): return item._syntaxNode.raw
-    case .recursive(let item): return item.node
+    case .recursive(let item): return item._syntaxNode.raw
     case .constants(let item):
       var fields: [RawSyntax] = [.leaf("CONSTANTS", .keyword)]
       for (index, signature) in item.signatures.enumerated() {
@@ -505,24 +505,6 @@ extension OperatorSignatureSyntax {
       fields.append(.leaf(")"))
     }
     _syntaxNode = Syntax(root: RawSyntax(.operatorSignature, fields))
-  }
-}
-
-public struct RecursiveDeclSyntax: Sendable {
-  public let signatures: [OperatorSignatureSyntax]
-
-  public init(_ signatures: [OperatorSignatureSyntax]) throws {
-    guard !signatures.isEmpty else { throw SyntaxError.emptyList }
-    self.signatures = signatures
-  }
-
-  var node: RawSyntax {
-    var fields: [RawSyntax] = [.leaf("RECURSIVE", .keyword)]
-    for (index, signature) in signatures.enumerated() {
-      if index > 0 { fields.append(.leaf(",")) }
-      fields.append(signature._syntaxNode.raw.prefixed(" "))
-    }
-    return RawSyntax(.recursiveDeclaration, fields)
   }
 }
 
