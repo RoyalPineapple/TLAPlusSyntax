@@ -181,9 +181,7 @@ extension Parser {
         let operand = parsePrimaryExpression(
           atCallerTerminator: atCallerTerminator, allowsPreviousValue: frames[index].allowsPreviousValue,
           isParsingLocalFunctionDomain: isParsingLocalFunctionDomain
-        ) {
-          usesCallerTerminator && isTerminator($0)
-        }
+        )
         frames[index].appendOperand(operand)
         continue
       }
@@ -201,6 +199,21 @@ extension Parser {
           }
         } else if at(.punctuation, "::") {
           abandonParsing("unsupportedLabel", "Expected a bare identifier before '::'.")
+        } else if at(.punctuation, "!"), frames[index].hasQualifiedReferenceBase {
+          let base = frames[index].takeOperand()
+          let qualifier = base.kind == .expression(.reference) ? base.children[0] : base
+          let bang = consumeAnyToken()
+          let member: RawSyntax
+          if currentToken.column <= frames[index].layoutColumn || atExpressionDefinitionStart
+            || (usesCallerTerminator && isTerminator(currentToken))
+          {
+            diagnoseMissing("missingIdentifier", "Expected a qualified member name.")
+            member = missingToken(.identifier)
+          } else {
+            member = expectIdentifier()
+          }
+          frames[index].appendOperand(RawSyntax(.expression(.qualifiedReference), [qualifier, bang, member]))
+          continue
         } else if at(.punctuation, ".") {
           if frames[index].endsInInteger, peek().tokenKind == .integer {
             abandonParsing("unsupportedExpression", "Real numbers are outside the supported grammar.")
@@ -396,8 +409,7 @@ extension Parser {
   }
 
   private mutating func parsePrimaryExpression(
-    atCallerTerminator: Bool, allowsPreviousValue: Bool, isParsingLocalFunctionDomain: Bool,
-    stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool
+    atCallerTerminator: Bool, allowsPreviousValue: Bool, isParsingLocalFunctionDomain: Bool
   ) -> RawSyntax {
     if hasAbandonedParsing {
       return RawSyntax(.expression(.missing), [])
@@ -422,11 +434,7 @@ extension Parser {
 
     switch currentToken.tokenKind {
     case .identifier:
-      let name = consumeAnyToken()
-      if !isTerminator(currentToken), let bang = consume(if: .punctuation, "!") {
-        return RawSyntax(.expression(.qualifiedReference), [name, bang, expectIdentifier()])
-      }
-      return RawSyntax(.expression(.reference), [name])
+      return RawSyntax(.expression(.reference), [consumeAnyToken()])
     case .punctuation where currentToken.text == "@":
       guard allowsPreviousValue else {
         abandonParsing("unexpectedPreviousValue", "'@' requires an enclosing EXCEPT replacement expression.")
@@ -1175,6 +1183,10 @@ private struct ExpressionSequence {
   var hasOperatorApplicationBase: Bool {
     let kind = operands.last?.kind
     return kind == .expression(.reference) || kind == .expression(.qualifiedReference)
+  }
+
+  var hasQualifiedReferenceBase: Bool {
+    hasOperatorApplicationBase || operands.last?.kind == .expression(.operatorApplication)
   }
 
   /// SANY requires the label to annotate a subexpression that would have

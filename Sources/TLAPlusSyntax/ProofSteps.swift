@@ -81,3 +81,16 @@ extension WitnessProofStepSyntax {
   public var keyword: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
   public var witnesses: [ExprSyntax] { children(viewMode: .all).compactMap { ExprSyntax($0) } }
 }
+
+extension ProofStepSyntax {
+  public var haveStep: HaveProofStepSyntax? { HaveProofStepSyntax(children(viewMode: .all)[1]) }
+  public var instance: UnnamedInstanceDeclSyntax? {
+    guard case .unnamedInstance(let declaration)? = DeclSyntax(children(viewMode: .all)[1]) else { return nil }
+    return declaration
+  }
+}
+
+extension HaveProofStepSyntax {
+  public var keyword: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+  public var statement: ExprSyntax { ExprSyntax(children(viewMode: .all)[1])! }
+}

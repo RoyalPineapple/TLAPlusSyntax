@@ -46,7 +46,10 @@ private enum Expectation {
         lines.contains("Could not parse module \(module) from file \(module).tla")
       else { return false }
       if let diagnostic {
-        return lines.contains { $0.hasPrefix("line \(line),") && $0.hasSuffix("of module \(module): \(diagnostic)") }
+        return lines.contains {
+          ($0.hasPrefix("line \(line),") && $0.hasSuffix("of module \(module): \(diagnostic)"))
+            || $0.hasPrefix("\(diagnostic) at line \(line), column ")
+        }
       }
       return lines.contains { $0.hasPrefix("Encountered ") && $0.contains("at line \(line),") }
     }
@@ -136,6 +139,30 @@ private func main(_ arguments: [String]) throws {
     ("ProofHideOnly", .syntaxError(line: 7)),
     ("ProofUseMissingFact", .syntaxError(line: 8)),
     ("ProofUseWithSubproof", .syntaxError(line: 7, diagnostic: "proof of step that does not take a proof.")),
+    ("FairnessFrames", .accepted),
+    ("FairnessNamedBrackets", .syntaxError(line: 6, diagnostic: "Ill-structured fairness expression")),
+    ("FairnessTupleMissingParen", .syntaxError(line: 7)),
+    ("NestedProof", .accepted),
+    ("NestedProofMissingInnerQed", .syntaxError(line: 6, diagnostic: "QED step's number has bad level.")),
+    ("AssumeNew", .accepted),
+    ("AssumeNewMissingConclusion", .syntaxError(line: 7)),
+    ("ProofSuffices", .accepted),
+    ("ProofSufficesMissingTarget", .syntaxError(line: 5)),
+    ("QualifiedApplication", .accepted),
+    ("QualifiedApplicationMissingMember", .syntaxError(line: 12)),
+    ("ProofCaseAssume", .accepted),
+    ("ProofCaseMissingCondition", .syntaxError(line: 5)),
+    ("ProofAssumeMissingProve", .syntaxError(line: 5)),
+    ("InfixDefinition", .accepted),
+    ("ProofDefinitions", .accepted),
+    ("ProofPick", .accepted),
+    ("ProofPickMissingColon", .syntaxError(line: 5)),
+    ("ProofTake", .accepted),
+    ("ProofTakeMissingBinder", .syntaxError(line: 5)),
+    ("ProofTakeWithSubproof", .syntaxError(line: 4, diagnostic: "proof of step that does not take a proof.")),
+    ("ProofWitness", .accepted),
+    ("ProofWitnessMissingTerm", .syntaxError(line: 6)),
+    ("ProofWitnessWithSubproof", .syntaxError(line: 5, diagnostic: "proof of step that does not take a proof.")),
   ]
   var failures = 0
   for (module, expected) in fixtures {
