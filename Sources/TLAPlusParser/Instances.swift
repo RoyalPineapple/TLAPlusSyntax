@@ -36,7 +36,7 @@ extension Parser {
     {
       diagnoseMissing("missingIdentifier", "Expected a substitution target.")
       target = missingToken(.identifier)
-    } else if SubstitutionSyntax.acceptsOperatorName(currentToken.spelling, kind: currentToken.tokenKind) {
+    } else if OperatorReferenceExprSyntax.acceptsStandaloneSymbol(currentToken.spelling, kind: currentToken.tokenKind) {
       target = consumeAnyToken()
     } else {
       target = expectIdentifier()

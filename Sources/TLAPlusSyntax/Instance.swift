@@ -31,7 +31,7 @@ public struct SubstitutionSyntax: SyntaxProtocol {
     guard node.kind == .substitution else { return nil }
     let fields = node.children(viewMode: .all)
     guard fields.count == 3, let target = TokenSyntax(fields[0]),
-      isInstanceName(fields[0]) || Self.acceptsOperatorName(target.spelling, kind: target.tokenKind),
+      isInstanceName(fields[0]) || OperatorReferenceExprSyntax.acceptsStandaloneSymbol(target.spelling, kind: target.tokenKind),
       TokenSyntax(fields[1])?.text == "<-", ExprSyntax(fields[2]) != nil
     else { return nil }
     _syntaxNode = node._syntaxNode
@@ -48,7 +48,7 @@ public struct SubstitutionSyntax: SyntaxProtocol {
 
   /// Construct a symbolic substitution preserving the supplied token's spelling and trivia.
   public init(`operator` token: TokenSyntax, value: ExprSyntax) throws {
-    guard token.presence == .present, Self.acceptsOperatorName(token.spelling, kind: token.tokenKind) else {
+    guard token.presence == .present, OperatorReferenceExprSyntax.acceptsStandaloneSymbol(token.spelling, kind: token.tokenKind) else {
       throw SyntaxError.expectedOperatorName
     }
     _ = try checkedExpressionTrivia(token.leadingTriviaPieces)
@@ -59,16 +59,6 @@ public struct SubstitutionSyntax: SyntaxProtocol {
     _syntaxNode = Syntax(root: RawSyntax(.substitution, [target, .leaf("<-", space: " "), value.node.prefixed(" ")]))
   }
 
-  package static func acceptsOperatorName(_ spelling: [UInt8], kind: TokenKind) -> Bool {
-    guard kind == .keyword || kind == .punctuation else { return false }
-    let text = String(decoding: spelling, as: UTF8.self)
-    let expectedKind: TokenKind = IdentifierSyntax.reserved.contains(text) ? .keyword : .punctuation
-    guard kind == expectedKind, spelling != [46] else { return false }
-    // Cartesian product is parsed separately from binary operator references.
-    return OperatorReferenceExprSyntax.acceptsSpelling(spelling) || cartesianSpellings.contains(spelling)
-  }
-
-  private static let cartesianSpellings = Set(["\\X", "\\times", "×"].map { Array($0.utf8) })
 }
 
 public struct UnnamedInstanceDeclSyntax: SyntaxProtocol {
