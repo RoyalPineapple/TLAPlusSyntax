@@ -1,11 +1,11 @@
 /// A token's original bytes are authoritative, even for malformed UTF-8.
-struct RawTokenSyntax: Sendable, Equatable {
+package struct RawTokenSyntax: Sendable, Equatable {
   let kind: TokenKind
   let spelling: [UInt8]
   let leadingTrivia: [UInt8]
   let presence: SourcePresence
 
-  init(
+  package init(
     kind: TokenKind,
     spelling: [UInt8],
     leadingTrivia: [UInt8] = [],

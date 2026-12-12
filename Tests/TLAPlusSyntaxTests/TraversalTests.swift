@@ -57,3 +57,44 @@ private final class SelectThen: SyntaxRewriter {
     try InstanceDeclSyntax("A", module: target.name, substitutions: bindings + bindings)
   }
 }
+
+private final class IncrementLiteral: SyntaxRewriter {
+  override func visit(_ node: IntegerLiteralExprSyntax) -> ExprSyntax { .integer(2) }
+}
+
+@Test func rewritesLocalDefinitionsWithoutLosingTheirScope() throws {
+  let x = ExprSyntax.reference(try IdentifierSyntax(validating: "X"))
+  let evaluation = try FunctionEvaluationExprSyntax(base: x, arguments: [.integer(1), x])
+  let local = try LetInExprSyntax(
+    definitions: [OperatorDeclSyntax("X", body: .integer(1))],
+    body: evaluation.expression
+  )
+  #expect(local.description == "LET X == 1 IN X[1, X]")
+  #expect(SyntaxRewriter().rewrite(local.expression).id == local.id)
+  let changed = IncrementLiteral().rewrite(local.expression)
+  #expect(changed.description == "LET X == 2 IN X[2, X]")
+  let binding = try #require(changed.as(LetInExprSyntax.self))
+  #expect(binding.definitions.first?.body.trimmedDescription == "2")
+  #expect(binding.body.as(FunctionEvaluationExprSyntax.self)?.arguments.count == 2)
+  #expect(throws: SyntaxError.expectedOperatorName) {
+    try OperatorApplicationExprSyntax(base: .integer(2), arguments: [x])
+  }
+}
+
+private final class ReplaceReferences: SyntaxRewriter {
+  override func visit(_ node: DeclReferenceExprSyntax) -> ExprSyntax { .integer(1) }
+}
+
+@Test func rewrittenSubtreesHaveLocalPositionsAndValidOperatorNames() throws {
+  let name = ExprSyntax.reference(try IdentifierSyntax(validating: "F"))
+  let call = try OperatorApplicationExprSyntax(base: name, arguments: [name])
+  let module = try ModuleSyntax(name: "Host") {
+    try OperatorDeclSyntax("X", body: call.expression)
+  }
+  let original = module.operatorDeclarations[0].body
+  #expect(original.position.utf8Offset > 0)
+  let changed = ReplaceReferences().rewrite(original)
+  #expect(changed.trimmedDescription == "F(1)")
+  #expect(changed.position.utf8Offset == 0)
+  #expect(original.trimmedDescription == "F(F)")
+}

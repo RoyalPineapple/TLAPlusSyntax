@@ -1,5 +1,5 @@
 public enum TokenKind: Sendable, Equatable {
-  case identifier, keyword, integer, punctuation, delimiter, unexpected, endOfFile
+  case identifier, keyword, integer, stringLiteral, punctuation, delimiter, extramodularText, unexpected, endOfFile
 }
 
 public struct TokenSyntax: SyntaxProtocol {
@@ -24,6 +24,7 @@ public struct TokenSyntax: SyntaxProtocol {
 
   private var token: RawTokenSyntax { _syntaxNode.raw.token! }
   public var text: String { token.text }
+  public var spelling: [UInt8] { token.spelling }
   public var tokenKind: TokenKind { token.kind }
   public var presence: SourcePresence { token.presence }
   public var leadingTrivia: [UInt8] { token.leadingTrivia }

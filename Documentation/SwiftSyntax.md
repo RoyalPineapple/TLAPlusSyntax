@@ -16,16 +16,58 @@ The following files come from [Sources/SwiftSyntax](https://github.com/swiftlang
 | Syntax.swift | Same | Adapted root, parent and absolute-position access to Swift value cursors. |
 | .swift-format | .swift-format | Unchanged repository formatting configuration |
 
-The remaining implementation was written for this package. The generator is currently a small Swift program with checked-in output. Upstream code generation templates and SwiftParser internals remain to be ported. Before adding an upstream file, record its revision, preserve the header, mark adaptations in the file and update this table. Original work uses the [same license and exception](../LICENSE.txt).
+The generator is a small Swift program with checked-in output. The reader ports and their adaptations are recorded below. Before adding an upstream file, record its revision, preserve the header, mark adaptations in the file and update this table. Original work uses the [same license and exception](../LICENSE.txt).
 
 ## Current differences to keep visible
 
 - `RawSyntaxArena` holds contiguous Swift child records rather than upstream's pointer allocator and C shims. The original individually nested array prototype crashed in `swift_arrayDestroy` at 10,000 levels. The current version drains uniquely owned child layouts iteratively. Preserve that test and the shared-child lifetime test in any allocator port.
-- `SyntaxDataArena` retains the root. `Syntax` carries a value cursor and can recover a parent by walking from the root. This costs more than SwiftSyntax's cached parent reference. Revisit when moving in the upstream allocator.
+- `SyntaxDataArena` retains the root. Positioned `SyntaxData` stores the SwiftSyntax parent link. Siblings share one ARC-managed `SyntaxDataReference` per child enumeration. Unique parent chains drain iteratively on teardown. The local raw records contain Swift references, so the upstream trivial-data slab layout would require a storage migration. Child buffers remain uncached. See the [benchmark results](../Tools/Benchmarks/README.md).
 - `SyntaxProtocol` currently covers modules, expressions, typed expression views and tokens. Several declaration constructors are still plain values. Trivia is stored as bytes on the leading token. Declared token kinds and operator families are a subset.
 - `SyntaxVisitor` uses SwiftSyntax-style callbacks and iterative walking. `SyntaxRewriter` currently rewrites expressions in postorder. Upstream's full rewriting and trivia interfaces are still pending.
 - A client's origin table should key off `SyntaxIdentifier` in the current tree. Use raw UTF-8 positions for external diagnostics. A new tree has new identifiers.
 
-## Next port
+## Porting workflow
 
-Start with SwiftParser's cursor, lexeme sequence, token consumption and progress checks. Substitute the TLA+ token vocabulary and layout rules where the grammar differs. Keep the community grammar as an independent comparison. Every new typed wrapper should be generated from the schema where practical. Run the existing public Counter client unchanged after each port.
+Extend the SwiftParser cursor, lexeme sequence, token consumption and progress checks using TLA+ grammar rules. Keep the community grammar as an independent comparison. Every new typed wrapper should be generated from the schema where practical. Run the existing public Counter client unchanged after each port.
+
+## Reader ports at 51d9b4a7
+
+| Upstream source | Destination and adaptations |
+|---|---|
+| SwiftSyntax/SourceLocation.swift | TLAPlusSyntax/SourceLocation.swift retains binary search, clamping and UTF-8 column semantics. Index CR, LF and CRLF from source bytes. No Swift virtual file directives. |
+| SyntaxNodesFile.swift, generated/syntaxNodes/SyntaxNodesQRS.swift | CodeGeneration emits failable typed views, typed visitor dispatch for expressions and positioned layouts, and expression rewriter dispatch. The existing module owns the single EOF so standalone module edits retain final comments. Diagnostics are stored on the root arena to survive a typed cast. |
+| SwiftParser/Lexer/{Cursor,Lexeme,LexemeSequence,Lexer}.swift, UnicodeScalarExtensions.swift | TLAPlusParser/Lexer uses owned bytes and integer cursors, single-token strings, nested comments and TLA+ spellings. Trivia precedes the following token. The finite sequence emits EOF once. |
+| SwiftParser/IncrementalParseTransition.swift and ParseSourceFile.swift | TLAPlusParser adapts the result, transition, concurrent edit validation and callback to whole document modules. The result retains original bytes so stale edits can trigger a full parse. |
+| SwiftParser/{Parser,ParseSourceFile,TokenConsumer,TopLevel,LoopProgressCondition,Recovery,Expressions}.swift | TLAPlusParser consumes lexemes into the existing raw layouts. TLA+ operator ranks in the supported slice are fixed, so the sequence reduces during parsing. Unsupported regions are retained as unexpected nodes. |
+
+The optional comparison programs and checked-out third-party reference sources are separate from the library products.
+
+## Embedded syntax and expression extensions
+
+The PlusCal syntax views adapt the fixed layouts and casts of SwiftSyntax's SyntaxNodesFile.swift. The C-syntax parser adapts SwiftParser's Parser.swift and TokenConsumer.swift. The shared parser uses a bounded array slice so byte offsets remain relative to the containing file. Its lexer reports complete outer comment ranges and distinguishes an unterminated outer comment from its final nested closer. The PlusCal view keeps the bytes outside that range uninterpreted.
+
+The expression stack replaces recursive grouping after a reproducible Debug stack overflow on the 2,048-parenthesis fixture. Each group, tuple, conditional and junction has a bounded frame. The infix table uses the [pinned SANY definitions](References.md) for aliases and precedence intervals. The layout column follows JunctionListContext's scalar counting, with tabs advanced to eight-column stops. Physical source positions always count UTF-8 bytes.
+
+The lexer tests follow SwiftParserTest/LexerTests.swift with Swift Testing assertions. The local generator still emits Swift source without a development dependency. It generates expression views, dispatch, a positioned declaration list, EXTENDS and VARIABLE(S) layouts, the conditional initializer and infix data. Other declaration values and PlusCal wrappers remain handwritten.
+
+Visitor generation follows SwiftSyntax’s SyntaxVisitorFile.swift. The generated kind switches call typed visit and post-visit methods for lightweight views. ModuleSyntax still eagerly decodes members, so the walker descends through a module without building a second declaration tree.
+
+The expression rewriter follows SwiftSyntax's generated SyntaxRewriter pattern of rebuilding changed paths. Its explicit stack visits local declaration bodies as well as direct operands. An unchanged rewrite preserves the original positioned root. The generated function evaluation and operator application views adapt the called-expression and argument layouts of SyntaxSupport/ExprNodes.swift, using explicit TLA+ separators.
+
+## Expression construction and trivia
+
+The postfix initializer follows the operand and operator order in SwiftSyntax's
+`SyntaxNodesOP.swift`. The symbolic postfix enum is shared with the parser,
+and prime retains its separate expression kind. As in SwiftSyntax's
+`SyntaxProtocol.trimmed`, `ExprSyntax.trimmed` detaches the expression from
+its parent. The TLA+ lexer attaches inter-token trivia to the following token,
+so only the first token's leading trivia needs removal. The PlusCal controls
+use this operation to group an expression without reformatting its interior.
+
+## Incremental document parsing
+
+`Parser.parseDocumentIncrementally` accepts sorted, nonoverlapping edits in the previous revision’s UTF-8 coordinates. It checks untouched spans and replacements against the new buffer. Invalid offsets, inconsistent bytes or a previous diagnostic force a full document parse. Reuse excludes edits touching either edge of a module. The scanner still discovers every new header, so an inserted comment opener can conceal an otherwise unchanged sibling.
+
+A complete outer module ends at its own closing delimiter. Its parse starts with a fresh parser and consumes no following trivia. This boundary permits reuse without per-node lookahead lengths. The new tree references immutable raw layouts and assigns a fresh revision. The callback receives occurrences from the previous tree. No chain of previous source trees is stored in the result. Single-module parsing, declarations inside changed modules and PlusCal overlays have no incremental reuse yet.
+
+The document edit runner compares every node’s kind, ranges, child count and token presence against a full reparse. It also checks exact output, diagnostics, fresh IDs and the set of sibling modules reported as reused.

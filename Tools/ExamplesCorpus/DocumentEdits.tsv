@@ -1,0 +1,29 @@
+accepted	1	specifications/Bakery-Boulangerie/Bakery.tla
+accepted	1	specifications/CarTalkPuzzle/CarTalkPuzzle.tla
+accepted	1	specifications/CarTalkPuzzle/CarTalkPuzzle.toolbox/Model_1/CarTalkPuzzle.tla
+accepted	1	specifications/CarTalkPuzzle/CarTalkPuzzle.toolbox/Model_2/CarTalkPuzzle.tla
+accepted	1	specifications/CarTalkPuzzle/CarTalkPuzzle.toolbox/Model_3/CarTalkPuzzle.tla
+accepted	1	specifications/DieHard/APADieHardest.tla
+missingModule FunctionTheorems	1	specifications/FiniteMonotonic/CRDT_proof.tla
+accepted	1	specifications/FiniteMonotonic/DistributedReplicatedLog.tla
+accepted	1	specifications/KeyValueStore/KVsnap.tla
+missingModule TLCExt	1	specifications/KnuthYao/SimKnuthYao.tla
+accepted	1	specifications/Moving_Cat_Puzzle/Cat.tla
+accepted	1	specifications/Prisoners_Single_Switch/Prisoner.tla
+accepted	1	specifications/SpecifyingSystems/CachingMemory/WriteThroughCacheInstanced.tla
+accepted	1	specifications/SpecifyingSystems/Liveness/LiveWriteThroughCache.tla
+accepted	1	specifications/SpecifyingSystems/Liveness/WriteThroughCacheInstanced.tla
+accepted	1	specifications/SpecifyingSystems/TLC/MCAlternatingBit.tla
+accepted	1	specifications/TLC/TestGraphs.tla
+missingModule Common	3	specifications/braf/BufferedRandomAccessFile.tla
+accepted	1	specifications/byzpaxos/PConProof.tla
+accepted	1	specifications/ewd426/SimTokenRing.tla
+accepted	1	specifications/ewd840/EWD840_anim.tla
+accepted	1	specifications/ewd998/EWD998.tla
+missingModule TLCExt	1	specifications/ewd998/EWD998ChanID_export.tla
+missingModule TLCExt	1	specifications/ewd998/EWD998ChanID_shiviz.tla
+accepted	1	specifications/ewd998/EWD998ChanTrace.tla
+missingModule TLCExt	1	specifications/ewd998/EWD998Chan_opts.tla
+accepted	1	specifications/ewd998/EWD998_opts.tla
+accepted	1	specifications/ewd998/EWD998_optsSC.tla
+accepted	1	specifications/tcp/tcp.tla

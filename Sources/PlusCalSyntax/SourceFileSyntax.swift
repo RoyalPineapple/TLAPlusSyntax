@@ -1,0 +1,446 @@
+import TLAPlusSyntax
+
+public enum PlusCalSyntaxError: Error, Equatable, Sendable {
+  case incompleteAlgorithm
+  case expectedLabel
+  case expectedVariableInitializer
+  case expectedDefinitionBody
+  case expectedAssignmentValue
+  case expectedAssignmentIndex
+  case expectedGuardCondition
+  case expectedIfCondition
+  case expectedWithDomain
+  case expectedMultipleEitherClauses
+  case expectedAssertCondition
+  case expectedGotoTarget
+  case expectedInitializedWithBinding
+  case expectedSingleBareStatement
+  case unsupportedPStyleConstruction
+  case inconsistentStatementDialect
+  case invalidPhysicalComment
+}
+
+/// A TLA+ document with an optional typed PlusCal view of one physical comment.
+public struct SourceFileSyntax: CustomStringConvertible, Sendable {
+  public enum TranslationStatus: Equatable, Sendable {
+    case absent
+    /// The input contains a translation whose correspondence has not been checked.
+    case unverified
+    /// The translation bytes were retained after an algorithm edit.
+    case stale
+  }
+
+  private let root: Syntax
+  public let diagnostics: [ParseDiagnostic]
+  /// The UTF-8 byte range of the recognized algorithm comment in this revision.
+  public let algorithmRange: Range<Int>?
+  public let dialect: AlgorithmSyntax.Dialect?
+  /// The UTF-8 byte range of the retained translation in this revision.
+  public let translationRange: Range<Int>?
+  public let translationStatus: TranslationStatus
+
+  package init(
+    source: [UInt8],
+    algorithm: RawSyntax?,
+    algorithmRange: Range<Int>?,
+    diagnostics: [ParseDiagnostic],
+    translationRange: Range<Int>? = nil,
+    dialect: AlgorithmSyntax.Dialect? = nil
+  ) {
+    let children: [RawSyntax]
+    let typedDialect: AlgorithmSyntax.Dialect?
+    var diagnostics = diagnostics
+    let algorithmRange = algorithmRange.flatMap { range -> Range<Int>? in
+      guard range.lowerBound >= 0, range.upperBound <= source.count, !range.isEmpty else { return nil }
+      return range
+    }
+    if let algorithm, let algorithmRange,
+      let overlay = AlgorithmSyntax(Syntax(root: algorithm)),
+      source[algorithmRange].elementsEqual(overlay.syntaxTextBytes)
+    {
+      children = [
+        Self.uninterpreted(source[..<algorithmRange.lowerBound]),
+        algorithm,
+        Self.uninterpreted(source[algorithmRange.upperBound...]),
+      ]
+      typedDialect = overlay.dialect
+    } else {
+      children = [Self.uninterpreted(source[...])]
+      typedDialect = nil
+      if algorithm != nil {
+        diagnostics.append(
+          ParseDiagnostic(
+            code: "plusCal.overlayMismatch",
+            message: "The PlusCal syntax does not reproduce its comment",
+            range: algorithmRange ?? (0..<0)
+          )
+        )
+      }
+    }
+
+    let translationRange = translationRange.flatMap { range -> Range<Int>? in
+      guard range.lowerBound >= 0, range.upperBound <= source.count, !range.isEmpty,
+        algorithmRange?.overlaps(range) != true
+      else { return nil }
+      return range
+    }
+    self.init(
+      root: Syntax(root: RawSyntax(.plusCalSourceFile, children)),
+      diagnostics: diagnostics,
+      algorithmRange: algorithmRange,
+      dialect: typedDialect ?? dialect,
+      translationRange: translationRange,
+      translationStatus: translationRange == nil ? .absent : .unverified
+    )
+  }
+
+  private init(
+    root: Syntax,
+    diagnostics: [ParseDiagnostic],
+    algorithmRange: Range<Int>?,
+    dialect: AlgorithmSyntax.Dialect?,
+    translationRange: Range<Int>?,
+    translationStatus: TranslationStatus
+  ) {
+    self.root = root
+    self.diagnostics = diagnostics
+    self.algorithmRange = algorithmRange
+    self.dialect = dialect
+    self.translationRange = translationRange
+    self.translationStatus = translationStatus
+  }
+
+  public var syntaxTextBytes: [UInt8] { self.root.syntaxTextBytes }
+  public var description: String { self.root.description }
+
+  public var algorithm: AlgorithmSyntax? {
+    let children = self.root.children(viewMode: .all)
+    return children.count == 3 ? AlgorithmSyntax(children[1]) : nil
+  }
+
+  public func requireSingleCompleteAlgorithm() throws -> AlgorithmSyntax {
+    if let first = self.diagnostics.first { throw first }
+    guard let algorithm = self.algorithm, !Self.containsRecoverySyntax(Syntax(algorithm)) else {
+      throw PlusCalSyntaxError.incompleteAlgorithm
+    }
+    return algorithm
+  }
+
+  private static func containsRecoverySyntax(_ syntax: Syntax) -> Bool {
+    var pending = [syntax]
+    while let node = pending.popLast() {
+      if node.kind == .unexpectedNodes || node.kind == .expression(.missing)
+        || TokenSyntax(node)?.presence == .missing || node.kind == .token(.unexpected)
+      {
+        return true
+      }
+      pending.append(contentsOf: node.children(viewMode: .all).reversed())
+    }
+    return false
+  }
+
+  /// Replace one label spelling and invalidate any retained translation.
+  public func replacingLabel(_ id: SyntaxIdentifier, with label: IdentifierSyntax) throws -> Self {
+    let algorithm = try self.requireSingleCompleteAlgorithm()
+    guard let target = self.root.node(at: id) else { throw SyntaxError.staleOccurrence }
+    let parent = target.parent
+    let statementLabel = parent?.as(LabeledStmtSyntax.self)?.labelToken
+    guard let labelToken = statementLabel ?? parent?.as(WhileStmtSyntax.self)?.labelToken, id == labelToken.id else {
+      throw PlusCalSyntaxError.expectedLabel
+    }
+    guard label.text != labelToken.text else { return self }
+    guard !WhileStmtSyntax.statementKeywords.contains(label.text),
+      !LabeledStmtSyntax.implicitLabels.contains(label.text)
+    else {
+      throw SyntaxError.reservedIdentifier(label.text)
+    }
+
+    return try self.replacingIdentifier(labelToken, with: label, in: algorithm)
+  }
+
+  /// Replace one goto destination spelling and invalidate any retained translation.
+  /// Use the identifier of the statement's `targetToken` in this file revision.
+  public func replacingGotoTarget(_ id: SyntaxIdentifier, with destination: IdentifierSyntax) throws -> Self {
+    let algorithm = try self.requireSingleCompleteAlgorithm()
+    guard let node = self.root.node(at: id) else { throw SyntaxError.staleOccurrence }
+    guard let statement = node.parent?.as(GotoStmtSyntax.self), statement.targetToken.id == id else {
+      throw PlusCalSyntaxError.expectedGotoTarget
+    }
+    guard !WhileStmtSyntax.statementKeywords.contains(destination.text) else {
+      throw SyntaxError.reservedIdentifier(destination.text)
+    }
+    return try self.replacingIdentifier(statement.targetToken, with: destination, in: algorithm)
+  }
+
+  private func replacingIdentifier(_ token: TokenSyntax, with identifier: IdentifierSyntax, in algorithm: AlgorithmSyntax) throws -> Self {
+    guard token.text != identifier.text else { return self }
+    let replacement = RawSyntax(
+      RawTokenSyntax(kind: .identifier, spelling: Array(identifier.text.utf8), leadingTrivia: token.leadingTrivia)
+    )
+    guard let editedAlgorithm = algorithm._syntaxNode.replacingRawDescendant(Syntax(token), with: replacement) else {
+      throw SyntaxError.staleOccurrence
+    }
+    return self.replacingAlgorithm(
+      with: editedAlgorithm,
+      editedNode: token,
+      byteDelta: identifier.text.utf8.count - token.spelling.count
+    )
+  }
+
+  /// Replace one global or process-local initializer and invalidate any retained translation.
+  /// Use the identifier of the binding's `initialValue` in this file revision.
+  /// Leading trivia is preserved. Replacing an expression with internal comments requires opting in to their removal.
+  public func replacingVariableInitializer(
+    _ id: SyntaxIdentifier, with initialValue: ExprSyntax, discardingInternalComments: Bool = false
+  ) throws -> Self {
+    let algorithm = try self.requireSingleCompleteAlgorithm()
+    guard let target = self.root.node(at: id) else { throw SyntaxError.staleOccurrence }
+    guard let binding = target.parent?.as(VariableBindingSyntax.self), let value = binding.initialValue, value.id == id,
+      let op = binding.initializerOperator,
+      binding.parent?.parent?.kind == .plusCalVariableDecl
+    else {
+      throw PlusCalSyntaxError.expectedVariableInitializer
+    }
+    return try self.replacingExpression(
+      value, with: initialValue, in: algorithm,
+      separatingFromWord: op.text == #"\in"#,
+      discardingInternalComments: discardingInternalComments
+    )
+  }
+
+  /// Replace the expression at one definition's `body` occurrence and invalidate any retained translation.
+  /// Use an identifier from this file revision. Leading trivia is preserved, and removing internal comments requires opting in.
+  public func replacingDefinitionBody(
+    _ id: SyntaxIdentifier, with body: ExprSyntax, discardingInternalComments: Bool = false
+  ) throws -> Self {
+    let algorithm = try self.requireSingleCompleteAlgorithm()
+    guard let definition = algorithm.definitionBlock?.definitions.first(where: { $0.body.id == id }) else {
+      guard self.root.node(at: id) != nil else { throw SyntaxError.staleOccurrence }
+      throw PlusCalSyntaxError.expectedDefinitionBody
+    }
+    return try self.replacingExpression(
+      definition.body, with: body, in: algorithm, discardingInternalComments: discardingInternalComments
+    )
+  }
+
+  /// Replace an assignment's `value` expression and invalidate any retained translation.
+  /// Use an identifier from this file revision. Leading trivia is preserved, and removing internal comments requires opting in.
+  public func replacingAssignmentValue(
+    _ id: SyntaxIdentifier, with value: ExprSyntax, discardingInternalComments: Bool = false
+  ) throws -> Self {
+    let algorithm = try self.requireSingleCompleteAlgorithm()
+    guard let target = self.root.node(at: id) else { throw SyntaxError.staleOccurrence }
+    guard let assignment = target.parent?.as(AssignmentStmtSyntax.self), assignment.value.id == id else {
+      throw PlusCalSyntaxError.expectedAssignmentValue
+    }
+    return try self.replacingExpression(
+      assignment.value, with: value, in: algorithm, protecting: "||", discardingInternalComments: discardingInternalComments
+    )
+  }
+
+  /// Replace an indexed assignment's index expression and invalidate any retained translation.
+  /// Use the identifier of the index in this file revision.
+  public func replacingAssignmentIndex(
+    _ id: SyntaxIdentifier, with index: ExprSyntax, discardingInternalComments: Bool = false
+  ) throws -> Self {
+    let algorithm = try self.requireSingleCompleteAlgorithm()
+    guard let target = self.root.node(at: id) else { throw SyntaxError.staleOccurrence }
+    let legacyIndex = target.parent?.as(IndexedAssignmentTargetSyntax.self)?.index
+    let pathIndex = target.parent?.as(AssignmentIndexSyntax.self)?.indices.first { $0.id == id }
+    guard let current = legacyIndex ?? pathIndex, current.id == id else { throw PlusCalSyntaxError.expectedAssignmentIndex }
+    return try self.replacingExpression(
+      current, with: groupEmbeddedExpression(index, protecting: ","), in: algorithm, protecting: ":=",
+      discardingInternalComments: discardingInternalComments
+    )
+  }
+
+  /// Replace an `await` or `when` condition and invalidate any retained translation.
+  /// Use the identifier of the condition in this file revision.
+  public func replacingGuardCondition(
+    _ id: SyntaxIdentifier, with condition: ExprSyntax, discardingInternalComments: Bool = false
+  ) throws -> Self {
+    let algorithm = try self.requireSingleCompleteAlgorithm()
+    guard let target = self.root.node(at: id) else { throw SyntaxError.staleOccurrence }
+    guard let statement = target.parent?.as(GuardStmtSyntax.self), statement.condition.id == id else {
+      throw PlusCalSyntaxError.expectedGuardCondition
+    }
+    return try self.replacingExpression(
+      statement.condition, with: condition, in: algorithm, separatingFromWord: true,
+      discardingInternalComments: discardingInternalComments
+    )
+  }
+
+  /// Replace one `if` condition and invalidate any retained translation.
+  /// Use the identifier of the condition in this file revision.
+  public func replacingIfCondition(
+    _ id: SyntaxIdentifier, with condition: ExprSyntax, discardingInternalComments: Bool = false
+  ) throws -> Self {
+    let algorithm = try self.requireSingleCompleteAlgorithm()
+    guard let target = self.root.node(at: id) else { throw SyntaxError.staleOccurrence }
+    let statement = target.parent?.as(IfStmtSyntax.self)
+    let elsif = target.parent?.as(ElsifClauseSyntax.self)
+    guard let current = statement?.condition ?? elsif?.condition, current.id == id else {
+      throw PlusCalSyntaxError.expectedIfCondition
+    }
+    let thenKeyword = statement?.thenKeyword ?? elsif?.thenKeyword
+    return try self.replacingExpression(
+      current, with: condition, in: algorithm, separatingFromWord: thenKeyword != nil,
+      separatingFromFollowingWord: thenKeyword?.leadingTrivia.isEmpty == true,
+      discardingInternalComments: discardingInternalComments
+    )
+  }
+
+  /// Replace one `with` binding's value and invalidate any retained translation.
+  /// Use the identifier of that binding's `initialValue` in this file revision.
+  public func replacingWithDomain(
+    _ id: SyntaxIdentifier, with expression: ExprSyntax, discardingInternalComments: Bool = false
+  ) throws -> Self {
+    let algorithm = try self.requireSingleCompleteAlgorithm()
+    guard let target = self.root.node(at: id) else { throw SyntaxError.staleOccurrence }
+    guard let binding = target.parent?.as(VariableBindingSyntax.self), let value = binding.initialValue, value.id == id,
+      let op = binding.initializerOperator,
+      let statement = binding.parent?.parent?.as(WithStmtSyntax.self)
+    else { throw PlusCalSyntaxError.expectedWithDomain }
+    let beforeDo = binding.id == statement.bindings.last?.id && binding.trailingSeparator == nil
+    return try self.replacingExpression(
+      value, with: expression, in: algorithm,
+      separatingFromWord: op.text == #"\in"#,
+      separatingFromFollowingWord: beforeDo && statement.doKeyword?.leadingTrivia.isEmpty == true,
+      discardingInternalComments: discardingInternalComments
+    )
+  }
+
+  /// Replace one assertion condition and invalidate any retained translation.
+  /// Use the identifier of the condition in this file revision.
+  public func replacingAssertCondition(
+    _ id: SyntaxIdentifier, with condition: ExprSyntax, discardingInternalComments: Bool = false
+  ) throws -> Self {
+    let algorithm = try self.requireSingleCompleteAlgorithm()
+    guard let target = self.root.node(at: id) else { throw SyntaxError.staleOccurrence }
+    guard let statement = target.parent?.as(AssertStmtSyntax.self), statement.condition.id == id else {
+      throw PlusCalSyntaxError.expectedAssertCondition
+    }
+    return try self.replacingExpression(
+      statement.condition, with: condition, in: algorithm, separatingFromWord: true,
+      discardingInternalComments: discardingInternalComments
+    )
+  }
+
+  private func replacingExpression(
+    _ current: ExprSyntax, with expression: ExprSyntax, in algorithm: AlgorithmSyntax,
+    protecting delimiter: String? = nil, separatingFromWord: Bool = false,
+    separatingFromFollowingWord: Bool = false, discardingInternalComments: Bool
+  ) throws -> Self {
+    guard !Self.containsRecoverySyntax(Syntax(expression)) else { throw PlusCalSyntaxError.incompleteAlgorithm }
+    let currentRaw = current._syntaxNode.raw
+    let protectedExpression = delimiter.map { groupEmbeddedExpression(expression.trimmed, protecting: $0) } ?? expression
+    let checkFirstToken = separatingFromWord && currentRaw.leadingTrivia.isEmpty
+    let tokens = checkFirstToken || separatingFromFollowingWord ? protectedExpression.tokens() : []
+    let adjoiningWordKinds: [TokenKind] = [.identifier, .keyword, .integer]
+    let joinsPreviousWord = checkFirstToken && tokens.first.map { adjoiningWordKinds.contains($0.tokenKind) } == true
+    let joinsFollowingWord = separatingFromFollowingWord && tokens.last.map { adjoiningWordKinds.contains($0.tokenKind) } == true
+    let expression = joinsPreviousWord || joinsFollowingWord ? .parentheses(protectedExpression.trimmed) : protectedExpression
+    let newRaw = expression._syntaxNode.raw
+    let currentSpelling = current.syntaxTextBytes.dropFirst(currentRaw.leadingTrivia.count)
+    let newSpelling = expression.syntaxTextBytes.dropFirst(newRaw.leadingTrivia.count)
+    if currentSpelling.elementsEqual(newSpelling) { return self }
+    if !discardingInternalComments,
+      current.tokens().dropFirst().contains(where: { $0.leadingTrivia.contains(40) || $0.leadingTrivia.contains(92) })
+    {
+      throw SyntaxError.wouldDiscardComments
+    }
+
+    let replacement = newRaw.withLeadingTrivia(currentRaw.leadingTrivia)
+    guard let editedAlgorithm = algorithm._syntaxNode.replacingRawDescendant(Syntax(current), with: replacement) else {
+      throw SyntaxError.staleOccurrence
+    }
+    guard AlgorithmSyntax.isSinglePhysicalComment(Syntax(root: editedAlgorithm).syntaxTextBytes) else {
+      throw PlusCalSyntaxError.invalidPhysicalComment
+    }
+    return self.replacingAlgorithm(
+      with: editedAlgorithm,
+      editedNode: current,
+      byteDelta: newSpelling.count - currentSpelling.count
+    )
+  }
+
+  private func replacingAlgorithm(with algorithm: RawSyntax, editedNode: some SyntaxProtocol, byteDelta: Int) -> Self {
+    var documentChildren = self.root.raw.children
+    documentChildren[1] = algorithm
+
+    let translationRange = self.translationRange.map { range in
+      guard range.lowerBound >= editedNode.endPosition.utf8Offset else { return range }
+      return (range.lowerBound + byteDelta)..<(range.upperBound + byteDelta)
+    }
+    return Self(
+      root: Syntax(root: RawSyntax(.plusCalSourceFile, documentChildren)),
+      diagnostics: self.diagnostics,
+      algorithmRange: self.algorithmRange.map { $0.lowerBound..<($0.upperBound + byteDelta) },
+      dialect: self.dialect,
+      translationRange: translationRange,
+      translationStatus: translationRange == nil ? .absent : .stale
+    )
+  }
+
+  private static func uninterpreted(_ bytes: ArraySlice<UInt8>) -> RawSyntax {
+    // Outside the overlay, the original TLA+ bytes are retained as source.
+    RawSyntax(RawTokenSyntax(kind: .unexpected, spelling: Array(bytes)))
+  }
+}
+
+extension AlgorithmSyntax {
+  /// Insert the complete algorithm comment immediately before the module footer.
+  public func embedded(in module: ModuleSyntax) -> SourceFileSyntax {
+    let footer = module.children(viewMode: .all)[5]
+    let offset = footer.positionAfterSkippingLeadingTrivia.utf8Offset - module.position.utf8Offset
+    var source = module.syntaxTextBytes
+    let comment = self.syntaxTextBytes
+    source.insert(contentsOf: comment + [UInt8(ascii: "\n")], at: offset)
+    let commentRange = offset..<(offset + comment.count)
+    guard Self.isSinglePhysicalComment(comment) else {
+      return SourceFileSyntax(
+        source: source,
+        algorithm: nil,
+        algorithmRange: nil,
+        diagnostics: [
+          ParseDiagnostic(
+            code: "plusCal.invalidPhysicalComment",
+            message: "Expected the algorithm bytes to form one complete block comment.",
+            range: commentRange
+          )
+        ],
+        dialect: self.dialect
+      )
+    }
+    return SourceFileSyntax(
+      source: source,
+      algorithm: self._syntaxNode.raw,
+      algorithmRange: commentRange,
+      diagnostics: []
+    )
+  }
+
+  fileprivate static func isSinglePhysicalComment(_ bytes: [UInt8]) -> Bool {
+    let open = (UInt8(ascii: "("), UInt8(ascii: "*"))
+    let close = (UInt8(ascii: "*"), UInt8(ascii: ")"))
+    guard bytes.count >= 4, (bytes[0], bytes[1]) == open else { return false }
+
+    // Inside a TLA+ block comment, delimiter pairs count even in quoted text.
+    var depth = 1
+    var index = 2
+    while index < bytes.count - 1 {
+      let pair = (bytes[index], bytes[index + 1])
+      if pair == open {
+        depth += 1
+        index += 2
+      } else if pair == close {
+        depth -= 1
+        index += 2
+        if depth == 0 { return index == bytes.count }
+      } else {
+        index += 1
+      }
+    }
+    return false
+  }
+}

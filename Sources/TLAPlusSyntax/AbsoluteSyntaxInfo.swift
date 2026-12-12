@@ -50,9 +50,9 @@ struct AbsoluteSyntaxInfo: Sendable {
     )
   }
 
-  static func forRoot(_ raw: RawSyntax) -> AbsoluteSyntaxInfo {
+  static func forRoot(_ raw: RawSyntax, offset: Int = 0) -> AbsoluteSyntaxInfo {
     return AbsoluteSyntaxInfo(
-      offset: 0,
+      offset: offset,
       layoutIndexInParent: 0,
       indexInTree: 0
     )

@@ -1,0 +1,81 @@
+import Foundation
+import Testing
+
+@testable import ExamplesCorpus
+
+@Test func corpusRecordsDistinguishRecoveryAndVerifiedEdits() throws {
+  let root = try #require(Bundle.module.resourceURL).appendingPathComponent("Fixtures", isDirectory: true)
+  let files = try findCorpusFiles(in: root)
+  try #require(files.map(\.path) == ["Broken.tla", "Nested/Fixture.tla", "Nested/Neighbor.tla"])
+
+  var summary = Summary()
+  let records = try files.map { file in
+    let bytes = try Data(contentsOf: file.url)
+    var record = FileRecord(path: file.path, sany: .disabled)
+    let edited = inspect(Array(bytes), record: &record)
+    summary.add(record)
+    return (record: record, edited: edited)
+  }
+
+  let broken = records[0].record
+  #expect(!broken.noDiagnostics)
+  #expect(!broken.strictTypedModule)
+  #expect(broken.byteEquality && broken.tokenByteEquality && broken.traversal)
+  #expect(broken.firstFailure?.family == "missingModuleEnd")
+  #expect(broken.firstFailure?.token == "<eof>")
+  #expect(broken.edit.status == .notAttempted)
+
+  let fixture = records[1].record
+  #expect(fixture.noDiagnostics && fixture.strictTypedModule && fixture.traversal && fixture.tokenPositions)
+  #expect(fixture.edit.status == .verified)
+  let edited = try #require(records[1].edited)
+  #expect(String(decoding: edited, as: UTF8.self) == [
+    "---- MODULE Fixture ----",
+    "EXTENDS Naturals, Neighbor",
+    "Value == (* λ *) (3) + 3",
+    "====",
+    "",
+  ].joined(separator: "\n"))
+
+  let neighbor = records[2].record
+  #expect(neighbor.noDiagnostics && neighbor.strictTypedModule)
+  #expect(neighbor.edit.status == .noCandidate)
+  #expect(summary.report.files == 3)
+  #expect(summary.report.noDiagnostics == 2)
+  #expect(summary.report.strictTypedModules == 2)
+  #expect(summary.report.byteEquality == 3)
+  #expect(summary.report.traversal == 3)
+  #expect(summary.report.edit.verified == 1)
+  #expect(summary.report.edit.noCandidate == 1)
+  #expect(summary.report.edit.notAttempted == 1)
+  #expect(summary.report.rankedFailures.map(\.firstPath) == ["Broken.tla"])
+}
+
+@Test(arguments: ["TRUE", "state"])
+func corpusUsesBooleanAndReferenceEditFallbacks(_ atom: String) throws {
+  let input = "---- MODULE Test ----\nVARIABLE state\nValue == \(atom)\n====\n"
+  var record = FileRecord(path: "Test.tla", sany: .disabled)
+  let result = inspect(Array(input.utf8), record: &record)
+  let edited = try #require(result)
+  #expect(record.edit.status == .verified)
+  #expect(record.edit.spelling == atom)
+  #expect(String(decoding: edited, as: UTF8.self) == "---- MODULE Test ----\nVARIABLE state\nValue == (\(atom))\n====\n")
+}
+
+@Test(arguments: [#""a\"b""#, "<<x, y>>", "BOOLEAN", "STRING", "x = y"])
+func corpusVerifiesAdditionalEligibleExpressions(_ body: String) {
+  let source = "---- MODULE Eligible ----\nX == " + body + "\n===="
+  var record = FileRecord(path: "Eligible.tla", sany: .disabled)
+  let result = inspect(Array(source.utf8), record: &record)
+  #expect(result != nil)
+  #expect(record.edit.status == .verified)
+}
+
+@Test func corpusAvoidsOperatorArguments() {
+  let source = "---- MODULE HigherOrder ----\nX == Apply(Op)\n===="
+  var record = FileRecord(path: "HigherOrder.tla", sany: .disabled)
+  let result = inspect(Array(source.utf8), record: &record)
+  #expect(record.strictTypedModule)
+  #expect(result == nil)
+  #expect(record.edit.status == .noCandidate)
+}

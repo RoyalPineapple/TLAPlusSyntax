@@ -1,0 +1,285 @@
+extension ExprSyntax {
+  public enum PrefixOperator: String, Sendable {
+    case negative = "-"
+    case not = "~"
+    case unchanged = "UNCHANGED"
+    case enabled = "ENABLED"
+    case subset = "SUBSET"
+    case union = "UNION"
+    case domain = "DOMAIN"
+    case always = "[]"
+    case eventually = "<>"
+
+    package var binding: ClosedRange<Int> {
+      switch self {
+      case .negative: 120...120
+      case .not: 40...40
+      case .unchanged, .enabled, .always, .eventually: 40...150
+      // The pinned SANY 1.7.4 JAR loads these ranges from Configuration.
+      case .domain, .subset, .union: 100...130
+      }
+    }
+
+    package init?(spelling: String) {
+      switch spelling {
+      case "\\lnot", "\\neg", "¬": self = .not
+      case "□": self = .always
+      case "◇": self = .eventually
+      case "−": self = .negative
+      default:
+        guard let op = Self(rawValue: spelling) else { return nil }
+        self = op
+      }
+    }
+  }
+
+  var groupedAsCallee: Self {
+    switch expressionKind {
+    case .infix, .conditional, .letIn, .prefix, .junctionList, .alwaysStuttering, .prime, .postfixOperator, .labeled, .quantified, .cartesianProduct, .caseExpression:
+      return .parentheses(self)
+    default: return self
+    }
+  }
+}
+
+public struct PrefixOperatorExprSyntax: SyntaxProtocol {
+  public let expression: ExprSyntax
+  public var _syntaxNode: Syntax { expression._syntaxNode }
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard let expression = ExprSyntax(node), case .prefix = expression.expressionKind else { return nil }
+    self.expression = expression
+  }
+
+  public init(operator op: ExprSyntax.PrefixOperator, operand: ExprSyntax) {
+    let kind = ExprSyntax.Kind.prefix(op)
+    let keyword = IdentifierSyntax.reserved.contains(op.rawValue)
+    let spelling = RawSyntax.leaf(op.rawValue, keyword ? .keyword : .punctuation)
+    let space = keyword || operand.expressionKind == .prefix(.negative) ? " " : ""
+    expression = ExprSyntax(
+      node: RawSyntax(.expression(kind), [spelling, operand.grouped(under: kind).node.prefixed(space)])
+    )
+  }
+
+  public var `operator`: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+  public var operand: ExprSyntax { expression.operands[0] }
+}
+
+public struct LetInExprSyntax: SyntaxProtocol {
+  public let expression: ExprSyntax
+  public var _syntaxNode: Syntax { expression._syntaxNode }
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard let expression = ExprSyntax(node), expression.expressionKind == .letIn else { return nil }
+    self.expression = expression
+  }
+
+  public init(definitions: [OperatorDeclSyntax], body: ExprSyntax) throws {
+    guard !definitions.isEmpty else { throw SyntaxError.emptyList }
+    var fields: [RawSyntax] = [.leaf("LET", .keyword)]
+    for definition in definitions {
+      fields.append(DeclSyntax.definition(definition).node.prefixed(" "))
+    }
+    fields.append(.leaf("IN", .keyword, space: " "))
+    fields.append(body.node.prefixed(" "))
+    expression = ExprSyntax(node: RawSyntax(.expression(.letIn), fields))
+  }
+
+  public var functionDefinitions: [FunctionDeclSyntax] {
+    children(viewMode: .all).compactMap { child in
+      guard case .function(let value) = DeclSyntax(child) else { return nil }
+      return value
+    }
+  }
+
+  public init(functionDefinitions: [FunctionDeclSyntax], body: ExprSyntax) throws {
+    guard !functionDefinitions.isEmpty else { throw SyntaxError.emptyList }
+    var fields: [RawSyntax] = [.leaf("LET", .keyword)]
+    fields += functionDefinitions.map { DeclSyntax.function($0).node.prefixed(" ") }
+    fields.append(.leaf("IN", .keyword, space: " "))
+    fields.append(body.node.prefixed(" "))
+    expression = ExprSyntax(node: RawSyntax(.expression(.letIn), fields))
+  }
+
+  public var definitions: [OperatorDeclSyntax] {
+    children(viewMode: .all).compactMap { child in
+      guard case .definition(let value) = DeclSyntax(child) else { return nil }
+      return value
+    }
+  }
+
+  public var infixDefinitions: [InfixOperatorDeclSyntax] {
+    children(viewMode: .all).compactMap { InfixOperatorDeclSyntax($0) }
+  }
+
+  public var recursiveDeclarations: [RecursiveDeclSyntax] {
+    children(viewMode: .all).compactMap { child in
+      guard case .recursive(let declaration) = DeclSyntax(child) else { return nil }
+      return declaration
+    }
+  }
+
+  public var instanceDefinitions: [InstanceDeclSyntax] {
+    children(viewMode: .all).compactMap { child in
+      guard case .instance(let definition) = DeclSyntax(child) else { return nil }
+      return definition
+    }
+  }
+
+  public var body: ExprSyntax { expression.operands[0] }
+}
+
+extension QuantifierBindingSyntax {
+  public var isTuple: Bool {
+    children(viewMode: .all).first.flatMap { TokenSyntax($0) }?.text == "<<"
+  }
+
+  public var names: [TokenSyntax] {
+    children(viewMode: .all).compactMap { TokenSyntax($0) }.filter { $0.tokenKind == .identifier }
+  }
+
+  public var domain: ExprSyntax? {
+    children(viewMode: .all).last.flatMap { ExprSyntax($0) }
+  }
+
+  public init(names: [IdentifierSyntax], domain: ExprSyntax? = nil) throws {
+    try self.init(names: names, domain: domain, isTuple: false)
+  }
+
+  public init(tupleNames: [IdentifierSyntax], domain: ExprSyntax? = nil) throws {
+    try self.init(names: tupleNames, domain: domain, isTuple: true)
+  }
+
+  private init(names: [IdentifierSyntax], domain: ExprSyntax?, isTuple: Bool) throws {
+    guard !names.isEmpty else { throw SyntaxError.emptyList }
+    var fields: [RawSyntax] = isTuple ? [.leaf("<<")] : []
+    for (index, name) in names.enumerated() {
+      if index > 0 { fields.append(.leaf(",")) }
+      fields.append(name.node.prefixed(index == 0 ? "" : " "))
+    }
+    if isTuple { fields.append(.leaf(">>")) }
+    if let domain {
+      fields.append(.leaf("\\in", space: " "))
+      fields.append(domain.node.prefixed(" "))
+    }
+    _syntaxNode = Syntax(root: RawSyntax(.quantifierBinding, fields))
+  }
+}
+
+public struct QuantifiedExprSyntax: SyntaxProtocol {
+  public enum Quantifier: String, Sendable {
+    case universal = "\\A"
+    case existential = "\\E"
+    case temporalUniversal = "\\AA"
+    case temporalExistential = "\\EE"
+    case choose = "CHOOSE"
+  }
+
+  public let expression: ExprSyntax
+  public var _syntaxNode: Syntax { expression._syntaxNode }
+  public var quantifier: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+  public var bindings: [QuantifierBindingSyntax] {
+    children(viewMode: .all).compactMap { QuantifierBindingSyntax($0) }
+  }
+  public var body: ExprSyntax { expression.operands.last! }
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard let expression = ExprSyntax(node), expression.expressionKind == .quantified,
+      expression.node.children.count >= 4, expression.node.children[0].token != nil,
+      case .expression = expression.node.children.last?.kind else { return nil }
+    self.expression = expression
+  }
+
+  public init(_ quantifier: Quantifier, bindings: [QuantifierBindingSyntax], body: ExprSyntax) throws {
+    guard let first = bindings.first else { throw SyntaxError.emptyList }
+    if quantifier == .temporalUniversal || quantifier == .temporalExistential {
+      guard bindings.count == 1, first.domain == nil else { throw SyntaxError.invalidQuantifierBindings }
+    }
+    guard bindings.allSatisfy({ ($0.domain == nil) == (first.domain == nil) }),
+      quantifier == .choose || bindings.allSatisfy({ !$0.isTuple || $0.domain != nil }),
+      quantifier != .choose || (bindings.count == 1 && (first.isTuple || first.names.count == 1))
+    else { throw SyntaxError.invalidQuantifierBindings }
+    var fields = [RawSyntax.leaf(quantifier.rawValue, quantifier == .choose ? .keyword : .punctuation)]
+    for (index, binding) in bindings.enumerated() {
+      if index > 0 { fields.append(.leaf(",")) }
+      fields.append(binding._syntaxNode.raw.prefixed(" "))
+    }
+    fields.append(.leaf(":"))
+    fields.append(body.node.prefixed(" "))
+    expression = ExprSyntax(node: RawSyntax(.expression(.quantified), fields))
+  }
+}
+
+extension BuiltinSetExprSyntax {
+  public enum Kind: String, Sendable {
+    case boolean = "BOOLEAN"
+    case string = "STRING"
+  }
+
+  public init(_ kind: Kind) {
+    expression = ExprSyntax(node: RawSyntax(.expression(.builtinSet), [.leaf(kind.rawValue, .keyword)]))
+  }
+}
+
+extension SetFilterExprSyntax {
+  public init(name: IdentifierSyntax, domain: ExprSyntax, predicate: ExprSyntax) throws {
+    let binding = try QuantifierBindingSyntax(names: [name], domain: domain)
+    expression = ExprSyntax(node: RawSyntax(.expression(.setFilter), [
+      .leaf("{"), binding._syntaxNode.raw, .leaf(":", space: " "), predicate.node.prefixed(" "), .leaf("}"),
+    ]))
+  }
+}
+
+public struct SetMapExprSyntax: SyntaxProtocol {
+  public let expression: ExprSyntax
+  public var _syntaxNode: Syntax { expression._syntaxNode }
+  public var element: ExprSyntax { expression.operands[0] }
+  public var bindings: [QuantifierBindingSyntax] {
+    children(viewMode: .all).compactMap { QuantifierBindingSyntax($0) }
+  }
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard let expression = ExprSyntax(node), expression.expressionKind == .setMap,
+      expression.node.children.count >= 5, case .expression = expression.node.children[1].kind
+    else { return nil }
+    self.expression = expression
+  }
+
+  public init(element: ExprSyntax, bindings: [QuantifierBindingSyntax]) throws {
+    guard !bindings.isEmpty else { throw SyntaxError.emptyList }
+    var fields: [RawSyntax] = [.leaf("{"), element.node, .leaf(":", space: " ")]
+    for (index, binding) in bindings.enumerated() {
+      guard binding.domain != nil else { throw SyntaxError.invalidQuantifierBindings }
+      if index > 0 { fields.append(.leaf(",")) }
+      fields.append(binding._syntaxNode.raw.prefixed(" "))
+    }
+    fields.append(.leaf("}"))
+    expression = ExprSyntax(node: RawSyntax(.expression(.setMap), fields))
+  }
+}
+
+/// An anonymous operator in an operator argument or INSTANCE substitution.
+public struct LambdaExprSyntax: SyntaxProtocol {
+  public let expression: ExprSyntax
+  public var _syntaxNode: Syntax { expression._syntaxNode }
+  public var parameters: [TokenSyntax] {
+    children(viewMode: .all).compactMap { TokenSyntax($0) }.filter { $0.tokenKind == .identifier }
+  }
+  public var body: ExprSyntax { expression.operands[0] }
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard let expression = ExprSyntax(node), expression.expressionKind == .lambda else { return nil }
+    self.expression = expression
+  }
+
+  public init(parameters: [IdentifierSyntax], body: ExprSyntax) throws {
+    guard !parameters.isEmpty else { throw SyntaxError.emptyList }
+    var fields: [RawSyntax] = [.leaf("LAMBDA", .keyword)]
+    for (index, parameter) in parameters.enumerated() {
+      if index > 0 { fields.append(.leaf(",")) }
+      fields.append(parameter.node.prefixed(" "))
+    }
+    fields += [.leaf(":"), body.node.prefixed(" ")]
+    expression = ExprSyntax(node: RawSyntax(.expression(.lambda), fields))
+  }
+}
