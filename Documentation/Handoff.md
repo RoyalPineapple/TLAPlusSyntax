@@ -3,10 +3,20 @@
 ## Active revision
 
 Use an ordinary clone of the private RoyalPineapple/TLAPlusSyntax repository.
-PR #1 ends at `ef74b0d`. Its successor is the draft on
-`codex/pluscal-procedures` against `main`. Wave 48 code ends at `9c65426`.
-Fetch the draft branch and compare its tip with GitHub before resuming.
-Keep subsequent work in focused draft PRs. Do not release or modify SwiftTLA.
+Start from the latest `origin/main`. PR #1 merged at `82f8068` and PR #2
+merged at `61c48f8`. Check the live draft and merge state before resuming.
+Keep subsequent work in small draft PRs. Before opting a validated change
+into auto-merge, verify the expected head and all four required GitHub
+Actions checks on the latest base. Never bypass them. Do not release or
+modify SwiftTLA.
+
+## Syntax only
+
+Use [the SwiftSyntax boundary](../README.md#scope) for every API.
+Represent source and recover syntax errors. Leave binding, typing, proof
+checking, execution and translation to clients. A repeated substitution
+target is still a syntax occurrence. External validators belong in separate
+development tools and must never be required by a package product.
 
 ## Integrated capabilities
 
