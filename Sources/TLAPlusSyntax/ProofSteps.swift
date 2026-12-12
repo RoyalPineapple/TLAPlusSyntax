@@ -42,3 +42,12 @@ extension ProofStepSyntax {
     children(viewMode: .all).last.flatMap { StructuredProofSyntax($0) }
   }
 }
+
+extension ProofStepSyntax {
+  public var defineStep: DefineProofStepSyntax? { DefineProofStepSyntax(children(viewMode: .all)[1]) }
+}
+
+extension DefineProofStepSyntax {
+  public var keyword: TokenSyntax? { children(viewMode: .all).first.flatMap { TokenSyntax($0) } }
+  public var definitions: [DeclSyntax] { children(viewMode: .all).compactMap { DeclSyntax($0) } }
+}

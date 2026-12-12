@@ -152,7 +152,8 @@ extension Parser {
     return nil
   }
 
-  private mutating func parseDefinition() -> RawSyntax? {
+  mutating func parseDefinition() -> RawSyntax? {
+    if let definition = parseInfixDefinition() { return definition }
     if atDefinitionStart || atOperatorParameterList { return parseOperatorDefinition() }
     if atFunctionDefinitionStart { return parseFunctionDefinition() }
     if at(.keyword, "INSTANCE") { return parseInstance() }

@@ -152,6 +152,7 @@ public enum DeclSyntax: Sendable {
   case extends(ExtendsDeclSyntax)
   case variables(VariablesDeclSyntax)
   case definition(OperatorDeclSyntax)
+  case infixDefinition(InfixOperatorDeclSyntax)
   case instance(InstanceDeclSyntax)
   case unnamedInstance(UnnamedInstanceDeclSyntax)
   case separator(TokenSyntax)
@@ -223,6 +224,9 @@ public enum DeclSyntax: Sendable {
     case .moduleSeparator:
       guard fields.count == 1, let token = TokenSyntax(fields[0]) else { return nil }
       self = .separator(token)
+    case .infixOperatorDeclaration:
+      guard let declaration = InfixOperatorDeclSyntax(syntax) else { return nil }
+      self = .infixDefinition(declaration)
     case .operatorDeclaration:
       guard fields.count == 3 || fields.count >= 6, let id = name(fields[0]),
         let body = ExprSyntax(fields[fields.count - 1]) else { return nil }
@@ -311,6 +315,7 @@ public enum DeclSyntax: Sendable {
     case .instance(let item): return item.node
     case .unnamedInstance(let item): return item.node
     case .separator(let token): return RawSyntax(.moduleSeparator, [token._syntaxNode.raw])
+    case .infixDefinition(let item): return item._syntaxNode.raw
     case .definition(let item):
       var fields = definitionHead(item.name, parameters: item.parameterSignatures)
       fields.append(item.body.node.withLeadingTrivia([32]))

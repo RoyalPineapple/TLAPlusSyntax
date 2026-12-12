@@ -926,7 +926,7 @@ extension Parser {
 
   /// Indexed expressions can also begin with a membership expression. Only a
   /// matching closing bracket followed by == makes one a subsequent definition.
-  private var atIndexedLocalDefinitionStart: Bool {
+  var atIndexedLocalDefinitionStart: Bool {
     guard var lookahead = lookaheadPastIndexedBindingName() else { return false }
     var depth = 1
     while let token = lookahead.next(), token.tokenKind != .endOfFile, token.tokenKind != .delimiter {

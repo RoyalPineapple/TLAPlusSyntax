@@ -20,11 +20,11 @@ final class Revision: Sendable, Hashable {
 
 public enum SyntaxKind: Sendable, Equatable {
   case sourceFile, unexpectedNodes, module, declarationList, extendsDeclaration, variablesDeclaration,
-    operatorDeclaration
+    operatorDeclaration, infixOperatorDeclaration
   case instanceDeclaration, substitution, theoremDeclaration, functionDeclaration, constantsDeclaration, assumptionDeclaration
   case recursiveDeclaration, operatorSignature
   case recordField, localDeclaration, terminalProof
-  case structuredProof, proofStep, proofStepMarker, proofStepReference, proofQed, proofSuffices, proofCase, newProofSymbol
+  case structuredProof, proofStep, proofStepMarker, proofStepReference, proofQed, proofSuffices, proofCase, proofDefine, newProofSymbol
   case useOrHideDeclaration, caseArm, proofUseBody, proofFactList, proofDefinitionList, proofModuleReference, proofOperatorReference
   case moduleSeparator, unnamedInstanceDeclaration, quantifierBinding
   case exceptUpdate, exceptPath, exceptField, exceptIndex

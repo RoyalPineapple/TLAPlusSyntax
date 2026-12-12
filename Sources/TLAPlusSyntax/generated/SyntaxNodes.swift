@@ -616,6 +616,24 @@ public struct CaseProofStepSyntax: SyntaxProtocol {
   }
 }
 
+public struct DefineProofStepSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .proofDefine else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+}
+
+public struct InfixOperatorDeclSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .infixOperatorDeclaration else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+}
+
 public struct NewProofSymbolSyntax: SyntaxProtocol {
   public let _syntaxNode: Syntax
 
