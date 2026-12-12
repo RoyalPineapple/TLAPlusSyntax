@@ -46,13 +46,15 @@ import Testing
   #expect(file.tokens().flatMap { $0.leadingTrivia + $0.spelling } == Array(source.utf8))
 }
 
-@Test(arguments: ["CONSTANT _ + _", "CONSTANT - _"])
-func parserPreservesUnsupportedOperatorConstantSyntax(_ declaration: String) throws {
-  let source = "---- MODULE OperatorConstants ----\n\(declaration)\n====\n"
+@Test func parserKeepsAMissingSymbolicConstantPlaceholderBesideTheNextDeclaration() throws {
+  let source = "---- MODULE OperatorConstants ----\nCONSTANT _ +, x\nFollowing == TRUE\n====\n"
   let file = Parser.parse(source: source)
   #expect(throws: ParseDiagnostic.self) { try file.requireSingleCompleteModule() }
-  #expect(file.diagnostics.map(\.code) == ["unsupportedDeclaration"])
-  let remainder = try #require(file.children(viewMode: .all).first { $0.kind == .unexpectedNodes })
-  #expect(remainder.tokens().contains { $0.text == "_" })
-  #expect(file.tokens().flatMap { $0.leadingTrivia + $0.spelling } == Array(source.utf8))
+  #expect(file.diagnostics.map(\.code) == ["missingOperatorPlaceholder"])
+  let module = try #require(file.module)
+  let declaration = try #require(module.constantDeclarations.first)
+  #expect(declaration.signatures.map(\.name.text) == ["+", "x"])
+  #expect(declaration.signatures.first?.tokens(viewMode: .all).last?.presence == .missing)
+  #expect(module.operatorDeclarations.first?.name.text == "Following")
+  #expect(file.syntaxTextBytes == Array(source.utf8))
 }

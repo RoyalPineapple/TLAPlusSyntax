@@ -193,6 +193,8 @@ private func main(_ arguments: [String]) throws {
     ("PostfixBeforeOperand", .syntaxError(line: 3)),
     ("PrefixDefinition", .accepted),
     ("PrefixAfterOperand", .syntaxError(line: 3)),
+    ("SymbolicWith", .accepted),
+    ("SymbolicWithInvalidTarget", .syntaxError(line: 2)),
     ("QuantifiedSubsetDifference", .accepted),
     ("LetUnionChain", .accepted),
     ("JunctionUnionChain", .accepted),

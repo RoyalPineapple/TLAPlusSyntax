@@ -83,11 +83,12 @@ import Testing
   #expect(file.tokens().flatMap { $0.leadingTrivia + $0.spelling } == Array(source.utf8))
 }
 
-@Test(arguments: ["Apply(~ _, x) == x", "Named(_ ') == INSTANCE Base"])
-func parserRetainsUnsupportedSymbolicOperatorParameters(_ definition: String) {
-  let source = "---- MODULE Unsupported ----\n\(definition)\n====\n"
+@Test(arguments: ["Apply(~, x) == x", "Named(_ +) == INSTANCE Base"])
+func parserRecoversToTheNextDeclarationAfterAMalformedSymbolicParameter(_ definition: String) {
+  let source = "---- MODULE Malformed ----\n" + definition + "\nAfter == TRUE\n====\n"
   let file = Parser.parse(source: source)
   #expect(throws: ParseDiagnostic.self) { try file.requireSingleCompleteModule() }
-  #expect(file.diagnostics.map(\.code) == ["unsupportedDeclaration"])
-  #expect(file.tokens().flatMap { $0.leadingTrivia + $0.spelling } == Array(source.utf8))
+  #expect(file.diagnostics.map(\.code) == ["missingOperatorPlaceholder"])
+  #expect(file.module?.operatorDeclarations.last?.name.text == "After")
+  #expect(file.syntaxTextBytes == Array(source.utf8))
 }
