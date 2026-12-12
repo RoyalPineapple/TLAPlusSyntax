@@ -492,6 +492,14 @@ extension Parser {
     guard let open = consume(if: .punctuation, "(") else { return [] }
     var fields = [open]
     repeat {
+      // A definition on the next line is a recovery boundary for the parameter list.
+      if currentToken.leadingTrivia.contains(where: { $0 == 10 || $0 == 13 }),
+        atDefinitionStart || atParameterizedDefinitionStart
+      {
+        diagnoseMissing("missingIdentifier", "Expected an operator parameter.")
+        fields.append(missingToken(.identifier))
+        break
+      }
       if at(.punctuation, "_"), Self.isInfixOperatorParameterSymbol(peek()) {
         let left = consumeAnyToken()
         let symbol = consumeAnyToken()
