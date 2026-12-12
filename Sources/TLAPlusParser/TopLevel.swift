@@ -103,6 +103,9 @@ extension Parser {
   }
 
   private mutating func parseModuleDeclaration() -> RawSyntax? {
+    if atDelimiter(startingWith: 45) {
+      return RawSyntax(.moduleSeparator, [consumeAnyToken()])
+    }
     if at(.keyword, "VARIABLE") || at(.keyword, "VARIABLES") {
       return parseIdentifierList(.variablesDeclaration)
     }
@@ -118,14 +121,11 @@ extension Parser {
       fields.append(parseSequenceExpression())
       return RawSyntax(.assumptionDeclaration, fields)
     }
-    if atDefinitionStart {
-      let name = expectIdentifier()
-      let definingToken = expect(.punctuation, "==", diagnostic: "missingDefiningOperator")
-      if at(.keyword, "INSTANCE") {
-        return parseInstance(name: name, definingToken: definingToken)
-      }
-      let body = parseSequenceExpression()
-      return RawSyntax(.operatorDeclaration, [name, definingToken, body])
+    if atDefinitionStart || atOperatorParameterList {
+      return parseOperatorDefinition()
+    }
+    if at(.keyword, "INSTANCE") {
+      return parseInstance()
     }
     if atNamedTheoremStart {
       let keyword = consumeAnyToken()
@@ -141,12 +141,41 @@ extension Parser {
       diagnose("misplacedExtends", "EXTENDS must precede the module declarations.")
       return parseIdentifierList(.extendsDeclaration)
     }
-    if at(.keyword) || at(.identifier) && ["(", "["].contains(peek().text) {
+    if at(.keyword) || at(.identifier) && peek().text == "[" {
       abandonParsing("unsupportedDeclaration", "This declaration is outside the supported grammar.")
     } else {
       abandonParsing("unexpectedModuleMember", "Expected a declaration or the module terminator.")
     }
     return nil
+  }
+
+  private mutating func parseOperatorDefinition() -> RawSyntax {
+    let name = expectIdentifier()
+    var fields = [name]
+    if let open = consume(if: .punctuation, "(") {
+      fields.append(open)
+      repeat {
+        if atOperatorDeclaration {
+          abandonParsing("unsupportedDeclaration", "Operator parameters are outside the supported grammar.")
+          return RawSyntax(.unexpectedNodes, fields)
+        }
+        fields.append(expectIdentifier())
+        guard let comma = consume(if: .punctuation, ",") else { break }
+        fields.append(comma)
+      } while true
+      fields.append(expect(.punctuation, ")", diagnostic: "missingRightParen"))
+    }
+    let definingToken = expect(.punctuation, "==", diagnostic: "missingDefiningOperator")
+    if at(.keyword, "INSTANCE") {
+      if fields.count == 1 {
+        return parseInstance(name: name, definingToken: definingToken)
+      }
+      abandonParsing("unsupportedDeclaration", "Parameterized module definitions are outside the supported grammar.")
+      return RawSyntax(.unexpectedNodes, fields + [definingToken])
+    }
+    fields.append(definingToken)
+    fields.append(parseSequenceExpression())
+    return RawSyntax(.operatorDeclaration, fields)
   }
 
   private mutating func parseFunctionDefinition() -> RawSyntax {
@@ -177,13 +206,13 @@ extension Parser {
   private mutating func parseIdentifierList(_ kind: SyntaxKind) -> RawSyntax {
     var fields = [consumeAnyToken()]
     repeat {
-      if kind == .constantsDeclaration, atOperatorConstant {
-        abandonParsing("unsupportedDeclaration", "Operator constants are outside the supported grammar.")
-        break
-      }
-      if atDefinitionStart || atFunctionDefinitionStart {
+      if atDefinitionStart || atParameterizedDefinitionStart || atFunctionDefinitionStart {
         diagnoseMissing("missingIdentifier", "Expected an identifier in the declaration list.")
         fields.append(missingToken(.identifier))
+        break
+      }
+      if kind == .constantsDeclaration, atOperatorDeclaration {
+        abandonParsing("unsupportedDeclaration", "Operator constants are outside the supported grammar.")
         break
       }
       fields.append(expectIdentifier())
@@ -199,6 +228,27 @@ extension Parser {
     return next.tokenKind == .punctuation && next.text == "=="
   }
 
+  private var atOperatorParameterList: Bool {
+    at(.identifier) && peek().text == "("
+  }
+
+  /// Distinguish a declaration from a call when recovering a missing operand.
+  var atParameterizedDefinitionStart: Bool {
+    guard atOperatorParameterList else { return false }
+    var lookahead = lexemes
+    _ = lookahead.next()
+    repeat {
+      guard lookahead.next()?.tokenKind == .identifier,
+        let separator = lookahead.next(), separator.tokenKind == .punctuation
+      else { return false }
+      if separator.text == ")" {
+        let equal = lookahead.peek()
+        return equal.tokenKind == .punctuation && equal.text == "=="
+      }
+      guard separator.text == "," else { return false }
+    } while true
+  }
+
   var atConstantsKeyword: Bool {
     at(.keyword, "CONSTANT") || at(.keyword, "CONSTANTS")
   }
@@ -207,11 +257,12 @@ extension Parser {
     at(.keyword, "ASSUME") || at(.keyword, "ASSUMPTION") || at(.keyword, "AXIOM")
   }
 
-  private var atOperatorConstant: Bool {
+  private var atOperatorDeclaration: Bool {
     if at(.identifier) { return peek().text == "(" }
     if at(.punctuation, "_") { return true }
-    return (at(.punctuation) || at(.keyword) && ExprSyntax.PrefixOperator(spelling: currentToken.text) != nil)
-      && peek().text == "_"
+    guard peek().text == "_" else { return false }
+    return at(.punctuation)
+      || at(.keyword) && ["DOMAIN", "ENABLED", "SUBSET", "UNCHANGED", "UNION"].contains(currentToken.text)
   }
 
   private var atNamedTheoremStart: Bool {

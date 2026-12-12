@@ -238,6 +238,8 @@ open class SyntaxVisitor {
   open func visitPost(_ node: ExceptExprSyntax) { visitPost(node.expression) }
   open func visit(_ node: SetEnumerationExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
   open func visitPost(_ node: SetEnumerationExprSyntax) { visitPost(node.expression) }
+  open func visit(_ node: QuantifiedExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
+  open func visitPost(_ node: QuantifiedExprSyntax) { visitPost(node.expression) }
 
   func enter(_ node: ExprSyntax) -> SyntaxVisitorContinueKind {
     if let typed = FunctionEvaluationExprSyntax(node) { return visit(typed) }
@@ -257,6 +259,7 @@ open class SyntaxVisitor {
     if let typed = LetInExprSyntax(node) { return visit(typed) }
     if let typed = ExceptExprSyntax(node) { return visit(typed) }
     if let typed = SetEnumerationExprSyntax(node) { return visit(typed) }
+    if let typed = QuantifiedExprSyntax(node) { return visit(typed) }
     return visit(node)
   }
 
@@ -278,6 +281,7 @@ open class SyntaxVisitor {
     if let typed = LetInExprSyntax(node) { return visitPost(typed) }
     if let typed = ExceptExprSyntax(node) { return visitPost(typed) }
     if let typed = SetEnumerationExprSyntax(node) { return visitPost(typed) }
+    if let typed = QuantifiedExprSyntax(node) { return visitPost(typed) }
     visitPost(node)
   }
 }
@@ -304,6 +308,7 @@ open class SyntaxRewriter {
   open func visit(_ node: LetInExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: ExceptExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: SetEnumerationExprSyntax) -> ExprSyntax { visit(node.expression) }
+  open func visit(_ node: QuantifiedExprSyntax) -> ExprSyntax { visit(node.expression) }
 
   func transform(_ node: ExprSyntax) -> ExprSyntax {
     if let typed = FunctionEvaluationExprSyntax(node) { return visit(typed) }
@@ -323,6 +328,7 @@ open class SyntaxRewriter {
     if let typed = LetInExprSyntax(node) { return visit(typed) }
     if let typed = ExceptExprSyntax(node) { return visit(typed) }
     if let typed = SetEnumerationExprSyntax(node) { return visit(typed) }
+    if let typed = QuantifiedExprSyntax(node) { return visit(typed) }
     return visit(node)
   }
 }
@@ -341,6 +347,15 @@ public struct UnexpectedNodesSyntax: SyntaxProtocol {
 
   public init?(_ node: some SyntaxProtocol) {
     guard node.kind == .unexpectedNodes else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+}
+
+public struct QuantifierBindingSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .quantifierBinding else { return nil }
     self._syntaxNode = node._syntaxNode
   }
 }
@@ -371,6 +386,79 @@ extension ExprSyntax {
     case equivalent = "<=>"
     case leadsTo = "~>"
     case implies = "=>"
+    case actionImplies = "-+->"
+    case setDifference = "\\"
+    case ellipsis = "..."
+    case bar = "|"
+    case doubleBar = "||"
+    case doubleAmpersand = "&&"
+    case ampersand = "&"
+    case doubleDollar = "$$"
+    case dollar = "$"
+    case doubleQuestion = "??"
+    case doublePercent = "%%"
+    case percent = "%"
+    case doubleHash = "##"
+    case doublePlus = "++"
+    case doubleMinus = "--"
+    case doubleStar = "**"
+    case doubleSlash = "//"
+    case doubleCaret = "^^"
+    case overrideFunction = "@@"
+    case doubleBang = "!!"
+    case turnstile = "|-"
+    case models = "|="
+    case reverseTurnstile = "-|"
+    case reverseModels = "=|"
+    case domainRestriction = "<:"
+    case mapTo = ":>"
+    case oplus = "\\oplus"
+    case ominus = "\\ominus"
+    case odot = "\\odot"
+    case oslash = "\\oslash"
+    case otimes = "\\otimes"
+    case uplus = "\\uplus"
+    case sqcap = "\\sqcap"
+    case sqcup = "\\sqcup"
+    case div = "\\div"
+    case wr = "\\wr"
+    case star = "\\star"
+    case o = "\\o"
+    case bigcirc = "\\bigcirc"
+    case bullet = "\\bullet"
+    case prec = "\\prec"
+    case succ = "\\succ"
+    case preceq = "\\preceq"
+    case succeq = "\\succeq"
+    case sim = "\\sim"
+    case simeq = "\\simeq"
+    case ll = "\\ll"
+    case gg = "\\gg"
+    case asymp = "\\asymp"
+    case subset = "\\subset"
+    case supset = "\\supset"
+    case supseteq = "\\supseteq"
+    case approx = "\\approx"
+    case cong = "\\cong"
+    case sqsubset = "\\sqsubset"
+    case sqsubseteq = "\\sqsubseteq"
+    case sqsupset = "\\sqsupset"
+    case sqsupseteq = "\\sqsupseteq"
+    case doteq = "\\doteq"
+    case propto = "\\propto"
+    package static let spellings = [
+      "^", "*", "/", "-", "+", "..", "‥", "\\cap", "\\intersect", "∩", "\\cup", "\\union", "∪", "=", ":=", "≔", "::=",
+      "⩴", "/=", "#", "≠", "<", "<=", "=<", "\\leq", "≤", ">", ">=", "\\geq", "≥", "\\in", "∈", "\\notin", "∉",
+      "\\subseteq", "⊆", "\\cdot", "⋅", "/\\", "\\land", "∧", "\\/", "\\lor", "∨", "<=>", "\\equiv", "⇔", "≡", "~>",
+      "↝", "=>", "⇒", "-+->", "⇸", "\\", "...", "…", "|", "||", "‖", "&&", "&", "$$", "$", "??", "⁇", "%%", "%", "##",
+      "++", "--", "**", "//", "^^", "@@", "!!", "‼", "|-", "⊢", "|=", "⊨", "-|", "⊣", "=|", "⫤", "<:", ":>", "\\oplus",
+      "(+)", "⊕", "\\ominus", "(-)", "⊖", "\\odot", "(.)", "⊙", "\\oslash", "(/)", "⊘", "\\otimes", "(\\X)", "⊗",
+      "\\uplus", "⊎", "\\sqcap", "⊓", "\\sqcup", "⊔", "\\div", "÷", "\\wr", "≀", "\\star", "⋆", "\\o", "\\circ", "∘",
+      "\\bigcirc", "◯", "\\bullet", "●", "\\prec", "≺", "\\succ", "≻", "\\preceq", "⪯", "\\succeq", "⪰", "\\sim", "∼",
+      "\\simeq", "≃", "\\ll", "≪", "\\gg", "≫", "\\asymp", "≍", "\\subset", "⊂", "\\supset", "⊃", "\\supseteq", "⊇",
+      "\\approx", "≈", "\\cong", "≅", "\\sqsubset", "⊏", "\\sqsubseteq", "⊑", "\\sqsupset", "⊐", "\\sqsupseteq", "⊒",
+      "\\doteq", "≐", "\\propto", "∝",
+    ]
     package var binding: ClosedRange<Int> {
       switch self {
       case .power: 140...140
@@ -398,11 +486,75 @@ extension ExprSyntax {
       case .equivalent: 20...20
       case .leadsTo: 20...20
       case .implies: 10...10
+      case .actionImplies: 20...20
+      case .setDifference: 80...80
+      case .ellipsis: 90...90
+      case .bar: 100...110
+      case .doubleBar: 100...110
+      case .doubleAmpersand: 130...130
+      case .ampersand: 130...130
+      case .doubleDollar: 90...130
+      case .dollar: 90...130
+      case .doubleQuestion: 90...130
+      case .doublePercent: 100...110
+      case .percent: 100...110
+      case .doubleHash: 90...130
+      case .doublePlus: 100...100
+      case .doubleMinus: 110...110
+      case .doubleStar: 130...130
+      case .doubleSlash: 130...130
+      case .doubleCaret: 140...140
+      case .overrideFunction: 60...60
+      case .doubleBang: 90...130
+      case .turnstile: 50...50
+      case .models: 50...50
+      case .reverseTurnstile: 50...50
+      case .reverseModels: 50...50
+      case .domainRestriction: 70...70
+      case .mapTo: 70...70
+      case .oplus: 100...100
+      case .ominus: 110...110
+      case .odot: 130...130
+      case .oslash: 130...130
+      case .otimes: 130...130
+      case .uplus: 90...130
+      case .sqcap: 90...130
+      case .sqcup: 90...130
+      case .div: 130...130
+      case .wr: 90...140
+      case .star: 130...130
+      case .o: 130...130
+      case .bigcirc: 130...130
+      case .bullet: 130...130
+      case .prec: 50...50
+      case .succ: 50...50
+      case .preceq: 50...50
+      case .succeq: 50...50
+      case .sim: 50...50
+      case .simeq: 50...50
+      case .ll: 50...50
+      case .gg: 50...50
+      case .asymp: 50...50
+      case .subset: 50...50
+      case .supset: 50...50
+      case .supseteq: 50...50
+      case .approx: 50...50
+      case .cong: 50...50
+      case .sqsubset: 50...50
+      case .sqsubseteq: 50...50
+      case .sqsupset: 50...50
+      case .sqsupseteq: 50...50
+      case .doteq: 50...50
+      case .propto: 50...50
       }
     }
     package var isLeftAssociative: Bool {
       switch self {
-      case .multiply, .subtract, .add, .intersection, .union, .composeActions, .and, .or: true
+      case .multiply, .subtract, .add, .intersection, .union, .composeActions, .and, .or, .bar, .doubleBar,
+        .doubleAmpersand, .ampersand, .doubleDollar, .dollar, .doubleQuestion, .doublePercent, .doubleHash, .doublePlus,
+        .doubleMinus, .doubleStar, .overrideFunction, .oplus, .ominus, .odot, .otimes, .uplus, .sqcap, .sqcup, .star,
+        .o, .bigcirc, .bullet:
+        true
       default: false
       }
     }
@@ -427,12 +579,72 @@ extension ExprSyntax {
       case "\\in", "∈": self = .member
       case "\\notin", "∉": self = .notMember
       case "\\subseteq", "⊆": self = .subsetOrEqual
-      case "\\cdot": self = .composeActions
+      case "\\cdot", "⋅": self = .composeActions
       case "/\\", "\\land", "∧": self = .and
       case "\\/", "\\lor", "∨": self = .or
       case "<=>", "\\equiv", "⇔", "≡": self = .equivalent
-      case "~>": self = .leadsTo
+      case "~>", "↝": self = .leadsTo
       case "=>", "⇒": self = .implies
+      case "-+->", "⇸": self = .actionImplies
+      case "\\": self = .setDifference
+      case "...", "…": self = .ellipsis
+      case "|": self = .bar
+      case "||", "‖": self = .doubleBar
+      case "&&": self = .doubleAmpersand
+      case "&": self = .ampersand
+      case "$$": self = .doubleDollar
+      case "$": self = .dollar
+      case "??", "⁇": self = .doubleQuestion
+      case "%%": self = .doublePercent
+      case "%": self = .percent
+      case "##": self = .doubleHash
+      case "++": self = .doublePlus
+      case "--": self = .doubleMinus
+      case "**": self = .doubleStar
+      case "//": self = .doubleSlash
+      case "^^": self = .doubleCaret
+      case "@@": self = .overrideFunction
+      case "!!", "‼": self = .doubleBang
+      case "|-", "⊢": self = .turnstile
+      case "|=", "⊨": self = .models
+      case "-|", "⊣": self = .reverseTurnstile
+      case "=|", "⫤": self = .reverseModels
+      case "<:": self = .domainRestriction
+      case ":>": self = .mapTo
+      case "\\oplus", "(+)", "⊕": self = .oplus
+      case "\\ominus", "(-)", "⊖": self = .ominus
+      case "\\odot", "(.)", "⊙": self = .odot
+      case "\\oslash", "(/)", "⊘": self = .oslash
+      case "\\otimes", "(\\X)", "⊗": self = .otimes
+      case "\\uplus", "⊎": self = .uplus
+      case "\\sqcap", "⊓": self = .sqcap
+      case "\\sqcup", "⊔": self = .sqcup
+      case "\\div", "÷": self = .div
+      case "\\wr", "≀": self = .wr
+      case "\\star", "⋆": self = .star
+      case "\\o", "\\circ", "∘": self = .o
+      case "\\bigcirc", "◯": self = .bigcirc
+      case "\\bullet", "●": self = .bullet
+      case "\\prec", "≺": self = .prec
+      case "\\succ", "≻": self = .succ
+      case "\\preceq", "⪯": self = .preceq
+      case "\\succeq", "⪰": self = .succeq
+      case "\\sim", "∼": self = .sim
+      case "\\simeq", "≃": self = .simeq
+      case "\\ll", "≪": self = .ll
+      case "\\gg", "≫": self = .gg
+      case "\\asymp", "≍": self = .asymp
+      case "\\subset", "⊂": self = .subset
+      case "\\supset", "⊃": self = .supset
+      case "\\supseteq", "⊇": self = .supseteq
+      case "\\approx", "≈": self = .approx
+      case "\\cong", "≅": self = .cong
+      case "\\sqsubset", "⊏": self = .sqsubset
+      case "\\sqsubseteq", "⊑": self = .sqsubseteq
+      case "\\sqsupset", "⊐": self = .sqsupset
+      case "\\sqsupseteq", "⊒": self = .sqsupseteq
+      case "\\doteq", "≐": self = .doteq
+      case "\\propto", "∝": self = .propto
       default: return nil
       }
     }

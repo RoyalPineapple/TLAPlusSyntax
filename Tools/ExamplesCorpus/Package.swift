@@ -1,0 +1,21 @@
+// swift-tools-version: 6.0
+import PackageDescription
+
+let package = Package(
+  name: "ExamplesCorpus",
+  dependencies: [.package(name: "TLAPlusSyntax", path: "../..")],
+  targets: [
+    .executableTarget(
+      name: "ExamplesCorpus",
+      dependencies: [
+        .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
+        .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
+      ]
+    ),
+    .testTarget(
+      name: "ExamplesCorpusTests",
+      dependencies: ["ExamplesCorpus"],
+      resources: [.copy("Fixtures")]
+    ),
+  ]
+)

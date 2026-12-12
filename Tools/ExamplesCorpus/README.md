@@ -1,0 +1,37 @@
+# TLA+ Examples corpus
+
+Use the [pinned tlaplus/Examples checkout](https://github.com/tlaplus/Examples/tree/c84456b3f5add8b6398872821fd7dd37bc63f1e7) at revision `c84456b3f5add8b6398872821fd7dd37bc63f1e7`. From the TLAPlusSyntax root, pass the checkout directory to the development executable.
+
+~~~sh
+swift run -c release --package-path Tools/ExamplesCorpus ExamplesCorpus \
+  --corpus .build/reference/Examples > .build/examples-corpus.jsonl
+~~~
+
+Each regular `.tla` file gets one JSON record in relative path order. The scanner skips symbolic links and `.git` directories. The final JSON record contains totals and first-failure counts sorted from most to least frequent. File diagnostics carry half-open UTF-8 byte ranges. For the failure ranking, the runner takes the earliest diagnostic by byte offset and records its code and the source token at or immediately after that offset. A strict rejection without a diagnostic has a separate `strictModuleRejected` entry.
+
+The per-file record distinguishes diagnostic-free parsing, strict single-module acceptance, printer and token byte equality, token positions, and visitor traversal. The visitor's token order and expression visits are checked against the tree, including balanced callbacks. An edit requires all those checks to pass. The runner wraps the first eligible natural literal in parentheses. It can use a boolean or the bare reference that forms an operator definition's entire body when there is no eligible natural. It verifies that only those two characters were added, the previous occurrence ID is stale, and the edited module reparses strictly with the expected typed group. The summary distinguishes verified, failed, ineligible and unattempted edits.
+
+Corpus findings appear in the report. Command, inventory and output errors exit with a failure status.
+
+## Optional SANY
+
+Pass absolute paths to Java and the reference JAR and enable SANY explicitly.
+
+~~~sh
+swift run -c release --package-path Tools/ExamplesCorpus ExamplesCorpus \
+  --corpus .build/reference/Examples --sany \
+  --java /absolute/path/to/java --jar "$PWD/.build/reference/tla2tools.jar" \
+  > .build/examples-corpus-sany.jsonl
+~~~
+
+For each verified edit, the runner copies regular sibling `.tla` files into a temporary directory, invokes `tla2sany.SANY` on the original bytes, then checks the exact edited bytes under the same module filename. The separate baseline status identifies files that need additional module dependencies or fail semantic checks before any edit. Each invocation has a 30-second limit. The runner uses SANY's parsing and semantic processing entry point and discards the temporary copy after the check.
+
+## Self-test fixtures
+
+~~~sh
+swift test --package-path Tools/ExamplesCorpus
+swift run --package-path Tools/ExamplesCorpus ExamplesCorpus \
+  --corpus Tools/ExamplesCorpus/Tests/ExamplesCorpusTests/Fixtures
+~~~
+
+The fixture run produces three file records. Two are strict modules, one has a verified edit, and one strict module has no eligible edit. The remaining file retains its bytes and reports a missing module terminator. The edited fixture imports a sibling and can exercise the opt-in SANY path.

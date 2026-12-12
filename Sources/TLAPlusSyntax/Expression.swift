@@ -2,6 +2,7 @@ public enum SyntaxError: Error, Equatable, Sendable {
   case invalidIdentifier(String, utf8Offset: Int)
   case reservedIdentifier(String)
   case emptyList
+  case invalidQuantifierBindings
   case misplacedExtends
   case staleOccurrence
   case expectedExpression
@@ -46,7 +47,7 @@ public struct ExprSyntax: SyntaxProtocol {
 
   public enum Kind: Sendable, Equatable {
     case reference, integer, missing, stringLiteral, prime, parentheses, conditional, tuple, qualifiedReference,
-      alwaysStuttering, booleanLiteral, labeled, setEnumeration
+      alwaysStuttering, booleanLiteral, labeled, setEnumeration, quantified
     case infix(Operator)
     case junctionList(Operator)
     case prefix(PrefixOperator)
@@ -95,7 +96,8 @@ public struct ExprSyntax: SyntaxProtocol {
   func grouped(under parent: Kind, at index: Int? = nil) -> Self {
     if parent == .functionEvaluation, index == 0 { return groupedAsCallee }
     switch (parent, expressionKind) {
-    case (.prime, .labeled), (.prefix, .labeled), (.infix, .labeled),
+    case (.prime, .quantified), (.prefix, .quantified), (.infix, .quantified),
+      (.prime, .labeled), (.prefix, .labeled), (.infix, .labeled),
       (.prime, .prefix), (.prime, .letIn), (.infix, .letIn), (.infix, .prefix),
       (.prefix, .infix), (.prefix, .conditional), (.prefix, .letIn), (.prefix, .prefix),
       (.prefix, .prime), (.prime, .junctionList), (.infix, .junctionList):

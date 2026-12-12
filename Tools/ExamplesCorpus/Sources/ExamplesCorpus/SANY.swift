@@ -1,0 +1,146 @@
+import Dispatch
+import Foundation
+
+#if canImport(Darwin)
+import Darwin
+#else
+import Glibc
+#endif
+
+struct SANYReport: Encodable {
+  enum Status: String, Encodable, CaseIterable {
+    case disabled, notAttempted, accepted, baselineRejected, editedRejected, timedOut, invocationFailed
+  }
+
+  let status: Status
+  var stage: String?
+  var baselineExit: Int32?
+  var editedExit: Int32?
+
+  static let disabled = Self(status: .disabled)
+  static let notAttempted = Self(status: .notAttempted)
+}
+
+struct SANY {
+  private let java: URL
+  private let jar: URL
+
+  init(javaPath: String, jarPath: String) throws {
+    guard javaPath.hasPrefix("/"), jarPath.hasPrefix("/") else {
+      throw CorpusError("--java and --jar require absolute file paths.")
+    }
+    java = URL(fileURLWithPath: javaPath).standardizedFileURL.resolvingSymlinksInPath()
+    jar = URL(fileURLWithPath: jarPath).standardizedFileURL.resolvingSymlinksInPath()
+    let files = FileManager.default
+    guard try java.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true,
+      files.isExecutableFile(atPath: java.path)
+    else { throw CorpusError("--java must identify an executable file.") }
+    guard try jar.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true,
+      files.isReadableFile(atPath: jar.path)
+    else { throw CorpusError("--jar must identify a readable file.") }
+  }
+
+  func validate(_ file: CorpusFile, original: Data, edited: Data, module: String) -> SANYReport {
+    let files = FileManager.default
+    let scratch = files.temporaryDirectory.appendingPathComponent("ExamplesCorpus-\(UUID().uuidString)")
+    var stage = "copy"
+    var baselineExit: Int32?
+    do {
+      try files.createDirectory(at: scratch, withIntermediateDirectories: false)
+      defer { try? files.removeItem(at: scratch) }
+      let copy = scratch.appendingPathComponent("modules")
+      try files.createDirectory(at: copy, withIntermediateDirectories: false)
+      try copyNeighbors(of: file.url, into: copy)
+      let model = copy.appendingPathComponent(file.url.lastPathComponent)
+      try original.write(to: model, options: .atomic)
+
+      stage = "baseline"
+      guard let baseline = try run(model, module: module, scratch: scratch, logName: "baseline.log") else {
+        return SANYReport(status: .timedOut, stage: stage)
+      }
+      baselineExit = baseline.exit
+      guard baseline.accepted else { return SANYReport(status: .baselineRejected, baselineExit: baseline.exit) }
+
+      stage = "edited"
+      try edited.write(to: model, options: .atomic)
+      guard try Data(contentsOf: model) == edited else {
+        throw CorpusError("The temporary module does not contain the verified edit.")
+      }
+      guard let result = try run(model, module: module, scratch: scratch, logName: "edited.log") else {
+        return SANYReport(status: .timedOut, stage: stage, baselineExit: baseline.exit)
+      }
+      return SANYReport(
+        status: result.accepted ? .accepted : .editedRejected, baselineExit: baseline.exit, editedExit: result.exit
+      )
+    } catch {
+      return SANYReport(status: .invocationFailed, stage: stage, baselineExit: baselineExit)
+    }
+  }
+
+  private func copyNeighbors(of model: URL, into copy: URL) throws {
+    let files = FileManager.default
+    let keys: Set<URLResourceKey> = [.isRegularFileKey, .isSymbolicLinkKey]
+    let siblings = try files.contentsOfDirectory(
+      at: model.deletingLastPathComponent(), includingPropertiesForKeys: Array(keys)
+    )
+    for sibling in siblings where sibling.pathExtension == "tla" && sibling.lastPathComponent != model.lastPathComponent {
+      let flags = try sibling.resourceValues(forKeys: keys)
+      guard flags.isRegularFile == true, flags.isSymbolicLink != true else { continue }
+      try files.copyItem(at: sibling, to: copy.appendingPathComponent(sibling.lastPathComponent))
+    }
+  }
+
+  private func run(_ model: URL, module: String, scratch: URL, logName: String)
+    throws -> (exit: Int32, accepted: Bool)?
+  {
+    let log = scratch.appendingPathComponent(logName)
+    guard FileManager.default.createFile(atPath: log.path, contents: nil) else {
+      throw CorpusError("Unable to create the SANY output file.")
+    }
+    let output = try FileHandle(forWritingTo: log)
+    defer { try? output.close() }
+
+    let process = Process()
+    process.executableURL = java
+    process.currentDirectoryURL = model.deletingLastPathComponent()
+    process.arguments = ["-Djava.io.tmpdir=\(scratch.path)", "-cp", jar.path, "tla2sany.SANY", model.path]
+    var environment = ProcessInfo.processInfo.environment
+    for key in ["JDK_JAVA_OPTIONS", "JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS"] {
+      environment.removeValue(forKey: key)
+    }
+    environment["LC_ALL"] = "C"
+    process.environment = environment
+    process.standardInput = FileHandle.nullDevice
+    process.standardOutput = output
+    process.standardError = output
+    try process.run()
+
+    let deadline = DispatchTime.now() + .seconds(30)
+    while process.isRunning, DispatchTime.now() < deadline {
+      Thread.sleep(forTimeInterval: 0.05)
+    }
+    if process.isRunning {
+      process.terminate()
+      let killDeadline = DispatchTime.now() + .seconds(1)
+      while process.isRunning, DispatchTime.now() < killDeadline {
+        Thread.sleep(forTimeInterval: 0.05)
+      }
+      if process.isRunning { _ = kill(process.processIdentifier, SIGKILL) }
+      process.waitUntilExit()
+      return nil
+    }
+    process.waitUntilExit()
+
+    let lines = String(decoding: try Data(contentsOf: log), as: UTF8.self)
+      .split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
+    let processed = lines.contains("Semantic processing of module \(module)")
+    let rejected = lines.contains { line in
+      let lower = line.lowercased()
+      return [
+        "semantic errors:", "fatal errors:", "parse errors:", "***parse error", "*** errors:", "abort messages:",
+      ].contains(where: { lower.hasPrefix($0) })
+    }
+    return (process.terminationStatus, process.terminationReason == .exit && process.terminationStatus == 0
+      && processed && !rejected)
+  }
+}
