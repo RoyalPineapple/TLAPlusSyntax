@@ -214,9 +214,19 @@ public struct Parser {
     while at("macro", kind: .identifier) {
       macros.append(try parseMacroDecl())
     }
-    let bodyOpen = try expect("{", code: "plusCal.unsupportedStatement")
-    let loop = try parseWhileStmt()
-    let bodyClose = try expect("}", code: "plusCal.unsupportedStatement")
+    let body: [RawSyntax]
+    if at("process", kind: .identifier) {
+      var processes: [RawSyntax] = []
+      repeat {
+        processes.append(try parseProcessDecl())
+      } while at("process", kind: .identifier)
+      body = [RawSyntax(.plusCalProcessList, processes)]
+    } else {
+      let bodyOpen = try expect("{", code: "plusCal.unsupportedStatement")
+      let loop = try parseWhileStmt()
+      let bodyClose = try expect("}", code: "plusCal.unsupportedStatement")
+      body = [bodyOpen, loop, bodyClose]
+    }
     let end = tla.currentToken.offset + tla.currentToken.spelling.count
     let close = try expect("}")
     let trailingTrivia: [UInt8]
@@ -243,7 +253,8 @@ public struct Parser {
     var fields = [opener, marker, name, open, variable]
     if let definitionBlock { fields.append(definitionBlock) }
     if !macros.isEmpty { fields.append(RawSyntax(.plusCalMacroDeclList, macros)) }
-    fields.append(contentsOf: [bodyOpen, loop, bodyClose, close, closer])
+    fields.append(contentsOf: body)
+    fields.append(contentsOf: [close, closer])
     return RawSyntax(.plusCalAlgorithm, fields)
   }
 
@@ -345,6 +356,30 @@ public struct Parser {
     return RawSyntax(.plusCalMacroDecl, fields)
   }
 
+  private mutating func parseProcessDecl() throws(ParseDiagnostic) -> RawSyntax {
+    let code = "plusCal.invalidProcessDeclaration"
+    let keyword = consumeKeyword()
+    let leftParen = try expect("(", code: code)
+    let name = try expectIdentifier(code: code)
+    guard at("=") || at("\\in") else {
+      throw diagnostic(code, "Expected '=' or '\\in' in the process binding.")
+    }
+    let bindingOperator = tla.consumeAnyToken()
+    let domain: RawSyntax
+    if at(")") {
+      domain = recoverMissingExpression("Expected a TLA+ expression for the process binding.")
+    } else {
+      domain = try parseExpression(stoppingBefore: [")"])
+    }
+    let rightParen = try expect(")", code: code)
+    let leftBrace = try expect("{", code: "plusCal.unsupportedStatement")
+    let statements = try parseStatementList(allowsLabels: true)
+    let rightBrace = try expect("}", code: code)
+    var fields = [keyword, leftParen, name, bindingOperator, domain, rightParen, leftBrace, statements, rightBrace]
+    if at(";") { fields.append(tla.consumeAnyToken()) }
+    return RawSyntax(.plusCalProcessDecl, fields)
+  }
+
   private mutating func parseWhileStmt() throws(ParseDiagnostic) -> RawSyntax {
     let code = "plusCal.unsupportedStatement"
     var fields: [RawSyntax] = []
@@ -374,9 +409,9 @@ public struct Parser {
     return RawSyntax(.plusCalWhileStmt, fields)
   }
 
-  private mutating func parseStatementList() throws(ParseDiagnostic) -> RawSyntax {
+  private mutating func parseStatementList(allowsLabels: Bool = false) throws(ParseDiagnostic) -> RawSyntax {
     let code = "plusCal.unsupportedStatement"
-    var withFrames: [(header: [RawSyntax], parentStatements: [RawSyntax])] = []
+    var withFrames: [(header: [RawSyntax], label: [RawSyntax], parentStatements: [RawSyntax])] = []
     var statements: [RawSyntax] = []
     while true {
       if at("}") || tla.currentToken.tokenKind == .endOfFile {
@@ -388,29 +423,52 @@ public struct Parser {
         frame.header.append(body)
         frame.header.append(try expect("}", code: code))
         try finishStatement(&frame.header)
-        frame.parentStatements.append(RawSyntax(.plusCalWithStmt, frame.header))
+        frame.parentStatements.append(Self.labeled(RawSyntax(.plusCalWithStmt, frame.header), with: frame.label))
         statements = frame.parentStatements
         continue
       }
 
       let start = tla.currentToken.offset
+      let label: [RawSyntax]
       if atIdentifier(followedBy: ":") {
-        throw diagnostic(code, "Labels inside this block are outside the supported grammar.")
+        guard allowsLabels, withFrames.isEmpty else {
+          throw diagnostic(code, "Labels inside this block are outside the supported grammar.")
+        }
+        label = try parseProcessLabel()
+      } else {
+        label = []
       }
       if at("with", kind: .identifier) {
         let header = try parseWithHeader()
         guard withFrames.count + 1 < Self.maximumStatementNestingLevel else {
           throw diagnostic("plusCal.maximumStatementNestingLevel", "Statement nesting exceeds the parser limit.")
         }
-        withFrames.append((header, statements))
+        withFrames.append((header, label, statements))
         statements = []
       } else {
-        statements.append(try parseSimpleStatement())
+        statements.append(Self.labeled(try parseSimpleStatement(), with: label))
       }
       guard tla.currentToken.offset > start else {
         throw diagnostic(code, "Expected a statement in the block.")
       }
     }
+  }
+
+  private mutating func parseProcessLabel() throws(ParseDiagnostic) -> [RawSyntax] {
+    let code = "plusCal.unsupportedStatement"
+    if at("Done", kind: .identifier) || at("Error", kind: .identifier) {
+      throw diagnostic(code, "The implicit labels Done and Error cannot label a statement.")
+    }
+    let label = try expectStatementIdentifier(code: code, message: "Expected a statement label.")
+    let colon = try expect(":", code: code)
+    if at("+") || at("-") {
+      throw diagnostic("plusCal.unsupportedFairness", "Fairness annotations on labels are outside the supported grammar.")
+    }
+    return [label, colon]
+  }
+
+  private static func labeled(_ statement: RawSyntax, with label: [RawSyntax]) -> RawSyntax {
+    label.isEmpty ? statement : RawSyntax(.plusCalLabeledStmt, label + [statement])
   }
 
   private mutating func parseSimpleStatement() throws(ParseDiagnostic) -> RawSyntax {
@@ -425,7 +483,7 @@ public struct Parser {
 
   private mutating func parseAssignmentStmt() throws(ParseDiagnostic) -> RawSyntax {
     let code = "plusCal.unsupportedStatement"
-    let target = try expectStatementIdentifier(code: code, message: "Expected an assignment to an identifier.")
+    let target = try parseAssignmentTarget()
     let assign = try expect(":=", code: code)
     let value = try parseStatementExpression(
       stoppingBefore: [";", "}", "||"], missingMessage: "Expected a TLA+ expression after ':='."
@@ -436,6 +494,44 @@ public struct Parser {
     var fields = [target, assign, value]
     try finishStatement(&fields)
     return RawSyntax(.plusCalAssignmentStmt, fields)
+  }
+
+  private mutating func parseAssignmentTarget() throws(ParseDiagnostic) -> RawSyntax {
+    let name = try expectStatementIdentifier(
+      code: "plusCal.unsupportedStatement", message: "Expected an assignment to an identifier."
+    )
+    // The shared TLA+ lexer reads adjacent brackets as the temporal
+    // operator. In a target they delimit a missing index instead.
+    if at("[]") {
+      let brackets = tla.currentToken
+      _ = tla.consumeAnyToken()
+      let rightOffset = brackets.offset + 1
+      recordDiagnostic(ParseDiagnostic(
+        code: "plusCal.invalidExpression", message: "Expected a TLA+ expression for the assignment index.",
+        range: rightOffset..<(rightOffset + 1)
+      ))
+      let left = RawSyntax(RawTokenSyntax(kind: .punctuation, spelling: [91], leadingTrivia: brackets.leadingTrivia))
+      return RawSyntax(.plusCalIndexedAssignmentTarget, [
+        name, left, RawSyntax(.expression(.missing), []), .leaf("]"),
+      ])
+    }
+    guard at("[") else { return name }
+    let code = "plusCal.invalidAssignmentTarget"
+    let leftSquare = tla.consumeAnyToken()
+    let index: RawSyntax
+    if at("]") || at(":=") {
+      index = recoverMissingExpression("Expected a TLA+ expression for the assignment index.")
+    } else {
+      index = try parseExpression(stoppingBefore: ["]", ",", ":="])
+    }
+    let rightSquare: RawSyntax
+    if at(":=") {
+      recordDiagnostic(diagnostic(code, "Expected ']' to close the assignment index."))
+      rightSquare = RawSyntax(RawTokenSyntax(kind: .punctuation, spelling: [93], presence: .missing))
+    } else {
+      rightSquare = try expect("]", code: code)
+    }
+    return RawSyntax(.plusCalIndexedAssignmentTarget, [name, leftSquare, index, rightSquare])
   }
 
   private mutating func parseGuardStmt() throws(ParseDiagnostic) -> RawSyntax {
@@ -516,7 +612,9 @@ public struct Parser {
       return recoverMissingExpression(missingMessage)
     }
     guard let expression = tla.parseExpression(stoppingBefore: terminators) else {
-      if atIdentifier(followedBy: ":=") || atIdentifier(followedBy: ":") || atIdentifier(followedBy: "(") {
+      if atIdentifier(followedBy: ":=") || atIdentifier(followedBy: ":") || atIdentifier(followedBy: "(")
+        || atIdentifier(followedBy: "[")
+      {
         throw diagnostic("plusCal.missingStatementSeparator", "Expected ';' before the next statement.")
       }
       throw diagnostic("plusCal.invalidExpression", "Expected a supported TLA+ expression.")

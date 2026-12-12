@@ -35,12 +35,13 @@ import Testing
   #expect(declaration.parent?.id == macros.id)
   #expect(overlay.definitionBlock?.endPosition == macros.position)
 
-  let statements = overlay.loop.statements
+  let overlayLoop = try #require(overlay.loop)
+  let statements = overlayLoop.statements
   #expect(statements.map(\.kind) == [.plusCalGuardStmt, .plusCalMacroCallStmt, .plusCalAssignmentStmt])
   #expect(statements.map(\.trailingSemicolon?.text) == [";", ";", nil])
-  #expect(overlay.loop.assignment?.id == statements[2].id)
-  #expect(overlay.loop.assignments.map(\.id) == [statements[2].id])
-  #expect(overlay.loop.assignments.id == statements.id)
+  #expect(overlayLoop.assignment?.id == statements[2].id)
+  #expect(overlayLoop.assignments.map(\.id) == [statements[2].id])
+  #expect(overlayLoop.assignments.id == statements.id)
   let actual = try #require(statements[1].as(MacroCallStmtSyntax.self))
   #expect(actual.trimmedDescription == "Set(1, <<2, 3>>);")
   #expect(actual.arguments.map(\.expressionKind) == [.integer, .tuple])
@@ -86,9 +87,10 @@ import Testing
   #expect(declaration.parameters.isEmpty)
   #expect(binding.bindingOperator.text == #"\in"#)
   #expect(binding.statements.parent?.id == binding.id)
-  #expect(overlay.loop.assignments.isEmpty)
-  #expect(overlay.loop.assignment == nil)
-  #expect(overlay.loop.statements[0].as(MacroCallStmtSyntax.self)?.arguments.isEmpty == true)
+  let overlayLoop = try #require(overlay.loop)
+  #expect(overlayLoop.assignments.isEmpty)
+  #expect(overlayLoop.assignment == nil)
+  #expect(overlayLoop.statements[0].as(MacroCallStmtSyntax.self)?.arguments.isEmpty == true)
 
   let changed = try file.replacingGuardCondition(condition.id, with: .boolean(false))
   let updated = try changed.requireSingleCompleteAlgorithm()
@@ -112,7 +114,7 @@ import Testing
     try changed.replacingGuardCondition(condition.id, with: .boolean(true))
   }
   #expect(throws: PlusCalSyntaxError.expectedGuardCondition) {
-    try file.replacingGuardCondition(overlay.loop.condition.id, with: .boolean(true))
+    try file.replacingGuardCondition(overlayLoop.condition.id, with: .boolean(true))
   }
 
   let assignment = try #require(newBinding.statements[1].as(AssignmentStmtSyntax.self))
@@ -122,7 +124,9 @@ import Testing
   let editedBinding = try #require(editedMacro.statements[0].as(WithStmtSyntax.self))
   #expect(editedBinding.statements[0].syntaxTextBytes == newBinding.statements[0].syntaxTextBytes)
   #expect(editedBinding.statements[1].as(AssignmentStmtSyntax.self)?.value.trimmedDescription == "10")
-  #expect(editedOverlay.loop.syntaxTextBytes == updated.loop.syntaxTextBytes)
+  let editedOverlayLoop = try #require(editedOverlay.loop)
+  let updatedLoop = try #require(updated.loop)
+  #expect(editedOverlayLoop.syntaxTextBytes == updatedLoop.syntaxTextBytes)
   #expect(changedAssignment.translationStatus == .stale)
 }
 

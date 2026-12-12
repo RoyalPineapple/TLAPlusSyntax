@@ -58,7 +58,7 @@ import Testing
   #expect(store.name.text == "Store")
   #expect(store.arguments.map(\.trimmedDescription) == ["x", "Pick(<<value, 0>>, [value |-> 1])"])
 
-  let loop = algorithm.loop
+  let loop = try #require(algorithm.loop)
   try #require(loop.statements.count == 1)
   guard case .macroCall(let call) = loop.statements[0] else {
     Issue.record("Expected a call-only loop body.")
@@ -87,7 +87,8 @@ import Testing
     """.utf8)
   let file = PlusCalParser.Parser.parse(source: source)
   let algorithm = try #require(file.algorithm)
-  let statements = algorithm.loop.statements
+  let algorithmLoop = try #require(algorithm.loop)
+  let statements = algorithmLoop.statements
   try #require(statements.count == 3)
   guard case .macroCall(let first) = statements[0], case .macroCall(let second) = statements[1],
     case .assignment(let third) = statements[2]
@@ -152,7 +153,8 @@ func plusCalDiagnosesInvalidMacroAndWithBoundaries(
     """.utf8)
   let file = PlusCalParser.Parser.parse(source: source)
   let algorithm = try file.requireSingleCompleteAlgorithm()
-  let body = algorithm.loop.statements
+  let algorithmLoop = try #require(algorithm.loop)
+  let body = algorithmLoop.statements
   try #require(body.map(\.kind) == [.plusCalGuardStmt, .plusCalWithStmt, .plusCalAssignmentStmt])
   var current = body[1]
   for index in 0..<depth {
@@ -179,7 +181,8 @@ func plusCalDiagnosesInvalidMacroAndWithBoundaries(
   let source = Array("(* --algorithm Errors { variables x = 0; macro Run(a, b) { x := a + b } { while (TRUE) { \(calls) } } } *)".utf8)
   let file = PlusCalParser.Parser.parse(source: source)
   let algorithm = try #require(file.algorithm)
-  #expect(algorithm.loop.statements.count == 60)
+  let algorithmLoop = try #require(algorithm.loop)
+  #expect(algorithmLoop.statements.count == 60)
   #expect(file.diagnostics.count == 100)
   #expect(file.syntaxTextBytes == source)
   #expect(throws: ParseDiagnostic.self) { try file.requireSingleCompleteAlgorithm() }

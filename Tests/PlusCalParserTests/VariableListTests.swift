@@ -30,8 +30,9 @@ func plusCalReadsInitializedVariableListsWithNestedCommas(_ keyword: String) thr
   let expectedOffset = (preamble + declarationStart + first + separator).utf8.count
   #expect(limit.trimmedRange.lowerBound.utf8Offset == expectedOffset)
   #expect(limit.leadingTrivia == Array(" (* λ *) ".utf8))
-  #expect(algorithm.loop.label?.text == "Step")
-  #expect(algorithm.loop.assignment?.target.text == "cursor")
+  let algorithmLoop = try #require(algorithm.loop)
+  #expect(algorithmLoop.label?.text == "Step")
+  #expect(algorithmLoop.assignment?.target.text == "cursor")
   #expect(file.syntaxTextBytes == source)
   #expect(file.diagnostics.isEmpty)
 }
@@ -86,7 +87,8 @@ func plusCalStopsVariablesBeforeADefinitionBlock(_ separator: String) throws {
   let block = try #require(algorithm.definitionBlock)
   #expect(block.definitions.map(\.name.text) == ["Limit"])
   #expect(block.definitions[0].body.trimmedDescription == "bound")
-  #expect(algorithm.loop.label?.text == "Step")
+  let algorithmLoop = try #require(algorithm.loop)
+  #expect(algorithmLoop.label?.text == "Step")
   #expect(file.syntaxTextBytes == source)
 }
 
@@ -124,7 +126,8 @@ func plusCalRejectsMalformedOrUnsupportedLaterVariableBindings(
   #expect(bindings.map(\.name.text) == ["x", "recovered", "z"])
   #expect(bindings.map(\.initialValue.expressionKind) == [.missing, .setEnumeration, .missing])
   #expect(bindings.map(\.trailingSeparator?.text) == [",", ";", ";"])
-  #expect(algorithm.loop.assignment?.target.text == "recovered")
+  let algorithmLoop = try #require(algorithm.loop)
+  #expect(algorithmLoop.assignment?.target.text == "recovered")
   #expect(file.diagnostics.map(\.code) == ["plusCal.invalidExpression", "plusCal.invalidExpression"])
   #expect(file.diagnostics.map { String(decoding: source[$0.range], as: UTF8.self) } == [",", ";"])
   #expect(file.algorithmRange == 0..<source.count)

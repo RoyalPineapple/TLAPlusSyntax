@@ -25,16 +25,31 @@ public struct AlgorithmSyntax: SyntaxProtocol {
   public let name: IdentifierSyntax
   public let definitionBlock: DefinitionBlockSyntax?
   public let macros: MacroDeclListSyntax?
-  public let loop: WhileStmtSyntax
+  public let loop: WhileStmtSyntax?
+  public let processes: ProcessListSyntax?
   public var dialect: Dialect { .c }
 
   public init?(_ node: some SyntaxProtocol) {
     guard node.kind == .plusCalAlgorithm else { return nil }
     let children = node.children(viewMode: .all)
-    guard (10...12).contains(children.count), let name = identifier(children[2]),
-      children[4].is(VariableDeclSyntax.self), let loop = WhileStmtSyntax(children[children.count - 4])
+    guard (8...12).contains(children.count), let name = identifier(children[2]),
+      children[4].is(VariableDeclSyntax.self)
     else { return nil }
-    var declarations = children[5..<(children.count - 5)]
+    let processes: ProcessListSyntax?
+    let loop: WhileStmtSyntax?
+    let declarationsEnd: Int
+    if let processList = ProcessListSyntax(children[children.count - 3]) {
+      guard !processList.isEmpty else { return nil }
+      processes = processList
+      loop = nil
+      declarationsEnd = children.count - 3
+    } else {
+      guard children.count >= 10, let sequentialLoop = WhileStmtSyntax(children[children.count - 4]) else { return nil }
+      processes = nil
+      loop = sequentialLoop
+      declarationsEnd = children.count - 5
+    }
+    var declarations = children[5..<declarationsEnd]
     let definitionBlock = declarations.first.flatMap { DefinitionBlockSyntax($0) }
     if definitionBlock != nil { declarations.removeFirst() }
     let macros = declarations.first.flatMap { MacroDeclListSyntax($0) }
@@ -45,6 +60,7 @@ public struct AlgorithmSyntax: SyntaxProtocol {
     self.definitionBlock = definitionBlock
     self.macros = macros
     self.loop = loop
+    self.processes = processes
   }
 
   public init(name: IdentifierSyntax, variable: VariableDeclSyntax, loop: WhileStmtSyntax) {
@@ -61,6 +77,24 @@ public struct AlgorithmSyntax: SyntaxProtocol {
     name: IdentifierSyntax, variable: VariableDeclSyntax, definitionBlock: DefinitionBlockSyntax? = nil,
     macros: [MacroDeclSyntax], loop: WhileStmtSyntax
   ) {
+    self.init(name: name, variable: variable, definitionBlock: definitionBlock, macros: macros, body: [
+      .leaf("{", space: "\n  "), loop._syntaxNode.raw.prefixed("\n    "), .leaf("}", space: "\n  "),
+    ])
+  }
+
+  public init(
+    name: IdentifierSyntax, variable: VariableDeclSyntax, definitionBlock: DefinitionBlockSyntax? = nil,
+    macros: [MacroDeclSyntax] = [], processes: [ProcessDeclSyntax]
+  ) throws {
+    guard !processes.isEmpty else { throw SyntaxError.emptyList }
+    let processList = RawSyntax(.plusCalProcessList, processes.map { $0._syntaxNode.raw.prefixed("\n  ") })
+    self.init(name: name, variable: variable, definitionBlock: definitionBlock, macros: macros, body: [processList])
+  }
+
+  private init(
+    name: IdentifierSyntax, variable: VariableDeclSyntax, definitionBlock: DefinitionBlockSyntax?,
+    macros: [MacroDeclSyntax], body: [RawSyntax]
+  ) {
     var children: [RawSyntax] = [
       .leaf("(*", .delimiter), .leaf("--algorithm", .keyword),
       .leaf(name.text, .identifier, space: " "), .leaf("{", space: " "),
@@ -70,10 +104,7 @@ public struct AlgorithmSyntax: SyntaxProtocol {
     if !macros.isEmpty {
       children.append(RawSyntax(.plusCalMacroDeclList, macros.map { $0._syntaxNode.raw.prefixed("\n  ") }))
     }
-    children += [
-      .leaf("{", space: "\n  "), loop._syntaxNode.raw.prefixed("\n    "), .leaf("}", space: "\n  "),
-      .leaf("}", space: "\n"), .leaf("*)", .delimiter, space: " "),
-    ]
+    children += body + [.leaf("}", space: "\n"), .leaf("*)", .delimiter, space: " ")]
     self = Self(Syntax(root: RawSyntax(.plusCalAlgorithm, children)))!
   }
 
@@ -423,12 +454,18 @@ public struct AssignmentStmtListSyntax: SyntaxProtocol, RandomAccessCollection {
 public struct AssignmentStmtSyntax: SyntaxProtocol {
   public let _syntaxNode: Syntax
   public let target: IdentifierSyntax
+  public let targetToken: TokenSyntax
+  public let indexedTarget: IndexedAssignmentTargetSyntax?
 
   public init?(_ node: some SyntaxProtocol) {
     guard node.kind == .plusCalAssignmentStmt else { return nil }
     let children = node.children(viewMode: .all)
-    guard (3...4).contains(children.count), let target = identifier(children[0]),
+    guard (3...4).contains(children.count),
       let op = TokenSyntax(children[1]), op.tokenKind == .punctuation, op.text == ":=", children[2].is(ExprSyntax.self)
+    else { return nil }
+    let indexedTarget = IndexedAssignmentTargetSyntax(children[0])
+    guard let target = indexedTarget?.name ?? identifier(children[0]),
+      let targetToken = indexedTarget?.nameToken ?? TokenSyntax(children[0])
     else { return nil }
     if children.count == 4 {
       guard let separator = TokenSyntax(children[3]), separator.tokenKind == .punctuation, separator.text == ";"
@@ -436,6 +473,8 @@ public struct AssignmentStmtSyntax: SyntaxProtocol {
     }
     self._syntaxNode = node._syntaxNode
     self.target = target
+    self.targetToken = targetToken
+    self.indexedTarget = indexedTarget
   }
 
   public init(target: IdentifierSyntax, value: ExprSyntax) {
@@ -443,15 +482,23 @@ public struct AssignmentStmtSyntax: SyntaxProtocol {
   }
 
   public init(target: IdentifierSyntax, value: ExprSyntax, trailingSemicolon: Bool) {
-    var fields: [RawSyntax] = [
-      .leaf(target.text, .identifier), .leaf(":=", space: " "), value._syntaxNode.raw.prefixed(" "),
-    ]
-    if trailingSemicolon { fields.append(.leaf(";")) }
-    self._syntaxNode = Syntax(root: RawSyntax(.plusCalAssignmentStmt, fields))
-    self.target = target
+    self.init(rawTarget: .leaf(target.text, .identifier), value: value, trailingSemicolon: trailingSemicolon)
   }
 
-  public var targetToken: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+  public init(target: IdentifierSyntax, index: ExprSyntax, value: ExprSyntax, trailingSemicolon: Bool = true) {
+    let indexedTarget = IndexedAssignmentTargetSyntax(name: target, index: index)
+    self.init(rawTarget: indexedTarget._syntaxNode.raw, value: value, trailingSemicolon: trailingSemicolon)
+  }
+
+  private init(rawTarget: RawSyntax, value: ExprSyntax, trailingSemicolon: Bool) {
+    var fields: [RawSyntax] = [
+      rawTarget, .leaf(":=", space: " "), value._syntaxNode.raw.prefixed(" "),
+    ]
+    if trailingSemicolon { fields.append(.leaf(";")) }
+    self = Self(Syntax(root: RawSyntax(.plusCalAssignmentStmt, fields)))!
+  }
+
+  public var index: ExprSyntax? { indexedTarget?.index }
   public var assignmentOperator: TokenSyntax { TokenSyntax(children(viewMode: .all)[1])! }
   public var value: ExprSyntax { ExprSyntax(children(viewMode: .all)[2])! }
   public var trailingSemicolon: TokenSyntax? {

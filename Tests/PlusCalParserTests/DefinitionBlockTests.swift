@@ -30,7 +30,8 @@ func plusCalReadsAdjacentOperatorDefinitions(_ separator: String, _ lastDefiniti
   let pick = definitions[1].nameToken
   #expect(pick.trimmedRange.lowerBound.utf8Offset == (preamble + blockStart + first + trivia).utf8.count)
   #expect(pick.leadingTrivia == Array(trivia.utf8))
-  #expect(algorithm.loop.label?.text == "Step")
+  let algorithmLoop = try #require(algorithm.loop)
+  #expect(algorithmLoop.label?.text == "Step")
   #expect(algorithm.syntaxTextBytes == Array(comment.utf8))
   #expect(file.syntaxTextBytes == source)
 
@@ -43,7 +44,8 @@ func plusCalReadsAdjacentOperatorDefinitions(_ separator: String, _ lastDefiniti
   let reread = PlusCalParser.Parser.parse(source: edited.syntaxTextBytes)
   let rereadAlgorithm = try reread.requireSingleCompleteAlgorithm()
   #expect(rereadAlgorithm.definitionBlock?.definitions.last?.body.trimmedDescription == "12")
-  #expect(rereadAlgorithm.loop.position.utf8Offset == algorithm.loop.position.utf8Offset + 1)
+  let rereadAlgorithmLoop = try #require(rereadAlgorithm.loop)
+  #expect(rereadAlgorithmLoop.position.utf8Offset == algorithmLoop.position.utf8Offset + 1)
 }
 
 @Test func plusCalReadsAnEmptyDefinitionBlock() throws {
@@ -79,7 +81,8 @@ func plusCalReadsAdjacentOperatorDefinitions(_ separator: String, _ lastDefiniti
   let definitions = Array(block.definitions)
   try #require(definitions.map(\.name.text) == ["Missing", "Pick"])
   #expect(definitions.map(\.body.expressionKind) == [.missing, .conditional])
-  #expect(algorithm.loop.assignment?.value.expressionKind == .operatorApplication)
+  let algorithmLoop = try #require(algorithm.loop)
+  #expect(algorithmLoop.assignment?.value.expressionKind == .operatorApplication)
   let nextDefinition = definitions[1].nameToken.position.utf8Offset
   #expect(file.diagnostics.map(\.code) == ["missingExpression"])
   #expect(file.diagnostics.first?.range == nextDefinition..<nextDefinition)

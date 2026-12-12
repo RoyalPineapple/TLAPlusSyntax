@@ -85,7 +85,7 @@ struct PlusCalCounter {
       throw CounterError("The overlay changed input bytes during parsing")
     }
     let algorithm = try? file.requireSingleCompleteAlgorithm()
-    let label = algorithm?.loop.label?.text
+    let label = algorithm?.loop?.label?.text
     if algorithm != nil, label == nil {
       throw CounterError("The Counter loop must have a label")
     }
@@ -146,10 +146,10 @@ struct PlusCalCounter {
 
   private static func verify(_ algorithm: AlgorithmSyntax, in source: [UInt8], label: String) throws -> TokenSyntax {
     let variable = algorithm.variable
-    let loop = algorithm.loop
-    guard algorithm.name.text == "CounterPCal", variable.name.text == "count",
+    guard let loop = algorithm.loop, algorithm.name.text == "CounterPCal", variable.name.text == "count",
       variable.initialValue.as(IntegerLiteralExprSyntax.self)?.literal.text == "0",
-      loop.label?.text == label, let labelToken = loop.labelToken, let assignment = loop.assignment, assignment.target.text == "count",
+      loop.label?.text == label, let labelToken = loop.labelToken,
+      let assignment = loop.assignment, assignment.target.text == "count",
       let condition = loop.condition.as(InfixOperatorExprSyntax.self), condition.operator.text == "<",
       condition.leftOperand.tokens().map(\.text) == ["count"],
       condition.rightOperand.as(IntegerLiteralExprSyntax.self)?.literal.text == "3",
