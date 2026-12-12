@@ -177,6 +177,8 @@ open class PlusCalSyntaxVisitor: SyntaxVisitor, OverlaySyntaxVisitor {
   open func visitPost(_ node: WhileStmtSyntax) {}
   open func visit(_ node: StatementListSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
   open func visitPost(_ node: StatementListSyntax) {}
+  open func visit(_ node: BlockStmtSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: BlockStmtSyntax) {}
   open func visit(_ node: AssignmentStmtSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
   open func visitPost(_ node: AssignmentStmtSyntax) {}
   open func visit(_ node: GuardStmtSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
@@ -240,6 +242,7 @@ open class PlusCalSyntaxVisitor: SyntaxVisitor, OverlaySyntaxVisitor {
     case .plusCalMacroCallStmt: return MacroCallStmtSyntax(node).map { visit($0) } ?? .visitChildren
     case .plusCalWhileStmt: return WhileStmtSyntax(node).map { visit($0) } ?? .visitChildren
     case .plusCalStatementList: return StatementListSyntax(node).map { visit($0) } ?? .visitChildren
+    case .plusCalBlockStmt: return BlockStmtSyntax(node).map { visit($0) } ?? .visitChildren
     case .plusCalAssignmentStmt: return AssignmentStmtSyntax(node).map { visit($0) } ?? .visitChildren
     case .plusCalGuardStmt: return GuardStmtSyntax(node).map { visit($0) } ?? .visitChildren
     case .plusCalWithStmt: return WithStmtSyntax(node).map { visit($0) } ?? .visitChildren
@@ -283,6 +286,7 @@ open class PlusCalSyntaxVisitor: SyntaxVisitor, OverlaySyntaxVisitor {
     case .plusCalMacroCallStmt: if let typed = MacroCallStmtSyntax(node) { visitPost(typed) }
     case .plusCalWhileStmt: if let typed = WhileStmtSyntax(node) { visitPost(typed) }
     case .plusCalStatementList: if let typed = StatementListSyntax(node) { visitPost(typed) }
+    case .plusCalBlockStmt: if let typed = BlockStmtSyntax(node) { visitPost(typed) }
     case .plusCalAssignmentStmt: if let typed = AssignmentStmtSyntax(node) { visitPost(typed) }
     case .plusCalGuardStmt: if let typed = GuardStmtSyntax(node) { visitPost(typed) }
     case .plusCalWithStmt: if let typed = WithStmtSyntax(node) { visitPost(typed) }
