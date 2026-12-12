@@ -406,12 +406,20 @@ public struct Parser {
   private struct StatementFrame {
     enum Alternative: Equatable { case none, braced, nested }
 
+    struct Choice {
+      var clauses: [RawSyntax] = []
+      var clauseHeader: [RawSyntax]
+      var isBraced: Bool
+    }
+
     let kind: SyntaxKind
     var header: [RawSyntax]
     let label: [RawSyntax]
     var parentStatements: [RawSyntax]
     let isInWith: Bool
+    let canEndBeforeOr: Bool
     var alternative: Alternative = .none
+    var choice: Choice?
   }
 
   private mutating func parseStatementList(isProcessBody: Bool = false) throws(ParseDiagnostic) -> RawSyntax {
@@ -419,12 +427,48 @@ public struct Parser {
     var frames: [StatementFrame] = []
     var statements: [RawSyntax] = []
     while true {
-      if at("}") || tla.currentToken.tokenKind == .endOfFile {
+      let isBareClause = frames.last?.choice?.isBraced == false
+      if isBareClause, statements.isEmpty, at("or", kind: .identifier) {
+        throw diagnostic("plusCal.invalidEitherClause", "Expected a statement in the either clause.")
+      }
+      if at("}") || tla.currentToken.tokenKind == .endOfFile || (isBareClause && !statements.isEmpty) {
         guard !statements.isEmpty else {
+          if frames.last?.choice != nil {
+            throw diagnostic("plusCal.invalidEitherClause", "Expected a statement in the either clause.")
+          }
           throw diagnostic(code, "Expected at least one statement in the block.")
         }
         let body = RawSyntax(.plusCalStatementList, statements)
         guard var frame = frames.popLast() else { return body }
+        if var choice = frame.choice {
+          choice.clauseHeader.append(body)
+          if choice.isBraced {
+            choice.clauseHeader.append(try expect("}", code: code))
+            if at(";") {
+              let next = tla.peek()
+              if next.tokenKind == .identifier && next.text == "or" {
+                choice.clauseHeader.append(tla.consumeAnyToken())
+              }
+            }
+          }
+          choice.clauses.append(RawSyntax(.plusCalEitherClause, choice.clauseHeader))
+          if at("or", kind: .identifier) {
+            let orKeyword = consumeKeyword()
+            startEitherClause(in: &choice, orKeyword: orKeyword)
+            frame.choice = choice
+            frames.append(frame)
+            statements = []
+            continue
+          }
+          guard choice.clauses.count >= 2 else {
+            throw diagnostic("plusCal.invalidEitherClause", "Expected 'or' and another either clause.")
+          }
+          frame.header.append(RawSyntax(.plusCalEitherClauseList, choice.clauses))
+          if choice.isBraced { try finishStatement(&frame.header, canEndBeforeOr: frame.canEndBeforeOr) }
+          frame.parentStatements.append(Self.labeled(RawSyntax(frame.kind, frame.header), with: frame.label))
+          statements = frame.parentStatements
+          continue
+        }
         frame.header.append(body)
         frame.header.append(try expect("}", code: code))
         if frame.kind == .plusCalIfStmt, frame.alternative == .none, at("else", kind: .identifier) {
@@ -435,7 +479,8 @@ public struct Parser {
             frame.alternative = .nested
             frames.append(frame)
             frames.append(StatementFrame(
-              kind: .plusCalIfStmt, header: header, label: [], parentStatements: [], isInWith: frame.isInWith
+              kind: .plusCalIfStmt, header: header, label: [], parentStatements: [],
+              isInWith: frame.isInWith, canEndBeforeOr: frame.canEndBeforeOr
             ))
           } else {
             frame.alternative = .braced
@@ -445,7 +490,7 @@ public struct Parser {
           statements = []
           continue
         }
-        try finishStatement(&frame.header)
+        try finishStatement(&frame.header, canEndBeforeOr: frame.canEndBeforeOr)
         var statement = RawSyntax(frame.kind, frame.header)
         while frames.last?.alternative == .nested {
           frame = frames.removeLast()
@@ -470,18 +515,31 @@ public struct Parser {
       }
       if let (kind, header) = try parseNestedStatementHeader(isProcessBody: isProcessBody, isInWith: isInWith) {
         try checkStatementNesting(depth: frames.count + 1)
-        frames.append(StatementFrame(
+        var frame = StatementFrame(
           kind: kind, header: header, label: label, parentStatements: statements,
-          isInWith: isInWith || kind == .plusCalWithStmt
-        ))
+          isInWith: isInWith || kind == .plusCalWithStmt, canEndBeforeOr: isBareClause
+        )
+        if kind == .plusCalEitherStmt {
+          var choice = StatementFrame.Choice(clauseHeader: [], isBraced: false)
+          startEitherClause(in: &choice)
+          frame.choice = choice
+        }
+        frames.append(frame)
         statements = []
       } else {
-        statements.append(Self.labeled(try parseSimpleStatement(), with: label))
+        let statement = try parseSimpleStatement(canEndBeforeOr: isBareClause)
+        statements.append(Self.labeled(statement, with: label))
       }
       guard tla.currentToken.offset > start else {
         throw diagnostic(code, "Expected a statement in the block.")
       }
     }
+  }
+
+  private mutating func startEitherClause(in choice: inout StatementFrame.Choice, orKeyword: RawSyntax? = nil) {
+    choice.clauseHeader = orKeyword.map { [$0] } ?? []
+    choice.isBraced = at("{")
+    if choice.isBraced { choice.clauseHeader.append(tla.consumeAnyToken()) }
   }
 
   private func checkStatementNesting(depth: Int) throws(ParseDiagnostic) {
@@ -497,6 +555,7 @@ public struct Parser {
     switch tla.currentToken.text {
     case "with": return (.plusCalWithStmt, try parseWithHeader())
     case "if": return (.plusCalIfStmt, try parseIfHeader())
+    case "either": return (.plusCalEitherStmt, [consumeKeyword()])
     case "while":
       guard isProcessBody, !isInWith else {
         throw diagnostic("plusCal.unsupportedStatement", "While statements inside this block are outside the supported grammar.")
@@ -538,33 +597,34 @@ public struct Parser {
     label.isEmpty ? statement : RawSyntax(.plusCalLabeledStmt, label + [statement])
   }
 
-  private mutating func parseSimpleStatement() throws(ParseDiagnostic) -> RawSyntax {
+  private mutating func parseSimpleStatement(canEndBeforeOr: Bool) throws(ParseDiagnostic) -> RawSyntax {
     if at("await", kind: .identifier) || at("when", kind: .identifier) {
-      return try parseGuardStmt()
+      return try parseGuardStmt(canEndBeforeOr: canEndBeforeOr)
     }
     if at("skip", kind: .identifier) {
       var fields = [consumeKeyword()]
-      try finishStatement(&fields)
+      try finishStatement(&fields, canEndBeforeOr: canEndBeforeOr)
       return RawSyntax(.plusCalSkipStmt, fields)
     }
     if atIdentifier(followedBy: "(") {
-      return try parseMacroCall()
+      return try parseMacroCall(canEndBeforeOr: canEndBeforeOr)
     }
-    return try parseAssignmentStmt()
+    return try parseAssignmentStmt(canEndBeforeOr: canEndBeforeOr)
   }
 
-  private mutating func parseAssignmentStmt() throws(ParseDiagnostic) -> RawSyntax {
+  private mutating func parseAssignmentStmt(canEndBeforeOr: Bool) throws(ParseDiagnostic) -> RawSyntax {
     let code = "plusCal.unsupportedStatement"
     let target = try parseAssignmentTarget()
     let assign = try expect(":=", code: code)
     let value = try parseStatementExpression(
-      stoppingBefore: [";", "}", "||"], missingMessage: "Expected a TLA+ expression after ':='."
+      stoppingBefore: [";", "}", "||"], canEndBeforeOr: canEndBeforeOr,
+      missingMessage: "Expected a TLA+ expression after ':='."
     )
     if at("||") {
       throw diagnostic(code, "Simultaneous assignments are outside the supported grammar.")
     }
     var fields = [target, assign, value]
-    try finishStatement(&fields)
+    try finishStatement(&fields, canEndBeforeOr: canEndBeforeOr)
     return RawSyntax(.plusCalAssignmentStmt, fields)
   }
 
@@ -606,13 +666,14 @@ public struct Parser {
     return RawSyntax(.plusCalIndexedAssignmentTarget, [name, leftSquare, index, rightSquare])
   }
 
-  private mutating func parseGuardStmt() throws(ParseDiagnostic) -> RawSyntax {
+  private mutating func parseGuardStmt(canEndBeforeOr: Bool) throws(ParseDiagnostic) -> RawSyntax {
     let keyword = consumeKeyword()
     let condition = try parseStatementExpression(
-      stoppingBefore: [";", "}"], missingMessage: "Expected a TLA+ expression for the guard."
+      stoppingBefore: [";", "}"], canEndBeforeOr: canEndBeforeOr,
+      missingMessage: "Expected a TLA+ expression for the guard."
     )
     var fields = [keyword, condition]
-    try finishStatement(&fields)
+    try finishStatement(&fields, canEndBeforeOr: canEndBeforeOr)
     return RawSyntax(.plusCalGuardStmt, fields)
   }
 
@@ -642,7 +703,7 @@ public struct Parser {
     return [keyword, leftParen, RawSyntax(.plusCalVariableBindingList, bindings), rightParen, leftBrace]
   }
 
-  private mutating func parseMacroCall() throws(ParseDiagnostic) -> RawSyntax {
+  private mutating func parseMacroCall(canEndBeforeOr: Bool) throws(ParseDiagnostic) -> RawSyntax {
     let code = "plusCal.invalidMacroCall"
     let name = try expectStatementIdentifier(code: "plusCal.unsupportedStatement", message: "Expected a macro name.")
     let leftParen = try expect("(", code: code)
@@ -668,25 +729,28 @@ public struct Parser {
       rightParen = try expect(")", code: code)
     }
     var fields = [name, leftParen, RawSyntax(.plusCalMacroArgumentList, arguments), rightParen]
-    try finishStatement(&fields)
+    try finishStatement(&fields, canEndBeforeOr: canEndBeforeOr)
     return RawSyntax(.plusCalMacroCallStmt, fields)
   }
 
-  private mutating func finishStatement(_ fields: inout [RawSyntax]) throws(ParseDiagnostic) {
+  private mutating func finishStatement(_ fields: inout [RawSyntax], canEndBeforeOr: Bool) throws(ParseDiagnostic) {
     if at(";") {
       fields.append(tla.consumeAnyToken())
-    } else if !at("}"), tla.currentToken.tokenKind != .endOfFile {
+    } else if !at("}"), tla.currentToken.tokenKind != .endOfFile,
+      !(canEndBeforeOr && at("or", kind: .identifier))
+    {
       throw diagnostic("plusCal.missingStatementSeparator", "Expected ';' before the next statement.")
     }
   }
 
   private mutating func parseStatementExpression(
-    stoppingBefore terminators: Set<String>, missingMessage: String
+    stoppingBefore terminators: Set<String>, canEndBeforeOr: Bool, missingMessage: String
   ) throws(ParseDiagnostic) -> RawSyntax {
-    if at(";") || at("}") {
+    if at(";") || at("}") || (canEndBeforeOr && at("or", kind: .identifier)) {
       return recoverMissingExpression(missingMessage)
     }
-    guard let expression = tla.parseExpression(stoppingBefore: terminators) else {
+    let boundaries = canEndBeforeOr ? terminators.union(["or"]) : terminators
+    guard let expression = tla.parseExpression(stoppingBefore: boundaries) else {
       if atIdentifier(followedBy: ":=") || atIdentifier(followedBy: ":") || atIdentifier(followedBy: "(")
         || atIdentifier(followedBy: "[")
       {

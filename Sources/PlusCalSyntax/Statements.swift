@@ -25,6 +25,7 @@ public enum StatementSyntax: SyntaxProtocol {
   case whileLoop(WhileStmtSyntax)
   case skip(SkipStmtSyntax)
   case ifStatement(IfStmtSyntax)
+  case either(EitherStmtSyntax)
 
   public init?(_ node: some SyntaxProtocol) {
     switch node.kind {
@@ -52,6 +53,9 @@ public enum StatementSyntax: SyntaxProtocol {
     case .plusCalIfStmt:
       guard let statement = IfStmtSyntax(node) else { return nil }
       self = .ifStatement(statement)
+    case .plusCalEitherStmt:
+      guard let statement = EitherStmtSyntax(node) else { return nil }
+      self = .either(statement)
     default:
       return nil
     }
@@ -67,6 +71,7 @@ public enum StatementSyntax: SyntaxProtocol {
     case .whileLoop(let statement): statement._syntaxNode
     case .skip(let statement): statement._syntaxNode
     case .ifStatement(let statement): statement._syntaxNode
+    case .either(let statement): statement._syntaxNode
     }
   }
 
@@ -80,13 +85,14 @@ public enum StatementSyntax: SyntaxProtocol {
     case .whileLoop(let statement): statement.trailingSemicolon
     case .skip(let statement): statement.trailingSemicolon
     case .ifStatement(let statement): statement.trailingSemicolon
+    case .either(let statement): statement.trailingSemicolon
     }
   }
 
   static func isStatementKind(_ kind: SyntaxKind) -> Bool {
     switch kind {
     case .plusCalAssignmentStmt, .plusCalMacroCallStmt, .plusCalGuardStmt, .plusCalWithStmt,
-      .plusCalLabeledStmt, .plusCalWhileStmt, .plusCalSkipStmt, .plusCalIfStmt: true
+      .plusCalLabeledStmt, .plusCalWhileStmt, .plusCalSkipStmt, .plusCalIfStmt, .plusCalEitherStmt: true
     default: false
     }
   }
@@ -95,6 +101,10 @@ public enum StatementSyntax: SyntaxProtocol {
     switch node.kind {
     case .plusCalLabeledStmt: 2
     case .plusCalIfStmt where node.children.count == 9: 8
+    case .plusCalEitherStmt where node.children.count == 2
+      && node.children[1].children.last?.children.last?.kind == .plusCalStatementList: 1
+    case .plusCalEitherClauseList, .plusCalEitherClause, .plusCalStatementList:
+      node.children.indices.last
     default: nil
     }
   }
@@ -155,7 +165,7 @@ public struct StatementListSyntax: SyntaxProtocol, RandomAccessCollection {
     return RawSyntax(.plusCalStatementList, elements)
   }
 
-  private static func appendingSemicolon(to statement: RawSyntax) -> RawSyntax {
+  static func appendingSemicolon(to statement: RawSyntax) -> RawSyntax {
     var wrappers: [(kind: SyntaxKind, children: [RawSyntax], index: Int)] = []
     var raw = statement
     while let index = StatementSyntax.terminatorOwnerChild(in: raw) {
