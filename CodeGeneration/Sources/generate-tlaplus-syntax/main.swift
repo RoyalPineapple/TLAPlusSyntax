@@ -30,9 +30,9 @@ let layouts = [
 ]
 
 let lists = [(name: "DeclListSyntax", element: "DeclSyntax", kind: "declarationList")]
-let identifierDeclarations = [
-  (name: "ExtendsDeclSyntax", kind: "extendsDeclaration", keyword: "EXTENDS", argument: "names"),
-  (name: "VariablesDeclSyntax", kind: "variablesDeclaration", keyword: "VARIABLES", argument: "_ names"),
+let identifierDeclarations: [(name: String, kind: String, keyword: String, argument: String, alternate: String?)] = [
+  (name: "ExtendsDeclSyntax", kind: "extendsDeclaration", keyword: "EXTENDS", argument: "names", alternate: nil),
+  (name: "VariablesDeclSyntax", kind: "variablesDeclaration", keyword: "VARIABLES", argument: "_ names", alternate: "VARIABLE"),
 ]
 let signatureDeclarations = [
   (name: "RecursiveDeclSyntax", kind: "recursiveDeclaration", keyword: "RECURSIVE"),
@@ -81,17 +81,43 @@ for list in lists {
 }
 
 for declaration in identifierDeclarations {
+  let spellingMembers = declaration.alternate.map { alternate in
+    """
+
+
+        public enum Spelling: String, Sendable {
+            case \(alternate.lowercased()) = "\(alternate)"
+            case \(declaration.keyword.lowercased()) = "\(declaration.keyword)"
+        }
+
+        public var spelling: Spelling { Spelling(rawValue: keyword.text)! }
+    """
+  } ?? ""
+  let keywordValidation = declaration.alternate == nil
+    ? "" : ", let keyword = TokenSyntax(fields[0]), Spelling(rawValue: keyword.text) != nil"
+  let defaultInitializer = declaration.alternate.map { _ in
+    """
+
+
+        public init(\(declaration.argument): [IdentifierSyntax]) throws {
+            try self.init(names, spelling: .\(declaration.keyword.lowercased()))
+        }
+    """
+  } ?? ""
+  let constructorArguments = "\(declaration.argument): [IdentifierSyntax]"
+    + (declaration.alternate == nil ? "" : ", spelling: Spelling")
+  let keyword = declaration.alternate == nil ? "\"\(declaration.keyword)\"" : "spelling.rawValue"
   print(
     """
 
     public struct \(declaration.name): SyntaxProtocol {
         public let _syntaxNode: Syntax
-        public let names: [IdentifierSyntax]
+        public let names: [IdentifierSyntax]\(spellingMembers)
 
         public init?(_ node: some SyntaxProtocol) {
             guard node.kind == .\(declaration.kind) else { return nil }
             let fields = node.children(viewMode: .all)
-            guard fields.count >= 2, fields.count.isMultiple(of: 2), fields.first?.kind == .token(.keyword) else { return nil }
+            guard fields.count >= 2, fields.count.isMultiple(of: 2), fields.first?.kind == .token(.keyword)\(keywordValidation) else { return nil }
             var identifiers: [IdentifierSyntax] = []
             for (index, field) in fields.enumerated().dropFirst() {
                 guard let token = TokenSyntax(field) else { return nil }
@@ -110,16 +136,16 @@ for declaration in identifierDeclarations {
             names = identifiers
         }
 
-        public init(\(declaration.argument): [IdentifierSyntax]) throws {
+        public init(\(constructorArguments)) throws {
             guard !names.isEmpty else { throw SyntaxError.emptyList }
-            var fields: [RawSyntax] = [.leaf("\(declaration.keyword)", .keyword)]
+            var fields: [RawSyntax] = [.leaf(\(keyword), .keyword)]
             for (index, name) in names.enumerated() {
                 if index > 0 { fields.append(.leaf(",")) }
                 fields.append(name.node.prefixed(" "))
             }
             _syntaxNode = Syntax(root: RawSyntax(.\(declaration.kind), fields))
             self.names = names
-        }
+        }\(defaultInitializer)
 
         public var keyword: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
         public var nameTokens: [TokenSyntax] {

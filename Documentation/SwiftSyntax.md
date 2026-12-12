@@ -37,6 +37,15 @@ lives in the parser product. TLA+ fragments use a separate result root so
 the end-of-file token, remaining trivia, unexpected source and diagnostics
 can survive independently of the typed expression or declaration.
 
+## Delimiter fix-its
+
+`TLAPlusParser/ParseDiagnosticsGenerator.swift` adapts the tree walk in
+[`SwiftParserDiagnostics/ParseDiagnosticsGenerator.swift`](https://github.com/swiftlang/swift-syntax/blob/51d9b4a7d007e6e63c95ab1ce9e34c3cced6ffee/Sources/SwiftParserDiagnostics/ParseDiagnosticsGenerator.swift).
+The parser already produces diagnostics. An optional second pass pairs a
+diagnostic with a recovered closing delimiter and suggests a UTF-8 insertion
+only when the position and enclosing syntax are unambiguous. The original
+diagnostics and source bytes remain available. Callers choose which edits to apply.
+
 ## Current differences to keep visible
 
 - `RawSyntaxArena` holds contiguous Swift child records rather than upstream's pointer allocator and C shims. The original individually nested array prototype crashed in `swift_arrayDestroy` at 10,000 levels. The current version drains uniquely owned child layouts iteratively. Preserve that test and the shared-child lifetime test in any allocator port.
@@ -89,7 +98,9 @@ use this operation to group an expression without reformatting its interior.
 
 `Parser.parseDocumentIncrementally` accepts sorted, nonoverlapping edits in the previous revision’s UTF-8 coordinates. It checks untouched spans and replacements against the new buffer. Invalid offsets, inconsistent bytes or a previous diagnostic force a full document parse. Reuse excludes edits touching either edge of a module. The scanner still discovers every new header, so an inserted comment opener can conceal an otherwise unchanged sibling.
 
-A complete outer module ends at its own closing delimiter. Its parse starts with a fresh parser and consumes no following trivia. This boundary permits reuse without per-node lookahead lengths. The new tree references immutable raw layouts and assigns a fresh revision. The callback receives occurrences from the previous tree. No chain of previous source trees is stored in the result. Single-module parsing, declarations inside changed modules and PlusCal overlays have no incremental reuse yet.
+A complete outer module ends at its own closing delimiter. Its parse starts with a fresh parser and consumes no following trivia. This boundary permits reuse without per-node lookahead lengths. The new tree references immutable raw layouts and assigns a fresh revision. The callback receives occurrences from the previous tree. No chain of previous source trees is stored in the result.
+
+Pass `reuseUnchangedDeclarations: true` to include complete, newline-led operator declarations after the final edit inside an outer module's declaration list. The unchanged suffix covers forward lookahead, and owned line trivia preserves the columns the expression parser sees. The current module parser must reach the mapped declaration boundary at outer depth. The strict single-module entry point and PlusCal overlays continue to parse their full input. [SwiftParser's incremental node lookup](https://github.com/swiftlang/swift-syntax/blob/51d9b4a7d007e6e63c95ab1ce9e34c3cced6ffee/Sources/SwiftParser/IncrementalParseTransition.swift#L184-L223)
 
 The document edit runner compares every node’s kind, ranges, child count and token presence against a full reparse. It also checks exact output, diagnostics, fresh IDs and the set of sibling modules reported as reused.
 

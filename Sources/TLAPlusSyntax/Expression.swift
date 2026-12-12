@@ -108,7 +108,7 @@ public struct ExprSyntax: SyntaxProtocol {
   public enum Grouping: Sendable {
     /// Use the established parenthesization of the typed builders.
     case conservative
-    /// Omit inserted parentheses when distinct precedence ranges preserve the operand tree.
+    /// Omit inserted parentheses when precedence or a left-associative infix chain preserves the operand tree.
     case byPrecedence
   }
 
@@ -122,6 +122,10 @@ public struct ExprSyntax: SyntaxProtocol {
         return self
       case (.prefix(let outer), .infix(let inner)) where inner.binding.lowerBound > outer.binding.upperBound:
         return self
+      case (.infix(let outer), .infix(let inner)):
+        let bindsMoreTightly = inner.binding.lowerBound > outer.binding.upperBound
+        let foldsLeft = index == 0 && inner == outer && outer.isLeftAssociative
+        return (bindsMoreTightly || foldsLeft) && endsBeforeInfixOperator(outer) ? self : .parentheses(self)
       default:
         break
       }
@@ -153,19 +157,48 @@ public struct ExprSyntax: SyntaxProtocol {
     }
   }
 
+  /// Follow the exposed right edge. Each pending operator must fold before the
+  /// incoming operator, and a keyword form can keep consuming its body.
+  private func endsBeforeInfixOperator(_ incoming: Operator) -> Bool {
+    var tail = node
+    while case .expression(let kind) = tail.kind {
+      switch kind {
+      case .infix(let pending):
+        guard pending.binding.lowerBound > incoming.binding.upperBound || (pending == incoming && incoming.isLeftAssociative)
+        else { return false }
+      case .prefix(let pending):
+        guard pending.binding.lowerBound > incoming.binding.upperBound else { return false }
+      case .reference, .integer, .stringLiteral, .booleanLiteral, .builtinSet, .previousValue,
+        .parentheses, .tuple, .setEnumeration, .setFilter, .setMap, .recordLiteral, .recordSet,
+        .functionConstructor, .functionSet, .functionEvaluation, .operatorApplication, .except,
+        .memberAccess, .qualifiedReference, .prime, .postfixOperator:
+        return true
+      default:
+        return false
+      }
+      guard let operand = tail.children.last else { return false }
+      tail = operand
+    }
+    return false
+  }
+
   public static func binary(_ lhs: Self, _ op: Operator, _ rhs: Self) -> Self {
     binary(lhs, op, rhs, grouping: .conservative)
   }
 
   public static func binary(_ lhs: Self, _ op: Operator, _ rhs: Self, grouping: Grouping) -> Self {
+    binary(lhs, op, rhs, grouping: grouping, spelling: op.rawValue)
+  }
+
+  fileprivate static func binary(_ lhs: Self, _ op: Operator, _ rhs: Self, grouping: Grouping, spelling: String) -> Self {
     let kind = Kind.infix(op)
     let space = op == .range ? "" : " "
     return Self(
       node: RawSyntax(
         .expression(kind),
         [
-          lhs.grouped(under: kind, grouping: grouping).node, .leaf(op.rawValue, space: space),
-          rhs.grouped(under: kind, grouping: grouping).node.prefixed(space),
+          lhs.grouped(under: kind, at: 0, grouping: grouping).node, .leaf(spelling, space: space),
+          rhs.grouped(under: kind, at: 2, grouping: grouping).node.prefixed(space),
         ]
       )
     )
@@ -205,6 +238,20 @@ public struct InfixOperatorExprSyntax: SyntaxProtocol {
     leftOperand: ExprSyntax, operator op: ExprSyntax.Operator, rightOperand: ExprSyntax, grouping: ExprSyntax.Grouping
   ) {
     expression = .binary(leftOperand, op, rightOperand, grouping: grouping)
+  }
+
+  /// Constructs an infix expression with a checked operator spelling such as
+  /// '#' or '\union'. Parenthesization uses the operator's usual precedence.
+  public init(
+    leftOperand: ExprSyntax, operator op: OperatorReferenceExprSyntax,
+    rightOperand: ExprSyntax, grouping: ExprSyntax.Grouping = .conservative
+  ) throws {
+    let token = op.operator
+    guard token.presence == .present, token.tokenKind == .punctuation,
+      OperatorReferenceExprSyntax.acceptsSpelling(token.spelling),
+      let infix = ExprSyntax.Operator(spelling: token.text)
+    else { throw SyntaxError.expectedOperatorName }
+    expression = ExprSyntax.binary(leftOperand, infix, rightOperand, grouping: grouping, spelling: token.text)
   }
 
   public var leftOperand: ExprSyntax { expression.operands[0] }

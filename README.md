@@ -59,6 +59,32 @@ Every interpolation takes an `ExprSyntax`. The builder puts parentheses around i
 
 The same list builder works with `OperatorApplicationExprSyntax(base:)` and `FunctionEvaluationExprSyntax(base:)`. Tuples can be empty. Calls and function evaluations require at least one argument.
 
+### Choosing a written spelling
+
+When building new declarations, choose the singular keyword with
+`spelling: .variable` or `spelling: .constant`. The default is plural.
+When rebuilding parsed declarations, pass their `spelling` property to
+retain the keyword. A checked operator reference selects an infix alias.
+
+```swift
+import TLAPlusSyntax
+
+let x = try IdentifierSyntax(validating: "x")
+let variables = try VariablesDeclSyntax([x], spelling: .variable)
+let domain = PrefixOperatorExprSyntax(operator: .domain, operand: .reference(x))
+let comparison = try InfixOperatorExprSyntax(
+  leftOperand: domain.expression,
+  operator: OperatorReferenceExprSyntax(validatingSpelling: "#"),
+  rightOperand: .integer(1),
+  grouping: .byPrecedence
+)
+print(variables)   // VARIABLE x
+print(comparison)  // DOMAIN x # 1
+```
+
+The grouping option uses the grammar's precedence rules. Explicit
+parentheses in the supplied operands remain part of the tree.
+
 ## Reading and editing
 
 ```swift
@@ -75,6 +101,32 @@ func read(_ bytes: [UInt8]) throws -> ModuleSyntax {
 Use `file.syntaxTextBytes` for exact recovery, including malformed UTF-8. A strict read accepts one module with optional EXTENDS, VARIABLE or VARIABLES lists, nullary expression definitions and named INSTANCE substitutions. Supported expressions include nullary LET bindings, calls, function evaluation, selected prefix operators, identifiers, naturals, strings, parentheses, prime, arithmetic (+, -, *), equality, less-than, membership, ranges, EXCEPT updates, conditionals, tuples, named stuttering frames, qualified references and aligned junction lists. Operator aliases keep their spelling. The parser caps diagnostics at 100 and group nesting at 128.
 
 The [Reader](Examples/Reader) client inspects the typed guard and invariant, reconstructs the source from token bytes, replaces the guard occurrence and reparses the result. The [comparison tool](Tools/Conformance) checks independent syntax trees and named errors. See [coverage](Documentation/Coverage.md) for precise limitations.
+
+### Previewing a delimiter fix
+
+`ParseDiagnosticsGenerator` pairs diagnostics from a file or fragment with
+optional edits. Each range uses UTF-8 byte offsets in the original input.
+For example, the missing parenthesis belongs before the trailing comment.
+
+```swift
+import TLAPlusParser
+import TLAPlusSyntax
+
+var bytes = Array("F(\"λ\" \\* keep this comment\r\n".utf8)
+let fragment = Parser.parseExpression(source: bytes)
+let reports = ParseDiagnosticsGenerator.diagnostics(for: fragment)
+if let edit = reports.first?.fixIts.first?.edits.first {
+  let range = edit.range.lowerBound.utf8Offset..<edit.range.upperBound.utf8Offset
+  bytes.replaceSubrange(range, with: edit.replacementBytes)
+  let repaired = Parser.parseExpression(source: bytes)
+  _ = try repaired.requireCompleteSyntax()
+  print(String(decoding: bytes, as: UTF8.self))
+}
+```
+
+The generator offers a closing `)`, `]` or `}` only when the recovered
+tree identifies a single insertion site with a complete interior.
+Ambiguous cases retain their diagnostics with an empty `fixIts` array.
 
 ### Building and editing modules
 
@@ -98,6 +150,41 @@ For exact reconstruction, pass the parsed frame tokens, `DeclListSyntax(reusing:
 and the end-of-file token to the full initializer. Use `positionedElements` to
 select a declaration. After an edit, obtain occurrence IDs from the new tree.
 Tokens expose both the original `leadingTrivia` bytes and `leadingTriviaPieces`.
+
+### Combining typed declarations with existing source sections
+
+Parse each existing TLA+ section as a complete declaration list. Insert its
+positioned elements to retain their layout, and carry the fragment’s EOF
+trivia to the next declaration along with any typed PlusCal comments.
+
+```swift
+import PlusCalSyntax
+import TLAPlusParser
+import TLAPlusSyntax
+
+let name = try IdentifierSyntax(validating: "Mixed")
+let existing = TLAPlusParser.Parser.parseDeclarationList(
+  source: "Legacy == 1\n\\* from the existing section"
+)
+let declarations = try existing.requireCompleteSyntax()
+let algorithm = try AlgorithmSyntax(name: name, statements: [.skip(SkipStmtSyntax())])
+let comment = try algorithm.commentTrivia()
+let prelude = try OperatorDeclSyntax("Before", body: .integer(0))
+var module = try ModuleSyntax(name: name, declarations: DeclListSyntax([.definition(prelude)]))
+for (index, declaration) in declarations.positionedElements.enumerated() {
+  module = try module.inserting(declaration, at: module.declarations.count,
+    leadingTrivia: index == 0 ? .newline : [])
+}
+let boundary = existing.endOfFileToken.leadingTriviaPieces + .newline + comment + .newline
+let postlude = try OperatorDeclSyntax("After", body: .integer(2))
+module = try module.inserting(.definition(postlude), at: module.declarations.count, leadingTrivia: boundary)
+```
+
+Here the added newline terminates the existing section’s final line comment.
+If the comment and remaining trivia belong at the end of the module body,
+create the footer token with `module.terminator.withLeadingTrivia(boundary)`.
+Install it using `replacingToken` with `preservingLeadingTrivia: false`.
+The module’s final EOF token owns the bytes after `====`.
 
 ### Incremental document edits
 
