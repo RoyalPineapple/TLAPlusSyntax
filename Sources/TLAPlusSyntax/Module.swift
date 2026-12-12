@@ -158,9 +158,7 @@ public enum DeclSyntax: Sendable {
       return try? IdentifierSyntax(validating: token.text)
     }
     func signature(_ field: Syntax) -> OperatorSignatureSyntax? {
-      if let signature = OperatorSignatureSyntax(field) { return signature }
-      guard let identifier = name(field) else { return nil }
-      return OperatorSignatureSyntax(name: identifier, arity: 0)
+      OperatorSignatureSyntax.forDeclarationField(field)
     }
     switch syntax.kind {
     case .extendsDeclaration:
@@ -221,28 +219,12 @@ public enum DeclSyntax: Sendable {
         let body = ExprSyntax(fields[fields.count - 1]) else { return nil }
       let parameters = fields.dropFirst(2).dropLast(3).compactMap(signature)
       self = .definition(OperatorDeclSyntax(name: id, parameterSignatures: parameters, body: body))
-    case .instanceDeclaration, .unnamedInstanceDeclaration:
-      let named = syntax.kind == .instanceDeclaration
-      guard let keyword = fields.firstIndex(where: { TokenSyntax($0)?.text == "INSTANCE" }) else { return nil }
-      let moduleIndex = keyword + 1
-      guard fields.count > moduleIndex, let module = name(fields[moduleIndex]) else { return nil }
-      var bindings = [SubstitutionSyntax]()
-      for field in fields where field.kind == .substitution {
-        let items = field.children(viewMode: .all)
-        guard items.count == 3, let target = name(items[0]), let value = ExprSyntax(items[2]) else { return nil }
-        bindings.append(SubstitutionSyntax(target, value: value))
-      }
-      if named {
-        guard let id = name(fields[0]),
-          let instance = try? InstanceDeclSyntax(
-            id.text, parameterSignatures: fields.prefix(keyword).dropFirst(2).dropLast(2).compactMap(signature),
-            module: module, substitutions: bindings
-          )
-        else { return nil }
-        self = .instance(instance)
-      } else {
-        self = .unnamedInstance(UnnamedInstanceDeclSyntax(module: module, substitutions: bindings))
-      }
+    case .instanceDeclaration:
+      guard let decl = InstanceDeclSyntax(syntax) else { return nil }
+      self = .instance(decl)
+    case .unnamedInstanceDeclaration:
+      guard let decl = UnnamedInstanceDeclSyntax(syntax) else { return nil }
+      self = .unnamedInstance(decl)
     default: return nil
     }
   }
@@ -472,6 +454,12 @@ public struct ModuleSyntax: SyntaxProtocol {
 }
 
 extension OperatorSignatureSyntax {
+  static func forDeclarationField(_ field: Syntax) -> Self? {
+    if let signature = Self(field) { return signature }
+    guard let token = TokenSyntax(field), let identifier = try? IdentifierSyntax(validating: token.text) else { return nil }
+    return Self(name: identifier, arity: 0)
+  }
+
   var identifier: IdentifierSyntax? { try? IdentifierSyntax(validating: name.text) }
   fileprivate var declarationNode: RawSyntax { arity == 0 ? name._syntaxNode.raw : _syntaxNode.raw }
   public var name: TokenSyntax {
