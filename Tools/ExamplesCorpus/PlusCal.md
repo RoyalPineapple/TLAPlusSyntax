@@ -12,7 +12,7 @@ The reader finds all 35 markers and preserves every byte across 420 inputs. It a
 
 ## Native results
 
-The [strict baseline](CompleteAlgorithms.txt) protects seven paths. The eighth control, `Consensus`, supplies the UTF-8 position after the final brace from a literal boundary in the pinned file. The document API verifies that position and checks for extra directives. The strict reader still reports `plusCal.trailingAlgorithmSource` for the following prose.
+The [strict baseline](CompleteAlgorithms.txt) protects 11 paths. The separate document control, `Consensus`, supplies the UTF-8 position after the final brace from a literal boundary in the pinned file. The document API verifies that position and checks for extra directives. The strict reader still reports `plusCal.trailingAlgorithmSource` for the following prose.
 
 | Module | Reader | Selected expression | Typed context | Automated TLC states per version |
 |---|---|---|---|---:|
@@ -23,11 +23,15 @@ The [strict baseline](CompleteAlgorithms.txt) protects seven paths. The eighth c
 | SumSequence | Strict | `n+1` | Fair algorithm, second assignment | — |
 | Lock | Strict | `l = 1` | Macro guard used by a process loop | 12 |
 | Peterson | Strict | `~c[Other(self)] \/ turn = self` | Labeled process guard | 42 |
+| Reachable | Strict | `v \notin marked` | Conditional inside a binding | — |
+| Barriers | Strict | `rdv = N` | Labeled process conditional | 29,279 |
+| Quicksort | Strict | `Cardinality(I) = 1` | Conditional inside grouped bindings | 4,548 |
+| BinarySearch | Strict | `mval = val` | Conditional with an else-if chain | 27,953 |
 | Consensus | Document | `chosen = {}` | Macro guard and membership binding | 4 |
 
-For each row, the native control independently locates the physical comment and expression in the pinned bytes. It checks every token range, trivia, traversal and occurrence identity. It groups the expression, compares the full edited bytes, requires the old occurrence to be stale and verifies that the retained translation is unchanged. Reparsing must yield a parenthesized expression with the expected operand kind. The separate reference checks require fresh translations, preserved comment bytes, changed generated actions and successful SANY processing. The TLC column counts distinct states in the automated checks. See also the [sequential](../Conformance/PlusCal/StatementSequences/Findings.md), [macro](../Conformance/PlusCal/Macros/Findings.md), [process](../Conformance/PlusCal/Processes/Findings.md) and [fair loop](../Conformance/PlusCal/FairLoops/Findings.md) reports.
+For each row, the native control independently locates the physical comment and expression in the pinned bytes. It checks every token range, trivia, traversal and occurrence identity. It groups the expression, compares the full edited bytes, requires the old occurrence to be stale and verifies that the retained translation is unchanged. Reparsing must yield a parenthesized expression with the expected operand kind. The separate reference checks require fresh translations, preserved comment bytes, changed generated actions and successful SANY processing. The TLC column counts distinct states in the automated checks. See also the [sequential](../Conformance/PlusCal/StatementSequences/Findings.md), [macro](../Conformance/PlusCal/Macros/Findings.md), [process](../Conformance/PlusCal/Processes/Findings.md), [fair loop](../Conformance/PlusCal/FairLoops/Findings.md) and [conditional](../Conformance/PlusCal/Conditionals/Findings.md) reports. The Reachable model exceeded the 30-second check budget.
 
-Of the 28 remaining strict first failures, seven stop at `fair process`, five at process-local declarations, four at `if`, four at `either`, six at P syntax, one at a grouped `with` binding and one at the prose epilogue. Further constructs can occur behind these first failures. The table below counts all occurrences by file.
+Of the 24 remaining strict first failures, seven stop at `fair process`, five at process-local declarations, four at `either`, one at `goto`, six at P syntax and one at the prose epilogue. Further constructs can occur behind these first failures. The table below counts all occurrences by file.
 
 | Ranked body form | Paths | Representative source |
 |---|---:|---|
