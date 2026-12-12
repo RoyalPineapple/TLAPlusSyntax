@@ -20,26 +20,36 @@ public struct VariablesDeclSyntax: Sendable {
 
 public struct OperatorDeclSyntax: Sendable {
   public let name: IdentifierSyntax
-  public let parameters: [IdentifierSyntax]
+  public let parameterSignatures: [OperatorSignatureSyntax]
+  public var parameters: [IdentifierSyntax] { parameterSignatures.compactMap(\.identifier) }
   public let body: ExprSyntax
 
   public init(_ name: String, parameters: [IdentifierSyntax] = [], body: ExprSyntax) throws {
-    self.init(name: try IdentifierSyntax(validating: name), parameters: parameters, body: body)
+    try self.init(name, parameterSignatures: parameters.map { OperatorSignatureSyntax(name: $0, arity: 0) }, body: body)
   }
 
-  init(name: IdentifierSyntax, parameters: [IdentifierSyntax] = [], body: ExprSyntax) {
+  public init(_ name: String, parameterSignatures: [OperatorSignatureSyntax], body: ExprSyntax) throws {
+    self.init(name: try IdentifierSyntax(validating: name), parameterSignatures: parameterSignatures, body: body)
+  }
+
+  init(name: IdentifierSyntax, parameterSignatures: [OperatorSignatureSyntax] = [], body: ExprSyntax) {
     self.name = name
-    self.parameters = parameters
+    self.parameterSignatures = parameterSignatures
     self.body = body
   }
 }
 
 public struct ConstantsDeclSyntax: Sendable {
-  public let names: [IdentifierSyntax]
+  public let signatures: [OperatorSignatureSyntax]
+  public var names: [IdentifierSyntax] { signatures.compactMap(\.identifier) }
 
   public init(_ names: [IdentifierSyntax]) throws {
-    guard !names.isEmpty else { throw SyntaxError.emptyList }
-    self.names = names
+    try self.init(signatures: names.map { OperatorSignatureSyntax(name: $0, arity: 0) })
+  }
+
+  public init(signatures: [OperatorSignatureSyntax]) throws {
+    guard !signatures.isEmpty else { throw SyntaxError.emptyList }
+    self.signatures = signatures
   }
 }
 
@@ -132,6 +142,11 @@ public enum DeclSyntax: Sendable {
       guard let token = TokenSyntax(field) else { return nil }
       return try? IdentifierSyntax(validating: token.text)
     }
+    func signature(_ field: Syntax) -> OperatorSignatureSyntax? {
+      if let signature = OperatorSignatureSyntax(field) { return signature }
+      guard let identifier = name(field) else { return nil }
+      return OperatorSignatureSyntax(name: identifier, arity: 0)
+    }
     switch syntax.kind {
     case .extendsDeclaration, .variablesDeclaration:
       let names = fields.dropFirst().compactMap(name)
@@ -146,7 +161,7 @@ public enum DeclSyntax: Sendable {
       guard let decl = try? RecursiveDeclSyntax(fields.compactMap { OperatorSignatureSyntax($0) }) else { return nil }
       self = .recursive(decl)
     case .constantsDeclaration:
-      guard let decl = try? ConstantsDeclSyntax(fields.dropFirst().compactMap(name)) else { return nil }
+      guard let decl = try? ConstantsDeclSyntax(signatures: fields.dropFirst().compactMap(signature)) else { return nil }
       self = .constants(decl)
     case .assumptionDeclaration:
       guard fields.count == 2 || fields.count == 4, let keyword = TokenSyntax(fields[0]),
@@ -178,8 +193,8 @@ public enum DeclSyntax: Sendable {
     case .operatorDeclaration:
       guard fields.count == 3 || fields.count >= 6, let id = name(fields[0]),
         let body = ExprSyntax(fields[fields.count - 1]) else { return nil }
-      let parameters = fields.dropFirst(2).dropLast(3).compactMap(name)
-      self = .definition(OperatorDeclSyntax(name: id, parameters: parameters, body: body))
+      let parameters = fields.dropFirst(2).dropLast(3).compactMap(signature)
+      self = .definition(OperatorDeclSyntax(name: id, parameterSignatures: parameters, body: body))
     case .instanceDeclaration, .unnamedInstanceDeclaration:
       let named = syntax.kind == .instanceDeclaration
       let moduleIndex = named ? 3 : 1
@@ -217,7 +232,13 @@ public enum DeclSyntax: Sendable {
     case .extends(let item): return list(.extendsDeclaration, "EXTENDS", item.names)
     case .variables(let item): return list(.variablesDeclaration, "VARIABLES", item.names)
     case .recursive(let item): return item.node
-    case .constants(let item): return list(.constantsDeclaration, "CONSTANTS", item.names)
+    case .constants(let item):
+      var fields: [RawSyntax] = [.leaf("CONSTANTS", .keyword)]
+      for (index, signature) in item.signatures.enumerated() {
+        if index > 0 { fields.append(.leaf(",")) }
+        fields.append(signature.declarationNode.withLeadingTrivia([32]))
+      }
+      return RawSyntax(.constantsDeclaration, fields)
     case .assumption(let item):
       var fields: [RawSyntax] = [.leaf(item.keyword.text, .keyword)]
       if let name = item.name {
@@ -251,11 +272,11 @@ public enum DeclSyntax: Sendable {
     case .separator(let token): return RawSyntax(.moduleSeparator, [token._syntaxNode.raw])
     case .definition(let item):
       var fields = [item.name.node]
-      if !item.parameters.isEmpty {
+      if !item.parameterSignatures.isEmpty {
         fields.append(.leaf("("))
-        for (index, parameter) in item.parameters.enumerated() {
+        for (index, parameter) in item.parameterSignatures.enumerated() {
           if index > 0 { fields.append(.leaf(",")) }
-          fields.append(parameter.node.prefixed(index == 0 ? "" : " "))
+          fields.append(parameter.declarationNode.withLeadingTrivia(index == 0 ? [] : [32]))
         }
         fields.append(.leaf(")"))
       }
@@ -423,6 +444,8 @@ public struct ModuleSyntax: SyntaxProtocol {
 }
 
 extension OperatorSignatureSyntax {
+  fileprivate var identifier: IdentifierSyntax? { try? IdentifierSyntax(validating: name.text) }
+  fileprivate var declarationNode: RawSyntax { arity == 0 ? name._syntaxNode.raw : _syntaxNode.raw }
   public var name: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
   public var arity: Int { tokens(viewMode: .all).filter { $0.text == "_" }.count }
 

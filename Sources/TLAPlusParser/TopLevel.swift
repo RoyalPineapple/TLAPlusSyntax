@@ -164,28 +164,29 @@ extension Parser {
         fields.append(RawSyntax(.operatorSignature, [missingToken(.identifier)]))
         break
       }
-      if !at(.identifier), atOperatorDeclaration {
+      if atSymbolicOperatorDeclaration {
         abandonParsing("unsupportedDeclaration", "Symbolic RECURSIVE signatures are outside the supported grammar.")
         break
       }
-      fields.append(parseOperatorSignature())
+      fields.append(parseOperatorDeclaration(wrappingBareName: true))
       guard let comma = consume(if: .punctuation, ",") else { break }
       fields.append(comma)
     } while true
     return RawSyntax(.recursiveDeclaration, fields)
   }
 
-  private mutating func parseOperatorSignature() -> RawSyntax {
-    var fields = [expectIdentifier()]
-    if let open = consume(if: .punctuation, "(") {
-      fields.append(open)
-      repeat {
-        fields.append(expect(.punctuation, "_", diagnostic: "missingOperatorPlaceholder"))
-        guard let comma = consume(if: .punctuation, ",") else { break }
-        fields.append(comma)
-      } while true
-      fields.append(expect(.punctuation, ")", diagnostic: "missingRightParen"))
+  private mutating func parseOperatorDeclaration(wrappingBareName: Bool = false) -> RawSyntax {
+    let name = expectIdentifier()
+    guard let open = consume(if: .punctuation, "(") else {
+      return wrappingBareName ? RawSyntax(.operatorSignature, [name]) : name
     }
+    var fields = [name, open]
+    repeat {
+      fields.append(expect(.punctuation, "_", diagnostic: "missingOperatorPlaceholder"))
+      guard let comma = consume(if: .punctuation, ",") else { break }
+      fields.append(comma)
+    } while true
+    fields.append(expect(.punctuation, ")", diagnostic: "missingRightParen"))
     return RawSyntax(.operatorSignature, fields)
   }
 
@@ -218,20 +219,8 @@ extension Parser {
 
   private mutating func parseOperatorDefinition() -> RawSyntax {
     let name = expectIdentifier()
-    var fields = [name]
-    if let open = consume(if: .punctuation, "(") {
-      fields.append(open)
-      repeat {
-        if atOperatorDeclaration {
-          abandonParsing("unsupportedDeclaration", "Operator parameters are outside the supported grammar.")
-          return RawSyntax(.unexpectedNodes, fields)
-        }
-        fields.append(expectIdentifier())
-        guard let comma = consume(if: .punctuation, ",") else { break }
-        fields.append(comma)
-      } while true
-      fields.append(expect(.punctuation, ")", diagnostic: "missingRightParen"))
-    }
+    var fields = [name] + parseOperatorParameters()
+    if hasAbandonedParsing { return RawSyntax(.unexpectedNodes, fields) }
     let definingToken = expect(.punctuation, "==", diagnostic: "missingDefiningOperator")
     if at(.keyword, "INSTANCE") {
       if fields.count == 1 {
@@ -243,6 +232,23 @@ extension Parser {
     fields.append(definingToken)
     fields.append(parseSequenceExpression())
     return RawSyntax(.operatorDeclaration, fields)
+  }
+
+  /// Parse the parenthesized fields shared by module and LET operator definitions.
+  mutating func parseOperatorParameters() -> [RawSyntax] {
+    guard let open = consume(if: .punctuation, "(") else { return [] }
+    var fields = [open]
+    repeat {
+      if atSymbolicOperatorDeclaration {
+        abandonParsing("unsupportedDeclaration", "Symbolic operator parameters are outside the supported grammar.")
+        return fields
+      }
+      fields.append(parseOperatorDeclaration())
+      guard let comma = consume(if: .punctuation, ",") else { break }
+      fields.append(comma)
+    } while true
+    fields.append(expect(.punctuation, ")", diagnostic: "missingRightParen"))
+    return fields
   }
 
   private mutating func parseFunctionDefinition() -> RawSyntax {
@@ -278,11 +284,12 @@ extension Parser {
         fields.append(missingToken(.identifier))
         break
       }
-      if kind == .constantsDeclaration, atOperatorDeclaration {
-        abandonParsing("unsupportedDeclaration", "Operator constants are outside the supported grammar.")
+      if kind == .constantsDeclaration, atSymbolicOperatorDeclaration {
+        abandonParsing("unsupportedDeclaration", "Symbolic operator constants are outside the supported grammar.")
         break
       }
-      fields.append(expectIdentifier())
+      let item = kind == .constantsDeclaration ? parseOperatorDeclaration() : expectIdentifier()
+      fields.append(item)
       guard let comma = consume(if: .punctuation, ",") else { break }
       fields.append(comma)
     } while true
@@ -305,13 +312,27 @@ extension Parser {
     var lookahead = lexemes
     _ = lookahead.next()
     repeat {
-      guard lookahead.next()?.tokenKind == .identifier,
-        let separator = lookahead.next(), separator.tokenKind == .punctuation
-      else { return false }
+      guard lookahead.next()?.tokenKind == .identifier else { return false }
+      let next = lookahead.peek()
+      if next.tokenKind == .punctuation, next.text == "(" {
+        _ = lookahead.next()
+        guard skipOperatorPlaceholders(in: &lookahead) else { return false }
+      }
+      guard let separator = lookahead.next(), separator.tokenKind == .punctuation else { return false }
       if separator.text == ")" {
         let equal = lookahead.peek()
         return equal.tokenKind == .punctuation && equal.text == "=="
       }
+      guard separator.text == "," else { return false }
+    } while true
+  }
+
+  private func skipOperatorPlaceholders(in lookahead: inout Lexer.LexemeSequence) -> Bool {
+    repeat {
+      guard let placeholder = lookahead.next(), placeholder.tokenKind == .punctuation, placeholder.text == "_",
+        let separator = lookahead.next(), separator.tokenKind == .punctuation
+      else { return false }
+      if separator.text == ")" { return true }
       guard separator.text == "," else { return false }
     } while true
   }
@@ -324,8 +345,7 @@ extension Parser {
     at(.keyword, "ASSUME") || at(.keyword, "ASSUMPTION") || at(.keyword, "AXIOM")
   }
 
-  private var atOperatorDeclaration: Bool {
-    if at(.identifier) { return peek().text == "(" }
+  private var atSymbolicOperatorDeclaration: Bool {
     if at(.punctuation, "_") { return true }
     guard peek().text == "_" else { return false }
     return at(.punctuation)

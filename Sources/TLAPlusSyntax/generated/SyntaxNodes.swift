@@ -362,6 +362,8 @@ open class SyntaxVisitor {
   open func visitPost(_ node: RecordExprSyntax) { visitPost(node.expression) }
   open func visit(_ node: SetMapExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
   open func visitPost(_ node: SetMapExprSyntax) { visitPost(node.expression) }
+  open func visit(_ node: CartesianProductExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
+  open func visitPost(_ node: CartesianProductExprSyntax) { visitPost(node.expression) }
 
   func enter(_ node: ExprSyntax) -> SyntaxVisitorContinueKind {
     if let typed = FunctionEvaluationExprSyntax(node) { return visit(typed) }
@@ -390,6 +392,7 @@ open class SyntaxVisitor {
     if let typed = QuantifiedExprSyntax(node) { return visit(typed) }
     if let typed = RecordExprSyntax(node) { return visit(typed) }
     if let typed = SetMapExprSyntax(node) { return visit(typed) }
+    if let typed = CartesianProductExprSyntax(node) { return visit(typed) }
     return visit(node)
   }
 
@@ -420,6 +423,7 @@ open class SyntaxVisitor {
     if let typed = QuantifiedExprSyntax(node) { return visitPost(typed) }
     if let typed = RecordExprSyntax(node) { return visitPost(typed) }
     if let typed = SetMapExprSyntax(node) { return visitPost(typed) }
+    if let typed = CartesianProductExprSyntax(node) { return visitPost(typed) }
     visitPost(node)
   }
 }
@@ -455,6 +459,7 @@ open class SyntaxRewriter {
   open func visit(_ node: QuantifiedExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: RecordExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: SetMapExprSyntax) -> ExprSyntax { visit(node.expression) }
+  open func visit(_ node: CartesianProductExprSyntax) -> ExprSyntax { visit(node.expression) }
 
   func transform(_ node: ExprSyntax) -> ExprSyntax {
     if let typed = FunctionEvaluationExprSyntax(node) { return visit(typed) }
@@ -483,6 +488,7 @@ open class SyntaxRewriter {
     if let typed = QuantifiedExprSyntax(node) { return visit(typed) }
     if let typed = RecordExprSyntax(node) { return visit(typed) }
     if let typed = SetMapExprSyntax(node) { return visit(typed) }
+    if let typed = CartesianProductExprSyntax(node) { return visit(typed) }
     return visit(node)
   }
 }

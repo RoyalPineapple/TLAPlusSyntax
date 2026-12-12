@@ -32,7 +32,8 @@ extension Parser {
     // frame. Closing a frame can synthesize its delimiter at the same offset.
     while true {
       let index = frames.count - 1
-      let usesCallerTerminator = frames[index].usesCallerTerminator && frames[index].quantifierBinding == nil
+      let usesCallerTerminator = frames[index].usesCallerTerminator
+        && frames[index].quantifierBinding == nil && frames[index].localDefinitionHeader == nil
       let atCallerTerminator = !hasAbandonedParsing && usesCallerTerminator && isTerminator(currentToken)
       let column = currentToken.column
       let outdented = column <= frames[index].layoutColumn
@@ -105,7 +106,7 @@ extension Parser {
               var frame = ExpressionSequence(
                 group: kind, fields: [open], layoutColumn: frames[index].layoutColumn,
                 inheritedPreviousValue: frames[index].allowsPreviousValue,
-                usesCallerTerminator: kind == .quantified && usesCallerTerminator
+                usesCallerTerminator: (kind == .quantified || kind == .letIn) && usesCallerTerminator
               )
               if kind == .alwaysStuttering {
                 frame.fields.append(consumeAnyToken())
@@ -117,10 +118,10 @@ extension Parser {
                 startSetFrame(in: &frame)
               }
               if kind == .letIn {
-                if atDefinitionStart {
+                if atLocalDefinitionStart {
                   frame.localDefinitionHeader = parseLocalDefinitionHeader()
                 } else {
-                  abandonParsing("unsupportedLetDefinition", "Expected a nullary operator definition after LET.")
+                  abandonParsing("unsupportedLetDefinition", "Expected a local operator definition after LET.")
                 }
               }
               if kind == .quantified {
@@ -188,7 +189,7 @@ extension Parser {
           abandonParsing("maximumNestingLevel", "Expression nesting exceeds the parser limit.")
         } else if at(.punctuation), ["(", "[", "!"].contains(currentToken.text) {
           abandonParsing("unsupportedExpression", "This postfix expression is outside the supported grammar.")
-        } else if let incoming = currentInfixOperator {
+        } else if let incoming = currentSequenceInfixOperator {
           // A line break does not terminate an infix sequence. The active
           // junction's column already controls whether the operator belongs here.
           if let pending = frames[index].reduce(
@@ -197,7 +198,7 @@ extension Parser {
             abandonPrecedenceConflict(pending, in: &frames[index])
           } else {
             let token = consumeAnyToken()
-            frames[index].appendOperator(.infix(incoming), token)
+            frames[index].appendOperator(incoming, token)
             continue
           }
         }
@@ -275,14 +276,14 @@ extension Parser {
       }
       if kind == .letIn, let header = finished.localDefinitionHeader {
         finished.fields.append(RawSyntax(.operatorDeclaration, header + [expression]))
-        if !hasAbandonedParsing, !outdented, atDefinitionStart {
+        if !hasAbandonedParsing, !outdented, atLocalDefinitionStart {
           finished.localDefinitionHeader = parseLocalDefinitionHeader()
         } else {
           if !hasAbandonedParsing, !outdented, let keyword = consume(if: .keyword, "IN") {
             finished.fields.append(keyword)
           } else {
             if !hasAbandonedParsing {
-              abandonParsing("unsupportedLetDefinition", "Expected IN or another nullary operator definition.")
+              abandonParsing("unsupportedLetDefinition", "Expected IN or another local operator definition.")
             }
             finished.fields.append(missingToken(.keyword, "IN"))
           }
@@ -735,10 +736,18 @@ extension Parser {
     return ExprSyntax.PrefixOperator(spelling: currentToken.text)
   }
 
+  private var atLocalDefinitionStart: Bool {
+    atDefinitionStart || atParameterizedDefinitionStart
+  }
+
   private mutating func parseLocalDefinitionHeader() -> [RawSyntax] {
     let name = expectIdentifier()
-    let equals = expect(.punctuation, "==", diagnostic: "missingDefiningOperator")
-    return [name, equals]
+    let parameters = parseOperatorParameters()
+    let equals =
+      hasAbandonedParsing
+      ? missingToken(.punctuation, "==")
+      : expect(.punctuation, "==", diagnostic: "missingDefiningOperator")
+    return [name] + parameters + [equals]
   }
 
   private mutating func abandonPrecedenceConflict(_ pending: SequenceOperator, in frame: inout ExpressionSequence) {
@@ -752,6 +761,12 @@ extension Parser {
   private var currentInfixOperator: ExprSyntax.Operator? {
     guard at(.punctuation), !atProofStepStart else { return nil }
     return ExprSyntax.Operator(spelling: currentToken.text)
+  }
+
+  private var currentSequenceInfixOperator: SequenceOperator? {
+    if let op = currentInfixOperator { return .infix(op) }
+    guard at(.punctuation), ["\\X", "\\times", "×"].contains(currentToken.text) else { return nil }
+    return .cartesianProduct
   }
 }
 
@@ -767,14 +782,16 @@ private enum SetPhase {
   case mapDomain([RawSyntax])
 }
 
-private enum SequenceOperator {
+private enum SequenceOperator: Equatable {
   case infix(ExprSyntax.Operator)
   case prefix(ExprSyntax.PrefixOperator)
+  case cartesianProduct
 
   var binding: ClosedRange<Int> {
     switch self {
     case .infix(let op): op.binding
     case .prefix(let op): op.binding
+    case .cartesianProduct: 100...130
     }
   }
 
@@ -782,12 +799,16 @@ private enum SequenceOperator {
     switch self {
     case .infix(let op): op.rawValue
     case .prefix(let op): op.rawValue
+    case .cartesianProduct: "\\X"
     }
   }
 
-  func matches(_ repeated: ExprSyntax.Operator?) -> Bool {
-    guard case .infix(let op) = self else { return false }
-    return op == repeated
+  var isLeftAssociative: Bool {
+    switch self {
+    case .infix(let op): op.isLeftAssociative
+    case .prefix: false
+    case .cartesianProduct: true
+    }
   }
 }
 
@@ -880,10 +901,11 @@ private struct ExpressionSequence {
 
   /// Fold operators that bind before the incoming operator. Return the
   /// conflicting pending operator if the pair requires explicit grouping.
-  mutating func reduce(before binding: ClosedRange<Int>, repeated: ExprSyntax.Operator? = nil) -> SequenceOperator? {
+  mutating func reduce(before binding: ClosedRange<Int>, repeated: SequenceOperator? = nil) -> SequenceOperator? {
     while let pending = operators.last, pending.kind.binding.upperBound >= binding.lowerBound {
-      if pending.kind.binding.lowerBound <= binding.upperBound, !pending.kind.matches(repeated)
-      {
+      // Fold a whole product chain at once, with one flat child allocation.
+      if pending.kind == .cartesianProduct, repeated == .cartesianProduct { return nil }
+      if pending.kind.binding.lowerBound <= binding.upperBound, pending.kind != repeated {
         return pending.kind
       }
       reduceLastOperator()
@@ -895,7 +917,10 @@ private struct ExpressionSequence {
     var unresolved: [RawSyntax] = []
     var operandIndex = 0
     for op in operators {
-      if case .infix = op.kind {
+      switch op.kind {
+      case .prefix:
+        break
+      case .infix, .cartesianProduct:
         unresolved.append(operands[operandIndex])
         operandIndex += 1
       }
@@ -922,6 +947,15 @@ private struct ExpressionSequence {
       operands.append(RawSyntax(.expression(.infix(kind)), [left, op.token, right]))
     case .prefix(let kind):
       operands.append(RawSyntax(.expression(.prefix(kind)), [op.token, right]))
+    case .cartesianProduct:
+      var children = [right, op.token]
+      while let previous = operators.last, previous.kind == .cartesianProduct {
+        children.append(operands.removeLast())
+        children.append(operators.removeLast().token)
+      }
+      children.append(operands.removeLast())
+      children.reverse()
+      operands.append(RawSyntax(.expression(.cartesianProduct), children))
     }
   }
 }

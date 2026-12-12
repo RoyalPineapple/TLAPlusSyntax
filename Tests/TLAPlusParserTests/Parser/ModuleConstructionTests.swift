@@ -89,3 +89,20 @@ import Testing
   #expect(read.recursiveDeclarations.first?.signatures.first?.arity == 1)
   #expect(read.operatorDeclarations.first?.body.trimmedDescription == #"{x : x \in {x \in BOOLEAN : x}}"#)
 }
+
+@Test func buildHigherOrderSignaturesAndNestedProducts() throws {
+  let f = OperatorSignatureSyntax(name: try IdentifierSyntax(validating: "F"), arity: 2)
+  let g = OperatorSignatureSyntax(name: try IdentifierSyntax(validating: "G"), arity: 1)
+  let pair = CartesianProductExprSyntax(.integer(1), .integer(2))
+  let product = CartesianProductExprSyntax(pair.expression, .integer(3), rest: [.integer(4)])
+  let module = try ModuleSyntax(name: "Products") {
+    try ConstantsDeclSyntax(signatures: [f])
+    try OperatorDeclSyntax("Apply", parameterSignatures: [g], body: product.expression)
+  }
+  let read = try Parser.parse(source: module.syntaxTextBytes).requireSingleCompleteModule()
+  #expect(read.constantDeclarations.first?.signatures.first?.arity == 2)
+  let op = try #require(read.operatorDeclarations.first)
+  #expect(op.parameterSignatures.first?.arity == 1)
+  #expect(CartesianProductExprSyntax(op.body)?.elements.count == 3)
+  #expect(op.body.trimmedDescription == #"(1 \X 2) \X 3 \X 4"#)
+}
