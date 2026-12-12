@@ -299,6 +299,75 @@ public struct FunctionDeclSyntax: SyntaxProtocol {
   }
 }
 
+public struct TheoremDeclSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+  public let keyword: TokenSyntax
+  public let name: IdentifierSyntax?
+  public let nameToken: TokenSyntax?
+  public let equalEqual: TokenSyntax?
+  public let statement: ExprSyntax
+  public let proof: TerminalProofSyntax?
+  public let structuredProof: StructuredProofSyntax?
+
+  public enum Kind: String, Sendable {
+    case theorem = "THEOREM"
+    case lemma = "LEMMA"
+    case corollary = "COROLLARY"
+    case proposition = "PROPOSITION"
+  }
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .theoremDeclaration else { return nil }
+    let fields = node.children(viewMode: .all)
+    guard let keyword = fields.first.flatMap({ TokenSyntax($0) }),
+      keyword.tokenKind == .keyword, Kind(rawValue: keyword.text) != nil
+    else { return nil }
+
+    let proof = fields.last.flatMap { TerminalProofSyntax($0) }
+    let structuredProof = fields.last.flatMap { StructuredProofSyntax($0) }
+    let statementIndex = fields.count - (proof == nil && structuredProof == nil ? 1 : 2)
+    guard statementIndex == 1 || statementIndex == 3, let statement = ExprSyntax(fields[statementIndex]) else {
+      return nil
+    }
+
+    if statementIndex == 3 {
+      guard let nameToken = TokenSyntax(fields[1]), nameToken.tokenKind == .identifier,
+        let name = try? IdentifierSyntax(validating: nameToken.text),
+        let equalEqual = TokenSyntax(fields[2]), equalEqual.text == "=="
+      else { return nil }
+      self.name = name
+      self.nameToken = nameToken
+      self.equalEqual = equalEqual
+    } else {
+      self.name = nil
+      self.nameToken = nil
+      self.equalEqual = nil
+    }
+
+    _syntaxNode = node._syntaxNode
+    self.keyword = keyword
+    self.statement = statement
+    self.proof = proof
+    self.structuredProof = structuredProof
+  }
+
+  public init(
+    _ kind: Kind = .theorem,
+    name: IdentifierSyntax? = nil,
+    statement: ExprSyntax,
+    proof: TerminalProofSyntax? = nil
+  ) {
+    var fields = [RawSyntax.leaf(kind.rawValue, .keyword)]
+    if let name {
+      fields.append(name.node.prefixed(" "))
+      fields.append(.leaf("==", space: " "))
+    }
+    fields.append(statement.node.withExpressionTrivia([32]))
+    if let proof { fields.append(proof._syntaxNode.raw.prefixed(" ")) }
+    self = Self(Syntax(root: RawSyntax(.theoremDeclaration, fields)))!
+  }
+}
+
 public struct IfThenElseExprSyntax: SyntaxProtocol {
   public let expression: ExprSyntax
 
@@ -786,6 +855,8 @@ open class SyntaxVisitor {
   open func visitPost(_ node: ConstantsDeclSyntax) {}
   open func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
   open func visitPost(_ node: FunctionDeclSyntax) {}
+  open func visit(_ node: TheoremDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: TheoremDeclSyntax) {}
   open func visit(_ node: InfixOperatorDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
   open func visitPost(_ node: InfixOperatorDeclSyntax) {}
   open func visit(_ node: PrefixOperatorDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
@@ -835,6 +906,7 @@ open class SyntaxVisitor {
     case .recursiveDeclaration: return RecursiveDeclSyntax(node).map { visit($0) } ?? .visitChildren
     case .constantsDeclaration: return ConstantsDeclSyntax(node).map { visit($0) } ?? .visitChildren
     case .functionDeclaration: return FunctionDeclSyntax(node).map { visit($0) } ?? .visitChildren
+    case .theoremDeclaration: return TheoremDeclSyntax(node).map { visit($0) } ?? .visitChildren
     case .infixOperatorDeclaration: return InfixOperatorDeclSyntax(node).map { visit($0) } ?? .visitChildren
     case .prefixOperatorDeclaration: return PrefixOperatorDeclSyntax(node).map { visit($0) } ?? .visitChildren
     case .postfixOperatorDeclaration: return PostfixOperatorDeclSyntax(node).map { visit($0) } ?? .visitChildren
@@ -880,6 +952,7 @@ open class SyntaxVisitor {
     case .recursiveDeclaration: if let typed = RecursiveDeclSyntax(node) { visitPost(typed) }
     case .constantsDeclaration: if let typed = ConstantsDeclSyntax(node) { visitPost(typed) }
     case .functionDeclaration: if let typed = FunctionDeclSyntax(node) { visitPost(typed) }
+    case .theoremDeclaration: if let typed = TheoremDeclSyntax(node) { visitPost(typed) }
     case .infixOperatorDeclaration: if let typed = InfixOperatorDeclSyntax(node) { visitPost(typed) }
     case .prefixOperatorDeclaration: if let typed = PrefixOperatorDeclSyntax(node) { visitPost(typed) }
     case .postfixOperatorDeclaration: if let typed = PostfixOperatorDeclSyntax(node) { visitPost(typed) }
