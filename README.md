@@ -47,6 +47,26 @@ Use `file.syntaxTextBytes` for exact recovery, including malformed UTF-8. A stri
 
 The [Reader](Examples/Reader) client inspects the typed guard and invariant, reconstructs the source from token bytes, replaces the guard occurrence and reparses the result. The [comparison tool](Tools/Conformance) checks independent syntax trees and named errors. See [coverage](Documentation/Coverage.md) for precise limitations.
 
+### Incremental document edits
+
+Keep the previous result and supply edits in its UTF-8 coordinates. This example changes a declaration in the first module. The parser can reuse the second module after verifying the source and rescanning the boundary.
+
+```swift
+let first = "---- MODULE A ----\nx == 1\n===="
+let second = "\n---- MODULE B ----\ny == TRUE\n===="
+let previous = Parser.parseDocumentIncrementally(source: first + second)
+let oldValue = previous.tree.modules[0].operatorDeclarations[0].body
+let edit = SourceEdit(range: oldValue.trimmedRange, replacement: "10")
+let transition = IncrementalParseTransition(
+  previousIncrementalParseResult: previous, edits: ConcurrentEdits(edit)
+)
+let updated = Parser.parseDocumentIncrementally(
+  source: "---- MODULE A ----\nx == 10\n====" + second, parseTransition: transition
+)
+```
+
+The result has fresh occurrence IDs. Inconsistent edit descriptions trigger a full parse. See [incremental document parsing](Documentation/SwiftSyntax.md#incremental-document-parsing) for the reuse boundary.
+
 ## Reference checks
 
 The optional harness uses Python 3, Java and the [official TLA+ tools v1.7.4](https://github.com/tlaplus/tlaplus/releases/tag/v1.7.4). It checks the JAR digest before launch. The Swift library never invokes these programs.

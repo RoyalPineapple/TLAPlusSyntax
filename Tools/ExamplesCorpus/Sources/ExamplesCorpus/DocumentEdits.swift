@@ -10,13 +10,14 @@ func checkDocumentEdits(_ files: [CorpusFile], sany: SANY?) throws {
     let bytes = Array(source)
     let strict = Parser.parse(source: bytes)
     if (try? strict.requireSingleCompleteModule()) != nil { continue }
-    let document = Parser.parseDocument(source: bytes)
+    let previous = Parser.parseDocumentIncrementally(source: bytes)
+    let document = previous.tree
     guard isComplete(document), document.syntaxTextBytes == bytes else {
       throw CorpusError("Incomplete document at \(file.path)")
     }
     var verdict = "disabled"
     for (index, module) in document.modules.enumerated() {
-      let edit = try verifyEdit(of: module, at: index, in: document, source: bytes)
+      let edit = try verifyEdit(of: module, at: index, in: previous, source: bytes)
       if index == 0, let sany {
         let report = sany.validate(file, original: source, edited: Data(edit), module: module.name.text)
         switch report.status {
@@ -51,8 +52,9 @@ func isComplete(_ document: SourceFileSyntax) -> Bool {
 }
 
 func verifyEdit(
-  of module: ModuleSyntax, at index: Int, in document: SourceFileSyntax, source: [UInt8]
+  of module: ModuleSyntax, at index: Int, in previous: IncrementalParseResult, source: [UInt8]
 ) throws -> [UInt8] {
+  let document = previous.tree
   let moduleRange = byteRange(of: module)
   guard source.indices.contains(moduleRange.lowerBound), moduleRange.upperBound <= source.count,
     module.syntaxTextBytes == Array(source[moduleRange]), document.syntaxTextBytes == source,
@@ -80,6 +82,25 @@ func verifyEdit(
   guard editedSource == expectedSource else { throw CorpusError("Splicing the edited module changed exterior bytes.") }
 
   let reparsed = Parser.parseDocument(source: editedSource)
+  var reused: [SyntaxIdentifier] = []
+  let edit = SourceEdit(range: end.position..<end.position, replacement: insertionBytes)
+  let transition = IncrementalParseTransition(previousIncrementalParseResult: previous, edits: ConcurrentEdits(edit)) {
+    reused.append($0.id)
+  }
+  let incremental = Parser.parseDocumentIncrementally(source: editedSource, parseTransition: transition).tree
+  guard reused == document.modules.filter({ $0.id != module.id }).map(\.id),
+    incremental.diagnostics == reparsed.diagnostics, incremental.syntaxTextBytes == expectedSource,
+    incremental.node(at: module.id) == nil
+  else { throw CorpusError("Incremental parse failed to reuse exactly the untouched sibling modules.") }
+  var pending = [(Syntax(incremental), Syntax(reparsed))]
+  while let (actual, expected) = pending.popLast() {
+    let children = actual.children(viewMode: .all)
+    let reference = expected.children(viewMode: .all)
+    guard actual.kind == expected.kind, actual.range == expected.range, actual.trimmedRange == expected.trimmedRange,
+      children.count == reference.count, actual.as(TokenSyntax.self)?.presence == expected.as(TokenSyntax.self)?.presence
+    else { throw CorpusError("Incremental layout differs from the full parse at \(actual.position.utf8Offset).") }
+    pending.append(contentsOf: zip(children, reference))
+  }
   let newModules = reparsed.modules
   guard isComplete(reparsed), reparsed.syntaxTextBytes == expectedSource, tokenBytes(of: reparsed) == expectedSource,
     newModules.map(\.name.text) == document.modules.map(\.name.text),
