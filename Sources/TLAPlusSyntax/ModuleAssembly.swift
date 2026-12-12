@@ -91,6 +91,15 @@ extension ModuleSyntax {
   public init(
     name: IdentifierSyntax, declarations: DeclListSyntax, leadingTrivia: Trivia = [], beforeTerminator: Trivia = .newline
   ) throws {
+    try self.init(name: name, declarations: declarations, leadingTrivia: leadingTrivia,
+      beforeTerminator: beforeTerminator, afterTerminator: .newline)
+  }
+
+  /// Assembles a module with explicit final trivia, which may be empty.
+  public init(
+    name: IdentifierSyntax, declarations: DeclListSyntax, leadingTrivia: Trivia = [], beforeTerminator: Trivia = .newline,
+    afterTerminator: Trivia
+  ) throws {
     let list: DeclListSyntax
     var fields = declarations._syntaxNode.raw.children
     if let first = fields.first, !Self.hasLineBreak(first.leadingTrivia) {
@@ -108,7 +117,7 @@ extension ModuleSyntax {
       nameToken: TokenSyntax(.identifier, text: name.text, leadingTrivia: [32]),
       closingDashes: TokenSyntax(.delimiter, text: "----", leadingTrivia: [32]), declarations: list,
       terminator: TokenSyntax(.delimiter, text: "====", leadingTrivia: beforeTerminator.syntaxTextBytes),
-      endOfFileToken: TokenSyntax(.endOfFile, text: "", leadingTrivia: [10])
+      endOfFileToken: TokenSyntax(.endOfFile, text: "", leadingTrivia: afterTerminator.syntaxTextBytes)
     )
   }
 
@@ -120,6 +129,22 @@ extension ModuleSyntax {
   public func inserting(_ declaration: Syntax, at index: Int, leadingTrivia: Trivia? = nil) throws -> Self {
     guard DeclSyntax(declaration) != nil else { throw ModuleAssemblyError.expectedDeclaration }
     return try insertingDeclaration(declaration.raw, at: index, leadingTrivia: leadingTrivia)
+  }
+
+  /// Insert before a direct declaration occurrence in this revision.
+  /// The following declaration retains its leading trivia.
+  public func inserting(_ declaration: DeclSyntax, before id: SyntaxIdentifier, leadingTrivia: Trivia? = nil) throws -> Self {
+    let target = try directDeclaration(at: id)
+    return try insertingDeclaration(declaration.node, at: target.layoutIndexInParent, leadingTrivia: leadingTrivia,
+      preservingFollowingTrivia: true)
+  }
+
+  /// Insert a positioned declaration before a direct declaration occurrence.
+  public func inserting(_ declaration: Syntax, before id: SyntaxIdentifier, leadingTrivia: Trivia? = nil) throws -> Self {
+    let target = try directDeclaration(at: id)
+    guard DeclSyntax(declaration) != nil else { throw ModuleAssemblyError.expectedDeclaration }
+    return try insertingDeclaration(declaration.raw, at: target.layoutIndexInParent, leadingTrivia: leadingTrivia,
+      preservingFollowingTrivia: true)
   }
 
   /// Replace one direct declaration occurrence in this revision.
@@ -200,7 +225,9 @@ extension ModuleSyntax {
     }
   }
 
-  private func insertingDeclaration(_ raw: RawSyntax, at index: Int, leadingTrivia: Trivia?) throws -> Self {
+  private func insertingDeclaration(
+    _ raw: RawSyntax, at index: Int, leadingTrivia: Trivia?, preservingFollowingTrivia: Bool = false
+  ) throws -> Self {
     try editingDeclarations { declarations, terminator in
       guard (0...declarations.count).contains(index) else { throw ModuleAssemblyError.invalidDeclarationIndex(index) }
       let inserted: RawSyntax
@@ -215,7 +242,15 @@ extension ModuleSyntax {
         let first = Syntax(root: inserted).tokens().first
         guard !Self.merges(previous, with: first) else { throw ModuleAssemblyError.unseparatedTokens }
       }
+      let keepFollowingTrivia = preservingFollowingTrivia || leadingTrivia != nil
+      if keepFollowingTrivia {
+        let next = declarations.indices.contains(index) ? declarations[index] : terminator
+        guard !next.leadingTrivia.isEmpty || !Self.merges(Syntax(root: inserted).tokens().last, with: Syntax(root: next).tokens().first) else {
+          throw ModuleAssemblyError.unseparatedTokens
+        }
+      }
       declarations.insert(inserted, at: index)
+      if keepFollowingTrivia { return }
       if declarations.indices.contains(index + 1) {
         if declarations[index + 1].leadingTrivia.isEmpty {
           declarations[index + 1] = declarations[index + 1].prefixed("\n")
