@@ -107,8 +107,37 @@ print(check)
 //     /\ FALSE
 ```
 
-Each bullet starts on a new line. The first bullet already supplies the
-line break after `==`, so `bodyTrivia` is empty. To remove parentheses,
+Here each bullet starts on a new line. The first bullet supplies the
+line break after `==`, so `bodyTrivia` is empty.
+
+For an inline first bullet, supply the zero-based column immediately
+before its leading trivia. In `Check ==` that column is 8. The space before
+the first bullet places it at column 9, where the second bullet must align.
+Columns count Unicode scalars and use eight-column tab stops. Source
+ranges still use UTF-8 byte offsets.
+
+```swift
+let inline = try JunctionListExprSyntax(
+  junction: .and,
+  authoredItems: [
+    JunctionListItemLayout(.boolean(true), bulletTrivia: .space, elementTrivia: .space),
+    JunctionListItemLayout(.boolean(false), bulletTrivia: [.newlines(1), .spaces(9)], elementTrivia: .space),
+  ],
+  startingColumn: 8
+)
+let definition = try OperatorDeclSyntax("Check", body: inline.expression, bodyTrivia: [])
+print(definition)
+// Check == /\ TRUE
+//          /\ FALSE
+```
+
+For other layouts, `ExprSyntax.tuple` accepts one `elementTrivia` entry per
+element and separate `closingTrivia`. `FunctionConstructorExprSyntax` accepts
+`bodyTrivia` after `|->`. The checked `InfixOperatorExprSyntax` initializer
+accepts `operatorTrivia` and optional `rightOperandTrivia`. These prefixes
+precede any trivia already on the supplied nodes.
+
+To remove parentheses,
 pass the IDs of selected `ParenthesizedExprSyntax` nodes in the current
 definition to `try check.removingParentheses(at: ids)`. This throws if
 removal would change the remaining tree, merge tokens or discard trivia
