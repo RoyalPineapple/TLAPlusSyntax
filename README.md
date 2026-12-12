@@ -85,6 +85,42 @@ print(comparison)  // DOMAIN x # 1
 The grouping option uses the grammar's precedence rules. Explicit
 parentheses in the supplied operands remain part of the tree.
 
+### Preserving a junction's layout
+
+The column of a TLA+ bullet can determine which list it belongs to.
+`TLAPlusSyntaxBuilder` checks the list and the assembled operator definition
+by parsing their bytes and comparing the resulting trees with the supplied nodes.
+
+```swift
+import TLAPlusSyntax
+import TLAPlusSyntaxBuilder
+
+let indent: Trivia = [.newlines(1), .spaces(4)]
+let conditions = try JunctionListExprSyntax(junction: .and, authoredItems: [
+  JunctionListItemLayout(.boolean(true), bulletTrivia: indent, elementTrivia: .space),
+  JunctionListItemLayout(.boolean(false), bulletTrivia: indent, elementTrivia: .space),
+])
+let check = try OperatorDeclSyntax("Check", body: conditions.expression, bodyTrivia: [])
+print(check)
+// Check ==
+//     /\ TRUE
+//     /\ FALSE
+```
+
+Each bullet starts on a new line. The first bullet already supplies the
+line break after `==`, so `bodyTrivia` is empty. To remove parentheses,
+pass the IDs of selected `ParenthesizedExprSyntax` nodes in the current
+definition to `try check.removingParentheses(at: ids)`. This throws if
+removal would change the remaining tree, merge tokens or discard trivia
+before a closing parenthesis. For example, an ungrouped quantifier can
+absorb a following inline conjunction.
+
+After composing or editing a module, call `try module.validatingLayout()`
+to check the final bullet columns in context. This reparses the entire
+module once and returns the original revision on success. A leading space
+added during insertion can shift the first inline bullet without moving
+the next one, changing how the parser groups them.
+
 ## Reading and editing
 
 ```swift
