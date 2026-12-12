@@ -52,23 +52,37 @@ public struct AlgorithmSyntax: SyntaxProtocol {
     let dialect: Dialect
     if let declaration = VariableDeclSyntax(children[3]) {
       let definition = DefinitionBlockSyntax(children[4])
-      let bodyIndex = definition == nil ? 4 : 5
-      guard (5...6).contains(children.count - bodyIndex), definition?.dialect != .c,
-        let beginKeyword = keywordToken(children[bodyIndex], "begin"),
-        let body = StatementListSyntax(children[bodyIndex + 1]), !body.isEmpty,
-        let endKeyword = keywordToken(children[bodyIndex + 2], "end"),
-        let endAlgorithmKeyword = keywordToken(children[bodyIndex + 3], "algorithm")
+      let macroIndex = definition == nil ? 4 : 5
+      let macroList = MacroDeclListSyntax(children[macroIndex])
+      let bodyIndex = macroIndex + (macroList == nil ? 0 : 1)
+      guard children.indices.contains(bodyIndex), definition?.dialect != .c, macroList?.isEmpty != true
       else { return nil }
-      let hasSemicolon = children.count == bodyIndex + 6
-      let semicolon = hasSemicolon ? punctuation(children[bodyIndex + 4], ";") : nil
+      let endIndex: Int
+      if let processList = ProcessListSyntax(children[bodyIndex]) {
+        guard !processList.isEmpty, processList.allSatisfy({ $0.dialect == .p }) else { return nil }
+        self.beginKeyword = nil
+        statements = nil
+        processes = processList
+        endIndex = bodyIndex + 1
+      } else {
+        guard children.indices.contains(bodyIndex + 1), let beginKeyword = keywordToken(children[bodyIndex], "begin"),
+          let body = StatementListSyntax(children[bodyIndex + 1]), !body.isEmpty
+        else { return nil }
+        self.beginKeyword = beginKeyword
+        statements = body
+        processes = nil
+        endIndex = bodyIndex + 2
+      }
+      guard (3...4).contains(children.count - endIndex), let endKeyword = keywordToken(children[endIndex], "end"),
+        let endAlgorithmKeyword = keywordToken(children[endIndex + 1], "algorithm")
+      else { return nil }
+      let hasSemicolon = children.count == endIndex + 4
+      let semicolon = hasSemicolon ? punctuation(children[endIndex + 2], ";") : nil
       guard !hasSemicolon || semicolon != nil else { return nil }
       variable = declaration
       definitionBlock = definition
-      macros = nil
-      processes = nil
-      statements = body
+      macros = macroList
       dialect = .p
-      self.beginKeyword = beginKeyword
       self.endKeyword = endKeyword
       self.endAlgorithmKeyword = endAlgorithmKeyword
       self.trailingSemicolon = semicolon
@@ -78,7 +92,7 @@ public struct AlgorithmSyntax: SyntaxProtocol {
       dialect = .c
       let declarationsEnd: Int
       if let processList = ProcessListSyntax(children[children.count - 3]) {
-        guard !processList.isEmpty else { return nil }
+        guard !processList.isEmpty, processList.allSatisfy({ $0.dialect == .c }) else { return nil }
         processes = processList
         statements = nil
         declarationsEnd = children.count - 3
@@ -144,19 +158,9 @@ public struct AlgorithmSyntax: SyntaxProtocol {
   ) throws {
     guard !statements.isEmpty else { throw SyntaxError.emptyList }
     if dialect == .p {
-      guard macros.isEmpty, definitionBlock?.dialect != .c else { throw PlusCalSyntaxError.unsupportedPStyleConstruction }
-      var fields: [RawSyntax] = [
-        .leaf("(*", .delimiter), .leaf(isFair ? "--fair algorithm" : "--algorithm", .keyword),
-        .leaf(name.text, .identifier, space: " "), variable._syntaxNode.raw.prefixed("\n  "),
-      ]
-      if let definitionBlock { fields.append(definitionBlock._syntaxNode.raw.prefixed("\n  ")) }
-      fields += [
-        .leaf("begin", .keyword, space: "\n  "), StatementListSyntax.formattedBody(statements, prefix: "\n    "),
-        .leaf("end", .keyword, space: "\n  "), .leaf("algorithm", .keyword, space: " "),
-      ]
-      if terminatingSemicolon { fields.append(.leaf(";")) }
-      fields.append(.leaf("*)", .delimiter, space: " "))
-      self = Self(Syntax(root: RawSyntax(.plusCalAlgorithm, fields)))!
+      try self.init(pStyle: name, variable: variable, definitionBlock: definitionBlock, macros: macros,
+        isFair: isFair, body: [.leaf("begin", .keyword, space: "\n  "),
+          StatementListSyntax.formattedBody(statements, prefix: "\n    ")], terminatingSemicolon: terminatingSemicolon)
     } else {
       self.init(name: name, variable: variable, definitionBlock: definitionBlock, macros: macros, isFair: isFair,
         body: Self.sequentialBody(statements))
@@ -165,20 +169,47 @@ public struct AlgorithmSyntax: SyntaxProtocol {
 
   public init(
     name: IdentifierSyntax, variable: VariableDeclSyntax, definitionBlock: DefinitionBlockSyntax? = nil,
-    macros: [MacroDeclSyntax] = [], processes: [ProcessDeclSyntax]
+    macros: [MacroDeclSyntax] = [], processes: [ProcessDeclSyntax], dialect: Dialect = .c, terminatingSemicolon: Bool = true
   ) throws {
     try self.init(name: name, variable: variable, definitionBlock: definitionBlock, macros: macros,
-      isFair: false, processes: processes)
+      isFair: false, processes: processes, dialect: dialect, terminatingSemicolon: terminatingSemicolon)
   }
 
   public init(
     name: IdentifierSyntax, variable: VariableDeclSyntax, definitionBlock: DefinitionBlockSyntax? = nil,
-    macros: [MacroDeclSyntax] = [], isFair: Bool, processes: [ProcessDeclSyntax]
+    macros: [MacroDeclSyntax] = [], isFair: Bool, processes: [ProcessDeclSyntax],
+    dialect: Dialect = .c, terminatingSemicolon: Bool = true
   ) throws {
     guard !processes.isEmpty else { throw SyntaxError.emptyList }
+    guard processes.allSatisfy({ $0.dialect == dialect }) else { throw PlusCalSyntaxError.inconsistentStatementDialect }
     let processList = RawSyntax(.plusCalProcessList, processes.map { $0._syntaxNode.raw.prefixed("\n  ") })
-    self.init(name: name, variable: variable, definitionBlock: definitionBlock, macros: macros,
-      isFair: isFair, body: [processList])
+    if dialect == .p {
+      try self.init(pStyle: name, variable: variable, definitionBlock: definitionBlock, macros: macros,
+        isFair: isFair, body: [processList], terminatingSemicolon: terminatingSemicolon)
+    } else {
+      self.init(name: name, variable: variable, definitionBlock: definitionBlock, macros: macros,
+        isFair: isFair, body: [processList])
+    }
+  }
+
+  private init(
+    pStyle name: IdentifierSyntax, variable: VariableDeclSyntax, definitionBlock: DefinitionBlockSyntax?,
+    macros: [MacroDeclSyntax], isFair: Bool, body: [RawSyntax], terminatingSemicolon: Bool
+  ) throws {
+    guard definitionBlock?.dialect != .c, macros.allSatisfy({ $0.dialect == .p })
+    else { throw PlusCalSyntaxError.unsupportedPStyleConstruction }
+    var fields: [RawSyntax] = [
+      .leaf("(*", .delimiter), .leaf(isFair ? "--fair algorithm" : "--algorithm", .keyword),
+      .leaf(name.text, .identifier, space: " "), variable._syntaxNode.raw.prefixed("\n  "),
+    ]
+    if let definitionBlock { fields.append(definitionBlock._syntaxNode.raw.prefixed("\n  ")) }
+    if !macros.isEmpty {
+      fields.append(RawSyntax(.plusCalMacroDeclList, macros.map { $0._syntaxNode.raw.prefixed("\n  ") }))
+    }
+    fields += body + [.leaf("end", .keyword, space: "\n  "), .leaf("algorithm", .keyword, space: " ")]
+    if terminatingSemicolon { fields.append(.leaf(";")) }
+    fields.append(.leaf("*)", .delimiter, space: " "))
+    self = Self(Syntax(root: RawSyntax(.plusCalAlgorithm, fields)))!
   }
 
   private init(
@@ -657,6 +688,7 @@ public struct AssignmentStmtSyntax: SyntaxProtocol {
   public let target: IdentifierSyntax
   public let targetToken: TokenSyntax
   public let indexedTarget: IndexedAssignmentTargetSyntax?
+  public let path: AssignmentPathSyntax?
 
   public init?(_ node: some SyntaxProtocol) {
     guard node.kind == .plusCalAssignmentStmt else { return nil }
@@ -665,8 +697,9 @@ public struct AssignmentStmtSyntax: SyntaxProtocol {
       let op = TokenSyntax(children[1]), op.tokenKind == .punctuation, op.text == ":=", children[2].is(ExprSyntax.self)
     else { return nil }
     let indexedTarget = IndexedAssignmentTargetSyntax(children[0])
-    guard let target = indexedTarget?.name ?? identifier(children[0]),
-      let targetToken = indexedTarget?.nameToken ?? TokenSyntax(children[0])
+    let path = AssignmentPathSyntax(children[0])
+    guard let target = path?.name ?? indexedTarget?.name ?? identifier(children[0]),
+      let targetToken = path?.nameToken ?? indexedTarget?.nameToken ?? TokenSyntax(children[0])
     else { return nil }
     if children.count == 4 {
       guard let separator = TokenSyntax(children[3]), separator.tokenKind == .punctuation, separator.text == ";"
@@ -676,6 +709,7 @@ public struct AssignmentStmtSyntax: SyntaxProtocol {
     self.target = target
     self.targetToken = targetToken
     self.indexedTarget = indexedTarget
+    self.path = path
   }
 
   public init(target: IdentifierSyntax, value: ExprSyntax) {
@@ -689,6 +723,16 @@ public struct AssignmentStmtSyntax: SyntaxProtocol {
   public init(target: IdentifierSyntax, index: ExprSyntax, value: ExprSyntax, trailingSemicolon: Bool = true) {
     let indexedTarget = IndexedAssignmentTargetSyntax(name: target, index: index)
     self.init(rawTarget: indexedTarget._syntaxNode.raw, value: value, trailingSemicolon: trailingSemicolon)
+  }
+
+  public init(target: AssignmentPathSyntax, value: ExprSyntax, trailingSemicolon: Bool = true) {
+    let rawTarget: RawSyntax
+    if target.components.count == 1, case .index(let index) = target.components[0], index.indices.count == 1 {
+      rawTarget = RawSyntax(.plusCalIndexedAssignmentTarget, [target.nameToken._syntaxNode.raw] + index._syntaxNode.raw.children)
+    } else {
+      rawTarget = target._syntaxNode.raw
+    }
+    self.init(rawTarget: rawTarget, value: value, trailingSemicolon: trailingSemicolon)
   }
 
   private init(rawTarget: RawSyntax, value: ExprSyntax, trailingSemicolon: Bool) {

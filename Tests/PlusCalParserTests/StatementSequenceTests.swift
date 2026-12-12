@@ -56,7 +56,7 @@ func plusCalReadsSequentialAssignmentsInAWhileBody(_ label: String, _ finalSepar
 }
 
 @Test(arguments: [
-  ("x := 1; y := x || z := y;", "plusCal.unsupportedStatement", "||"),
+  ("x := 1; y := x || || z := y;", "plusCal.invalidMultipleAssignment", "||"),
   ("x := 1; with (v = x) { Next: y := v; }", "plusCal.unsupportedStatement", "Next"),
   ("x := 1 y := x;", "plusCal.missingStatementSeparator", "y"),
   ("x := 1 Next: y := x;", "plusCal.missingStatementSeparator", "Next"),

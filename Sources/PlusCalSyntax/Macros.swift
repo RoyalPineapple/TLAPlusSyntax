@@ -15,7 +15,7 @@
 
 import TLAPlusSyntax
 
-/// A C-style PlusCal macro and its source statements.
+/// A PlusCal macro and its source statements.
 public struct MacroDeclSyntax: SyntaxProtocol {
   public let _syntaxNode: Syntax
   public let keyword: TokenSyntax
@@ -24,20 +24,40 @@ public struct MacroDeclSyntax: SyntaxProtocol {
   public let parameters: MacroParameterListSyntax
   public let statements: StatementListSyntax
   public let trailingSemicolon: TokenSyntax?
+  public let dialect: AlgorithmSyntax.Dialect
+  public let beginKeyword: TokenSyntax?
+  public let endKeyword: TokenSyntax?
+  public let endMacroKeyword: TokenSyntax?
 
   public init?(_ node: some SyntaxProtocol) {
     guard node.kind == .plusCalMacroDecl else { return nil }
     let children = node.children(viewMode: .all)
-    guard (8...9).contains(children.count),
+    guard (8...10).contains(children.count),
       let keyword = TokenSyntax(children[0]), keyword.tokenKind == .keyword, keyword.text == "macro",
       let name = identifier(children[1]), let nameToken = TokenSyntax(children[1]),
       punctuation(children[2], "(") != nil, let parameters = MacroParameterListSyntax(children[3]),
-      punctuation(children[4], ")") != nil, punctuation(children[5], "{") != nil,
-      let statements = StatementListSyntax(children[6]), !statements.isEmpty,
-      punctuation(children[7], "}") != nil
+      punctuation(children[4], ")") != nil, let statements = StatementListSyntax(children[6]), !statements.isEmpty
     else { return nil }
-    let semicolon = children.count == 9 ? punctuation(children[8], ";") : nil
-    guard children.count == 8 || semicolon != nil else { return nil }
+    let end: Int
+    if let begin = keywordToken(children[5], "begin") {
+      guard children.count >= 9, let endKeyword = keywordToken(children[7], "end"),
+        let endMacroKeyword = keywordToken(children[8], "macro")
+      else { return nil }
+      self.dialect = .p
+      self.beginKeyword = begin
+      self.endKeyword = endKeyword
+      self.endMacroKeyword = endMacroKeyword
+      end = 9
+    } else {
+      guard punctuation(children[5], "{") != nil, punctuation(children[7], "}") != nil else { return nil }
+      self.dialect = .c
+      self.beginKeyword = nil
+      self.endKeyword = nil
+      self.endMacroKeyword = nil
+      end = 8
+    }
+    let semicolon = children.count == end + 1 ? punctuation(children[end], ";") : nil
+    guard children.count == end || semicolon != nil else { return nil }
     self._syntaxNode = node._syntaxNode
     self.keyword = keyword
     self.name = name
@@ -49,22 +69,28 @@ public struct MacroDeclSyntax: SyntaxProtocol {
 
   public init(
     name: IdentifierSyntax, parameters: [IdentifierSyntax] = [], statements: [StatementSyntax],
-    trailingSemicolon: Bool = false
+    dialect: AlgorithmSyntax.Dialect = .c, trailingSemicolon: Bool = false
   ) throws {
     guard !statements.isEmpty else { throw SyntaxError.emptyList }
     var children: [RawSyntax] = [
       .leaf("macro", .keyword), .leaf(name.text, .identifier, space: " "), .leaf("("),
-      MacroParameterListSyntax(parameters)._syntaxNode.raw, .leaf(")"), .leaf("{", space: " "),
-      StatementListSyntax.formattedBody(statements, prefix: "\n    "), .leaf("}", space: "\n  "),
+      MacroParameterListSyntax(parameters)._syntaxNode.raw, .leaf(")"),
     ]
+    let body = StatementListSyntax.formattedBody(statements, prefix: "\n    ")
+    if dialect == .p {
+      children += [.leaf("begin", .keyword, space: "\n  "), body,
+        .leaf("end", .keyword, space: "\n  "), .leaf("macro", .keyword, space: " ")]
+    } else {
+      children += [.leaf("{", space: " "), body, .leaf("}", space: "\n  ")]
+    }
     if trailingSemicolon { children.append(.leaf(";")) }
     self = Self(Syntax(root: RawSyntax(.plusCalMacroDecl, children)))!
   }
 
   public var leftParen: TokenSyntax { TokenSyntax(children(viewMode: .all)[2])! }
   public var rightParen: TokenSyntax { TokenSyntax(children(viewMode: .all)[4])! }
-  public var leftBrace: TokenSyntax { TokenSyntax(children(viewMode: .all)[5])! }
-  public var rightBrace: TokenSyntax { TokenSyntax(children(viewMode: .all)[7])! }
+  public var leftBrace: TokenSyntax? { dialect == .c ? TokenSyntax(children(viewMode: .all)[5]) : nil }
+  public var rightBrace: TokenSyntax? { dialect == .c ? TokenSyntax(children(viewMode: .all)[7]) : nil }
 }
 
 /// The positioned macro declarations before an algorithm body.

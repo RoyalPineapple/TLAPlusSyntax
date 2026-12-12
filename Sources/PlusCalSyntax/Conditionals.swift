@@ -21,6 +21,7 @@ public struct IfStmtSyntax: SyntaxProtocol {
   public let keyword: TokenSyntax
   public let condition: ExprSyntax
   public let elseKeyword: TokenSyntax?
+  public let elsifClauses: [ElsifClauseSyntax]
   public let dialect: AlgorithmSyntax.Dialect
   public let thenKeyword: TokenSyntax?
   public let endKeyword: TokenSyntax?
@@ -32,15 +33,21 @@ public struct IfStmtSyntax: SyntaxProtocol {
   public init?(_ node: some SyntaxProtocol) {
     guard node.kind == .plusCalIfStmt else { return nil }
     let children = node.children(viewMode: .all)
-    guard (5...12).contains(children.count), let keyword = keywordToken(children[0], "if") else { return nil }
+    guard children.count >= 5, let keyword = keywordToken(children[0], "if") else { return nil }
     if let condition = ExprSyntax(children[1]) {
-      guard (6...9).contains(children.count), let thenKeyword = keywordToken(children[2], "then"),
+      guard children.count >= 6, let thenKeyword = keywordToken(children[2], "then"),
         let thenBody = StatementBodyLayout(children, at: 3, keywordDelimited: true)
       else { return nil }
-      let elseKeyword = keywordToken(children[4], "else")
-      let elseBody = elseKeyword == nil ? nil : StatementBodyLayout(children, at: 5, keywordDelimited: true)
+      var index = thenBody.end
+      var elsifClauses: [ElsifClauseSyntax] = []
+      while children.indices.contains(index), let clause = ElsifClauseSyntax(children[index]) {
+        elsifClauses.append(clause)
+        index += 1
+      }
+      let elseKeyword = children.indices.contains(index) ? keywordToken(children[index], "else") : nil
+      let elseBody = elseKeyword == nil ? nil : StatementBodyLayout(children, at: index + 1, keywordDelimited: true)
       guard elseKeyword == nil || elseBody != nil else { return nil }
-      let end = elseBody?.end ?? thenBody.end
+      let end = elseBody?.end ?? index
       guard (2...3).contains(children.count - end), let endKeyword = keywordToken(children[end], "end"),
         let endIfKeyword = keywordToken(children[end + 1], "if"),
         children.count == end + 2 || punctuation(children[end + 2], ";") != nil
@@ -49,6 +56,7 @@ public struct IfStmtSyntax: SyntaxProtocol {
       self.keyword = keyword
       self.condition = condition
       self.thenBody = thenBody
+      self.elsifClauses = elsifClauses
       self.elseKeyword = elseKeyword
       self.elseBody = elseBody
       self.elseIfLayout = nil
@@ -58,7 +66,7 @@ public struct IfStmtSyntax: SyntaxProtocol {
       self.endIfKeyword = endIfKeyword
       return
     }
-    guard punctuation(children[1], "(") != nil,
+    guard children.count <= 12, punctuation(children[1], "(") != nil,
       let condition = ExprSyntax(children[2]), punctuation(children[3], ")") != nil,
       let thenBody = StatementBodyLayout(children, at: 4)
     else { return nil }
@@ -90,6 +98,7 @@ public struct IfStmtSyntax: SyntaxProtocol {
     self.keyword = keyword
     self.condition = condition
     self.elseKeyword = elseKeyword
+    self.elsifClauses = []
     self.thenBody = thenBody
     self.elseBody = elseBody
     self.elseIfLayout = elseIfLayout
@@ -100,7 +109,7 @@ public struct IfStmtSyntax: SyntaxProtocol {
   }
 
   public init(
-    condition: ExprSyntax, thenStatements: [StatementSyntax], thenBraced: Bool = true,
+    condition: ExprSyntax, thenStatements: [StatementSyntax], thenBraced: Bool = true, elsifClauses: [ElsifClauseSyntax] = [],
     elseStatements: [StatementSyntax]? = nil, elseBraced: Bool = true, dialect: AlgorithmSyntax.Dialect = .c,
     trailingSemicolon: Bool = false
   ) throws {
@@ -110,6 +119,7 @@ public struct IfStmtSyntax: SyntaxProtocol {
         .leaf("if", .keyword), condition._syntaxNode.raw.prefixed(" "), .leaf("then", .keyword, space: " "),
         StatementListSyntax.formattedBody(thenStatements, prefix: "\n      "),
       ]
+      fields.append(contentsOf: elsifClauses.map { $0._syntaxNode.raw.prefixed("\n    ") })
       if let elseStatements {
         fields += [.leaf("else", .keyword, space: "\n    "), StatementListSyntax.formattedBody(elseStatements, prefix: "\n      ")]
       }
@@ -118,6 +128,7 @@ public struct IfStmtSyntax: SyntaxProtocol {
       self = Self(Syntax(root: RawSyntax(.plusCalIfStmt, fields)))!
       return
     }
+    guard elsifClauses.isEmpty else { throw PlusCalSyntaxError.inconsistentStatementDialect }
     guard thenBraced || thenStatements.count == 1,
       elseBraced || elseStatements == nil || elseStatements?.count == 1
     else { throw PlusCalSyntaxError.expectedSingleBareStatement }
@@ -173,4 +184,37 @@ public struct IfStmtSyntax: SyntaxProtocol {
       raw = children[child]
     }
   }
+}
+
+/// One P-style `elsif` clause and its positioned statement list.
+public struct ElsifClauseSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+  public let keyword: TokenSyntax
+  public let condition: ExprSyntax
+  public let thenKeyword: TokenSyntax
+  private let body: StatementBodyLayout
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .plusCalElsifClause else { return nil }
+    let children = node.children(viewMode: .all)
+    guard children.count == 4, let keyword = keywordToken(children[0], "elsif"),
+      let condition = ExprSyntax(children[1]), let thenKeyword = keywordToken(children[2], "then"),
+      let body = StatementBodyLayout(children, at: 3, keywordDelimited: true)
+    else { return nil }
+    self._syntaxNode = node._syntaxNode
+    self.keyword = keyword
+    self.condition = condition
+    self.thenKeyword = thenKeyword
+    self.body = body
+  }
+
+  public init(condition: ExprSyntax, statements: [StatementSyntax]) throws {
+    guard !statements.isEmpty else { throw SyntaxError.emptyList }
+    self = Self(Syntax(root: RawSyntax(.plusCalElsifClause, [
+      .leaf("elsif", .keyword), condition._syntaxNode.raw.prefixed(" "), .leaf("then", .keyword, space: " "),
+      StatementListSyntax.formattedBody(statements, prefix: "\n      "),
+    ])))!
+  }
+
+  public var statements: StatementListSyntax { StatementListSyntax(body.list)! }
 }

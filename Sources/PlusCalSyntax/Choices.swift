@@ -15,22 +15,38 @@
 
 import TLAPlusSyntax
 
-/// A C-style PlusCal `either` statement with two or more alternatives.
+/// A PlusCal `either` statement with two or more alternatives.
 public struct EitherStmtSyntax: SyntaxProtocol {
   public let _syntaxNode: Syntax
   public let keyword: TokenSyntax
   public let clauses: EitherClauseListSyntax
+  public let dialect: AlgorithmSyntax.Dialect
+  public let endKeyword: TokenSyntax?
+  public let endEitherKeyword: TokenSyntax?
 
   public init?(_ node: some SyntaxProtocol) {
     guard node.kind == .plusCalEitherStmt else { return nil }
     let children = node.children(viewMode: .all)
-    guard (2...3).contains(children.count), let keyword = TokenSyntax(children[0]),
+    guard (2...5).contains(children.count), let keyword = TokenSyntax(children[0]),
       keyword.tokenKind == .keyword, keyword.text == "either",
       let clauses = EitherClauseListSyntax(children[1]), clauses.count >= 2,
       let last = clauses.last, last.postBraceSemicolon == nil
     else { return nil }
-    if children.count == 3 {
-      guard last.isBraced, punctuation(children[2], ";") != nil else { return nil }
+    if children.count >= 4 {
+      guard let endKeyword = keywordToken(children[2], "end"), let endEitherKeyword = keywordToken(children[3], "either"),
+        children.count == 4 || punctuation(children[4], ";") != nil,
+        clauses.allSatisfy({ !$0.isBraced })
+      else { return nil }
+      self.dialect = .p
+      self.endKeyword = endKeyword
+      self.endEitherKeyword = endEitherKeyword
+    } else {
+      guard children.count == 2 || (last.isBraced && punctuation(children[2], ";") != nil),
+        clauses.allSatisfy({ $0.isBraced || $0.hasSingleStatement })
+      else { return nil }
+      self.dialect = .c
+      self.endKeyword = nil
+      self.endEitherKeyword = nil
     }
     self._syntaxNode = node._syntaxNode
     self.keyword = keyword
@@ -38,15 +54,18 @@ public struct EitherStmtSyntax: SyntaxProtocol {
   }
 
   /// Braces a nonfinal bare nested choice so its `or` clauses stay separate from the outer choice.
-  public init(clauses: [EitherClauseSyntax], trailingSemicolon: Bool = false) throws {
+  public init(clauses: [EitherClauseSyntax], dialect: AlgorithmSyntax.Dialect = .c, trailingSemicolon: Bool = false) throws {
     guard clauses.count >= 2, let last = clauses.last else { throw PlusCalSyntaxError.expectedMultipleEitherClauses }
-    var elements = EitherClauseListSyntax.formattedClauses(clauses)
+    guard clauses.allSatisfy({ dialect == .p ? !$0.isBraced : ($0.isBraced || $0.hasSingleStatement) })
+    else { throw PlusCalSyntaxError.inconsistentStatementDialect }
+    var elements = EitherClauseListSyntax.formattedClauses(clauses, dialect: dialect)
     let finalSemicolon = last.postBraceSemicolon
     if finalSemicolon != nil {
       elements[elements.count - 1] = RawSyntax(.plusCalEitherClause, Array(elements[elements.count - 1].children.dropLast()))
     }
     let list = RawSyntax(.plusCalEitherClauseList, elements)
     var fields: [RawSyntax] = [.leaf("either", .keyword), list.leadingTrivia.isEmpty ? list.prefixed(" ") : list]
+    if dialect == .p { fields += [.leaf("end", .keyword, space: "\n    "), .leaf("either", .keyword, space: " ")] }
     if let finalSemicolon { fields.append(finalSemicolon._syntaxNode.raw) }
     var raw = RawSyntax(.plusCalEitherStmt, fields)
     if trailingSemicolon, StatementSyntax.trailingSemicolon(of: Syntax(root: raw)) == nil {
@@ -83,9 +102,9 @@ public struct EitherClauseListSyntax: SyntaxProtocol, RandomAccessCollection {
   public var endIndex: Int { elements.endIndex }
   public subscript(index: Int) -> EitherClauseSyntax { elements[index] }
 
-  static func formattedClauses(_ clauses: [EitherClauseSyntax]) -> [RawSyntax] {
+  static func formattedClauses(_ clauses: [EitherClauseSyntax], dialect: AlgorithmSyntax.Dialect = .c) -> [RawSyntax] {
     clauses.enumerated().map { index, clause in
-      let raw = index < clauses.count - 1 ? clause.bracedIfNestedChoice : clause._syntaxNode.raw
+      let raw = dialect == .c && index < clauses.count - 1 ? clause.bracedIfNestedChoice : clause._syntaxNode.raw
       if index == 0 {
         guard let orKeyword = clause.orKeyword else { return raw }
         let body = RawSyntax(.plusCalEitherClause, Array(raw.children.dropFirst()))
@@ -121,7 +140,7 @@ public struct EitherClauseSyntax: SyntaxProtocol {
     switch count {
     case 1:
       let body = children[offset]
-      guard body.kind == .plusCalStatementList, body.raw.children.count == 1 else { return nil }
+      guard StatementListSyntax.isNonemptyLayout(body) else { return nil }
       self.statementLayout = body
       self.leftBrace = nil
       self.rightBrace = nil
@@ -148,6 +167,12 @@ public struct EitherClauseSyntax: SyntaxProtocol {
     self = Self(Syntax(root: RawSyntax(.plusCalEitherClause, [body])))!
   }
 
+  public init(pStyle statements: [StatementSyntax]) throws {
+    guard !statements.isEmpty else { throw SyntaxError.emptyList }
+    let body = StatementListSyntax.formattedBody(statements, prefix: "\n      ")
+    self = Self(Syntax(root: RawSyntax(.plusCalEitherClause, [body])))!
+  }
+
   public init(braced statements: [StatementSyntax], trailingSemicolon: Bool = false) throws {
     guard !statements.isEmpty else { throw SyntaxError.emptyList }
     var fields: [RawSyntax] = [
@@ -159,10 +184,11 @@ public struct EitherClauseSyntax: SyntaxProtocol {
 
   public var isBraced: Bool { leftBrace != nil }
   public var statements: StatementListSyntax { StatementListSyntax(statementLayout)! }
+  fileprivate var hasSingleStatement: Bool { statementLayout.raw.children.count == 1 }
 
   fileprivate var bracedIfNestedChoice: RawSyntax {
     let raw = _syntaxNode.raw
-    guard !isBraced else { return raw }
+    guard !isBraced, hasSingleStatement else { return raw }
     let body = statementLayout.raw
     var statement = body.children[0]
     while statement.kind != .plusCalEitherStmt {
