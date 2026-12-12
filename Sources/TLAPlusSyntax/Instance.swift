@@ -159,12 +159,21 @@ extension ModuleSyntax {
 
 extension ExprSyntax {
   public static func tuple(_ elements: [Self]) -> Self {
+    makeTuple(elements, closingTrivia: [])
+  }
+
+  /// Builds a tuple with explicit trivia before its closing `>>` delimiter.
+  public static func tuple(_ elements: [Self], closingTrivia: Trivia) throws -> Self {
+    makeTuple(elements, closingTrivia: try checkedExpressionTrivia(closingTrivia))
+  }
+
+  private static func makeTuple(_ elements: [Self], closingTrivia: [UInt8]) -> Self {
     var items: [RawSyntax] = [.leaf("<<")]
     for (index, item) in elements.enumerated() {
       if index > 0 { items.append(.leaf(",")) }
       items.append(item.node.prefixed(index == 0 ? "" : " "))
     }
-    items.append(.leaf(">>"))
+    items.append(RawSyntax.leaf(">>").withLeadingTrivia(closingTrivia))
     return Self(node: RawSyntax(.expression(.tuple), items))
   }
 
