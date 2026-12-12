@@ -453,11 +453,18 @@ extension Parser {
     guard let open = consume(if: .punctuation, "(") else { return [] }
     var fields = [open]
     repeat {
-      if atSymbolicOperatorDeclaration {
-        abandonParsing("unsupportedDeclaration", "Symbolic operator parameters are outside the supported grammar.")
-        return fields
+      if at(.punctuation, "_"), Self.isInfixOperatorParameterSymbol(peek()) {
+        let left = consumeAnyToken()
+        let symbol = consumeAnyToken()
+        let right = expect(.punctuation, "_", diagnostic: "missingOperatorPlaceholder")
+        fields.append(RawSyntax(.operatorSignature, [left, symbol, right]))
+      } else {
+        if atSymbolicOperatorDeclaration {
+          abandonParsing("unsupportedDeclaration", "Expected a named or infix operator parameter.")
+          return fields
+        }
+        fields.append(parseOperatorDeclaration())
       }
-      fields.append(parseOperatorDeclaration())
       guard let comma = consume(if: .punctuation, ",") else { break }
       fields.append(comma)
     } while true
@@ -522,11 +529,20 @@ extension Parser {
     var lookahead = lexemes
     _ = lookahead.next()
     repeat {
-      guard lookahead.next()?.tokenKind == .identifier else { return false }
-      let next = lookahead.peek()
-      if next.tokenKind == .punctuation, next.text == "(" {
-        _ = lookahead.next()
-        guard skipOperatorPlaceholders(in: &lookahead) else { return false }
+      guard let parameter = lookahead.next() else { return false }
+      if parameter.tokenKind == .identifier {
+        let next = lookahead.peek()
+        if next.tokenKind == .punctuation, next.text == "(" {
+          _ = lookahead.next()
+          guard skipOperatorPlaceholders(in: &lookahead) else { return false }
+        }
+      } else if parameter.tokenKind == .punctuation, parameter.text == "_",
+        let symbol = lookahead.next(), Self.isInfixOperatorParameterSymbol(symbol)
+      {
+        let next = lookahead.peek()
+        if next.tokenKind == .punctuation, next.text == "_" { _ = lookahead.next() }
+      } else {
+        return false
       }
       guard let separator = lookahead.next(), separator.tokenKind == .punctuation else { return false }
       if separator.text == ")" {
@@ -535,6 +551,10 @@ extension Parser {
       }
       guard separator.text == "," else { return false }
     } while true
+  }
+
+  private static func isInfixOperatorParameterSymbol(_ token: Lexer.Lexeme) -> Bool {
+    token.tokenKind == .punctuation && ExprSyntax.Operator(spelling: token.text) != nil
   }
 
   private func skipOperatorPlaceholders(in lookahead: inout Lexer.LexemeSequence) -> Bool {
