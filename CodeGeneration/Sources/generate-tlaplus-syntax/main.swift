@@ -276,6 +276,155 @@ for declaration in signatureDeclarations {
   )
 }
 
+let functionDeclarationView = (name: "FunctionDeclSyntax", kind: "functionDeclaration")
+print(
+  """
+
+  public struct \(functionDeclarationView.name): SyntaxProtocol {
+    public let _syntaxNode: Syntax
+    public let name: IdentifierSyntax
+    public let bindings: [QuantifierBindingSyntax]
+    public let body: ExprSyntax
+
+    /// First bound name and domain for single-parameter callers.
+    public let binder: IdentifierSyntax
+    public let domain: ExprSyntax
+
+    public init?(_ node: some SyntaxProtocol) {
+      guard node.kind == .\(functionDeclarationView.kind) else { return nil }
+      let fields = node.children(viewMode: .all)
+      let count = fields.count
+      guard count >= 6, count.isMultiple(of: 2), let nameToken = TokenSyntax(fields[0]),
+        nameToken.tokenKind == .identifier, let name = try? IdentifierSyntax(validating: nameToken.text),
+        TokenSyntax(fields[1])?.text == "[", TokenSyntax(fields[count - 3])?.text == "]",
+        TokenSyntax(fields[count - 2])?.text == "==", let body = ExprSyntax(fields[count - 1])
+      else { return nil }
+
+      var bindings: [QuantifierBindingSyntax] = []
+      for (index, field) in fields.dropFirst(2).dropLast(3).enumerated() {
+        if index.isMultiple(of: 2) {
+          guard let binding = QuantifierBindingSyntax(field), !binding.names.isEmpty, binding.domain != nil else { return nil }
+          bindings.append(binding)
+        } else {
+          guard TokenSyntax(field)?.text == "," else { return nil }
+        }
+      }
+      guard let first = bindings.first, let token = first.names.first, let domain = first.domain,
+        let binder = try? IdentifierSyntax(validating: token.text)
+      else { return nil }
+
+      _syntaxNode = node._syntaxNode
+      self.name = name
+      self.bindings = bindings
+      self.body = body
+      self.binder = binder
+      self.domain = domain
+    }
+
+    public init(name: IdentifierSyntax, binder: IdentifierSyntax, domain: ExprSyntax, body: ExprSyntax) {
+      try! self.init(name: name, bindings: [QuantifierBindingSyntax(names: [binder], domain: domain)], body: body)
+    }
+
+    public init(name: IdentifierSyntax, bindings: [QuantifierBindingSyntax], body: ExprSyntax) throws {
+      guard let first = bindings.first, let token = first.names.first, first.domain != nil,
+        bindings.allSatisfy({ !$0.names.isEmpty && $0.domain != nil })
+      else { throw SyntaxError.invalidQuantifierBindings }
+      _ = try IdentifierSyntax(validating: token.text)
+
+      var fields = [name.node, RawSyntax.leaf("[")]
+      for (index, binding) in bindings.enumerated() {
+        if index > 0 { fields.append(.leaf(",")) }
+        fields.append(binding._syntaxNode.raw.withLeadingTrivia(index == 0 ? [] : [32]))
+      }
+      fields += [.leaf("]"), .leaf("==", space: " "), body.node.withExpressionTrivia([32])]
+      self = Self(Syntax(root: RawSyntax(.\(functionDeclarationView.kind), fields)))!
+    }
+
+    public var nameToken: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+    public var leftSquare: TokenSyntax { TokenSyntax(children(viewMode: .all)[1])! }
+    public var rightSquare: TokenSyntax { TokenSyntax(children(viewMode: .all).dropLast(2).last!)! }
+    public var equalEqual: TokenSyntax { TokenSyntax(children(viewMode: .all).dropLast().last!)! }
+
+    /// The separating commas between bindings, outside the binding nodes.
+    public var commas: [TokenSyntax] {
+      children(viewMode: .all).dropFirst(2).dropLast(3).compactMap { TokenSyntax($0) }
+    }
+  }
+  """
+)
+
+let theoremDeclarationView = (name: "TheoremDeclSyntax", kind: "theoremDeclaration")
+print(
+  """
+
+  public struct \(theoremDeclarationView.name): SyntaxProtocol {
+    public let _syntaxNode: Syntax
+    public let keyword: TokenSyntax
+    public let name: IdentifierSyntax?
+    public let nameToken: TokenSyntax?
+    public let equalEqual: TokenSyntax?
+    public let statement: ExprSyntax
+    public let proof: TerminalProofSyntax?
+    public let structuredProof: StructuredProofSyntax?
+
+    public enum Kind: String, Sendable {
+      case theorem = "THEOREM"
+      case lemma = "LEMMA"
+      case corollary = "COROLLARY"
+      case proposition = "PROPOSITION"
+    }
+
+    public init?(_ node: some SyntaxProtocol) {
+      guard node.kind == .\(theoremDeclarationView.kind) else { return nil }
+      let fields = node.children(viewMode: .all)
+      guard let keyword = fields.first.flatMap({ TokenSyntax($0) }),
+        keyword.tokenKind == .keyword, Kind(rawValue: keyword.text) != nil
+      else { return nil }
+
+      let proof = fields.last.flatMap { TerminalProofSyntax($0) }
+      let structuredProof = fields.last.flatMap { StructuredProofSyntax($0) }
+      let statementIndex = fields.count - (proof == nil && structuredProof == nil ? 1 : 2)
+      guard statementIndex == 1 || statementIndex == 3, let statement = ExprSyntax(fields[statementIndex]) else {
+        return nil
+      }
+
+      if statementIndex == 3 {
+        guard let nameToken = TokenSyntax(fields[1]), nameToken.tokenKind == .identifier,
+          let name = try? IdentifierSyntax(validating: nameToken.text),
+          let equalEqual = TokenSyntax(fields[2]), equalEqual.text == "=="
+        else { return nil }
+        self.name = name
+        self.nameToken = nameToken
+        self.equalEqual = equalEqual
+      } else {
+        self.name = nil
+        self.nameToken = nil
+        self.equalEqual = nil
+      }
+
+      _syntaxNode = node._syntaxNode
+      self.keyword = keyword
+      self.statement = statement
+      self.proof = proof
+      self.structuredProof = structuredProof
+    }
+
+    public init(
+      _ kind: Kind = .theorem, name: IdentifierSyntax? = nil, statement: ExprSyntax, proof: TerminalProofSyntax? = nil
+    ) {
+      var fields = [RawSyntax.leaf(kind.rawValue, .keyword)]
+      if let name {
+        fields.append(name.node.prefixed(" "))
+        fields.append(.leaf("==", space: " "))
+      }
+      fields.append(statement.node.withExpressionTrivia([32]))
+      if let proof { fields.append(proof._syntaxNode.raw.prefixed(" ")) }
+      self = Self(Syntax(root: RawSyntax(.\(theoremDeclarationView.kind), fields)))!
+    }
+  }
+  """
+)
+
 for layout in layouts {
   precondition(!layout.fields.isEmpty)
   precondition(Set(layout.fields.map(\.name)).count == layout.fields.count)
@@ -523,7 +672,7 @@ let fixedLayouts = [
 ]
 // Adapt SwiftSyntax's SyntaxVisitorFile.swift kind dispatch to the iterative walker.
 let declarationViews = identifierDeclarations.map { (name: $0.name, kind: $0.kind) }
-  + signatureDeclarations.map { (name: $0.name, kind: $0.kind) }
+  + signatureDeclarations.map { (name: $0.name, kind: $0.kind) } + [functionDeclarationView, theoremDeclarationView]
 let positionedViews = views + declarationViews + fixedLayouts.map { (name: $0.name, kind: $0.kind) } + [
   (name: "ExceptPathSyntax", kind: "exceptPath"),
 ]

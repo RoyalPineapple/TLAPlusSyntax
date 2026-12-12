@@ -538,9 +538,11 @@ extension Parser {
     var fields = [expectIdentifier(), consumeAnyToken()]
     repeat {
       let binding = parseBindingPrefix(after: -1, allowsMultipleNames: true, requiresDomain: true)
+      // Before a missing bracket the domain can look like a definition head.
+      // Keep definition heads on a later line as recovery boundaries.
       let domain = parseSequenceExpression(stoppingBefore: {
         $0.tokenKind == .punctuation && ($0.text == "," || $0.text == "]" || $0.text == "==")
-      })
+      }, recoveringFunctionDomain: true)
       fields.append(RawSyntax(.quantifierBinding, binding.fields + [domain]))
       guard !hasAbandonedParsing, let comma = consume(if: .punctuation, ",") else { break }
       fields.append(comma)
