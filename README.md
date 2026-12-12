@@ -74,7 +74,7 @@ Use [the SwiftSyntax port notes](Documentation/SwiftSyntax.md) before extending 
 
 ## PlusCal
 
-The [PlusCalCounter client](Examples/PlusCalCounter) builds a C-style algorithm and embeds it in one TLA+ block comment. Use `PlusCalParser.Parser.parse(source: bytes)` and `try file.requireSingleCompleteAlgorithm()` to inspect the loop and assignment. The loop's `label` and `labelToken` are optional. The label edit retains any previous translation bytes and reports a stale translation. The [translator harness](Tools/Conformance/PlusCal) checks both algorithm versions on separate copies. The [Examples inventory](Tools/ExamplesCorpus/PlusCal.md) distinguishes marker detection, typed parsing and official translation.
+The [PlusCalCounter client](Examples/PlusCalCounter) builds a C-style algorithm and embeds it in one TLA+ block comment. Use `PlusCalParser.Parser.parse(source: bytes)` and `try file.requireSingleCompleteAlgorithm()` to inspect the loop and assignment. C-style global declarations accept `variable` or `variables`, initialized bindings separated by commas or semicolons, and `=` or `\in` initialization. The loop's `label` and `labelToken` are optional. Label and variable-initializer edits retain any previous translation bytes and report a stale translation. The [translator harness](Tools/Conformance/PlusCal) checks both algorithm versions on separate copies. The [Examples inventory](Tools/ExamplesCorpus/PlusCal.md) distinguishes marker detection, typed parsing and official translation.
 
 ## License
 

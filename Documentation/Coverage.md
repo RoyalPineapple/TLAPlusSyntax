@@ -42,9 +42,9 @@ In total, the native runner verified 422 edits. SANY accepted 397 original/edit 
 
 ## PlusCal
 
-The separate [PlusCal probe](../Tools/ExamplesCorpus/PlusCal.md) finds all 35 manifest algorithms, with no extras and byte equality across 420 files. One complete algorithm passes the native parser, `LearnProofs/AddTwo.tla`. The current C subset accepts one initialized variable and one optionally labeled while loop with one assignment. The label edit retains any existing translation and marks it stale. Loop labels and label tokens are optional, so clients must unwrap them before renaming.
+The separate [PlusCal probe](../Tools/ExamplesCorpus/PlusCal.md) finds all 35 manifest algorithms, with no extras and byte equality across 420 files. One complete algorithm passes the native parser, `LearnProofs/AddTwo.tla`. The current C subset accepts singular or plural global variable declarations with initialized bindings separated by commas or semicolons, followed by one optionally labeled while loop with one assignment. Bindings support `=` and `\in` initializers, typed traversal and local initializer edits. Label and initializer edits retain any existing translation and mark it stale. Loop labels and label tokens are optional, so clients must unwrap them before renaming.
 
-The other 34 first diagnostics concern variable declarations (18), P syntax (6), fairness (5) and statements (5). The pinned official translator completed all 35 independently and preserved each algorithm's bytes. Thirty-two of the enclosing files pass the strict TLA+ single-module check and all 35 pass the TLA+ document check.
+The other 34 first diagnostics now concern statements (23), P syntax (6) and fairness (5). The 18 former declaration-first cases advance to later constructs: ten process headers, seven definition blocks and one macro. The pinned official translator completed all 35 independently and preserved each algorithm's bytes. Thirty-two of the enclosing files pass the strict TLA+ single-module check and all 35 pass the TLA+ document check.
 
 ## Reproducing the checks
 
