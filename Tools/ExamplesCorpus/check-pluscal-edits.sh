@@ -23,6 +23,7 @@ for path in LearnProofs/AddTwo LearnProofs/FindHighest byzpaxos/Consensus \
     MisraReachability/Reachable barriers/Barriers LoopInvariance/Quicksort LoopInvariance/BinarySearch \
     byzpaxos/BPConProof byzpaxos/PConProof byzpaxos/VoteProof \
     KeyValueStore/KVsnap MisraReachability/ParReach echo/Echo ewd687a/EWD687aPlusCal ewd998/EWD998PCal \
+    SlushProtocol/Slush DiningPhilosophers/DiningPhilosophers MultiPaxos-SMR/MultiPaxos \
     N-Queens/QueensPluscal LeastCircularSubstring/LeastCircularSubstring \
     TLC/TLCMC dag-consensus/Sailfish transaction_commit/2PCwithBTM \
     chang_roberts/ChangRoberts Bakery-Boulangerie/Bakery Bakery-Boulangerie/Boulanger \
@@ -48,3 +49,4 @@ python3 "$controls/PreviousValue/check.py" "${args[@]}" --edited-directory "$edi
 python3 "$controls/ControlTransfer/check.py" "${args[@]}" --edited-directory "$edits" --community-modules "$community" --extra-library "$extra"
 python3 "$controls/StatementBodies/check.py" "${args[@]}" --edited-directory "$edits" --community-modules "$community" --extra-library "$extra"
 python3 "$controls/PStyle/check.py" "${args[@]}" --edited-directory "$edits" --community-modules "$community" --extra-library "$extra"
+python3 "$controls/PProcesses/check.py" "${args[@]}" --edited-directory "$edits" --community-modules "$community" --extra-library "$extra"
