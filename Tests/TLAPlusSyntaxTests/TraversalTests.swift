@@ -57,3 +57,26 @@ private final class SelectThen: SyntaxRewriter {
     try InstanceDeclSyntax("A", module: target.name, substitutions: bindings + bindings)
   }
 }
+
+private final class IncrementLiteral: SyntaxRewriter {
+  override func visit(_ node: IntegerLiteralExprSyntax) -> ExprSyntax { .integer(2) }
+}
+
+@Test func rewritesLocalDefinitionsWithoutLosingTheirScope() throws {
+  let x = ExprSyntax.reference(try IdentifierSyntax(validating: "X"))
+  let evaluation = try FunctionEvaluationExprSyntax(base: x, arguments: [.integer(1), x])
+  let local = try LetInExprSyntax(
+    definitions: [OperatorDeclSyntax("X", body: .integer(1))],
+    body: evaluation.expression
+  )
+  #expect(local.description == "LET X == 1 IN X[1, X]")
+  #expect(SyntaxRewriter().rewrite(local.expression).id == local.id)
+  let changed = IncrementLiteral().rewrite(local.expression)
+  #expect(changed.description == "LET X == 2 IN X[2, X]")
+  let binding = try #require(changed.as(LetInExprSyntax.self))
+  #expect(binding.definitions.first?.body.trimmedDescription == "2")
+  #expect(binding.body.as(FunctionEvaluationExprSyntax.self)?.arguments.count == 2)
+  #expect(throws: SyntaxError.expectedOperatorName) {
+    try OperatorApplicationExprSyntax(base: .integer(2), arguments: [x])
+  }
+}

@@ -9,6 +9,7 @@ let package = Package(
       name: "PlusCalCounter",
       dependencies: [
         .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
+        .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
         .product(name: "PlusCalSyntax", package: "TLAPlusSyntax"),
         .product(name: "PlusCalParser", package: "TLAPlusSyntax"),
       ]

@@ -15,7 +15,7 @@ swift run --package-path Tools/Conformance Conformance \
   .build/reference/corpus "$evidence/original.tla" "$evidence/edited.tla"
 ```
 
-The native comparison expects Counter and its guard edit to have the same topology. The separate byte control requires the guard to end in `4` and the invariant to retain `3`. Expect typed structures for both Counter files, two module corpus cases and the local precedence and grouping cases. Expect explicit unsupported diagnostics for EXCEPT, nested modules, prefix negation, applications, LET, qualification, layout junctions and syntax errors inside unsupported forms. Expect strict rejection and exact source recovery for missing bodies, a missing module terminator, an empty file, an unconsumed token, an unterminated comment and non-associative equality.
+The native comparison expects Counter and its guard edit to have the same topology. The separate byte control requires the guard to end in `4` and the invariant to retain `3`. Local expression cases distinguish precedence and grouping, prefix negation, prime on an application from prime on its argument, LET scope, and qualified operator application. The pinned corpus exercises simple modules and layout junctions and requires explicit unsupported diagnostics for EXCEPT, nested modules and labeled junction items. The malformed cases require strict rejection and exact source recovery for missing bodies, a missing module terminator, an empty file, an unconsumed token, an unterminated comment and non-associative equality.
 
 ## Optional Tree-sitter comparison
 

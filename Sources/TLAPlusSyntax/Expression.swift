@@ -5,6 +5,7 @@ public enum SyntaxError: Error, Equatable, Sendable {
   case misplacedExtends
   case staleOccurrence
   case expectedExpression
+  case expectedOperatorName
   case incompleteModule
   case wouldDiscardComments
   case duplicateSubstitution(String)
@@ -48,6 +49,8 @@ public struct ExprSyntax: SyntaxProtocol {
       alwaysStuttering
     case infix(Operator)
     case junctionList(Operator)
+    case prefix(PrefixOperator)
+    case functionEvaluation, operatorApplication, letIn
   }
 
   public let _syntaxNode: Syntax
@@ -81,8 +84,13 @@ public struct ExprSyntax: SyntaxProtocol {
   }
 
   /// Preserve the operand tree, including same-precedence children.
-  func grouped(under parent: Kind) -> Self {
+  func grouped(under parent: Kind, at index: Int? = nil) -> Self {
+    if parent == .functionEvaluation, index == 0 { return groupedAsCallee }
     switch (parent, expressionKind) {
+    case (.prime, .prefix), (.prime, .letIn), (.infix, .letIn), (.infix, .prefix),
+      (.prefix, .infix), (.prefix, .conditional), (.prefix, .letIn), (.prefix, .prefix),
+      (.prefix, .prime), (.prime, .junctionList), (.infix, .junctionList):
+      return .parentheses(self)
     case (.prime, .infix), (.prime, .conditional), (.infix, .conditional),
       (.prime, .alwaysStuttering), (.infix, .alwaysStuttering):
       return .parentheses(self)

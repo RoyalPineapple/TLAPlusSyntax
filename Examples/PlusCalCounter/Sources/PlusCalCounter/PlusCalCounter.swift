@@ -1,6 +1,7 @@
 import Foundation
 import PlusCalParser
 import PlusCalSyntax
+import TLAPlusParser
 import TLAPlusSyntax
 
 private struct CounterError: Error, CustomStringConvertible {
@@ -84,6 +85,24 @@ struct PlusCalCounter {
       throw CounterError("The overlay changed input bytes during parsing")
     }
     let algorithm = try? file.requireSingleCompleteAlgorithm()
+    if let algorithm, file.translationRange != nil {
+      let translated = TLAPlusParser.Parser.parse(source: source)
+      let module = try translated.requireSingleCompleteModule()
+      let definitions = module.operatorDeclarations
+      guard module.syntaxTextBytes == source,
+        definitions.map(\.name.text) == [
+          "vars", "Init", algorithm.loop.label.text, "Terminating", "Next", "Spec", "Termination",
+        ],
+        let action = definitions[2].body.as(JunctionListExprSyntax.self),
+        action.junction == .and, action.elements.count == 2,
+        let branch = action.elements[1].as(IfThenElseExprSyntax.self),
+        branch.condition.expressionKind == .infix(.lessThan),
+        branch.thenExpression.as(JunctionListExprSyntax.self)?.elements.count == 2,
+        branch.elseExpression.as(JunctionListExprSyntax.self)?.elements.count == 2,
+        definitions[4].body.expressionKind == .infix(.or),
+        definitions[6].body.expressionKind == .prefix(.eventually)
+      else { throw CounterError("Unexpected translated TLA+ action or control structure") }
+    }
     let report = Inspection(
       algorithmName: algorithm?.name.text,
       label: algorithm?.loop.label.text,

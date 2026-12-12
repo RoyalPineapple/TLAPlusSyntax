@@ -124,9 +124,47 @@ for view in simpleExpressions {
   print("}")
 }
 
+let applications = [
+  (name: "FunctionEvaluationExprSyntax", kind: "functionEvaluation", open: "[", close: "]"),
+  (name: "OperatorApplicationExprSyntax", kind: "operatorApplication", open: "(", close: ")"),
+]
+for view in applications {
+  print(
+    """
+
+    public struct \(view.name): SyntaxProtocol {
+      public let expression: ExprSyntax
+      public var _syntaxNode: Syntax { expression._syntaxNode }
+
+      public init?(_ node: some SyntaxProtocol) {
+        guard let expression = ExprSyntax(node), expression.expressionKind == .\(view.kind),
+          expression.node.children.count >= 4, case .expression = expression.node.children[0].kind else { return nil }
+        self.expression = expression
+      }
+
+      public init(base: ExprSyntax, arguments: [ExprSyntax]) throws {
+        guard !arguments.isEmpty else { throw SyntaxError.emptyList }
+        \(view.kind == "operatorApplication" ? "guard [.reference, .qualifiedReference].contains(base.expressionKind) else { throw SyntaxError.expectedOperatorName }" : "")
+        var children = [base.groupedAsCallee.node, RawSyntax.leaf("\(view.open)")]
+        for (index, argument) in arguments.enumerated() {
+          if index > 0 { children.append(.leaf(",")) }
+          children.append(index == 0 ? argument.node : argument.node.prefixed(" "))
+        }
+        children.append(.leaf("\(view.close)"))
+        expression = ExprSyntax(node: RawSyntax(.expression(.\(view.kind)), children))
+      }
+
+      public var base: ExprSyntax { expression.operands[0] }
+      public var arguments: [ExprSyntax] { Array(expression.operands.dropFirst()) }
+    }
+    """
+  )
+}
+
 let expressionTypes =
-  simpleExpressions.map(\.name) + layouts.map(\.name) + [
-    "InfixOperatorExprSyntax", "IntegerLiteralExprSyntax", "JunctionListExprSyntax",
+  applications.map(\.name) + simpleExpressions.map(\.name) + layouts.map(\.name) + [
+    "InfixOperatorExprSyntax", "IntegerLiteralExprSyntax", "JunctionListExprSyntax", "PrefixOperatorExprSyntax",
+    "LetInExprSyntax",
   ]
 print(
   """

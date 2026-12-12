@@ -32,6 +32,40 @@ func project(_ node: Syntax) throws -> String {
     return try tree("parentheses", [project(children[1])])
   case .expression(.prime):
     return try tree("bound_postfix_op", ["lhs: " + project(children[0]), "symbol: (prime)"])
+  case .expression(.prefix(let op)):
+    guard let prefix = PrefixOperatorExprSyntax(node) else {
+      throw ConformanceError("Invalid prefix expression layout")
+    }
+    return try tree("bound_prefix_op", ["symbol: (\(symbol(op)))", "rhs: " + project(Syntax(prefix.operand))])
+  case .expression(.functionEvaluation):
+    guard let application = FunctionEvaluationExprSyntax(node) else {
+      throw ConformanceError("Invalid function evaluation layout")
+    }
+    return try tree("function_evaluation", ([application.base] + application.arguments).map { try project(Syntax($0)) })
+  case .expression(.operatorApplication):
+    guard let application = OperatorApplicationExprSyntax(node) else {
+      throw ConformanceError("Invalid operator application layout")
+    }
+    let arguments = try application.arguments.map { "parameter: " + (try project(Syntax($0))) }
+    let operation = tree("bound_op", ["name: (identifier_ref)"] + arguments)
+    switch application.base.expressionKind {
+    case .reference:
+      return operation
+    case .qualifiedReference:
+      return try projectQualifiedReference(Syntax(application.base), operation: operation)
+    default:
+      throw ConformanceError("Invalid operator application base \(application.base.expressionKind)")
+    }
+  case .expression(.qualifiedReference):
+    return try projectQualifiedReference(node, operation: "(identifier_ref)")
+  case .expression(.letIn):
+    guard let letIn = LetInExprSyntax(node) else {
+      throw ConformanceError("Invalid LET expression layout")
+    }
+    let definitions = try children.filter { $0.kind == .operatorDeclaration }.map {
+      "definitions: " + (try project($0))
+    }
+    return try tree("let_in", definitions + ["expression: " + project(Syntax(letIn.body))])
   case .expression(.junctionList(let op)):
     let kind = op == .and ? "conj" : "disj"
     return try tree(kind + "_list", stride(from: 0, to: children.count, by: 2).map { index in
@@ -43,6 +77,23 @@ func project(_ node: Syntax) throws -> String {
     ])
   default:
     throw ConformanceError("Missing native projection for \(node.kind)")
+  }
+}
+
+private func projectQualifiedReference(_ node: Syntax, operation: String) throws -> String {
+  let names = node.tokens(viewMode: .sourceAccurate).filter { $0.tokenKind == .identifier }
+  guard names.count >= 2 else { throw ConformanceError("Invalid qualified reference layout") }
+  let components = names.dropLast().map { _ in "(subexpr_component (identifier_ref))" }
+  return tree("prefixed_op", ["prefix: " + tree("subexpr_prefix", components), "op: " + operation])
+}
+
+private func symbol(_ op: ExprSyntax.PrefixOperator) -> String {
+  switch op {
+  case .negative: "negative"
+  case .unchanged: "unchanged"
+  case .eventually: "eventually"
+  case .always: "always"
+  case .not: "lnot"
   }
 }
 
