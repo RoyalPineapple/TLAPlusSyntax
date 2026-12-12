@@ -16,13 +16,13 @@ This is a design document. Code snippets describe the desired interface. [Delive
 | How do we get value quickly? | Deliver a small module that can be built, inspected, locally edited, parsed and checked independently before broadening the grammar. | A renderer alone makes the hard problems of lossless editing and precedence easy to defer. |
 | Which language owns meaning? | The calling compiler owns its typed IR. TLA+ tools resolve and check TLA+. | An identifier token carries spelling. Its meaning depends on its lexical and module environments. |
 | What do we borrow? | Port the corresponding SwiftSyntax components at a recorded revision. | Use the same interfaces and source organization with independent release scheduling. |
-| What runs in a client? | Pure Swift construction, storage and printing. Parser, builders, CLI and Java integration are separable. | A model exporter should never have to install Java or a Swift compiler plugin just to print a tree. |
+| What runs in a client? | Pure Swift construction, storage and printing. Parsers and builders are separate products. Java tools run only in development checks. | A model exporter should never have to install Java or a Swift compiler plugin just to print a tree. |
 | How do we parse? | Port SwiftParser infrastructure and compare against Tree-sitter on identical fixtures. | Keep the production architecture aligned with SwiftSyntax. Use the independent grammar for differential testing. |
 | Do we support PlusCal? | Yes, from the storage and source-map design onward. Start with C-syntax generation, retain both dialects, add typed parsing for both. | PlusCal is embedded in a TLA+ comment but contains TLA+ expressions. Both views must share source positions. |
 | Where does CFG fit? | A sibling syntax module with a dedicated grammar. | TLC command values, overrides, and selections differ from TLA+ definitions. |
 | What validates output? | Published syntax cases, independent reference tools, immutable sample modules and discriminating changes. | A parse/print round trip alone can preserve any string while understanding nothing. |
 
-**Non-goals for the first release** include theorem proving, a TLA+ evaluator, a replacement PlusCal translator, a new semantic IR for SwiftTLA, automatic conversion of arbitrary TLA+ to Swift, an editor server, and an API stability promise. Syntax is useful long before all of those exist.
+**[Permanent scope](Documentation/Plan.md#permanent-scope).** Keep the package syntax-only. Semantic analysis, name resolution, type checking, model checking, proof checking, translation, compilation, evaluation, a runtime, a language server and an opinionated formatter are outside the project.
 
 ## 2. Package boundaries
 
@@ -96,7 +96,6 @@ for op in module.operatorDeclarations {
 ```swift
 let changed = try module.replacing(expressionID, with: replacement)
 let exactBytes = changed.syntaxTextBytes
-let formatted = try changed.rendered(style: .canonicalASCII)
 ```
 
 Untouched bytes survive a local edit exactly. Replacing a node retains its surrounding trivia by default. Moving a block with meaningful indentation requires explicit re-layout. A node ID from another revision is rejected. Replacing one occurrence does not replace equal subtrees elsewhere. A visitor named `renameIdentifierTokens` must make no promises about capture-free renaming. Semantic rename requires a separate binding analysis.

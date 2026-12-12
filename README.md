@@ -6,9 +6,11 @@ The library builds typed syntax trees for a subset of TLA+, prints them, and sup
 
 ## Scope
 
-TLAPlusSyntax represents, parses, constructs, traverses, edits and prints TLA+ and PlusCal source. A successful parse says only that the input fits the supported grammar. For example, a list of substitutions retains repeated targets in order. Deciding what a name refers to, whether a substitution is valid or whether a proof holds belongs to other tools.
+TLAPlusSyntax represents, parses, constructs, traverses, edits and prints TLA+, PlusCal and TLC configuration source. A successful parse says only that the input fits the supported grammar. For example, a list of substitutions retains repeated targets in order. Deciding what a name refers to, whether a substitution is valid or whether a proof holds belongs to other tools.
 
 The package reports syntax errors and recovers malformed source. Its products perform no type checking, name resolution, semantic analysis, proof or model checking, translation, compilation or evaluation. They have no runtime dependency on Java, TLC, SANY or SwiftTLA. Development checks may compare the printed source with independent reference tools.
+
+A language server and an opinionated formatter are outside the [project scope](Documentation/Plan.md#permanent-scope). Builders provide spacing for new nodes. Printing a parsed tree preserves the original layout.
 
 ## Example
 
