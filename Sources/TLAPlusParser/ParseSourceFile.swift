@@ -39,11 +39,15 @@ extension Parser {
   }
 
   /// Parse in the caller's coordinate space and leave its separator unconsumed.
-  package mutating func parseExpression(stoppingBefore terminators: Set<String>) -> ExprSyntax? {
+  package mutating func parseExpression(
+    stoppingBefore terminators: Set<String>, allowingPreviousValue: Bool = false
+  ) -> ExprSyntax? {
     guard !hasAbandonedParsing else { return nil }
     let priorDiagnosticCount = diagnostics.count
     let start = currentToken.offset - currentToken.leadingTrivia.count
-    let node = parseSequenceExpression(stoppingBefore: { terminators.contains($0.text) })
+    let node = parseSequenceExpression(
+      stoppingBefore: { terminators.contains($0.text) }, allowingPreviousValue: allowingPreviousValue
+    )
     guard !hasAbandonedParsing, diagnostics.count == priorDiagnosticCount else { return nil }
     guard terminators.contains(currentToken.text) else {
       diagnose("expectedExpressionTerminator", "Expected an expression terminator.")

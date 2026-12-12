@@ -643,6 +643,7 @@ public struct Parser {
     let assign = try expect(":=", code: code)
     let value = try parseStatementExpression(
       stoppingBefore: [";", "}", "||"], canEndBeforeOr: canEndBeforeOr,
+      allowingPreviousValue: target.kind == .plusCalIndexedAssignmentTarget,
       missingMessage: "Expected a TLA+ expression after ':='."
     )
     if at("||") {
@@ -771,13 +772,16 @@ public struct Parser {
   }
 
   private mutating func parseStatementExpression(
-    stoppingBefore terminators: Set<String>, canEndBeforeOr: Bool, missingMessage: String
+    stoppingBefore terminators: Set<String>, canEndBeforeOr: Bool, allowingPreviousValue: Bool = false,
+    missingMessage: String
   ) throws(ParseDiagnostic) -> RawSyntax {
     if at(";") || at("}") || (canEndBeforeOr && at("or", kind: .identifier)) {
       return recoverMissingExpression(missingMessage)
     }
     let boundaries = canEndBeforeOr ? terminators.union(["or"]) : terminators
-    guard let expression = tla.parseExpression(stoppingBefore: boundaries) else {
+    guard let expression = tla.parseExpression(
+      stoppingBefore: boundaries, allowingPreviousValue: allowingPreviousValue
+    ) else {
       if atIdentifier(followedBy: ":=") || atIdentifier(followedBy: ":") || atIdentifier(followedBy: "(")
         || atIdentifier(followedBy: "[")
       {
