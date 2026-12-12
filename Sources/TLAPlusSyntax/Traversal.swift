@@ -17,12 +17,17 @@ extension SyntaxVisitor {
         pending.append(.leave(node))
         if let token = TokenSyntax(node) {
           _ = visit(token)
-        } else if ExprSyntax(node).map(enter) != .skipChildren {
+        } else if (ExprSyntax(node).map(enter) ?? enter(node)) == .visitChildren {
           for child in node.children(viewMode: viewMode).reversed() { pending.append(.enter(child)) }
         }
       case .leave(let node):
-        if let token = TokenSyntax(node) { visitPost(token) }
-        if let expression = ExprSyntax(node) { leave(expression) }
+        if let token = TokenSyntax(node) {
+          visitPost(token)
+        } else if let expression = ExprSyntax(node) {
+          leave(expression)
+        } else {
+          leave(node)
+        }
       }
     }
   }

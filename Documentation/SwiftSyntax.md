@@ -35,7 +35,7 @@ Extend the SwiftParser cursor, lexeme sequence, token consumption and progress c
 | Upstream source | Destination and adaptations |
 |---|---|
 | SwiftSyntax/SourceLocation.swift | TLAPlusSyntax/SourceLocation.swift retains binary search, clamping and UTF-8 column semantics. Index CR, LF and CRLF from source bytes. No Swift virtual file directives. |
-| SyntaxNodesFile.swift, generated/syntaxNodes/SyntaxNodesQRS.swift | CodeGeneration emits failable typed views and expression visitor/rewriter dispatch. The existing module owns the single EOF so standalone module edits retain final comments. Diagnostics are stored on the root arena to survive a typed cast. |
+| SyntaxNodesFile.swift, generated/syntaxNodes/SyntaxNodesQRS.swift | CodeGeneration emits failable typed views, typed visitor dispatch for expressions and positioned layouts, and expression rewriter dispatch. The existing module owns the single EOF so standalone module edits retain final comments. Diagnostics are stored on the root arena to survive a typed cast. |
 | SwiftParser/Lexer/{Cursor,Lexeme,LexemeSequence,Lexer}.swift, UnicodeScalarExtensions.swift | TLAPlusParser/Lexer uses owned bytes and integer cursors, single-token strings, nested comments and TLA+ spellings. Trivia precedes the following token. The finite sequence emits EOF once. |
 | SwiftParser/{Parser,ParseSourceFile,TokenConsumer,TopLevel,LoopProgressCondition,Recovery,Expressions}.swift | TLAPlusParser consumes lexemes into the existing raw layouts. TLA+ operator ranks in the supported slice are fixed, so the sequence reduces during parsing. Unsupported regions are retained as unexpected nodes. |
 
@@ -48,6 +48,8 @@ The PlusCal syntax views adapt the fixed layouts and casts of SwiftSyntax's Synt
 The expression stack replaces recursive grouping after a reproducible Debug stack overflow on the 2,048-parenthesis fixture. Each group, tuple, conditional and junction has a bounded frame. The infix table uses the [pinned SANY definitions](References.md) for aliases and precedence intervals. The layout column follows JunctionListContext's scalar counting, with tabs advanced to eight-column stops. Physical source positions always count UTF-8 bytes.
 
 The lexer tests follow SwiftParserTest/LexerTests.swift with Swift Testing assertions. The local generator still emits Swift source without a development dependency. It generates expression views, dispatch, a declaration list, the conditional initializer and infix data. Bootstrap module declarations and PlusCal wrappers remain handwritten.
+
+Visitor generation follows SwiftSyntax’s SyntaxVisitorFile.swift. The generated kind switches call typed visit and post-visit methods for lightweight views. ModuleSyntax still eagerly decodes members, so the walker descends through a module without building a second declaration tree.
 
 The expression rewriter follows SwiftSyntax's generated SyntaxRewriter pattern of rebuilding changed paths. Its explicit stack visits local declaration bodies as well as direct operands. An unchanged rewrite preserves the original positioned root. The generated function evaluation and operator application views adapt the called-expression and argument layouts of SyntaxSupport/ExprNodes.swift, using explicit TLA+ separators.
 

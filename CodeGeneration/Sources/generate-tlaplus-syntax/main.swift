@@ -248,6 +248,53 @@ for view in applications {
   )
 }
 
+let views = [
+  (name: "SourceFileSyntax", kind: "sourceFile"),
+  (name: "UnexpectedNodesSyntax", kind: "unexpectedNodes"),
+  (name: "ExtramodularTextSyntax", kind: "extramodularText"),
+  (name: "OperatorSignatureSyntax", kind: "operatorSignature"),
+  (name: "TerminalProofSyntax", kind: "terminalProof"),
+  (name: "StructuredProofSyntax", kind: "structuredProof"),
+  (name: "ProofStepSyntax", kind: "proofStep"),
+  (name: "ProofStepMarkerSyntax", kind: "proofStepMarker"),
+  (name: "ProofStepReferenceSyntax", kind: "proofStepReference"),
+  (name: "ProofQedSyntax", kind: "proofQed"),
+  (name: "ExceptIndexSyntax", kind: "exceptIndex"),
+  (name: "SufficesProofStepSyntax", kind: "proofSuffices"),
+  (name: "CaseProofStepSyntax", kind: "proofCase"),
+  (name: "DefineProofStepSyntax", kind: "proofDefine"),
+  (name: "PickProofStepSyntax", kind: "proofPick"),
+  (name: "TakeProofStepSyntax", kind: "proofTake"),
+  (name: "WitnessProofStepSyntax", kind: "proofWitness"),
+  (name: "HaveProofStepSyntax", kind: "proofHave"),
+  (name: "InfixOperatorDeclSyntax", kind: "infixOperatorDeclaration"),
+  (name: "PrefixOperatorDeclSyntax", kind: "prefixOperatorDeclaration"),
+  (name: "PostfixOperatorDeclSyntax", kind: "postfixOperatorDeclaration"),
+  (name: "NewProofSymbolSyntax", kind: "newProofSymbol"),
+  (name: "UseOrHideDeclSyntax", kind: "useOrHideDeclaration"),
+  (name: "CaseArmSyntax", kind: "caseArm"),
+  (name: "ProofUseBodySyntax", kind: "proofUseBody"),
+  (name: "ProofFactListSyntax", kind: "proofFactList"),
+  (name: "ProofDefinitionListSyntax", kind: "proofDefinitionList"),
+  (name: "ProofModuleReferenceSyntax", kind: "proofModuleReference"),
+  (name: "ProofOperatorReferenceSyntax", kind: "proofOperatorReference"),
+  (name: "QuantifierBindingSyntax", kind: "quantifierBinding"),
+]
+let fixedLayouts = [
+  (name: "RecordFieldSyntax", kind: "recordField", fields: [
+    ("name", "TokenSyntax"), ("separator", "TokenSyntax"), ("value", "ExprSyntax"),
+  ]),
+  (
+    name: "ExceptUpdateSyntax", kind: "exceptUpdate",
+    fields: [("path", "ExceptPathSyntax"), ("equal", "TokenSyntax"), ("value", "ExprSyntax")]
+  ),
+  (name: "ExceptFieldSyntax", kind: "exceptField", fields: [("period", "TokenSyntax"), ("name", "TokenSyntax")]),
+]
+// Adapt SwiftSyntax's SyntaxVisitorFile.swift kind dispatch to the iterative walker.
+let positionedViews = views + fixedLayouts.map { (name: $0.name, kind: $0.kind) } + [
+  (name: "ExceptPathSyntax", kind: "exceptPath"),
+]
+
 let expressionTypes =
   applications.map(\.name) + simpleExpressions.map(\.name) + layouts.map(\.name) + [
     "InfixOperatorExprSyntax", "IntegerLiteralExprSyntax", "JunctionListExprSyntax", "PrefixOperatorExprSyntax",
@@ -268,6 +315,24 @@ print(
       open func visitPost(_ node: ExprSyntax) {}
   """
 )
+for view in positionedViews {
+  print(
+    """
+        open func visit(_ node: \(view.name)) -> SyntaxVisitorContinueKind { .visitChildren }
+        open func visitPost(_ node: \(view.name)) {}
+    """
+  )
+}
+print("\n    func enter(_ node: Syntax) -> SyntaxVisitorContinueKind {\n        switch node.kind {")
+for view in positionedViews {
+  print("        case .\(view.kind): return \(view.name)(node).map { visit($0) } ?? .visitChildren")
+}
+print("        default: return .visitChildren\n        }\n    }")
+print("\n    func leave(_ node: Syntax) {\n        switch node.kind {")
+for view in positionedViews {
+  print("        case .\(view.kind): if let typed = \(view.name)(node) { visitPost(typed) }")
+}
+print("        default: break\n        }\n    }")
 for type in expressionTypes {
   print(
     """
@@ -308,38 +373,6 @@ print("        return visit(node)\n    }\n}")
 
 // Adapted from SwiftSyntax SyntaxNodesFile.swift (51d9b4a7), using the
 // local value cursor. See LICENSES/SwiftSyntax.txt.
-let views = [
-  (name: "SourceFileSyntax", kind: "sourceFile"),
-  (name: "UnexpectedNodesSyntax", kind: "unexpectedNodes"),
-  (name: "ExtramodularTextSyntax", kind: "extramodularText"),
-  (name: "OperatorSignatureSyntax", kind: "operatorSignature"),
-  (name: "TerminalProofSyntax", kind: "terminalProof"),
-  (name: "StructuredProofSyntax", kind: "structuredProof"),
-  (name: "ProofStepSyntax", kind: "proofStep"),
-  (name: "ProofStepMarkerSyntax", kind: "proofStepMarker"),
-  (name: "ProofStepReferenceSyntax", kind: "proofStepReference"),
-  (name: "ProofQedSyntax", kind: "proofQed"),
-  (name: "ExceptIndexSyntax", kind: "exceptIndex"),
-  (name: "SufficesProofStepSyntax", kind: "proofSuffices"),
-  (name: "CaseProofStepSyntax", kind: "proofCase"),
-  (name: "DefineProofStepSyntax", kind: "proofDefine"),
-  (name: "PickProofStepSyntax", kind: "proofPick"),
-  (name: "TakeProofStepSyntax", kind: "proofTake"),
-  (name: "WitnessProofStepSyntax", kind: "proofWitness"),
-  (name: "HaveProofStepSyntax", kind: "proofHave"),
-  (name: "InfixOperatorDeclSyntax", kind: "infixOperatorDeclaration"),
-  (name: "PrefixOperatorDeclSyntax", kind: "prefixOperatorDeclaration"),
-  (name: "PostfixOperatorDeclSyntax", kind: "postfixOperatorDeclaration"),
-  (name: "NewProofSymbolSyntax", kind: "newProofSymbol"),
-  (name: "UseOrHideDeclSyntax", kind: "useOrHideDeclaration"),
-  (name: "CaseArmSyntax", kind: "caseArm"),
-  (name: "ProofUseBodySyntax", kind: "proofUseBody"),
-  (name: "ProofFactListSyntax", kind: "proofFactList"),
-  (name: "ProofDefinitionListSyntax", kind: "proofDefinitionList"),
-  (name: "ProofModuleReferenceSyntax", kind: "proofModuleReference"),
-  (name: "ProofOperatorReferenceSyntax", kind: "proofOperatorReference"),
-  (name: "QuantifierBindingSyntax", kind: "quantifierBinding"),
-]
 for view in views {
   print(
     """
@@ -486,16 +519,6 @@ for op in infixOperators {
   print("case \(values): self = .\(op.name)")
 }
 print("default: return nil\n}\n}\n}\n}")
-let fixedLayouts = [
-  (name: "RecordFieldSyntax", kind: "recordField", fields: [
-    ("name", "TokenSyntax"), ("separator", "TokenSyntax"), ("value", "ExprSyntax"),
-  ]),
-  (
-    name: "ExceptUpdateSyntax", kind: "exceptUpdate",
-    fields: [("path", "ExceptPathSyntax"), ("equal", "TokenSyntax"), ("value", "ExprSyntax")]
-  ),
-  (name: "ExceptFieldSyntax", kind: "exceptField", fields: [("period", "TokenSyntax"), ("name", "TokenSyntax")]),
-]
 for layout in fixedLayouts {
   let checks = layout.fields.enumerated().map { index, field in
     "children[\(index)].is(\(field.1).self)"
