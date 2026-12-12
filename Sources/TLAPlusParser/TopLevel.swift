@@ -172,6 +172,7 @@ extension Parser {
         break
       }
       if atSymbolicOperatorDeclaration {
+        fields.append(RawSyntax(.operatorSignature, [missingToken(.identifier)]))
         abandonParsing("unsupportedDeclaration", "Symbolic RECURSIVE signatures are outside the supported grammar.")
         break
       }

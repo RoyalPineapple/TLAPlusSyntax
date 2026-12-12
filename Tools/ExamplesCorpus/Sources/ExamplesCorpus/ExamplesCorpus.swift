@@ -18,35 +18,14 @@ struct ExamplesCorpus {
         return
       }
 
-      let encoder = JSONEncoder()
-      encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-      var summary = Summary()
-      for file in files {
-        var record = FileRecord(path: file.path, sany: options.sany == nil ? .disabled : .notAttempted)
-        let source = try? Data(contentsOf: file.url)
-        if let source {
-          let edited = inspect(Array(source), record: &record)
-          if let sany = options.sany, let edited, let module = record.module {
-            record.sany = sany.validate(file, original: source, edited: Data(edited), module: module)
-          }
-        } else {
-          record.readFailed = true
-        }
-        summary.add(record, source: source)
-        try write(record, using: encoder)
+      try writeStrictScan(files, sany: options.sany, jobs: options.jobs) {
+        try FileHandle.standardOutput.write(contentsOf: $0)
       }
-      try write(summary.report, using: encoder)
     } catch {
       let message = "ExamplesCorpus: \(error)\n"
       FileHandle.standardError.write(Data(message.utf8))
       exit(EXIT_FAILURE)
     }
-  }
-
-  private static func write(_ value: some Encodable, using encoder: JSONEncoder) throws {
-    var line = try encoder.encode(value)
-    line.append(10)
-    try FileHandle.standardOutput.write(contentsOf: line)
   }
 }
 
@@ -58,13 +37,14 @@ struct CorpusError: Error, CustomStringConvertible {
   }
 }
 
-private struct Options {
+struct Options {
   static let usage = """
-    Usage: ExamplesCorpus --corpus directory [--document-edits] [--sany --java /absolute/java --jar /absolute/tla2tools.jar [--tlaps-library /absolute/library] [--community-modules /absolute/modules]]
+    Usage: ExamplesCorpus --corpus directory [--document-edits | --jobs 1|2|3] [--sany --java /absolute/java --jar /absolute/tla2tools.jar [--tlaps-library /absolute/library] [--community-modules /absolute/modules]]
     """
 
   let root: URL
   let sany: SANY?
+  let jobs: Int
   private(set) var documentEdits = false
 
   init(_ arguments: [String]) throws {
@@ -77,7 +57,7 @@ private struct Options {
         documentEdits = true
       case "--sany" where !useSANY:
         useSANY = true
-      case "--corpus", "--java", "--jar", "--tlaps-library", "--community-modules":
+      case "--corpus", "--jobs", "--java", "--jar", "--tlaps-library", "--community-modules":
         guard values[argument] == nil, let value = remaining.popFirst(), !value.hasPrefix("--") else {
           throw CorpusError(Self.usage)
         }
@@ -85,6 +65,17 @@ private struct Options {
       default:
         throw CorpusError(Self.usage)
       }
+    }
+    if let value = values.removeValue(forKey: "--jobs") {
+      guard let count = Int(value), (1...3).contains(count) else {
+        throw CorpusError("--jobs requires 1, 2, or 3.")
+      }
+      jobs = count
+    } else {
+      jobs = 1
+    }
+    guard !documentEdits || jobs == 1 else {
+      throw CorpusError("--jobs greater than 1 is only supported for the strict scan.")
     }
     guard let corpus = values["--corpus"] else { throw CorpusError(Self.usage) }
     root = URL(fileURLWithPath: corpus, isDirectory: true).standardizedFileURL.resolvingSymlinksInPath()
@@ -99,7 +90,7 @@ private struct Options {
   }
 }
 
-struct CorpusFile {
+struct CorpusFile: Sendable {
   let path: String
   let url: URL
 }

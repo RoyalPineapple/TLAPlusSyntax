@@ -7,12 +7,12 @@ import Darwin
 import Glibc
 #endif
 
-struct SANYReport: Encodable {
-  enum Status: String, Encodable, CaseIterable {
+struct SANYReport: Encodable, Sendable {
+  enum Status: String, Encodable, CaseIterable, Sendable {
     case disabled, notAttempted, accepted, baselineRejected, editedRejected, timedOut, invocationFailed
   }
 
-  enum RejectionReason: String, Encodable, Equatable {
+  enum RejectionReason: String, Encodable, Equatable, Sendable {
     case missingModule, rootSyntax, dependencySyntax, semantic, unknown
   }
 
@@ -33,7 +33,7 @@ struct SANYRejection: Equatable {
   var missingModule: String?
 }
 
-struct SANYClasspath {
+struct SANYClasspath: Sendable {
   let entries: [String]
 
   var argument: String { entries.joined(separator: ":") }
@@ -80,7 +80,7 @@ struct SANYClasspath {
   }
 }
 
-struct SANY {
+struct SANY: Sendable {
   private let java: URL
   private let classpath: SANYClasspath
 
