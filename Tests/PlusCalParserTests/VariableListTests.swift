@@ -31,7 +31,7 @@ func plusCalReadsInitializedVariableListsWithNestedCommas(_ keyword: String) thr
   #expect(limit.trimmedRange.lowerBound.utf8Offset == expectedOffset)
   #expect(limit.leadingTrivia == Array(" (* λ *) ".utf8))
   #expect(algorithm.loop.label?.text == "Step")
-  #expect(algorithm.loop.assignment.target.text == "cursor")
+  #expect(algorithm.loop.assignment?.target.text == "cursor")
   #expect(file.syntaxTextBytes == source)
   #expect(file.diagnostics.isEmpty)
 }
@@ -124,7 +124,7 @@ func plusCalRejectsMalformedOrUnsupportedLaterVariableBindings(
   #expect(bindings.map(\.name.text) == ["x", "recovered", "z"])
   #expect(bindings.map(\.initialValue.expressionKind) == [.missing, .setEnumeration, .missing])
   #expect(bindings.map(\.trailingSeparator?.text) == [",", ";", ";"])
-  #expect(algorithm.loop.assignment.target.text == "recovered")
+  #expect(algorithm.loop.assignment?.target.text == "recovered")
   #expect(file.diagnostics.map(\.code) == ["plusCal.invalidExpression", "plusCal.invalidExpression"])
   #expect(file.diagnostics.map { String(decoding: source[$0.range], as: UTF8.self) } == [",", ";"])
   #expect(file.algorithmRange == 0..<source.count)

@@ -6,6 +6,7 @@ public enum PlusCalSyntaxError: Error, Equatable, Sendable {
   case expectedVariableInitializer
   case expectedDefinitionBody
   case expectedAssignmentValue
+  case expectedGuardCondition
   case invalidPhysicalComment
 }
 
@@ -191,12 +192,27 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     _ id: SyntaxIdentifier, with value: ExprSyntax, discardingInternalComments: Bool = false
   ) throws -> Self {
     let algorithm = try self.requireSingleCompleteAlgorithm()
-    guard let assignment = algorithm.loop.assignments.first(where: { $0.value.id == id }) else {
-      guard self.root.node(at: id) != nil else { throw SyntaxError.staleOccurrence }
+    guard let target = self.root.node(at: id) else { throw SyntaxError.staleOccurrence }
+    guard let assignment = target.parent?.as(AssignmentStmtSyntax.self), assignment.value.id == id else {
       throw PlusCalSyntaxError.expectedAssignmentValue
     }
     return try self.replacingExpression(
       assignment.value, with: value, in: algorithm, discardingInternalComments: discardingInternalComments
+    )
+  }
+
+  /// Replace an `await` or `when` condition and invalidate any retained translation.
+  /// Use the identifier of the condition in this file revision.
+  public func replacingGuardCondition(
+    _ id: SyntaxIdentifier, with condition: ExprSyntax, discardingInternalComments: Bool = false
+  ) throws -> Self {
+    let algorithm = try self.requireSingleCompleteAlgorithm()
+    guard let target = self.root.node(at: id) else { throw SyntaxError.staleOccurrence }
+    guard let statement = target.parent?.as(GuardStmtSyntax.self), statement.condition.id == id else {
+      throw PlusCalSyntaxError.expectedGuardCondition
+    }
+    return try self.replacingExpression(
+      statement.condition, with: condition, in: algorithm, discardingInternalComments: discardingInternalComments
     )
   }
 

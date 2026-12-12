@@ -30,7 +30,9 @@ public enum SyntaxKind: Sendable, Equatable {
   case exceptUpdate, exceptPath, exceptField, exceptIndex
   case plusCalSourceFile, plusCalAlgorithm, plusCalVariableDecl, plusCalVariableBindingList, plusCalVariableBinding
   case plusCalDefinitionBlock, plusCalDefinitionList
+  case plusCalMacroDeclList, plusCalMacroDecl, plusCalMacroParameterList, plusCalMacroArgumentList, plusCalMacroCallStmt
   case plusCalWhileStmt, plusCalStatementList, plusCalAssignmentStmt
+  case plusCalGuardStmt, plusCalWithStmt
   case expression(ExprSyntax.Kind)
   case token(TokenKind)
 }

@@ -79,7 +79,7 @@ func plusCalReadsAdjacentOperatorDefinitions(_ separator: String, _ lastDefiniti
   let definitions = Array(block.definitions)
   try #require(definitions.map(\.name.text) == ["Missing", "Pick"])
   #expect(definitions.map(\.body.expressionKind) == [.missing, .conditional])
-  #expect(algorithm.loop.assignment.value.expressionKind == .operatorApplication)
+  #expect(algorithm.loop.assignment?.value.expressionKind == .operatorApplication)
   let nextDefinition = definitions[1].nameToken.position.utf8Offset
   #expect(file.diagnostics.map(\.code) == ["missingExpression"])
   #expect(file.diagnostics.first?.range == nextDefinition..<nextDefinition)
