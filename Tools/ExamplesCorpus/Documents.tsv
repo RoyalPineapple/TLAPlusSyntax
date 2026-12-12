@@ -1,3 +1,5 @@
+specifications/Bakery-Boulangerie/Bakery.tla	Bakery
+specifications/Bakery-Boulangerie/Boulanger.tla	Boulanger
 specifications/Bakery-Boulangerie/MCBakery.tla	MCBakery
 specifications/Bakery-Boulangerie/MCBoulanger.tla	MCBoulanger
 specifications/CarTalkPuzzle/CarTalkPuzzle.tla	CarTalkPuzzle
@@ -36,6 +38,7 @@ specifications/FiniteMonotonic/APCRDT.tla	APCRDT
 specifications/FiniteMonotonic/APDistributedReplicatedLog.tla	APDistributedReplicatedLog
 specifications/FiniteMonotonic/APReplicatedLog.tla	APReplicatedLog
 specifications/FiniteMonotonic/CRDT.tla	CRDT
+specifications/FiniteMonotonic/CRDT_proof.tla	CRDT_proof
 specifications/FiniteMonotonic/DistributedReplicatedLog.tla	DistributedReplicatedLog
 specifications/FiniteMonotonic/MCCRDT.tla	MCCRDT
 specifications/FiniteMonotonic/MCDistributedReplicatedLog.tla	MCDistributedReplicatedLog
@@ -61,8 +64,10 @@ specifications/KeyValueStore/KeyValueStore.tla	KeyValueStore
 specifications/KeyValueStore/KeyValueStore_proof.tla	KeyValueStore_proof
 specifications/KeyValueStore/MCKVS.tla	MCKVS
 specifications/KeyValueStore/MCKVsnap.tla	MCKVsnap
+specifications/KeyValueStore/Util.tla	Util
 specifications/KnuthYao/KnuthYao.tla	KnuthYao
 specifications/KnuthYao/Prob.tla	Prob
+specifications/KnuthYao/SimKnuthYao.tla	SimKnuthYao
 specifications/LearnProofs/AddTwo.tla	AddTwo
 specifications/LearnProofs/FindHighest.tla	FindHighest
 specifications/LearnProofs/MCFindHighest.tla	MCFindHighest
@@ -71,6 +76,7 @@ specifications/LeastCircularSubstring/MCLeastCircularSubstring.tla	MCLeastCircul
 specifications/LoopInvariance/BinarySearch.tla	BinarySearch
 specifications/LoopInvariance/MCBinarySearch.tla	MCBinarySearch
 specifications/LoopInvariance/MCQuicksort.tla	MCQuicksort
+specifications/LoopInvariance/Quicksort.tla	Quicksort
 specifications/LoopInvariance/SumSequence.tla	SumSequence
 specifications/Majority/APMajority.tla	APMajority
 specifications/Majority/MCMajority.tla	MCMajority
@@ -92,6 +98,7 @@ specifications/MissionariesAndCannibals/MissionariesAndCannibals.tla	Missionarie
 specifications/MissionariesAndCannibals/MissionariesAndCannibals_proof.tla	MissionariesAndCannibals_proof
 specifications/Moving_Cat_Puzzle/APCat.tla	APCat
 specifications/Moving_Cat_Puzzle/Cat.tla	Cat
+specifications/MultiCarElevator/Elevator.tla	Elevator
 specifications/MultiCarElevator/Elevator_proof.tla	Elevator_proof
 specifications/MultiPaxos-SMR/MultiPaxos.tla	MultiPaxos
 specifications/MultiPaxos-SMR/MultiPaxos_MC.tla	MultiPaxos_MC
@@ -105,6 +112,7 @@ specifications/NanoBlockchain/MCNano.tla	MCNano
 specifications/NanoBlockchain/Nano.tla	Nano
 specifications/Paxos/Consensus.tla	Consensus
 specifications/Paxos/MCConsensus.tla	MCConsensus
+specifications/Paxos/MCPaxos.tla	MCPaxos
 specifications/Paxos/Paxos.tla	Paxos
 specifications/Paxos/Voting.tla	Voting
 specifications/PaxosHowToWinATuringAward/Consensus.tla	Consensus
@@ -276,6 +284,7 @@ specifications/byihive/VoucherLifeCycle_proof.tla	VoucherLifeCycle_proof
 specifications/byihive/VoucherRedeem.tla	VoucherRedeem
 specifications/byihive/VoucherTransfer.tla	VoucherTransfer
 specifications/byzpaxos/Consensus.tla	Consensus
+specifications/byzpaxos/PConProof.tla	PConProof
 specifications/c1cs/APc1cs.tla	APc1cs
 specifications/c1cs/c1cs.tla	c1cs
 specifications/cbc_max/cbc_max.tla	cbc_max
@@ -322,10 +331,12 @@ specifications/ewd840/SyncTerminationDetection.tla	SyncTerminationDetection
 specifications/ewd840/SyncTerminationDetection_proof.tla	SyncTerminationDetection_proof
 specifications/ewd998/AsyncTerminationDetection.tla	AsyncTerminationDetection
 specifications/ewd998/AsyncTerminationDetection_proof.tla	AsyncTerminationDetection_proof
+specifications/ewd998/EWD998.tla	EWD998
 specifications/ewd998/EWD998Chan.tla	EWD998Chan
 specifications/ewd998/EWD998ChanID.tla	EWD998ChanID
 specifications/ewd998/EWD998ChanID_export.tla	EWD998ChanID_export
 specifications/ewd998/EWD998ChanID_shiviz.tla	EWD998ChanID_shiviz
+specifications/ewd998/EWD998ChanTrace.tla	EWD998ChanTrace
 specifications/ewd998/EWD998Chan_opts.tla	EWD998Chan_opts
 specifications/ewd998/EWD998PCal.tla	EWD998PCal
 specifications/ewd998/EWD998PCal_proof.tla	EWD998PCal_proof
@@ -344,6 +355,7 @@ specifications/glowingRaccoon/stages.tla	stages
 specifications/glowingRaccoon/stages_proof.tla	stages_proof
 specifications/lamport_mutex/APLamportMutex.tla	APLamportMutex
 specifications/lamport_mutex/LamportMutex.tla	LamportMutex
+specifications/lamport_mutex/LamportMutex_proofs.tla	LamportMutex_proofs
 specifications/lamport_mutex/MCLamportMutex.tla	MCLamportMutex
 specifications/locks_auxiliary_vars/Lock.tla	Lock
 specifications/locks_auxiliary_vars/LockHS.tla	LockHS
