@@ -59,6 +59,7 @@ private enum Fixture: String {
 
   case bpcon = "BPConProof.tla", pcon = "PConProof.tla", voting = "VoteProof.tla"
 
+  case slush = "Slush.tla", dining = "DiningPhilosophers.tla", paxos = "MultiPaxos.tla"
   case queens = "QueensPluscal.tla", least = "LeastCircularSubstring.tla"
   case modelChecker = "TLCMC.tla", sailfish = "Sailfish.tla", transaction = "2PCwithBTM.tla"
   case bakery = "Bakery.tla", boulanger = "Boulanger.tla", mutex = "DijkstraMutex.tla"
@@ -69,6 +70,7 @@ private enum Fixture: String {
   var editsLocal: Bool { self == .kv || self == .token }
   var verifiesProcessLocals: Bool { editsLocal || self == .parallel || self == .echo || self == .ack }
 
+  var pProcesses: Bool { self == .slush || self == .dining || self == .paxos }
   var isPStyle: Bool { self == .queens || self == .least }
   var checksBodies: Bool { self == .modelChecker || self == .sailfish || self == .transaction }
   var checksTransfer: Bool { self == .bakery || self == .boulanger || self == .mutex }
@@ -91,6 +93,9 @@ private enum Fixture: String {
 
   var name: String {
     switch self {
+    case .slush: "Slush"
+    case .dining: "DiningPhilosophers"
+    case .paxos: "MultiPaxos"
     case .queens: "Queens"
     case .least: "LeastCircularSubstring"
     case .modelChecker: "ModelChecker"
@@ -125,6 +130,9 @@ private enum Fixture: String {
 
   var anchor: (prefix: String, expression: String) {
     switch self {
+    case .slush: ("if ", "Terminate")
+    case .dining: ("if ", "hungry")
+    case .paxos: ("await ", "node[r].leader # r")
     case .queens: (#"with queens \in "#, "todo")
     case .least: ("L7:     if ", "b[j % n] < b[(k + i + 1) % n]")
     case .modelChecker: ("if (", #"state \in ViolationStates"#)
@@ -159,13 +167,13 @@ private enum Fixture: String {
 
   var originalKind: ExprSyntax.Kind {
     switch self {
-    case .queens: .reference
+    case .slush, .dining, .queens: .reference
     case .least: .infix(.lessThan)
     case .modelChecker: .infix(.member)
     case .transaction: .reference
     case .bakery, .sailfish: .infix(.greaterThan)
     case .boulanger: .prefix(.not)
-    case .mutex: .infix(.notEqual)
+    case .paxos, .mutex: .infix(.notEqual)
     case .ring: .infix(.union)
     case .kv: .functionConstructor
     case .parallel: .infix(.notMember)
@@ -396,6 +404,49 @@ private enum Fixture: String {
     return (ack.condition, [send, finish, receive, ack, detach].map(\.condition.id))
   }
 
+  private func pProcessTarget(_ algorithm: AlgorithmSyntax) throws -> (ExprSyntax, [SyntaxIdentifier]) {
+    guard algorithm.dialect == .p, algorithm.statements == nil, let processes = algorithm.processes,
+      processes.allSatisfy({ $0.dialect == .p && $0.beginKeyword?.text == "begin" && $0.endProcessKeyword?.text == "process" })
+    else { throw ControlError("Expected P-style process bodies in \(name)") }
+    var conditions: [IfStmtSyntax] = []
+    var guards: [ExprSyntax] = []
+    var groups: [MultipleAssignmentStmtSyntax] = []
+    var pending = [Syntax(algorithm)]
+    while let node = pending.popLast() {
+      if let branch = IfStmtSyntax(node) { conditions.append(branch) }
+      if let guardStmt = GuardStmtSyntax(node) { guards.append(guardStmt.condition) }
+      if let group = MultipleAssignmentStmtSyntax(node) { groups.append(group) }
+      pending.append(contentsOf: node.children(viewMode: .all).reversed())
+    }
+    switch self {
+    case .slush:
+      guard processes.map(\.name.text) == ["SlushQuery", "SlushLoop", "ClientRequest"],
+        processes[1].localVariables != nil, processes[2].bindingOperator.text == "=",
+        conditions.count == 3, conditions[1].elsifClauses.count == 1,
+        conditions[1].elsifClauses[0].condition.trimmedDescription == "blueTally >= PickFlipThreshold"
+      else { throw ControlError("Expected three Slush processes with an elsif threshold") }
+      return (conditions[0].condition, conditions.map(\.condition.id))
+    case .dining:
+      guard processes.count == 1, processes[0].fairness == .weak, processes[0].name.text == "Philosopher",
+        conditions.count == 3, conditions[0].elsifClauses.count == 1, groups.count == 1,
+        groups[0].assignments.map({ $0.path?.trimmedDescription }) == ["forks[LeftFork(self)].clean", "forks[RightFork(self)].clean"],
+        groups[0].assignments.allSatisfy({ $0.value.trimmedDescription == "FALSE" })
+      else { throw ControlError("Expected both fork updates in a single simultaneous statement") }
+      return (conditions[1].condition, conditions.map(\.condition.id))
+    case .paxos:
+      guard processes.count == 1, processes[0].name.text == "Replica",
+        case .labeled(let head)? = processes[0].statements.first, case .whileLoop(let loop) = head.statement,
+        case .either(let choice)? = loop.statements.first, choice.clauses.count == 7,
+        let macros = algorithm.macros, macros.count == 10, macros[3].name.text == "BecomeLeader",
+        macros.allSatisfy({ $0.dialect == .p }), groups.map(\.assignments.count) == [4, 3, 2, 4, 6, 3, 3],
+        groups[3].assignments.last?.path?.trimmedDescription == "node[r].insts[s].voted.cmd",
+        let first = guards.first, first.parent?.parent?.parent?.id == macros[3].id
+      else { throw ControlError("Expected Replica's seven choices and the first guard inside BecomeLeader") }
+      return (first, guards.map(\.id))
+    default: throw ControlError("Unexpected process fixture")
+    }
+  }
+
   private func pStyleTarget(_ algorithm: AlgorithmSyntax) throws -> (ExprSyntax, [SyntaxIdentifier]) {
     guard algorithm.dialect == .p, let loop = algorithm.loop else { throw ControlError("Expected P-style while") }
     if self == .queens {
@@ -557,7 +608,9 @@ private enum Fixture: String {
     visitor.walk(algorithm)
     let target: ExprSyntax
     let expectedIDs: [SyntaxIdentifier]
-    if isPStyle {
+    if pProcesses {
+      (target, expectedIDs) = try pProcessTarget(algorithm)
+    } else if isPStyle {
       (target, expectedIDs) = try pStyleTarget(algorithm)
     } else if checksBodies {
       (target, expectedIDs) = try bodyTarget(algorithm)
@@ -616,7 +669,8 @@ private enum Fixture: String {
       expectedIDs = assignments.map(\.value.id)
     }
     let visited: [SyntaxIdentifier]
-    if isPStyle { visited = self == .queens ? visitor.sequentialDomains : visitor.conditions }
+    if pProcesses { visited = self == .paxos ? visitor.guards : visitor.conditions }
+    else if isPStyle { visited = self == .queens ? visitor.sequentialDomains : visitor.conditions }
     else if checksTransfer { visited = self == .boulanger ? visitor.guards : visitor.conditions }
     else if self == .ring { visited = Array(visitor.previousValues.prefix(1)) }
     else if editsLocal { visited = visitor.localValues }
@@ -642,7 +696,8 @@ private enum Fixture: String {
       if self == .boulanger { return try file.replacingGuardCondition(id, with: replacement) }
       return try file.replacingIfCondition(id, with: replacement)
     }
-    if self == .least { return try file.replacingIfCondition(id, with: replacement) }
+    if self == .paxos { return try file.replacingGuardCondition(id, with: replacement) }
+    if self == .least || self == .slush || self == .dining { return try file.replacingIfCondition(id, with: replacement) }
     if editsDomain || self == .queens { return try file.replacingWithDomain(id, with: replacement) }
     if editsLocal { return try file.replacingVariableInitializer(id, with: replacement) }
     if editsCondition || self == .echo || self == .parallel || checksBodies { return try file.replacingIfCondition(id, with: replacement) }
