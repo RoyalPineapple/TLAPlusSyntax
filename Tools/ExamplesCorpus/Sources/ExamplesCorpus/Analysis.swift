@@ -2,7 +2,7 @@ import Foundation
 import TLAPlusParser
 import TLAPlusSyntax
 
-struct FileRecord: Encodable {
+struct FileRecord: Encodable, Sendable {
   let record = "file"
   let path: String
   var byteCount: Int?
@@ -20,7 +20,7 @@ struct FileRecord: Encodable {
   var sany: SANYReport
 }
 
-struct Diagnostic: Encodable {
+struct Diagnostic: Encodable, Sendable {
   let code: String
   let message: String
   let range: ByteRange
@@ -32,7 +32,7 @@ struct Diagnostic: Encodable {
   }
 }
 
-struct ByteRange: Encodable {
+struct ByteRange: Encodable, Sendable {
   let start: Int
   let end: Int
 
@@ -42,8 +42,8 @@ struct ByteRange: Encodable {
   }
 }
 
-struct Failure: Encodable {
-  struct FollowingToken {
+struct Failure: Encodable, Sendable {
+  struct FollowingToken: Sendable {
     let text: String
     let offset: Int
   }
@@ -59,8 +59,8 @@ struct Failure: Encodable {
   }
 }
 
-struct EditReport: Encodable {
-  enum Status: String, Encodable {
+struct EditReport: Encodable, Sendable {
+  enum Status: String, Encodable, Sendable {
     case notAttempted, noCandidate, failed, verified
   }
 
