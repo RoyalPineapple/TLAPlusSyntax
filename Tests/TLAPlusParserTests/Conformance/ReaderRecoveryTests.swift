@@ -46,15 +46,15 @@ struct ReaderRecoveryCase: Sendable, CustomTestStringConvertible {
     "unsupportedExpression"
   ),
   ReaderRecoveryCase(
-    "Unsupported layout junction",
+    "Missing operand in a layout junction",
     #"""
       ---- MODULE Recovery ----
       X ==
         /\ 1
-        /\ 2
+        /\
       ====
       """#,
-    "unsupportedJunctionList"
+    "missingJunctionOperand"
   ),
   ReaderRecoveryCase(
     "Non-associative comparison",

@@ -19,23 +19,23 @@ public struct Parser {
   var lexemes: Lexer.LexemeSequence
 
   /// The next token to be consumed.
-  var currentToken: Lexer.Lexeme
+  package internal(set) var currentToken: Lexer.Lexeme
 
-  private(set) var diagnostics: [ParseDiagnostic] = []
+  package private(set) var diagnostics: [ParseDiagnostic] = []
   var hasAbandonedParsing = false
 
   /// Parenthesized groups each occupy a frame on the expression stack.
   let maximumNestingLevel = 128
   private let maximumDiagnosticCount = 100
 
-  init(_ source: [UInt8]) {
-    var lexemes = Lexer.tokenize(source)
+  package init(_ source: [UInt8], startingAt offset: Int = 0, endingBefore upperBound: Int? = nil) {
+    var lexemes = Lexer.tokenize(source, startingAt: offset, endingBefore: upperBound)
     currentToken = lexemes.next() ?? lexemes.peek()
     self.lexemes = lexemes
   }
 
   /// Consumes the current token and advances the lexer.
-  mutating func consumeAnyToken() -> RawSyntax {
+  package mutating func consumeAnyToken() -> RawSyntax {
     let token = currentToken
     diagnostics.append(contentsOf: token.diagnostics.prefix(maximumDiagnosticCount - diagnostics.count))
     if token.tokenKind != .endOfFile, let next = lexemes.next() {

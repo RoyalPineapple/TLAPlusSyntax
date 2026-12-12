@@ -1,0 +1,176 @@
+import PlusCalSyntax
+import TLAPlusSyntax
+import Testing
+
+private let counterComment = """
+  (*--algorithm CounterPCal {
+    variables count = 0;
+    {
+      Advance: while (count < 3) {
+        count := count + 1;
+      };
+    }
+  } *)
+  """
+
+private func makeCounterAlgorithm() throws -> AlgorithmSyntax {
+  let countName = try IdentifierSyntax(validating: "count")
+  let count = ExprSyntax.reference(countName)
+  let variable = VariableDeclSyntax(name: countName, initialValue: .integer(0))
+  let assignment = AssignmentStmtSyntax(target: countName, value: .add(count, .integer(1)))
+  let loop = WhileStmtSyntax(
+    label: try IdentifierSyntax(validating: "Advance"),
+    condition: .lessThan(count, .integer(3)),
+    assignment: assignment
+  )
+  return AlgorithmSyntax(
+    name: try IdentifierSyntax(validating: "CounterPCal"),
+    variable: variable,
+    loop: loop
+  )
+}
+
+@Test func constructsAndEmbedsOneCounterComment() throws {
+  let algorithm = try makeCounterAlgorithm()
+  #expect(algorithm.description == counterComment)
+
+  let module = try ModuleSyntax(name: "CounterPCal") {
+    try ExtendsDeclSyntax("Naturals")
+  }
+  let file = algorithm.embedded(in: module)
+  let prefix = "---- MODULE CounterPCal ----\nEXTENDS Naturals\n"
+  let expected = Array((prefix + counterComment + "\n====\n").utf8)
+  let overlay = try file.requireSingleCompleteAlgorithm()
+  let start = prefix.utf8.count
+  #expect(file.syntaxTextBytes == expected)
+  #expect(file.algorithmRange == start..<(start + counterComment.utf8.count))
+  #expect(file.translationStatus == .absent)
+  #expect(file.dialect == .c)
+  #expect(overlay.position.utf8Offset == start)
+  #expect(overlay.dialect == .c)
+  #expect(overlay.root.tokens().flatMap(\.syntaxTextBytes) == expected)
+  #expect(overlay.tokens().flatMap(\.syntaxTextBytes) == Array(counterComment.utf8))
+  #expect(overlay.id != algorithm.id)
+  #expect(overlay.name.text == "CounterPCal")
+  #expect(overlay.variable.name.text == "count")
+  #expect(overlay.variable.initialValue.as(IntegerLiteralExprSyntax.self)?.literal.text == "0")
+  #expect(overlay.loop.label.text == "Advance")
+  let condition = try #require(overlay.loop.condition.as(InfixOperatorExprSyntax.self))
+  #expect(condition.operator.text == "<")
+  #expect(condition.rightOperand.trimmedDescription == "3")
+  #expect(overlay.loop.assignment.target.text == "count")
+  #expect(overlay.loop.assignment.value.expressionKind == .infix(.add))
+}
+
+@Test func labelReplacementKeepsTriviaAndMarksRetainedTranslationStale() throws {
+  let algorithm = try makeCounterAlgorithm()
+  var algorithmChildren = algorithm._syntaxNode.raw.children
+  var loopChildren = algorithm.loop._syntaxNode.raw.children
+  loopChildren[0] = .leaf("Advance", .identifier, space: "\r\n\t(* λ *)\t")
+  algorithmChildren[6] = RawSyntax(.plusCalWhileStmt, loopChildren)
+  let raw = RawSyntax(.plusCalAlgorithm, algorithmChildren)
+
+  let prefix = Array("\\* 🪴\r\n".utf8)
+  let commentBeforeLabel = """
+    (*--algorithm CounterPCal {
+      variables count = 0;
+      {
+    """ + "\r\n\t(* λ *)\t"
+  let commentAfterLabel = """
+    : while (count < 3) {
+          count := count + 1;
+        };
+      }
+    } *)
+    """
+  let comment = Array((commentBeforeLabel + "Advance" + commentAfterLabel).utf8)
+  let translation = Array("\\* BEGIN TRANSLATION\r\nInit == count = 0\r\n\\* END TRANSLATION\r\n".utf8)
+  let newline: [UInt8] = [13, 10]
+  let translationOffset = prefix.count + comment.count + newline.count
+  let tail = Array("====\r\n".utf8)
+  let source = prefix + comment + newline + translation + tail
+  let originalTranslationRange = translationOffset..<(translationOffset + translation.count)
+  let file = PlusCalSyntax.SourceFileSyntax(
+    source: source,
+    algorithm: raw,
+    algorithmRange: prefix.count..<(prefix.count + comment.count),
+    diagnostics: [],
+    translationRange: originalTranslationRange
+  )
+
+  let overlay = try file.requireSingleCompleteAlgorithm()
+  let label = overlay.loop.labelToken
+  let spellingStart = prefix.count + commentBeforeLabel.utf8.count
+  #expect(label.positionAfterSkippingLeadingTrivia.utf8Offset == spellingStart)
+  #expect(file.translationStatus == .unverified)
+  #expect(file.translationRange == originalTranslationRange)
+
+  let same = try file.replacingLabel(label.id, with: overlay.loop.label)
+  #expect(same.translationStatus == .unverified)
+  #expect(same.algorithm?.id == overlay.id)
+
+  let replacement = try IdentifierSyntax(validating: "Step")
+  let changed = try file.replacingLabel(label.id, with: replacement)
+  let changedOverlay = try changed.requireSingleCompleteAlgorithm()
+  let expectedComment = Array((commentBeforeLabel + "Step" + commentAfterLabel).utf8)
+  #expect(changed.syntaxTextBytes == prefix + expectedComment + newline + translation + tail)
+  #expect(file.syntaxTextBytes == source)
+  #expect(changed.translationStatus == .stale)
+  #expect(changedOverlay.loop.label.text == "Step")
+  #expect(changedOverlay.loop.labelToken.leadingTrivia == label.leadingTrivia)
+  #expect(changedOverlay.loop.condition.position.utf8Offset == overlay.loop.condition.position.utf8Offset - 3)
+  #expect(changedOverlay.loop.condition.trimmedDescription == overlay.loop.condition.trimmedDescription)
+  #expect(changed.algorithmRange == prefix.count..<(prefix.count + expectedComment.count))
+  let shiftedRange = try #require(changed.translationRange)
+  #expect(shiftedRange.lowerBound == originalTranslationRange.lowerBound - 3)
+  #expect(Array(changed.syntaxTextBytes[shiftedRange]) == translation)
+
+  #expect(throws: SyntaxError.staleOccurrence) {
+    try changed.replacingLabel(label.id, with: replacement)
+  }
+  #expect(throws: PlusCalSyntaxError.expectedLabel) {
+    try file.replacingLabel(overlay.loop.condition.id, with: replacement)
+  }
+  #expect(throws: SyntaxError.reservedIdentifier("while")) {
+    try file.replacingLabel(label.id, with: IdentifierSyntax(validating: "while"))
+  }
+}
+
+@Test func preservesUnsupportedAlgorithmBytesAndPhysicalRange() throws {
+  let prefix = Array("\\* 🪴\r\n".utf8)
+  let comment = Array("(* --algorithm M begin skip; end algorithm; *)".utf8)
+  let source = prefix + comment
+  let range = prefix.count..<source.count
+  let diagnostic = ParseDiagnostic(code: "plusCal.unsupportedDialect", message: "P syntax", range: range)
+  let file = PlusCalSyntax.SourceFileSyntax(
+    source: source,
+    algorithm: nil,
+    algorithmRange: range,
+    diagnostics: [diagnostic],
+    dialect: .p
+  )
+
+  #expect(file.syntaxTextBytes == source)
+  #expect(file.algorithmRange == range)
+  #expect(file.dialect == .p)
+  #expect(file.algorithm == nil)
+  #expect(file.diagnostics == [diagnostic])
+  #expect(throws: diagnostic) {
+    try file.requireSingleCompleteAlgorithm()
+  }
+}
+
+@Test func invalidOverlayFallsBackToPhysicalBytes() throws {
+  let algorithm = try makeCounterAlgorithm()
+  let source: [UInt8] = [40, 42, 0xFF, 42, 41]
+  let file = PlusCalSyntax.SourceFileSyntax(
+    source: source,
+    algorithm: algorithm._syntaxNode.raw,
+    algorithmRange: 0..<source.count,
+    diagnostics: []
+  )
+
+  #expect(file.syntaxTextBytes == source)
+  #expect(file.algorithm == nil)
+  #expect(file.diagnostics.map(\.code) == ["plusCal.overlayMismatch"])
+}

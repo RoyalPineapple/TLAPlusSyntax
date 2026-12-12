@@ -90,9 +90,13 @@ let simpleExpressions = [
   ExpressionView(name: "DeclReferenceExprSyntax", kind: "reference", fields: [("baseName", "TokenSyntax")]),
   ExpressionView(name: "StringLiteralExprSyntax", kind: "stringLiteral", fields: [("literal", "TokenSyntax")]),
   ExpressionView(name: "PrimeExprSyntax", kind: "prime", fields: [("base", "ExprSyntax"), ("prime", "TokenSyntax")]),
-  ExpressionView(name: "ParenthesizedExprSyntax", kind: "parentheses", fields: [
-    ("leftParen", "TokenSyntax"), ("element", "ExprSyntax"), ("rightParen", "TokenSyntax"),
-  ]),
+  ExpressionView(
+    name: "ParenthesizedExprSyntax",
+    kind: "parentheses",
+    fields: [
+      ("leftParen", "TokenSyntax"), ("element", "ExprSyntax"), ("rightParen", "TokenSyntax"),
+    ]
+  ),
 ]
 
 for view in simpleExpressions {
@@ -120,7 +124,10 @@ for view in simpleExpressions {
   print("}")
 }
 
-let expressionTypes = simpleExpressions.map(\.name) + layouts.map(\.name) + ["InfixOperatorExprSyntax", "IntegerLiteralExprSyntax"]
+let expressionTypes =
+  simpleExpressions.map(\.name) + layouts.map(\.name) + [
+    "InfixOperatorExprSyntax", "IntegerLiteralExprSyntax", "JunctionListExprSyntax",
+  ]
 print(
   """
 
@@ -195,3 +202,71 @@ for view in views {
     """
   )
 }
+
+// SANY's binding intervals, normalized identities and original token aliases.
+// The generator emits the enum and lookup together so parsing and construction agree.
+struct InfixOperator {
+  let name: String
+  let spellings: [String]
+  let binding: ClosedRange<Int>
+  let leftAssociative: Bool
+
+  init(
+    _ name: String,
+    _ spelling: String,
+    _ low: Int,
+    through high: Int? = nil,
+    left: Bool = false,
+    aliases: [String] = []
+  ) {
+    self.name = name
+    spellings = [spelling] + aliases
+    binding = low...(high ?? low)
+    leftAssociative = left
+  }
+}
+
+let infixOperators: [InfixOperator] = [
+  .init("power", "^", 140),
+  .init("multiply", "*", 130, left: true),
+  .init("divide", "/", 130),
+  .init("subtract", "-", 110, left: true),
+  .init("add", "+", 100, left: true),
+  .init("range", "..", 90, aliases: ["‥"]),
+  .init("intersection", "\\cap", 80, left: true, aliases: ["\\intersect", "∩"]),
+  .init("union", "\\cup", 80, left: true, aliases: ["\\union", "∪"]),
+  .init("equal", "=", 50),
+  .init("notEqual", "/=", 50, aliases: ["#", "≠"]),
+  .init("lessThan", "<", 50),
+  .init("lessThanOrEqual", "<=", 50, aliases: ["=<", "\\leq", "≤"]),
+  .init("greaterThan", ">", 50),
+  .init("greaterThanOrEqual", ">=", 50, aliases: ["\\geq", "≥"]),
+  .init("member", "\\in", 50, aliases: ["∈"]),
+  .init("notMember", "\\notin", 50, aliases: ["∉"]),
+  .init("subsetOrEqual", "\\subseteq", 50, aliases: ["⊆"]),
+  .init("composeActions", "\\cdot", 50, through: 140, left: true),
+  .init("and", "/\\", 30, left: true, aliases: ["\\land", "∧"]),
+  .init("or", "\\/", 30, left: true, aliases: ["\\lor", "∨"]),
+  .init("equivalent", "<=>", 20, aliases: ["\\equiv", "⇔", "≡"]),
+  .init("leadsTo", "~>", 20),
+  .init("implies", "=>", 10, aliases: ["⇒"]),
+]
+let spellings = infixOperators.flatMap(\.spellings)
+precondition(Set(spellings).count == spellings.count)
+print("extension ExprSyntax {\n  public enum Operator: String, Sendable, CaseIterable {")
+for op in infixOperators {
+  print("case \(op.name) = \(op.spellings[0].debugDescription)")
+}
+print("package var binding: ClosedRange<Int> {\nswitch self {")
+for op in infixOperators {
+  print("case .\(op.name): \(op.binding.lowerBound)...\(op.binding.upperBound)")
+}
+print("}\n}\npackage var isLeftAssociative: Bool {\nswitch self {")
+let left = infixOperators.filter(\.leftAssociative).map { "." + $0.name }.joined(separator: ", ")
+print("case \(left): true\ndefault: false\n}\n}")
+print("package init?(spelling: String) {\nswitch spelling {")
+for op in infixOperators {
+  let values = op.spellings.map(\.debugDescription).joined(separator: ", ")
+  print("case \(values): self = .\(op.name)")
+}
+print("default: return nil\n}\n}\n}\n}")

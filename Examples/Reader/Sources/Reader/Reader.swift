@@ -71,6 +71,11 @@ struct Reader {
   }
 
   private static func run(_ arguments: [String]) throws {
+    if arguments.count == 4, arguments.first == "--refinement" {
+      let urls = arguments.dropFirst().map { URL(fileURLWithPath: $0) }
+      try readRefinement(abstract: urls[0], concrete: urls[1], output: urls[2])
+      return
+    }
     guard arguments.count == 3 else {
       throw ReaderError("Usage: Reader input.tla original-output.tla edited-output.tla")
     }

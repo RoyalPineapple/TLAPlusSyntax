@@ -91,13 +91,22 @@ def main():
     binding = "WITH n <- count"
     require(concrete.count(binding) == 1 and shifted == concrete.replace(binding, binding + " + 1"),
             "The substitution must be the sole edit")
-    for mode, source, status in [("refinement", concrete, 0), ("bad-substitution", shifted, 13)]:
+    run(evidence, "read-refinement", [str(reader), "--refinement", str(evidence / "abstract.log"),
+                                     str(evidence / "concrete.log"), str(evidence)])
+    for mode, source, status in [("refinement", concrete, 0), ("bad-substitution", shifted, 13),
+                                 ("reader-refinement", concrete, 0), ("reader-shifted", shifted, 13)]:
         directory = evidence / mode
-        directory.mkdir()
-        (directory / "AbstractCounter.tla").write_text(abstract)
-        (directory / "ConcreteCounter.tla").write_text(source)
+        if mode.startswith("reader-"):
+            require((directory / "AbstractCounter.tla").read_bytes() == abstract.encode(), "Abstract module changed")
+            require((directory / "ConcreteCounter.tla").read_bytes() == source.encode(), "Incorrect substitution edit")
+        else:
+            directory.mkdir()
+            (directory / "AbstractCounter.tla").write_text(abstract)
+            (directory / "ConcreteCounter.tla").write_text(source)
         (directory / "ConcreteCounter.cfg").write_text("SPECIFICATION Spec\nPROPERTY Refines\nCHECK_DEADLOCK FALSE\n")
         files = [jar, Path(exe), *directory.glob("*.tla"), directory / "ConcreteCounter.cfg"]
+        if mode.startswith("reader-"):
+            files.extend([reader, evidence / "abstract.log", evidence / "concrete.log"])
         (directory / "inputs.json").write_text(json.dumps({
             str(f): sha256(f.read_bytes()).hexdigest() for f in files
         }, indent=2))

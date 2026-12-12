@@ -119,6 +119,8 @@ open class SyntaxVisitor {
   open func visitPost(_ node: InfixOperatorExprSyntax) { visitPost(node.expression) }
   open func visit(_ node: IntegerLiteralExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
   open func visitPost(_ node: IntegerLiteralExprSyntax) { visitPost(node.expression) }
+  open func visit(_ node: JunctionListExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
+  open func visitPost(_ node: JunctionListExprSyntax) { visitPost(node.expression) }
 
   func enter(_ node: ExprSyntax) -> SyntaxVisitorContinueKind {
     if let typed = DeclReferenceExprSyntax(node) { return visit(typed) }
@@ -128,6 +130,7 @@ open class SyntaxVisitor {
     if let typed = IfThenElseExprSyntax(node) { return visit(typed) }
     if let typed = InfixOperatorExprSyntax(node) { return visit(typed) }
     if let typed = IntegerLiteralExprSyntax(node) { return visit(typed) }
+    if let typed = JunctionListExprSyntax(node) { return visit(typed) }
     return visit(node)
   }
 
@@ -139,6 +142,7 @@ open class SyntaxVisitor {
     if let typed = IfThenElseExprSyntax(node) { return visitPost(typed) }
     if let typed = InfixOperatorExprSyntax(node) { return visitPost(typed) }
     if let typed = IntegerLiteralExprSyntax(node) { return visitPost(typed) }
+    if let typed = JunctionListExprSyntax(node) { return visitPost(typed) }
     visitPost(node)
   }
 }
@@ -155,6 +159,7 @@ open class SyntaxRewriter {
   open func visit(_ node: IfThenElseExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: InfixOperatorExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: IntegerLiteralExprSyntax) -> ExprSyntax { visit(node.expression) }
+  open func visit(_ node: JunctionListExprSyntax) -> ExprSyntax { visit(node.expression) }
 
   func transform(_ node: ExprSyntax) -> ExprSyntax {
     if let typed = DeclReferenceExprSyntax(node) { return visit(typed) }
@@ -164,6 +169,7 @@ open class SyntaxRewriter {
     if let typed = IfThenElseExprSyntax(node) { return visit(typed) }
     if let typed = InfixOperatorExprSyntax(node) { return visit(typed) }
     if let typed = IntegerLiteralExprSyntax(node) { return visit(typed) }
+    if let typed = JunctionListExprSyntax(node) { return visit(typed) }
     return visit(node)
   }
 }
@@ -183,5 +189,93 @@ public struct UnexpectedNodesSyntax: SyntaxProtocol {
   public init?(_ node: some SyntaxProtocol) {
     guard node.kind == .unexpectedNodes else { return nil }
     self._syntaxNode = node._syntaxNode
+  }
+}
+extension ExprSyntax {
+  public enum Operator: String, Sendable, CaseIterable {
+    case power = "^"
+    case multiply = "*"
+    case divide = "/"
+    case subtract = "-"
+    case add = "+"
+    case range = ".."
+    case intersection = "\\cap"
+    case union = "\\cup"
+    case equal = "="
+    case notEqual = "/="
+    case lessThan = "<"
+    case lessThanOrEqual = "<="
+    case greaterThan = ">"
+    case greaterThanOrEqual = ">="
+    case member = "\\in"
+    case notMember = "\\notin"
+    case subsetOrEqual = "\\subseteq"
+    case composeActions = "\\cdot"
+    case and = "/\\"
+    case or = "\\/"
+    case equivalent = "<=>"
+    case leadsTo = "~>"
+    case implies = "=>"
+    package var binding: ClosedRange<Int> {
+      switch self {
+      case .power: 140...140
+      case .multiply: 130...130
+      case .divide: 130...130
+      case .subtract: 110...110
+      case .add: 100...100
+      case .range: 90...90
+      case .intersection: 80...80
+      case .union: 80...80
+      case .equal: 50...50
+      case .notEqual: 50...50
+      case .lessThan: 50...50
+      case .lessThanOrEqual: 50...50
+      case .greaterThan: 50...50
+      case .greaterThanOrEqual: 50...50
+      case .member: 50...50
+      case .notMember: 50...50
+      case .subsetOrEqual: 50...50
+      case .composeActions: 50...140
+      case .and: 30...30
+      case .or: 30...30
+      case .equivalent: 20...20
+      case .leadsTo: 20...20
+      case .implies: 10...10
+      }
+    }
+    package var isLeftAssociative: Bool {
+      switch self {
+      case .multiply, .subtract, .add, .intersection, .union, .composeActions, .and, .or: true
+      default: false
+      }
+    }
+    package init?(spelling: String) {
+      switch spelling {
+      case "^": self = .power
+      case "*": self = .multiply
+      case "/": self = .divide
+      case "-": self = .subtract
+      case "+": self = .add
+      case "..", "‥": self = .range
+      case "\\cap", "\\intersect", "∩": self = .intersection
+      case "\\cup", "\\union", "∪": self = .union
+      case "=": self = .equal
+      case "/=", "#", "≠": self = .notEqual
+      case "<": self = .lessThan
+      case "<=", "=<", "\\leq", "≤": self = .lessThanOrEqual
+      case ">": self = .greaterThan
+      case ">=", "\\geq", "≥": self = .greaterThanOrEqual
+      case "\\in", "∈": self = .member
+      case "\\notin", "∉": self = .notMember
+      case "\\subseteq", "⊆": self = .subsetOrEqual
+      case "\\cdot": self = .composeActions
+      case "/\\", "\\land", "∧": self = .and
+      case "\\/", "\\lor", "∨": self = .or
+      case "<=>", "\\equiv", "⇔", "≡": self = .equivalent
+      case "~>": self = .leadsTo
+      case "=>", "⇒": self = .implies
+      default: return nil
+      }
+    }
   }
 }

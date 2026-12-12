@@ -32,7 +32,7 @@ package struct RawSyntax: Sendable {
   package let kind: SyntaxKind
   fileprivate var arena: RawSyntaxArena?
   let token: RawTokenSyntax?
-  private(set) var leadingTrivia: [UInt8] = []
+  package private(set) var leadingTrivia: [UInt8] = []
   private(set) var byteLength: Int
   private(set) var totalNodes: Int
 
@@ -63,17 +63,17 @@ package struct RawSyntax: Sendable {
     byteLength = token.presence == .present ? token.spelling.count + token.leadingTrivia.count : 0
   }
 
-  static func leaf(_ text: String, _ kind: TokenKind = .punctuation, space: String = "") -> Self {
+  package static func leaf(_ text: String, _ kind: TokenKind = .punctuation, space: String = "") -> Self {
     Self(RawTokenSyntax(kind: kind, spelling: Array(text.utf8), leadingTrivia: Array(space.utf8)))
   }
 
-  func prefixed(_ whitespace: String) -> Self {
+  package func prefixed(_ whitespace: String) -> Self {
     withLeadingTrivia(Array(whitespace.utf8) + leadingTrivia)
   }
 
   /// As in SwiftSyntax, trivia lives on the first token. Rebuild only the
   /// path to that token, iteratively so a deep expression is safe to indent.
-  func withLeadingTrivia(_ trivia: [UInt8]) -> Self {
+  package func withLeadingTrivia(_ trivia: [UInt8]) -> Self {
     guard trivia != leadingTrivia else { return self }
     var parents = [Self]()
     var current = self

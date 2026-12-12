@@ -19,8 +19,10 @@ final class Revision: Sendable, Hashable {
 }
 
 public enum SyntaxKind: Sendable, Equatable {
-  case sourceFile, unexpectedNodes, module, declarationList, extendsDeclaration, variablesDeclaration, operatorDeclaration
+  case sourceFile, unexpectedNodes, module, declarationList, extendsDeclaration, variablesDeclaration,
+    operatorDeclaration
   case instanceDeclaration, substitution
+  case plusCalSourceFile, plusCalAlgorithm, plusCalVariableDecl, plusCalWhileStmt, plusCalAssignmentStmt
   case expression(ExprSyntax.Kind)
   case token(TokenKind)
 }
@@ -28,11 +30,13 @@ public enum SyntaxKind: Sendable, Equatable {
 /// A tree owns a single revision. Raw subtrees can be reused in many trees.
 final class SyntaxDataArena: Sendable {
   let root: RawSyntax
+  let offset: Int
   let diagnostics: [ParseDiagnostic]
   let revision = Revision()
 
-  init(root: RawSyntax, diagnostics: [ParseDiagnostic] = []) {
+  init(root: RawSyntax, diagnostics: [ParseDiagnostic] = [], offset: Int = 0) {
     self.root = root
+    self.offset = offset
     self.diagnostics = diagnostics
   }
 }
@@ -53,16 +57,16 @@ public struct Syntax: SyntaxProtocol {
     self.data = data
   }
 
-  init(root: RawSyntax, diagnostics: [ParseDiagnostic] = []) {
+  package init(root: RawSyntax, diagnostics: [ParseDiagnostic] = [], offset: Int = 0) {
     self.init(
-      arena: SyntaxDataArena(root: root, diagnostics: diagnostics),
-      data: SyntaxData(raw: root, absoluteInfo: .forRoot(root), parentIndex: nil)
+      arena: SyntaxDataArena(root: root, diagnostics: diagnostics, offset: offset),
+      data: SyntaxData(raw: root, absoluteInfo: .forRoot(root, offset: offset), parentIndex: nil)
     )
   }
 
   public init(_ node: some SyntaxProtocol) { self = node._syntaxNode }
   public var _syntaxNode: Syntax { self }
-  var raw: RawSyntax { data.raw }
+  package var raw: RawSyntax { data.raw }
   var absoluteInfo: AbsoluteSyntaxInfo { data.absoluteInfo }
   var layoutIndexInParent: Int { absoluteInfo.layoutIndexInParent }
 
@@ -71,7 +75,10 @@ public struct Syntax: SyntaxProtocol {
   }
 
   public var root: Self {
-    Self(arena: arena, data: SyntaxData(raw: arena.root, absoluteInfo: .forRoot(arena.root), parentIndex: nil))
+    Self(
+      arena: arena,
+      data: SyntaxData(raw: arena.root, absoluteInfo: .forRoot(arena.root, offset: arena.offset), parentIndex: nil)
+    )
   }
 
   public var parent: Self? {
