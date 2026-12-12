@@ -95,6 +95,7 @@ public struct TheoremDeclSyntax: Sendable {
   public let name: IdentifierSyntax?
   public let statement: ExprSyntax
   public let proof: TerminalProofSyntax?
+  public let structuredProof: StructuredProofSyntax?
 
   public enum Kind: String, Sendable {
     case theorem = "THEOREM"
@@ -107,11 +108,12 @@ public struct TheoremDeclSyntax: Sendable {
     self.init(keyword: TokenSyntax(.keyword, text: kind.rawValue), name: name, statement: statement, proof: proof)
   }
 
-  init(keyword: TokenSyntax, name: IdentifierSyntax?, statement: ExprSyntax, proof: TerminalProofSyntax?) {
+  init(keyword: TokenSyntax, name: IdentifierSyntax?, statement: ExprSyntax, proof: TerminalProofSyntax?, structuredProof: StructuredProofSyntax? = nil) {
     self.keyword = keyword
     self.name = name
     self.statement = statement
     self.proof = proof
+    self.structuredProof = structuredProof
   }
 }
 
@@ -204,11 +206,12 @@ public enum DeclSyntax: Sendable {
     case .theoremDeclaration:
       guard fields.count >= 2, let keyword = TokenSyntax(fields[0]) else { return nil }
       let proof = fields.last.flatMap { TerminalProofSyntax($0) }
-      let index = fields.count - (proof == nil ? 1 : 2)
+      let structuredProof = fields.last.flatMap { StructuredProofSyntax($0) }
+      let index = fields.count - (proof == nil && structuredProof == nil ? 1 : 2)
       guard index == 1 || index == 3, let statement = ExprSyntax(fields[index]) else { return nil }
       let identifier = index == 3 ? name(fields[1]) : nil
       guard index == 1 || identifier != nil else { return nil }
-      self = .theorem(TheoremDeclSyntax(keyword: keyword, name: identifier, statement: statement, proof: proof))
+      self = .theorem(TheoremDeclSyntax(keyword: keyword, name: identifier, statement: statement, proof: proof, structuredProof: structuredProof))
     case .useOrHideDeclaration:
       guard let decl = UseOrHideDeclSyntax(syntax) else { return nil }
       self = .useOrHide(decl)
@@ -294,6 +297,7 @@ public enum DeclSyntax: Sendable {
       }
       fields.append(item.statement.node.withLeadingTrivia([32]))
       if let proof = item.proof { fields.append(proof._syntaxNode.raw.prefixed(" ")) }
+      if let proof = item.structuredProof { fields.append(proof._syntaxNode.raw.prefixed("\n")) }
       return RawSyntax(.theoremDeclaration, fields)
     case .useOrHide(let item): return item._syntaxNode.raw
     case .function(let item):

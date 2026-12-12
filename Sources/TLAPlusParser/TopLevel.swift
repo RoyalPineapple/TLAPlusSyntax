@@ -204,20 +204,24 @@ extension Parser {
     }
     fields.append(parseSequenceExpression())
     if !hasAbandonedParsing {
-      if isTerminalProofKeyword(currentToken) || at(.keyword, "PROOF") && isTerminalProofKeyword(peek()) {
+      if atTerminalProofStart {
         fields.append(parseTerminalProof())
-      } else if atProofStart {
-        abandonParsing("unsupportedProof", "Structured proofs are outside the supported grammar.")
+      } else if atProofStepStart || at(.keyword, "PROOF") {
+        fields.append(parseStructuredProof())
       }
     }
     return RawSyntax(.theoremDeclaration, fields)
+  }
+
+  var atTerminalProofStart: Bool {
+    isTerminalProofKeyword(currentToken) || at(.keyword, "PROOF") && isTerminalProofKeyword(peek())
   }
 
   private func isTerminalProofKeyword(_ token: Lexer.Lexeme) -> Bool {
     token.tokenKind == .keyword && ["BY", "OBVIOUS", "OMITTED"].contains(token.text)
   }
 
-  private mutating func parseTerminalProof() -> RawSyntax {
+  mutating func parseTerminalProof(allowingStepReferences: Bool = false) -> RawSyntax {
     var fields: [RawSyntax] = []
     if let proof = consume(if: .keyword, "PROOF") {
       fields.append(proof)
@@ -228,7 +232,7 @@ extension Parser {
       if let only = consume(if: .keyword, "ONLY") {
         fields.append(only)
       }
-      fields.append(parseProofUseBody())
+      fields.append(parseProofUseBody(allowingStepReferences: allowingStepReferences))
     }
     return RawSyntax(.terminalProof, fields)
   }
@@ -245,31 +249,36 @@ extension Parser {
   }
 
   /// As in SANY's UseOrHideOrBy, the optional fact list precedes a DEF list.
-  mutating func parseProofUseBody() -> RawSyntax {
+  mutating func parseProofUseBody(allowingStepReferences: Bool = false) -> RawSyntax {
     var fields: [RawSyntax] = []
-    if atProofUseBodyBoundary {
+    if atProofUseBodyBoundary, !(allowingStepReferences && atProofStepReference) {
       diagnoseMissing("missingProofUseBody", "Expected proof facts or a DEF list.")
     } else if !Self.isProofDefinitionKeyword(currentToken) {
-      fields.append(RawSyntax(.proofFactList, parseProofReferenceList(isDefinition: false)))
+      let facts = parseProofReferenceList(isDefinition: false, allowingStepReferences: allowingStepReferences)
+      fields.append(RawSyntax(.proofFactList, facts))
     }
     if !hasAbandonedParsing, Self.isProofDefinitionKeyword(currentToken) {
       let keyword = consumeAnyToken()
-      fields.append(RawSyntax(.proofDefinitionList, [keyword] + parseProofReferenceList(isDefinition: true)))
+      let definitions = parseProofReferenceList(isDefinition: true, allowingStepReferences: false)
+      fields.append(RawSyntax(.proofDefinitionList, [keyword] + definitions))
     }
     return RawSyntax(.proofUseBody, fields)
   }
 
-  private mutating func parseProofReferenceList(isDefinition: Bool) -> [RawSyntax] {
+  private mutating func parseProofReferenceList(isDefinition: Bool, allowingStepReferences: Bool) -> [RawSyntax] {
     var fields: [RawSyntax] = []
     repeat {
-      fields.append(parseProofReference(isDefinition: isDefinition))
+      fields.append(parseProofReference(isDefinition: isDefinition, allowingStepReferences: allowingStepReferences))
       guard !hasAbandonedParsing, let comma = consume(if: .punctuation, ",") else { break }
       fields.append(comma)
     } while true
     return fields
   }
 
-  private mutating func parseProofReference(isDefinition: Bool) -> RawSyntax {
+  private mutating func parseProofReference(isDefinition: Bool, allowingStepReferences: Bool) -> RawSyntax {
+    if allowingStepReferences, atProofStepReference {
+      return parseProofStepReference()
+    }
     if atProofUseBodyBoundary || Self.isProofListSeparator(currentToken) {
       if isDefinition {
         diagnoseMissing("missingProofDefinition", "Expected a definition reference.")
