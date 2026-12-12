@@ -92,10 +92,14 @@ import Testing
   #expect(file.tokens().flatMap { $0.leadingTrivia + $0.spelling } == Array(source.utf8))
 }
 
-@Test func parserKeepsHigherOrderParameterizedModuleDefinitionsUnsupported() {
-  let source = "---- MODULE Unsupported ----\nView(F(_)) == INSTANCE Base\n====\n"
+@Test func parserReadsHigherOrderParameterizedModuleDefinitions() throws {
+  let source = "---- MODULE Supported ----\nView(F(_)) == INSTANCE Base\n====\n"
   let file = Parser.parse(source: source)
-  #expect(throws: ParseDiagnostic.self) { try file.requireSingleCompleteModule() }
-  #expect(file.diagnostics.map(\.code) == ["unsupportedDeclaration"])
+  let module = try file.requireSingleCompleteModule()
+  guard case .instance(let view) = module.declarations.first else {
+    Issue.record("Expected a named instance")
+    return
+  }
+  #expect(view.parameterSignatures.map(\.arity) == [1])
   #expect(file.tokens().flatMap { $0.leadingTrivia + $0.spelling } == Array(source.utf8))
 }

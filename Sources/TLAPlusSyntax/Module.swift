@@ -227,7 +227,8 @@ public enum DeclSyntax: Sendable {
       self = .definition(OperatorDeclSyntax(name: id, parameterSignatures: parameters, body: body))
     case .instanceDeclaration, .unnamedInstanceDeclaration:
       let named = syntax.kind == .instanceDeclaration
-      let moduleIndex = named ? 3 : 1
+      guard let keyword = fields.firstIndex(where: { TokenSyntax($0)?.text == "INSTANCE" }) else { return nil }
+      let moduleIndex = keyword + 1
       guard fields.count > moduleIndex, let module = name(fields[moduleIndex]) else { return nil }
       var bindings = [SubstitutionSyntax]()
       for field in fields where field.kind == .substitution {
@@ -237,7 +238,10 @@ public enum DeclSyntax: Sendable {
       }
       if named {
         guard let id = name(fields[0]),
-          let instance = try? InstanceDeclSyntax(id.text, module: module, substitutions: bindings)
+          let instance = try? InstanceDeclSyntax(
+            id.text, parameterSignatures: fields.prefix(keyword).dropFirst(2).dropLast(2).compactMap(signature),
+            module: module, substitutions: bindings
+          )
         else { return nil }
         self = .instance(instance)
       } else {
@@ -304,20 +308,25 @@ public enum DeclSyntax: Sendable {
     case .unnamedInstance(let item): return item.node
     case .separator(let token): return RawSyntax(.moduleSeparator, [token._syntaxNode.raw])
     case .definition(let item):
-      var fields = [item.name.node]
-      if !item.parameterSignatures.isEmpty {
-        fields.append(.leaf("("))
-        for (index, parameter) in item.parameterSignatures.enumerated() {
-          if index > 0 { fields.append(.leaf(",")) }
-          fields.append(parameter.declarationNode.withLeadingTrivia(index == 0 ? [] : [32]))
-        }
-        fields.append(.leaf(")"))
-      }
-      fields.append(.leaf("==", space: " "))
+      var fields = definitionHead(item.name, parameters: item.parameterSignatures)
       fields.append(item.body.node.withLeadingTrivia([32]))
       return RawSyntax(.operatorDeclaration, fields)
     }
   }
+}
+
+func definitionHead(_ name: IdentifierSyntax, parameters: [OperatorSignatureSyntax]) -> [RawSyntax] {
+  var fields = [name.node]
+  if !parameters.isEmpty {
+    fields.append(.leaf("("))
+    for (index, parameter) in parameters.enumerated() {
+      if index > 0 { fields.append(.leaf(",")) }
+      fields.append(parameter.declarationNode.withLeadingTrivia(index == 0 ? [] : [32]))
+    }
+    fields.append(.leaf(")"))
+  }
+  fields.append(.leaf("==", space: " "))
+  return fields
 }
 
 @resultBuilder
@@ -487,7 +496,7 @@ public struct ModuleSyntax: SyntaxProtocol {
 }
 
 extension OperatorSignatureSyntax {
-  fileprivate var identifier: IdentifierSyntax? { try? IdentifierSyntax(validating: name.text) }
+  var identifier: IdentifierSyntax? { try? IdentifierSyntax(validating: name.text) }
   fileprivate var declarationNode: RawSyntax { arity == 0 ? name._syntaxNode.raw : _syntaxNode.raw }
   public var name: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
   public var arity: Int { tokens(viewMode: .all).filter { $0.text == "_" }.count }

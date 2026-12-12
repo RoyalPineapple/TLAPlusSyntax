@@ -83,8 +83,8 @@ import Testing
   #expect(file.tokens().flatMap { $0.leadingTrivia + $0.spelling } == Array(source.utf8))
 }
 
-@Test(arguments: ["Apply(_ + _, x) == x", "Named(x) == INSTANCE Base WITH n <- x"])
-func parserRetainsUnsupportedOperatorParametersAndParameterizedInstances(_ definition: String) {
+@Test(arguments: ["Apply(_ + _, x) == x", "Named(_ + _) == INSTANCE Base"])
+func parserRetainsUnsupportedSymbolicOperatorParameters(_ definition: String) {
   let source = "---- MODULE Unsupported ----\n\(definition)\n====\n"
   let file = Parser.parse(source: source)
   #expect(throws: ParseDiagnostic.self) { try file.requireSingleCompleteModule() }

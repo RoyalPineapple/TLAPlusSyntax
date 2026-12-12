@@ -24,9 +24,10 @@ extension Parser {
   /// parenthesized expression has its own terminator at the next nesting level.
   mutating func parseSequenceExpression(
     stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool = { _ in false },
+    allowingLambda: Bool = false,
     nestingLevel: Int = 0
   ) -> RawSyntax {
-    var frames = [ExpressionSequence(usesCallerTerminator: true)]
+    var frames = [ExpressionSequence(usesCallerTerminator: true, allowsLambda: allowingLambda)]
 
     // Each iteration consumes a token, fills an operand slot, or closes a
     // frame. Closing a frame can synthesize its delimiter at the same offset.
@@ -61,6 +62,11 @@ extension Parser {
           }
           if frames[index].group == .caseExpression {
             diagnoseMissing("missingExpression", "Expected an expression in the CASE arm.")
+            frames[index].appendOperand(RawSyntax(.expression(.missing), []))
+            continue
+          }
+          if frames[index].group == .lambda {
+            diagnoseMissing("missingExpression", "Expected an expression after the LAMBDA signature.")
             frames[index].appendOperand(RawSyntax(.expression(.missing), []))
             continue
           }
@@ -111,7 +117,9 @@ extension Parser {
           )
           continue
         }
-        if !hasAbandonedParsing, !atCallerTerminator, let kind = currentExpressionGroup {
+        if !hasAbandonedParsing, !atCallerTerminator,
+          let kind = currentExpressionGroup(allowingLambda: frames[index].canStartLambda)
+        {
           if nestingLevel + index < maximumNestingLevel {
             let isChoose = at(.keyword, "CHOOSE")
             let open = consumeAnyToken()
@@ -123,7 +131,7 @@ extension Parser {
               var frame = ExpressionSequence(
                 group: kind, fields: [open], layoutColumn: frames[index].layoutColumn,
                 inheritedPreviousValue: frames[index].allowsPreviousValue,
-                usesCallerTerminator: (kind == .quantified || kind == .letIn || kind == .caseExpression)
+                usesCallerTerminator: (kind == .quantified || kind == .letIn || kind == .caseExpression || kind == .lambda)
                   && usesCallerTerminator
               )
               if kind == .alwaysStuttering {
@@ -148,6 +156,9 @@ extension Parser {
               if kind == .quantified {
                 frame.quantifierAllowsMultipleBindings = !isChoose
                 parseQuantifierBinding(into: &frame, requiresDomain: false)
+              }
+              if kind == .lambda {
+                parseLambdaSignature(in: &frame)
               }
               frames.append(frame)
             }
@@ -340,7 +351,7 @@ extension Parser {
           frames.append(finished)
           continue
         }
-      } else if kind == .letIn || kind == .quantified || kind == .alwaysStuttering {
+      } else if kind == .letIn || kind == .quantified || kind == .alwaysStuttering || kind == .lambda {
         // The complete body is the final child.
       } else if kind == .labeled {
         if !hasAbandonedParsing, let range = finished.labelRange,
@@ -386,8 +397,7 @@ extension Parser {
     }
     // Inside a local function domain, allow an expression immediately before
     // == so the declaration can insert a missing right bracket at that point.
-    let atDefinitionBoundary =
-      !isParsingLocalFunctionDomain && (atDefinitionStart || atParameterizedDefinitionStart || atIndexedLocalDefinitionStart)
+    let atDefinitionBoundary = !isParsingLocalFunctionDomain && atExpressionDefinitionStart
     if atCallerTerminator || at(.endOfFile) || at(.delimiter) || at(.punctuation, ")")
       || atDefinitionBoundary || at(.keyword, "INSTANCE")
       || atConstantsKeyword || atAssumptionKeyword || atUseOrHideKeyword
@@ -447,7 +457,7 @@ extension Parser {
       && !isTerminator(separator)
   }
 
-  private var currentExpressionGroup: ExprSyntax.Kind? {
+  private func currentExpressionGroup(allowingLambda: Bool) -> ExprSyntax.Kind? {
     if at(.punctuation, "[]"), peek().text == "[" { return .alwaysStuttering }
     if at(.punctuation, "(") { return .parentheses }
     if at(.punctuation, "<<") { return .tuple }
@@ -456,10 +466,30 @@ extension Parser {
     if at(.keyword, "IF") { return .conditional }
     if at(.keyword, "CASE") { return .caseExpression }
     if at(.keyword, "LET") { return .letIn }
+    if allowingLambda, at(.keyword, "LAMBDA") { return .lambda }
     if at(.keyword, "CHOOSE") || at(.punctuation) && ["\\A", "\\E", "∀", "∃"].contains(currentToken.text) {
       return .quantified
     }
     return nil
+  }
+
+  private mutating func parseLambdaSignature(in frame: inout ExpressionSequence) {
+    repeat {
+      if currentToken.column <= frame.layoutColumn || atExpressionDefinitionStart {
+        diagnoseMissing("missingIdentifier", "Expected a LAMBDA parameter.")
+        frame.fields.append(missingToken(.identifier))
+        break
+      }
+      frame.fields.append(expectIdentifier())
+      guard currentToken.column > frame.layoutColumn, let comma = consume(if: .punctuation, ",") else { break }
+      frame.fields.append(comma)
+    } while true
+    if currentToken.column > frame.layoutColumn, let colon = consume(if: .punctuation, ":") {
+      frame.fields.append(colon)
+    } else {
+      diagnoseMissing("missingLambdaColon", "Expected ':' after the LAMBDA parameters.")
+      frame.fields.append(missingToken(.punctuation, ":"))
+    }
   }
 
   /// Read the names before a domain. A comma in the domain's frame instead
@@ -806,6 +836,10 @@ extension Parser {
     return ExprSyntax.PrefixOperator(spelling: currentToken.text)
   }
 
+  private var atExpressionDefinitionStart: Bool {
+    atDefinitionStart || atParameterizedDefinitionStart || atIndexedLocalDefinitionStart
+  }
+
   private func currentLocalDefinitionKind() -> SyntaxKind? {
     if atDefinitionStart || atParameterizedDefinitionStart { return .operatorDeclaration }
     // After LET or a completed definition, a binding head suffices for recovery.
@@ -988,6 +1022,7 @@ private struct ExpressionSequence {
   let layoutColumn: Int
   let inheritedPreviousValue: Bool
   let usesCallerTerminator: Bool
+  let allowsLambda: Bool
   var fields: [RawSyntax]
   var labelRange: Range<Int>?
   var localDefinition: LocalDefinitionPhase?
@@ -1004,13 +1039,14 @@ private struct ExpressionSequence {
 
   init(
     group: ExprSyntax.Kind? = nil, fields: [RawSyntax] = [], layoutColumn: Int = -1,
-    inheritedPreviousValue: Bool = false, usesCallerTerminator: Bool = false
+    inheritedPreviousValue: Bool = false, usesCallerTerminator: Bool = false, allowsLambda: Bool = false
   ) {
     self.group = group
     self.fields = fields
     self.layoutColumn = layoutColumn
     self.inheritedPreviousValue = inheritedPreviousValue
     self.usesCallerTerminator = usesCallerTerminator
+    self.allowsLambda = allowsLambda
   }
 
   var allowsPreviousValue: Bool {
@@ -1021,6 +1057,11 @@ private struct ExpressionSequence {
   var allowsCallerTerminator: Bool {
     if case .condition = casePhase { return false }
     return usesCallerTerminator && quantifierBinding == nil && localDefinition == nil
+  }
+
+  /// Only a whole operator argument or substitution may introduce a LAMBDA.
+  var canStartLambda: Bool {
+    (allowsLambda || group == .operatorApplication) && operands.isEmpty && operators.isEmpty
   }
 
   var isParsingLocalFunctionDomain: Bool {
