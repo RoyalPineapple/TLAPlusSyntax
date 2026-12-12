@@ -485,6 +485,11 @@ public struct ModuleSyntax: SyntaxProtocol {
     }
     var changed = replacement.node
     if let (parent, index) = ancestors.last, case .expression(let kind) = parent.kind {
+      if kind == .qualifiedReference, index == 0,
+        ![.operatorApplication, .qualifiedReference].contains(replacement.expressionKind)
+      {
+        throw SyntaxError.expectedOperatorName
+      }
       if kind == .operatorApplication, index == 0,
         ![.reference, .qualifiedReference].contains(replacement.expressionKind)
       {

@@ -59,9 +59,13 @@ extension Parser {
       } else if at(.keyword, "WITNESS") {
         disallowedProofAfter = "WITNESS"
         fields.append(parseWitnessProofStep())
-      } else if atUnsupportedProofStep {
-        abandonParsing("unsupportedProofStep", "This proof step is outside the supported grammar.")
-        fields.append(RawSyntax(.expression(.missing), []))
+      } else if at(.keyword, "HAVE") {
+        disallowedProofAfter = "HAVE"
+        let keyword = consumeAnyToken()
+        fields.append(RawSyntax(.proofHave, [keyword, parseSequenceExpression()]))
+      } else if at(.keyword, "INSTANCE") {
+        disallowedProofAfter = "INSTANCE"
+        fields.append(parseInstance())
       } else {
         fields.append(parseProofAssertion())
       }
@@ -115,12 +119,6 @@ extension Parser {
       frames[index].fields.append(RawSyntax(.proofStep, pending.fields + [completed]))
       if !pending.isQed { return nil }
     }
-  }
-
-  private var atUnsupportedProofStep: Bool {
-    return at(.keyword)
-      && ["INSTANCE", "HAVE"]
-        .contains(currentToken.text)
   }
 
   private var atProofDefinitionStart: Bool {

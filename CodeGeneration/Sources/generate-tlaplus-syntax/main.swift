@@ -87,6 +87,9 @@ struct ExpressionView {
 }
 
 let simpleExpressions = [
+  ExpressionView(name: "QualifiedReferenceExprSyntax", kind: "qualifiedReference", fields: [
+    ("qualifier", "Syntax"), ("exclamationMark", "TokenSyntax"), ("member", "TokenSyntax"),
+  ]),
   ExpressionView(name: "BuiltinSetExprSyntax", kind: "builtinSet", fields: [("keyword", "TokenSyntax")]),
   ExpressionView(name: "SetFilterExprSyntax", kind: "setFilter", fields: [
     ("leftBrace", "TokenSyntax"), ("binding", "QuantifierBindingSyntax"), ("colon", "TokenSyntax"),
@@ -144,6 +147,10 @@ for view in simpleExpressions {
     """
   )
   for (index, field) in view.fields.enumerated() {
+    if field.1 == "Syntax" {
+      print("  public var \(field.0): Syntax { children(viewMode: .all)[\(index)] }")
+      continue
+    }
     print("  public var \(field.0): \(field.1) { \(field.1)(children(viewMode: .all)[\(index)])! }")
   }
   print("}")
@@ -262,6 +269,7 @@ let views = [
   (name: "PickProofStepSyntax", kind: "proofPick"),
   (name: "TakeProofStepSyntax", kind: "proofTake"),
   (name: "WitnessProofStepSyntax", kind: "proofWitness"),
+  (name: "HaveProofStepSyntax", kind: "proofHave"),
   (name: "InfixOperatorDeclSyntax", kind: "infixOperatorDeclaration"),
   (name: "NewProofSymbolSyntax", kind: "newProofSymbol"),
   (name: "UseOrHideDeclSyntax", kind: "useOrHideDeclaration"),

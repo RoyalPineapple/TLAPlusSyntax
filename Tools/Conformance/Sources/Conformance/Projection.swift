@@ -53,8 +53,7 @@ func project(_ node: Syntax) throws -> String {
     guard let application = OperatorApplicationExprSyntax(node) else {
       throw ConformanceError("Invalid operator application layout")
     }
-    let arguments = try application.arguments.map { "parameter: " + (try project(Syntax($0))) }
-    let operation = tree("bound_op", ["name: (identifier_ref)"] + arguments)
+    let operation = try projectBoundOperator(application)
     switch application.base.expressionKind {
     case .reference:
       return operation
@@ -152,10 +151,26 @@ private func projectDefinition(_ item: OperatorDeclSyntax) throws -> String {
 }
 
 private func projectQualifiedReference(_ node: Syntax, operation: String) throws -> String {
-  let names = node.tokens(viewMode: .sourceAccurate).filter { $0.tokenKind == .identifier }
-  guard names.count >= 2 else { throw ConformanceError("Invalid qualified reference layout") }
-  let components = names.dropLast().map { _ in "(subexpr_component (identifier_ref))" }
-  return tree("prefixed_op", ["prefix: " + tree("subexpr_prefix", components), "op: " + operation])
+  var current = node
+  var components: [String] = []
+  while let qualified = current.as(QualifiedReferenceExprSyntax.self) {
+    current = qualified.qualifier
+    if let application = current.as(OperatorApplicationExprSyntax.self) {
+      components.append(try tree("subexpr_component", [projectBoundOperator(application)]))
+      current = Syntax(application.base)
+    } else {
+      components.append("(subexpr_component (identifier_ref))")
+    }
+  }
+  guard !components.isEmpty, current.kind == .token(.identifier) || current.kind == .expression(.reference) else {
+    throw ConformanceError("Invalid qualified reference layout")
+  }
+  return tree("prefixed_op", ["prefix: " + tree("subexpr_prefix", Array(components.reversed())), "op: " + operation])
+}
+
+private func projectBoundOperator(_ application: OperatorApplicationExprSyntax) throws -> String {
+  let arguments = try application.arguments.map { "parameter: " + (try project(Syntax($0))) }
+  return tree("bound_op", ["name: (identifier_ref)"] + arguments)
 }
 
 private func symbol(_ op: ExprSyntax.PrefixOperator) -> String {

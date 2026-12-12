@@ -26,6 +26,30 @@ func checkGrammarModels() -> Int {
     ("ProofHideOnly", .rejected("unexpectedOnly")),
     ("ProofUseMissingFact", .rejected("missingProofFact")),
     ("ProofUseWithSubproof", .rejected("unexpectedStepProof")),
+    ("FairnessFrames", .typed("weak and strong fairness frames", hasFairnessFrames)),
+    ("FairnessNamedBrackets", .rejected("missingFairnessLeftParen")),
+    ("FairnessTupleMissingParen", .rejected("missingFairnessRightParen")),
+    ("NestedProof", .typed("nested proofs with scoped step references", hasNestedProof)),
+    ("NestedProofMissingInnerQed", .rejected("missingProofQed")),
+    ("AssumeNew", .typed("theorem ASSUME/PROVE with bounded NEW", hasAssumeNew)),
+    ("AssumeNewMissingConclusion", .rejected("missingExpression")),
+    ("ProofSuffices", .typed("SUFFICES expression and ASSUME/PROVE steps", hasProofSuffices)),
+    ("ProofSufficesMissingTarget", .rejected("missingExpression")),
+    ("QualifiedApplication", .typed("parameterized instance member and application", hasQualifiedApplication)),
+    ("QualifiedApplicationMissingMember", .rejected("missingIdentifier")),
+    ("ProofCaseAssume", .typed("numbered ASSUME/PROVE and CASE steps", hasProofCaseAssume)),
+    ("ProofCaseMissingCondition", .rejected("missingExpression")),
+    ("ProofAssumeMissingProve", .rejected("missingProve")),
+    ("InfixDefinition", .typed("ordinary and LOCAL infix definitions", hasInfixDefinitions)),
+    ("ProofDefinitions", .typed("explicit and implicit definition steps", hasProofDefinitions)),
+    ("ProofPick", .typed("bounded and unbounded PICK steps", hasProofPick)),
+    ("ProofPickMissingColon", .rejected("missingPickColon")),
+    ("ProofTake", .typed("bounded and unbounded TAKE steps", hasProofTake)),
+    ("ProofTakeMissingBinder", .rejected("missingIdentifier")),
+    ("ProofTakeWithSubproof", .rejected("unexpectedStepProof")),
+    ("ProofWitness", .typed("WITNESS lists and membership", hasProofWitness)),
+    ("ProofWitnessMissingTerm", .rejected("missingExpression")),
+    ("ProofWitnessWithSubproof", .rejected("unexpectedStepProof")),
   ]
 
   var typed = 0
@@ -159,4 +183,184 @@ private func hasStepReference(_ body: ProofUseBodySyntax, level: String, name: S
     return false
   }
   return reference.level.text == level && reference.name.text == name
+}
+
+private func hasFairnessFrames(_ module: ModuleSyntax) -> Bool {
+  let cases = [
+    (name: "WeakNamed", keyword: "WF_", frame: ExprSyntax.Kind.reference),
+    (name: "WeakTuple", keyword: "WF_", frame: ExprSyntax.Kind.tuple),
+    (name: "StrongNamed", keyword: "SF_", frame: ExprSyntax.Kind.reference),
+    (name: "StrongTuple", keyword: "SF_", frame: ExprSyntax.Kind.tuple),
+  ]
+  return cases.allSatisfy { expected in
+    guard let declaration = module.operatorDeclarations.first(where: { $0.name.text == expected.name }),
+      let fairness = declaration.body.as(FairnessExprSyntax.self)
+    else { return false }
+    guard fairness.keyword.text == expected.keyword, fairness.frame.expressionKind == expected.frame,
+      fairness.action.as(DeclReferenceExprSyntax.self)?.baseName.text == "Advance"
+    else { return false }
+    if expected.frame == .reference {
+      return fairness.frame.as(DeclReferenceExprSyntax.self)?.baseName.text == "frame"
+    }
+    return fairness.frame.operands.map(\.trimmedDescription) == ["x", "y"]
+  }
+}
+
+private func hasNestedProof(_ module: ModuleSyntax) -> Bool {
+  guard let outer = module.theoremDeclarations.first?.structuredProof?.steps, outer.count == 2,
+    let inner = outer[0].structuredProof?.steps, inner.count == 2,
+    let outerFacts = outer[1].terminalProof?.useBody, let innerFacts = inner[1].terminalProof?.useBody
+  else { return false }
+  return outer.map(\.marker.level.text) == ["1", "1"] && inner.map(\.marker.level.text) == ["2", "2"]
+    && outer[0].marker.name?.text == "outer" && inner[0].marker.name?.text == "inner"
+    && outer.map(\.isQed) == [false, true] && inner.map(\.isQed) == [false, true]
+    && inner[0].terminalProof?.terminator.text == "OBVIOUS"
+    && hasStepReference(outerFacts, level: "1", name: "outer")
+    && hasStepReference(innerFacts, level: "2", name: "inner")
+}
+
+private func hasBoundedNew(_ statement: AssumeProveExprSyntax, named name: String) -> Bool {
+  guard let symbol = statement.assumptions.first?.as(NewProofSymbolSyntax.self) else { return false }
+  return statement.assumptionKeyword.text == "ASSUME" && statement.proveKeyword.text == "PROVE"
+    && symbol.name.text == name && symbol.domain?.as(DeclReferenceExprSyntax.self)?.baseName.text == "Nat"
+}
+
+private func hasAssumeNew(_ module: ModuleSyntax) -> Bool {
+  guard let theorem = module.theoremDeclarations.first, theorem.name?.text == "Successor",
+    let statement = theorem.statement.as(AssumeProveExprSyntax.self)
+  else { return false }
+  return hasBoundedNew(statement, named: "n") && statement.assumptions.count == 2
+    && statement.assumptions.last?.kind == .expression(.infix(.equal))
+    && statement.conclusion.expressionKind == .infix(.equal) && theorem.proof?.terminator.text == "OBVIOUS"
+}
+
+private func hasProofSuffices(_ module: ModuleSyntax) -> Bool {
+  let theorems = module.theoremDeclarations
+  guard theorems.map({ $0.name?.text }) == ["Visible", "Simple"],
+    let visible = theorems[0].structuredProof?.steps, visible.count == 2,
+    let simple = theorems[1].structuredProof?.steps, simple.count == 2,
+    let obligationStep = visible[0].suffices, let simpleStep = simple[0].suffices,
+    let obligation = obligationStep.statement.as(AssumeProveExprSyntax.self)
+  else { return false }
+  return obligationStep.keyword.text == "SUFFICES" && simpleStep.keyword.text == "SUFFICES"
+    && hasBoundedNew(obligation, named: "n") && obligation.assumptions.count == 1
+    && obligation.conclusion.expressionKind == .infix(.equal)
+    && simpleStep.statement.as(BooleanLiteralExprSyntax.self)?.literal.text == "TRUE"
+    && visible[0].terminalProof?.terminator.text == "OBVIOUS" && simple[0].terminalProof?.terminator.text == "OBVIOUS"
+    && visible[1].isQed && simple[1].isQed
+}
+
+private func hasQualifiedApplication(_ module: ModuleSyntax) -> Bool {
+  let declarations = module.operatorDeclarations
+  guard let selected = declarations.first(where: { $0.name.text == "Selected" })?.body,
+    let applied = declarations.first(where: { $0.name.text == "Applied" })?.body.as(OperatorApplicationExprSyntax.self)
+  else { return false }
+  return selected.expressionKind == .qualifiedReference
+    && selected.tokens().map(\.text) == ["P", "(", "2", ")", "!", "Member"]
+    && applied.base.expressionKind == .qualifiedReference
+    && applied.base.tokens().map(\.text) == ["P", "(", "2", ")", "!", "At"]
+    && applied.arguments.map(\.expressionKind) == [.integer] && applied.arguments.map(\.trimmedDescription) == ["3"]
+}
+
+private func hasProofCaseAssume(_ module: ModuleSyntax) -> Bool {
+  guard let steps = module.theoremDeclarations.first?.structuredProof?.steps, steps.count == 3,
+    let assertion = steps[0].statement?.as(AssumeProveExprSyntax.self), let branch = steps[1].caseStep,
+    let qed = steps[2].terminalProof?.useBody
+  else { return false }
+  return steps.map { $0.marker.name?.text } == ["assertion", "branch", nil]
+    && hasBoundedNew(assertion, named: "n") && assertion.assumptions.count == 2
+    && assertion.conclusion.expressionKind == .infix(.equal)
+    && steps[0].structuredProof?.steps.first?.isQed == true
+    && branch.keyword.text == "CASE" && branch.statement.as(BooleanLiteralExprSyntax.self)?.literal.text == "TRUE"
+    && steps[1].terminalProof?.terminator.text == "OBVIOUS" && steps[2].isQed
+    && hasStepReference(qed, level: "1", name: "branch")
+}
+
+private func hasInfixDefinitions(_ module: ModuleSyntax) -> Bool {
+  let declarations = module.declarations
+  guard declarations.count == 4,
+    case .infixDefinition(let definition) = declarations[1],
+    case .local(.infixDefinition(let local)) = declarations[2],
+    let example = module.operatorDeclarations.first(where: { $0.name.text == "Example" })
+  else { return false }
+  return definition.leftParameter.text == "x" && definition.operator.text == "\\prec"
+    && definition.rightParameter.text == "y" && definition.body.expressionKind == .infix(.lessThan)
+    && local.leftParameter.text == "a" && local.operator.text == "|" && local.rightParameter.text == "b"
+    && local.body.expressionKind == .infix(.equal) && example.body.expressionKind == .infix(.prec)
+}
+
+private func hasProofDefinitions(_ module: ModuleSyntax) -> Bool {
+  guard let steps = module.theoremDeclarations.first?.structuredProof?.steps, steps.count == 3,
+    let explicit = steps[0].defineStep, let implicit = steps[1].defineStep
+  else { return false }
+  let definitions = explicit.definitions
+  let implicitDefinitions = implicit.definitions
+  guard definitions.count == 4, implicitDefinitions.count == 1,
+    case .definition(let first) = definitions[0], case .definition(let apply) = definitions[1],
+    case .function(let values) = definitions[2], case .instance(let view) = definitions[3],
+    case .definition(let second) = implicitDefinitions[0]
+  else { return false }
+  return explicit.keyword?.text == "DEFINE" && implicit.keyword == nil
+    && [first.name.text, apply.name.text, values.name.text, view.name.text, second.name.text]
+      == ["First", "Apply", "Values", "View", "Second"]
+    && apply.parameterSignatures.map(\.arity) == [1, 0] && values.binder.text == "x"
+    && view.module.text == "Naturals" && steps[2].isQed
+}
+
+private func proofSteps(in module: ModuleSyntax, theorem name: String) -> [ProofStepSyntax] {
+  module.theoremDeclarations.first(where: { $0.name?.text == name })?.structuredProof?.steps ?? []
+}
+
+private func hasProofPick(_ module: ModuleSyntax) -> Bool {
+  let bounded = proofSteps(in: module, theorem: "Bounded")
+  let unbounded = proofSteps(in: module, theorem: "Unbounded")
+  guard bounded.count == 2, unbounded.count == 2,
+    let boundedPick = bounded[0].pickStep, let unboundedPick = unbounded[0].pickStep,
+    let boundedQed = bounded[1].terminalProof?.useBody, let unboundedQed = unbounded[1].terminalProof?.useBody,
+    let nestedQed = bounded[0].structuredProof?.steps.first
+  else { return false }
+  return boundedPick.keyword.text == "PICK" && boundedPick.colon.text == ":"
+    && boundedPick.bindings.map { $0.names.map(\.text) } == [["x", "y"], ["z"]]
+    && boundedPick.bindings.map { $0.domain?.trimmedDescription } == ["Nat", "1..2"]
+    && boundedPick.statement.expressionKind == .infix(.and)
+    && unboundedPick.keyword.text == "PICK" && unboundedPick.colon.text == ":"
+    && unboundedPick.bindings.map { $0.names.map(\.text) } == [["left", "right"]]
+    && unboundedPick.bindings.first?.domain == nil && unboundedPick.statement.expressionKind == .infix(.equal)
+    && nestedQed.marker.level.text == "2" && nestedQed.isQed && nestedQed.terminalProof?.terminator.text == "OBVIOUS"
+    && unbounded[0].terminalProof?.terminator.text == "OBVIOUS" && bounded[1].isQed && unbounded[1].isQed
+    && hasStepReference(boundedQed, level: "1", name: "pair")
+    && hasStepReference(unboundedQed, level: "1", name: "pair")
+}
+
+private func hasProofTake(_ module: ModuleSyntax) -> Bool {
+  let bounded = proofSteps(in: module, theorem: "Bounded")
+  let unbounded = proofSteps(in: module, theorem: "Unbounded")
+  guard bounded.count == 2, unbounded.count == 2,
+    let boundedTake = bounded[0].takeStep, let unboundedTake = unbounded[0].takeStep
+  else { return false }
+  return boundedTake.keyword.text == "TAKE" && unboundedTake.keyword.text == "TAKE"
+    && boundedTake.bindings.map { $0.names.map(\.text) } == [["x", "y"], ["z"]]
+    && boundedTake.bindings.map { $0.domain?.trimmedDescription } == ["Nat", "1..2"]
+    && unboundedTake.bindings.map { $0.names.map(\.text) } == [["a", "b"]]
+    && unboundedTake.bindings.first?.domain == nil && bounded[1].isQed && unbounded[1].isQed
+    && hasNoAttachedProof(bounded[0]) && hasNoAttachedProof(unbounded[0])
+}
+
+private func hasProofWitness(_ module: ModuleSyntax) -> Bool {
+  let pair = proofSteps(in: module, theorem: "Pair")
+  let member = proofSteps(in: module, theorem: "Member")
+  guard pair.count == 2, member.count == 2,
+    let pairWitness = pair[0].witnessStep, let memberWitness = member[0].witnessStep,
+    let tuple = pairWitness.witnesses.last, let membership = memberWitness.witnesses.first
+  else { return false }
+  return pairWitness.keyword.text == "WITNESS" && memberWitness.keyword.text == "WITNESS"
+    && pairWitness.witnesses.map(\.expressionKind) == [.integer, .tuple]
+    && pairWitness.witnesses.first?.trimmedDescription == "1" && tuple.operands.map(\.trimmedDescription) == ["1", "2"]
+    && memberWitness.witnesses.count == 1 && membership.expressionKind == .infix(.member)
+    && membership.operands.map(\.trimmedDescription) == ["<<3>>", "Seq(Nat)"]
+    && pair[1].isQed && member[1].isQed && hasNoAttachedProof(pair[0]) && hasNoAttachedProof(member[0])
+}
+
+private func hasNoAttachedProof(_ step: ProofStepSyntax) -> Bool {
+  step.terminalProof == nil && step.structuredProof == nil
 }

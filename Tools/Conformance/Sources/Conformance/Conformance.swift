@@ -219,6 +219,15 @@ private func localSamples() -> [Sample] {
       "prefix: (subexpr_prefix (subexpr_component (identifier_ref)))",
       "op: (bound_op name: (identifier_ref) parameter: (identifier_ref))",
     ])),
+    ("Parameterized qualified operator application", "Root!P(x, f[2])!At(3)", tree("prefixed_op", [
+      "prefix: " + tree("subexpr_prefix", [
+        tree("subexpr_component", [name]),
+        tree("subexpr_component", [tree("bound_op", [
+          "name: " + name, "parameter: " + name, "parameter: " + tree("function_evaluation", [name, integer]),
+        ])]),
+      ]),
+      "op: " + tree("bound_op", ["name: " + name, "parameter: " + integer]),
+    ])),
     ("Nested EXCEPT and mixed update path", "[r EXCEPT !.a = [s EXCEPT ![2] = @ + 1], ![i + 1].x = @]",
       compoundUpdate),
   ]

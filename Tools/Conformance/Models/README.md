@@ -1,6 +1,6 @@
 # SANY grammar controls
 
-Run the fifteen fixtures from the repository root with the pinned TLA+ tools v1.7.4 JAR. Use `--java` to select an executable and repeat `--java-arg` for JVM options.
+Run the fixtures from the repository root with the pinned TLA+ tools v1.7.4 JAR. Use `--java` to select an executable and repeat `--java-arg` for JVM options.
 
 ~~~sh
 swift Tools/Conformance/Models/check.swift .build/reference/tla2tools.jar \
@@ -26,3 +26,27 @@ The script checks the JAR digest, invokes SANY separately on each temporary copy
 | ProofHideOnly | Syntax rejection at line 7 | HIDE takes a DEF list without ONLY. |
 | ProofUseMissingFact | Syntax rejection at line 8 | The next step starts before the fact following a comma. |
 | ProofUseWithSubproof | Syntax rejection at line 7 | SANY reports “proof of step that does not take a proof.” |
+| FairnessFrames | Accepted | Weak and strong fairness both take named and tuple frames. |
+| FairnessNamedBrackets | Syntax rejection at line 6 | A fairness action needs parentheses. |
+| FairnessTupleMissingParen | Syntax rejection at line 7 | The module terminator arrives before the closing parenthesis. |
+| NestedProof | Accepted | Inner and outer QED steps cite facts at their own levels. |
+| NestedProofMissingInnerQed | Syntax rejection at line 6 | The outer QED arrives while the inner proof is open. |
+| AssumeNew | Accepted | A theorem introduces a bounded NEW symbol and a separate assumption before PROVE. |
+| AssumeNewMissingConclusion | Syntax rejection at line 7 | PROVE needs an expression before the terminal proof. |
+| ProofSuffices | Accepted | Separate numbered steps use SUFFICES with an ASSUME/PROVE obligation and with a plain expression. |
+| ProofSufficesMissingTarget | Syntax rejection at line 5 | SUFFICES needs a target before its proof. |
+| QualifiedApplication | Accepted | A parameterized instance selects a member and applies a selected operator. |
+| QualifiedApplicationMissingMember | Syntax rejection at line 12 | A qualifier ending in `!` needs a member name. |
+| ProofCaseAssume | Accepted | A numbered ASSUME/PROVE assertion has a nested proof, and a numbered CASE condition has a terminal proof. |
+| ProofCaseMissingCondition | Syntax rejection at line 5 | CASE needs a condition before its proof. |
+| ProofAssumeMissingProve | Syntax rejection at line 5 | A numbered ASSUME/PROVE assertion needs PROVE before its proof. |
+| InfixDefinition | Accepted | Ordinary and LOCAL infix declarations and a use of the declared operator. |
+| ProofDefinitions | Accepted | Explicit DEFINE and implicit definition steps, including operator parameters, an indexed definition, and an instance. |
+| ProofPick | Accepted | Bounded groups and unbounded names, predicates, a nested subproof, and a terminal subproof. |
+| ProofPickMissingColon | Syntax rejection at line 5 | PICK needs `:` and a predicate before its proof. |
+| ProofTake | Accepted | Bounded and unbounded TAKE steps without attached proofs. |
+| ProofTakeMissingBinder | Syntax rejection at line 5 | TAKE needs a binder before the next proof step. |
+| ProofTakeWithSubproof | Syntax rejection at line 4 | TAKE cannot own a terminal proof. |
+| ProofWitness | Accepted | A comma-separated list and a single membership expression serve as witnesses. |
+| ProofWitnessMissingTerm | Syntax rejection at line 6 | A comma requires another witness expression. |
+| ProofWitnessWithSubproof | Syntax rejection at line 5 | WITNESS cannot own a numbered subproof. |
