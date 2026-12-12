@@ -28,6 +28,11 @@ func project(_ node: Syntax) throws -> String {
       throw ConformanceError("Invalid labeled expression layout")
     }
     return try tree("label", ["(identifier)", "(label_as)", project(Syntax(labeled.body))])
+  case .expression(.setEnumeration):
+    guard let enumeration = SetEnumerationExprSyntax(node) else {
+      throw ConformanceError("Invalid set enumeration layout")
+    }
+    return try tree("finite_set_literal", enumeration.elements.map { try project(Syntax($0)) })
   case .expression(.previousValue):
     return "(prev_func_val)"
   case .expression(.parentheses):
@@ -120,12 +125,17 @@ private func projectModule(_ module: ModuleSyntax) throws -> String {
       return tree("extends", item.names.map { _ in "(identifier_ref)" })
     case .variables(let item):
       return tree("variable_declaration", item.names.map { _ in "(identifier)" })
+    case .constants(let item):
+      return tree("constant_declaration", item.names.map { _ in "(identifier)" })
     case .definition(let item):
       return try projectDefinition(item)
     case .theorem(let item):
       return try tree("theorem", [
         "name: (identifier)", "(def_eq)", "statement: " + project(Syntax(item.statement)),
       ])
+    case .assumption(let item):
+      let name = item.name == nil ? [] : ["name: (identifier)", "(def_eq)"]
+      return try tree("assumption", name + [project(Syntax(item.statement))])
     case .function, .instance:
       throw ConformanceError("Missing native projection for a declaration in \(module.name.text)")
     }

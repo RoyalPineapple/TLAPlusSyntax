@@ -28,3 +28,15 @@ import Testing
   #expect(module.operatorDeclarations.map(\.name.text) == ["X", "Y"])
   #expect(module.operatorDeclarations.last?.body.trimmedDescription == "42")
 }
+
+@Test func buildConstantMembershipAssumption() throws {
+  let name = try IdentifierSyntax(validating: "Item")
+  let members = SetEnumerationExprSyntax(elements: [.integer(1), .integer(2)])
+  let module = try ModuleSyntax(name: "Finite") {
+    try ConstantsDeclSyntax([name])
+    AssumptionDeclSyntax(statement: .member(.reference(name), members.expression))
+  }
+  let read = try Parser.parse(source: module.syntaxTextBytes).requireSingleCompleteModule()
+  #expect(read.constantDeclarations.first?.names == [name])
+  #expect(read.assumptionDeclarations.first?.statement.trimmedDescription == #"Item \in {1, 2}"#)
+}

@@ -236,6 +236,8 @@ open class SyntaxVisitor {
   open func visitPost(_ node: LetInExprSyntax) { visitPost(node.expression) }
   open func visit(_ node: ExceptExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
   open func visitPost(_ node: ExceptExprSyntax) { visitPost(node.expression) }
+  open func visit(_ node: SetEnumerationExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
+  open func visitPost(_ node: SetEnumerationExprSyntax) { visitPost(node.expression) }
 
   func enter(_ node: ExprSyntax) -> SyntaxVisitorContinueKind {
     if let typed = FunctionEvaluationExprSyntax(node) { return visit(typed) }
@@ -254,6 +256,7 @@ open class SyntaxVisitor {
     if let typed = PrefixOperatorExprSyntax(node) { return visit(typed) }
     if let typed = LetInExprSyntax(node) { return visit(typed) }
     if let typed = ExceptExprSyntax(node) { return visit(typed) }
+    if let typed = SetEnumerationExprSyntax(node) { return visit(typed) }
     return visit(node)
   }
 
@@ -274,6 +277,7 @@ open class SyntaxVisitor {
     if let typed = PrefixOperatorExprSyntax(node) { return visitPost(typed) }
     if let typed = LetInExprSyntax(node) { return visitPost(typed) }
     if let typed = ExceptExprSyntax(node) { return visitPost(typed) }
+    if let typed = SetEnumerationExprSyntax(node) { return visitPost(typed) }
     visitPost(node)
   }
 }
@@ -299,6 +303,7 @@ open class SyntaxRewriter {
   open func visit(_ node: PrefixOperatorExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: LetInExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: ExceptExprSyntax) -> ExprSyntax { visit(node.expression) }
+  open func visit(_ node: SetEnumerationExprSyntax) -> ExprSyntax { visit(node.expression) }
 
   func transform(_ node: ExprSyntax) -> ExprSyntax {
     if let typed = FunctionEvaluationExprSyntax(node) { return visit(typed) }
@@ -317,6 +322,7 @@ open class SyntaxRewriter {
     if let typed = PrefixOperatorExprSyntax(node) { return visit(typed) }
     if let typed = LetInExprSyntax(node) { return visit(typed) }
     if let typed = ExceptExprSyntax(node) { return visit(typed) }
+    if let typed = SetEnumerationExprSyntax(node) { return visit(typed) }
     return visit(node)
   }
 }
