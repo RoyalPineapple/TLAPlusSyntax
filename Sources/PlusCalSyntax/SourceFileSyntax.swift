@@ -122,12 +122,11 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
   public func replacingLabel(_ id: SyntaxIdentifier, with label: IdentifierSyntax) throws -> Self {
     let algorithm = try self.requireSingleCompleteAlgorithm()
     let loop = algorithm.loop
-    let labelToken = loop.labelToken
-    guard id == labelToken.id else {
+    guard let labelToken = loop.labelToken, id == labelToken.id else {
       guard self.root.node(at: id) != nil else { throw SyntaxError.staleOccurrence }
       throw PlusCalSyntaxError.expectedLabel
     }
-    guard label.text != loop.label.text else { return self }
+    guard label.text != labelToken.text else { return self }
     guard !WhileStmtSyntax.statementKeywords.contains(label.text) else {
       throw SyntaxError.reservedIdentifier(label.text)
     }

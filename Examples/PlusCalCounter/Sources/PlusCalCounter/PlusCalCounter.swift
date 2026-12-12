@@ -74,7 +74,7 @@ struct PlusCalCounter {
     guard file.syntaxTextBytes == source, file.translationStatus == .absent else {
       throw CounterError("The constructed overlay must round-trip with an absent translation")
     }
-    try verify(try file.requireSingleCompleteAlgorithm(), in: source, label: label.text)
+    _ = try verify(try file.requireSingleCompleteAlgorithm(), in: source, label: label.text)
     try Data(file.syntaxTextBytes).write(to: output, options: .atomic)
   }
 
@@ -85,13 +85,17 @@ struct PlusCalCounter {
       throw CounterError("The overlay changed input bytes during parsing")
     }
     let algorithm = try? file.requireSingleCompleteAlgorithm()
-    if let algorithm, file.translationRange != nil {
+    let label = algorithm?.loop.label?.text
+    if algorithm != nil, label == nil {
+      throw CounterError("The Counter loop must have a label")
+    }
+    if let label, file.translationRange != nil {
       let translated = TLAPlusParser.Parser.parse(source: source)
       let module = try translated.requireSingleCompleteModule()
       let definitions = module.operatorDeclarations
       guard module.syntaxTextBytes == source,
         definitions.map(\.name.text) == [
-          "vars", "Init", algorithm.loop.label.text, "Terminating", "Next", "Spec", "Termination",
+          "vars", "Init", label, "Terminating", "Next", "Spec", "Termination",
         ],
         let action = definitions[2].body.as(JunctionListExprSyntax.self),
         action.junction == .and, action.elements.count == 2,
@@ -105,7 +109,7 @@ struct PlusCalCounter {
     }
     let report = Inspection(
       algorithmName: algorithm?.name.text,
-      label: algorithm?.loop.label.text,
+      label: label,
       translationStatus: String(describing: file.translationStatus),
       diagnostics: file.diagnostics.map {
         Inspection.Diagnostic(code: $0.code, range: [$0.range.lowerBound, $0.range.upperBound])
@@ -124,9 +128,9 @@ struct PlusCalCounter {
     else {
       throw CounterError("The input must retain an unverified existing translation")
     }
-    try verify(algorithm, in: source, label: "Advance")
+    let originalLabel = try verify(algorithm, in: source, label: "Advance")
     let label = try IdentifierSyntax(validating: "Step")
-    let changed = try file.replacingLabel(algorithm.loop.labelToken.id, with: label)
+    let changed = try file.replacingLabel(originalLabel.id, with: label)
     let edited = changed.syntaxTextBytes
     guard changed.translationStatus == .stale, let changedTranslation = changed.translationRange,
       translation.lowerBound >= 0, translation.upperBound <= source.count,
@@ -135,17 +139,17 @@ struct PlusCalCounter {
     else {
       throw CounterError("The edited overlay must retain the previous translation and mark it stale")
     }
-    try verify(try changed.requireSingleCompleteAlgorithm(), in: edited, label: label.text)
+    _ = try verify(try changed.requireSingleCompleteAlgorithm(), in: edited, label: label.text)
     try Data(edited).write(to: output, options: .atomic)
     print("translation stale")
   }
 
-  private static func verify(_ algorithm: AlgorithmSyntax, in source: [UInt8], label: String) throws {
+  private static func verify(_ algorithm: AlgorithmSyntax, in source: [UInt8], label: String) throws -> TokenSyntax {
     let variable = algorithm.variable
     let loop = algorithm.loop
     guard algorithm.name.text == "CounterPCal", variable.name.text == "count",
       variable.initialValue.as(IntegerLiteralExprSyntax.self)?.literal.text == "0",
-      loop.label.text == label, loop.assignment.target.text == "count",
+      loop.label?.text == label, let labelToken = loop.labelToken, loop.assignment.target.text == "count",
       let condition = loop.condition.as(InfixOperatorExprSyntax.self), condition.operator.text == "<",
       condition.leftOperand.tokens().map(\.text) == ["count"],
       condition.rightOperand.as(IntegerLiteralExprSyntax.self)?.literal.text == "3",
@@ -156,7 +160,7 @@ struct PlusCalCounter {
       throw CounterError("The overlay does not describe the expected Counter loop and assignment")
     }
     let commentRange = algorithm.range.lowerBound.utf8Offset..<algorithm.range.upperBound.utf8Offset
-    let tokenRange = loop.labelToken.trimmedRange
+    let tokenRange = labelToken.trimmedRange
     let labelRange = tokenRange.lowerBound.utf8Offset..<tokenRange.upperBound.utf8Offset
     guard commentRange.lowerBound >= 0, commentRange.upperBound <= source.count,
       commentRange.lowerBound <= labelRange.lowerBound, labelRange.upperBound <= commentRange.upperBound,
@@ -164,5 +168,6 @@ struct PlusCalCounter {
     else {
       throw CounterError("The comment and label ranges must use the original file's UTF-8 positions")
     }
+    return labelToken
   }
 }

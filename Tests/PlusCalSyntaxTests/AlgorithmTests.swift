@@ -54,7 +54,7 @@ private func makeCounterAlgorithm(initialValue: ExprSyntax = .integer(0)) throws
   #expect(overlay.name.text == "CounterPCal")
   #expect(overlay.variable.name.text == "count")
   #expect(overlay.variable.initialValue.as(IntegerLiteralExprSyntax.self)?.literal.text == "0")
-  #expect(overlay.loop.label.text == "Advance")
+  #expect(overlay.loop.label?.text == "Advance")
   let condition = try #require(overlay.loop.condition.as(InfixOperatorExprSyntax.self))
   #expect(condition.operator.text == "<")
   #expect(condition.rightOperand.trimmedDescription == "3")
@@ -99,13 +99,14 @@ private func makeCounterAlgorithm(initialValue: ExprSyntax = .integer(0)) throws
   )
 
   let overlay = try file.requireSingleCompleteAlgorithm()
-  let label = overlay.loop.labelToken
+  let label = try #require(overlay.loop.labelToken)
+  let originalLabel = try #require(overlay.loop.label)
   let spellingStart = prefix.count + commentBeforeLabel.utf8.count
   #expect(label.positionAfterSkippingLeadingTrivia.utf8Offset == spellingStart)
   #expect(file.translationStatus == .unverified)
   #expect(file.translationRange == originalTranslationRange)
 
-  let same = try file.replacingLabel(label.id, with: overlay.loop.label)
+  let same = try file.replacingLabel(label.id, with: originalLabel)
   #expect(same.translationStatus == .unverified)
   #expect(same.algorithm?.id == overlay.id)
 
@@ -116,8 +117,8 @@ private func makeCounterAlgorithm(initialValue: ExprSyntax = .integer(0)) throws
   #expect(changed.syntaxTextBytes == prefix + expectedComment + newline + translation + tail)
   #expect(file.syntaxTextBytes == source)
   #expect(changed.translationStatus == .stale)
-  #expect(changedOverlay.loop.label.text == "Step")
-  #expect(changedOverlay.loop.labelToken.leadingTrivia == label.leadingTrivia)
+  #expect(changedOverlay.loop.label?.text == "Step")
+  #expect(changedOverlay.loop.labelToken?.leadingTrivia == label.leadingTrivia)
   #expect(changedOverlay.loop.condition.position.utf8Offset == overlay.loop.condition.position.utf8Offset - 3)
   #expect(changedOverlay.loop.condition.trimmedDescription == overlay.loop.condition.trimmedDescription)
   #expect(changed.algorithmRange == prefix.count..<(prefix.count + expectedComment.count))
@@ -134,6 +135,46 @@ private func makeCounterAlgorithm(initialValue: ExprSyntax = .integer(0)) throws
   #expect(throws: SyntaxError.reservedIdentifier("while")) {
     try file.replacingLabel(label.id, with: IdentifierSyntax(validating: "while"))
   }
+}
+
+@Test func constructsUnlabeledWhileAndRejectsReplacingItsLabel() throws {
+  let countName = try IdentifierSyntax(validating: "count")
+  let count = ExprSyntax.reference(countName)
+  let loop = WhileStmtSyntax(
+    label: nil,
+    condition: .lessThan(count, .integer(3)),
+    assignment: AssignmentStmtSyntax(target: countName, value: .add(count, .integer(1)))
+  )
+  let algorithm = AlgorithmSyntax(
+    name: try IdentifierSyntax(validating: "CounterPCal"),
+    variable: VariableDeclSyntax(name: countName, initialValue: .integer(0)),
+    loop: loop
+  )
+  let expectedComment = """
+    (*--algorithm CounterPCal {
+      variables count = 0;
+      {
+        while (count < 3) {
+          count := count + 1;
+        };
+      }
+    } *)
+    """
+  #expect(algorithm.description == expectedComment)
+  #expect(loop.label == nil)
+  #expect(loop.labelToken == nil)
+  let module = try ModuleSyntax(name: algorithm.name, declarations: [])
+  let file = algorithm.embedded(in: module)
+  let overlay = try file.requireSingleCompleteAlgorithm()
+  #expect(overlay.loop.label == nil)
+  #expect(overlay.loop.labelToken == nil)
+  #expect(overlay.loop.condition.trimmedDescription == "count < 3")
+  #expect(overlay.loop.assignment.value.trimmedDescription == "count + 1")
+  let replacement = try IdentifierSyntax(validating: "Step")
+  #expect(throws: PlusCalSyntaxError.expectedLabel) {
+    try file.replacingLabel(overlay.loop.id, with: replacement)
+  }
+  #expect(file.syntaxTextBytes == Array(("---- MODULE CounterPCal ----\n" + expectedComment + "\n====\n").utf8))
 }
 
 @Test func preservesUnsupportedAlgorithmBytesAndPhysicalRange() throws {

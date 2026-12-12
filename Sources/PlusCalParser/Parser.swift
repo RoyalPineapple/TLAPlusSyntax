@@ -24,6 +24,7 @@ public struct Parser {
   private let isFair: Bool
   private let isClosed: Bool
   private let commentRange: Range<Int>
+  private let commentContent: ArraySlice<UInt8>
   private let markerRange: Range<Int>
   private var dialect: AlgorithmSyntax.Dialect?
 
@@ -82,17 +83,72 @@ public struct Parser {
     )
   }
 
-  /// Marker words start at the first non-whitespace byte after the comment opener.
   private init?(source: [UInt8], commentRange: Range<Int>, isClosed: Bool) {
+    let content = source[(commentRange.lowerBound + 2)..<(commentRange.upperBound - (isClosed ? 2 : 0))]
+    guard let match = Self.findMarker(in: content, source: source) else { return nil }
+    self.tla = match.parser
+    self.isFair = match.isFair
+    self.isClosed = isClosed
+    self.commentRange = commentRange
+    self.commentContent = content
+    self.markerRange = match.range
+    self.marker = RawSyntax(RawTokenSyntax(
+      kind: .keyword, spelling: Array(source[match.range]),
+      leadingTrivia: Array(content[..<match.range.lowerBound])
+    ))
+  }
+
+  /// Locate an algorithm directive on an outer-comment line. Mentioning the
+  /// marker in prose or in a nested comment does not open an algorithm.
+  private static func findMarker(
+    in content: ArraySlice<UInt8>, source: [UInt8]
+  ) -> (parser: TLAPlusParser.Parser, range: Range<Int>, isFair: Bool)? {
+    var offset = content.startIndex
+    var depth = 0
+    var canStartMarker = true
+    while offset < content.endIndex {
+      let byte = content[offset]
+      let next = offset + 1 < content.endIndex ? content[offset + 1] : nil
+      if byte == 40, next == 42 {
+        depth += 1
+        canStartMarker = false
+        offset += 2
+        continue
+      }
+      if byte == 42, next == 41, depth > 0 {
+        depth -= 1
+        canStartMarker = false
+        offset += 2
+        continue
+      }
+      if byte == 10 || byte == 13 {
+        canStartMarker = true
+      } else if depth == 0, canStartMarker {
+        if byte == 32 || byte == 9 || byte == 42 {
+          offset += 1
+          continue
+        }
+        if byte == 45, next == 45,
+          (content[offset...].starts(with: "--algorithm".utf8) || content[offset...].starts(with: "--fair".utf8)),
+          let match = parseMarker(source: source, at: offset, endingBefore: content.endIndex)
+        {
+          return match
+        }
+        canStartMarker = false
+      }
+      offset += 1
+    }
+    return nil
+  }
+
+  private static func parseMarker(
+    source: [UInt8], at offset: Int, endingBefore end: Int
+  ) -> (parser: TLAPlusParser.Parser, range: Range<Int>, isFair: Bool)? {
     var tla = TLAPlusParser.Parser(
-      source,
-      startingAt: commentRange.lowerBound + 2,
-      endingBefore: commentRange.upperBound - (isClosed ? 2 : 0)
+      source, startingAt: offset, endingBefore: end
     )
     let dashes = tla.currentToken
-    guard dashes.tokenKind == .punctuation, dashes.text == "--",
-      dashes.leadingTrivia.allSatisfy({ $0 == 32 || $0 == 9 || $0 == 10 || $0 == 13 })
-    else { return nil }
+    guard dashes.tokenKind == .punctuation, dashes.text == "--" else { return nil }
     _ = tla.consumeAnyToken()
 
     guard tla.currentToken.tokenKind == .identifier, tla.currentToken.leadingTrivia.isEmpty else { return nil }
@@ -104,15 +160,7 @@ public struct Parser {
     guard keyword.tokenKind == .identifier, keyword.text == "algorithm" else { return nil }
     let markerRange = dashes.offset..<(keyword.offset + keyword.spelling.count)
     _ = tla.consumeAnyToken()
-
-    self.tla = tla
-    self.isFair = isFair
-    self.isClosed = isClosed
-    self.commentRange = commentRange
-    self.markerRange = markerRange
-    self.marker = RawSyntax(
-      RawTokenSyntax(kind: .keyword, spelling: Array(source[markerRange]), leadingTrivia: dashes.leadingTrivia)
-    )
+    return (tla, markerRange, isFair)
   }
 
   private mutating func parseAlgorithm() throws(ParseDiagnostic) -> RawSyntax {
@@ -142,17 +190,26 @@ public struct Parser {
     let loop = try parseWhileStmt()
     let bodyClose = try expect("}", code: "plusCal.unsupportedStatement")
     let close = try expect("}")
-    guard tla.currentToken.tokenKind == .endOfFile else {
-      throw diagnostic("plusCal.trailingAlgorithmSource", "Unexpected source before the comment delimiter.")
-    }
-
     // EOF owns trivia within the bounded TLA+ view. The physical comment
-    // closer owns those same bytes when the view is placed in the full file.
-    let trailingTrivia = tla.currentToken.leadingTrivia
+    // closer owns those bytes and any decorative asterisks in the full file.
+    let trailingTrivia = try trailingCommentTrivia()
     _ = tla.consumeAnyToken()
     let opener = RawSyntax(RawTokenSyntax(kind: .delimiter, spelling: [40, 42]))
     let closer = RawSyntax(RawTokenSyntax(kind: .delimiter, spelling: [42, 41], leadingTrivia: trailingTrivia))
     return RawSyntax(.plusCalAlgorithm, [opener, marker, name, open, variable, bodyOpen, loop, bodyClose, close, closer])
+  }
+
+  private func trailingCommentTrivia() throws(ParseDiagnostic) -> [UInt8] {
+    let token = tla.currentToken
+    if token.tokenKind == .endOfFile { return token.leadingTrivia }
+
+    let decoration = commentContent[token.offset...]
+    guard token.leadingTrivia.contains(where: { $0 == 10 || $0 == 13 }),
+      decoration.allSatisfy({ byte in byte == 42 || byte == 32 || byte == 9 || byte == 10 || byte == 13 })
+    else {
+      throw diagnostic("plusCal.trailingAlgorithmSource", "Unexpected source before the comment delimiter.")
+    }
+    return token.leadingTrivia + decoration
   }
 
   private mutating func parseVariableDecl() throws(ParseDiagnostic) -> RawSyntax {
@@ -170,12 +227,15 @@ public struct Parser {
 
   private mutating func parseWhileStmt() throws(ParseDiagnostic) -> RawSyntax {
     let code = "plusCal.unsupportedStatement"
-    let label = try expectStatementIdentifier(
-      code: code, message: "Expected a label before the while statement."
-    )
-    let colon = try expect(":", code: code)
-    if at("+") || at("-") {
-      throw diagnostic("plusCal.unsupportedFairness", "Fairness annotations on labels are outside the supported grammar.")
+    var fields: [RawSyntax] = []
+    if !at("while", kind: .identifier) {
+      let label = try expectStatementIdentifier(
+        code: code, message: "Expected a label or a while statement."
+      )
+      fields = [label, try expect(":", code: code)]
+      if at("+") || at("-") {
+        throw diagnostic("plusCal.unsupportedFairness", "Fairness annotations on labels are outside the supported grammar.")
+      }
     }
     guard at("while", kind: .identifier) else {
       throw diagnostic(code, "Expected a while statement.")
@@ -187,7 +247,7 @@ public struct Parser {
     let open = try expect("{", code: code)
     let assignment = try parseAssignmentStmt()
     let close = try expect("}", code: code)
-    var fields = [label, colon, whileKeyword, leftParen, condition, rightParen, open, assignment, close]
+    fields += [whileKeyword, leftParen, condition, rightParen, open, assignment, close]
     if at(";") {
       fields.append(tla.consumeAnyToken())
     }

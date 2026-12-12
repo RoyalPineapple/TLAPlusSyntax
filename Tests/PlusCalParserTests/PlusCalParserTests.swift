@@ -35,13 +35,42 @@ private let counterComment = """
   #expect(algorithm.variable.initialValue.expressionKind == .integer)
 
   let loop = algorithm.loop
-  #expect(loop.label.text == "Advance")
+  #expect(loop.label?.text == "Advance")
   #expect(loop.assignment.target.text == "count")
   #expect(loop.condition.expressionKind == .infix(.lessThan))
   #expect(loop.assignment.value.expressionKind == .infix(.add))
-  #expect(input[byteRange(loop.labelToken.trimmedRange)].elementsEqual("Advance".utf8))
+  let labelToken = try #require(loop.labelToken)
+  #expect(input[byteRange(labelToken.trimmedRange)].elementsEqual("Advance".utf8))
   #expect(input[byteRange(loop.condition.trimmedRange)].elementsEqual("count < 3".utf8))
   #expect(input[byteRange(loop.assignment.value.trimmedRange)].elementsEqual("count + 1".utf8))
+}
+
+@Test func plusCalParsesUnlabeledWhileAndPreservesItsTrivia() throws {
+  let prefix = "---- MODULE Unlabeled ----\r\n"
+  let comment = """
+    (* --algorithm Unlabeled {
+      variables count = 0;
+      {
+        (* λ *) while (count < 3) {
+          count := count + 1
+        }
+      }
+    } *)
+    """.replacingLineEndingsWithCRLF
+  let source = Array((prefix + comment + "\r\n====\r\n").utf8)
+  let file = PlusCalParser.Parser.parse(source: source)
+  let algorithm = try file.requireSingleCompleteAlgorithm()
+  let loop = algorithm.loop
+  #expect(loop.label == nil)
+  #expect(loop.labelToken == nil)
+  #expect(loop.tokens().first?.text == "while")
+  #expect(loop.condition.expressionKind == .infix(.lessThan))
+  #expect(loop.assignment.target.text == "count")
+  #expect(loop.assignment.value.expressionKind == .infix(.add))
+  #expect(file.algorithmRange == prefix.utf8.count..<(prefix.utf8.count + comment.utf8.count))
+  #expect(algorithm.syntaxTextBytes == Array(comment.utf8))
+  #expect(file.syntaxTextBytes == source)
+  #expect(file.diagnostics.isEmpty)
 }
 
 @Test func plusCalSharesExpressionsAndKeepsNestedSeparatorsWithinOperands() throws {
