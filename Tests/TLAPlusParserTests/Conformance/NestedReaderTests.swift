@@ -35,7 +35,7 @@ private let nestedSource = [
   }
   #expect(firstDeclaration.id == inner.id)
   #expect(inner.nestedModules.map(\.name.text) == ["Deep"])
-  #expect(inner.theoremDeclarations.map(\.name.text) == ["Stable"])
+  #expect(inner.theoremDeclarations.compactMap { $0.name?.text } == ["Stable"])
   let theorem = try #require(inner.theoremDeclarations.first)
   let statement = try #require(theorem.statement.as(BooleanLiteralExprSyntax.self))
   #expect(statement.literal.text == "TRUE")

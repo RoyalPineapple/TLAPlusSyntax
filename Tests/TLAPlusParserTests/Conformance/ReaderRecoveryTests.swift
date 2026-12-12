@@ -37,10 +37,10 @@ struct ReaderRecoveryCase: Sendable, CustomTestStringConvertible {
     "extraModule"
   ),
   ReaderRecoveryCase(
-    "Unsupported record constructor",
+    "Unsupported multiple binders",
     #"""
       ---- MODULE Recovery ----
-      X == [a |-> 1]
+      X == [x, y \in S |-> x]
       ====
       """#,
     "unsupportedExpression"

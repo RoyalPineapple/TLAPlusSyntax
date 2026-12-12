@@ -59,13 +59,41 @@ public struct AssumptionDeclSyntax: Sendable {
   }
 }
 
-public struct TheoremDeclSyntax: Sendable {
-  public let name: IdentifierSyntax
-  public let statement: ExprSyntax
+extension TerminalProofSyntax {
+  public var terminator: TokenSyntax { TokenSyntax(children(viewMode: .all).last!)! }
 
-  public init(name: IdentifierSyntax, statement: ExprSyntax) {
+  public enum Conclusion: String, Sendable {
+    case obvious = "OBVIOUS"
+    case omitted = "OMITTED"
+  }
+
+  public init(_ conclusion: Conclusion) {
+    _syntaxNode = Syntax(root: RawSyntax(.terminalProof, [.leaf(conclusion.rawValue, .keyword)]))
+  }
+}
+
+public struct TheoremDeclSyntax: Sendable {
+  public let keyword: TokenSyntax
+  public let name: IdentifierSyntax?
+  public let statement: ExprSyntax
+  public let proof: TerminalProofSyntax?
+
+  public enum Kind: String, Sendable {
+    case theorem = "THEOREM"
+    case lemma = "LEMMA"
+    case corollary = "COROLLARY"
+    case proposition = "PROPOSITION"
+  }
+
+  public init(_ kind: Kind = .theorem, name: IdentifierSyntax? = nil, statement: ExprSyntax, proof: TerminalProofSyntax? = nil) {
+    self.init(keyword: TokenSyntax(.keyword, text: kind.rawValue), name: name, statement: statement, proof: proof)
+  }
+
+  init(keyword: TokenSyntax, name: IdentifierSyntax?, statement: ExprSyntax, proof: TerminalProofSyntax?) {
+    self.keyword = keyword
     self.name = name
     self.statement = statement
+    self.proof = proof
   }
 }
 
@@ -93,6 +121,7 @@ public enum DeclSyntax: Sendable {
   case module(ModuleSyntax)
   case constants(ConstantsDeclSyntax)
   case assumption(AssumptionDeclSyntax)
+  indirect case local(DeclSyntax)
   case theorem(TheoremDeclSyntax)
   case function(FunctionDeclSyntax)
 
@@ -124,9 +153,17 @@ public enum DeclSyntax: Sendable {
     case .module:
       guard let module = ModuleSyntax(syntax) else { return nil }
       self = .module(module)
+    case .localDeclaration:
+      guard fields.count == 2, let child = DeclSyntax(fields[1]) else { return nil }
+      self = .local(child)
     case .theoremDeclaration:
-      guard fields.count == 4, let id = name(fields[1]), let statement = ExprSyntax(fields[3]) else { return nil }
-      self = .theorem(TheoremDeclSyntax(name: id, statement: statement))
+      guard fields.count >= 2, let keyword = TokenSyntax(fields[0]) else { return nil }
+      let proof = fields.last.flatMap { TerminalProofSyntax($0) }
+      let index = fields.count - (proof == nil ? 1 : 2)
+      guard index == 1 || index == 3, let statement = ExprSyntax(fields[index]) else { return nil }
+      let identifier = index == 3 ? name(fields[1]) : nil
+      guard index == 1 || identifier != nil else { return nil }
+      self = .theorem(TheoremDeclSyntax(keyword: keyword, name: identifier, statement: statement, proof: proof))
     case .functionDeclaration:
       guard fields.count == 8, let id = name(fields[0]), let binder = name(fields[2]),
         let domain = ExprSyntax(fields[4]), let body = ExprSyntax(fields[7]) else { return nil }
@@ -187,11 +224,17 @@ public enum DeclSyntax: Sendable {
     case .module(let module):
       // The enclosing file owns the single EOF.
       return RawSyntax(.module, Array(module._syntaxNode.raw.children.prefix(6)))
+    case .local(let declaration):
+      return RawSyntax(.localDeclaration, [.leaf("LOCAL", .keyword), declaration.node.prefixed(" ")])
     case .theorem(let item):
-      return RawSyntax(.theoremDeclaration, [
-        .leaf("THEOREM", .keyword), item.name.node.prefixed(" "), .leaf("==", space: " "),
-        item.statement.node.withLeadingTrivia([32]),
-      ])
+      var fields: [RawSyntax] = [.leaf(item.keyword.text, .keyword)]
+      if let name = item.name {
+        fields.append(name.node.prefixed(" "))
+        fields.append(.leaf("==", space: " "))
+      }
+      fields.append(item.statement.node.withLeadingTrivia([32]))
+      if let proof = item.proof { fields.append(proof._syntaxNode.raw.prefixed(" ")) }
+      return RawSyntax(.theoremDeclaration, fields)
     case .function(let item):
       return RawSyntax(.functionDeclaration, [
         item.name.node, .leaf("["), item.binder.node, .leaf("\\in", space: " "),
