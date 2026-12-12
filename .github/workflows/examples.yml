@@ -37,3 +37,4 @@ jobs:
           swift run -c release --package-path Tools/ExamplesCorpus ExamplesCorpus \
             --corpus .build/reference/Examples --sany --java "$JAVA_HOME/bin/java" --jar "$jar" > .build/examples.jsonl
           swift Tools/ExamplesCorpus/check.swift check .build/examples.jsonl | tee -a "$GITHUB_STEP_SUMMARY"
+          swift Tools/ExamplesCorpus/projects.swift .build/reference/Examples .build/examples.jsonl | tee -a "$GITHUB_STEP_SUMMARY"
