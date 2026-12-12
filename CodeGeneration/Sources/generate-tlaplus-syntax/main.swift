@@ -87,6 +87,17 @@ struct ExpressionView {
 }
 
 let simpleExpressions = [
+  ExpressionView(name: "MemberAccessExprSyntax", kind: "memberAccess", fields: [
+    ("base", "ExprSyntax"), ("period", "TokenSyntax"), ("name", "TokenSyntax"),
+  ]),
+  ExpressionView(name: "FunctionSetExprSyntax", kind: "functionSet", fields: [
+    ("leftSquare", "TokenSyntax"), ("domain", "ExprSyntax"), ("arrow", "TokenSyntax"),
+    ("range", "ExprSyntax"), ("rightSquare", "TokenSyntax"),
+  ]),
+  ExpressionView(name: "FunctionConstructorExprSyntax", kind: "functionConstructor", fields: [
+    ("leftSquare", "TokenSyntax"), ("binding", "QuantifierBindingSyntax"), ("mapsTo", "TokenSyntax"),
+    ("body", "ExprSyntax"), ("rightSquare", "TokenSyntax"),
+  ]),
   ExpressionView(name: "BooleanLiteralExprSyntax", kind: "booleanLiteral", fields: [("literal", "TokenSyntax")]),
   ExpressionView(name: "LabeledExprSyntax", kind: "labeled", fields: [
     ("label", "TokenSyntax"), ("doubleColon", "TokenSyntax"), ("body", "ExprSyntax"),
@@ -169,7 +180,7 @@ for view in applications {
 let expressionTypes =
   applications.map(\.name) + simpleExpressions.map(\.name) + layouts.map(\.name) + [
     "InfixOperatorExprSyntax", "IntegerLiteralExprSyntax", "JunctionListExprSyntax", "PrefixOperatorExprSyntax",
-    "LetInExprSyntax", "ExceptExprSyntax", "SetEnumerationExprSyntax", "QuantifiedExprSyntax",
+    "LetInExprSyntax", "ExceptExprSyntax", "SetEnumerationExprSyntax", "QuantifiedExprSyntax", "RecordExprSyntax",
   ]
 print(
   """
@@ -229,6 +240,7 @@ print("        return visit(node)\n    }\n}")
 let views = [
   (name: "SourceFileSyntax", kind: "sourceFile"),
   (name: "UnexpectedNodesSyntax", kind: "unexpectedNodes"),
+  (name: "TerminalProofSyntax", kind: "terminalProof"),
   (name: "QuantifierBindingSyntax", kind: "quantifierBinding"),
 ]
 for view in views {
@@ -377,7 +389,10 @@ for op in infixOperators {
   print("case \(values): self = .\(op.name)")
 }
 print("default: return nil\n}\n}\n}\n}")
-let updateLayouts = [
+let fixedLayouts = [
+  (name: "RecordFieldSyntax", kind: "recordField", fields: [
+    ("name", "TokenSyntax"), ("separator", "TokenSyntax"), ("value", "ExprSyntax"),
+  ]),
   (
     name: "ExceptUpdateSyntax", kind: "exceptUpdate",
     fields: [("path", "ExceptPathSyntax"), ("equal", "TokenSyntax"), ("value", "ExprSyntax")]
@@ -388,7 +403,7 @@ let updateLayouts = [
     fields: [("leftSquare", "TokenSyntax"), ("index", "ExprSyntax"), ("rightSquare", "TokenSyntax")]
   ),
 ]
-for layout in updateLayouts {
+for layout in fixedLayouts {
   let checks = layout.fields.enumerated().map { index, field in
     "children[\(index)].is(\(field.1).self)"
   }

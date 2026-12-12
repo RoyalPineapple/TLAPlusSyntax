@@ -121,21 +121,18 @@ extension Parser {
       fields.append(parseSequenceExpression())
       return RawSyntax(.assumptionDeclaration, fields)
     }
-    if atDefinitionStart || atOperatorParameterList {
-      return parseOperatorDefinition()
+    if let local = consume(if: .keyword, "LOCAL") {
+      guard let declaration = parseDefinition() else {
+        abandonParsing("unsupportedLocalDeclaration", "Expected a supported definition or INSTANCE after LOCAL.")
+        return RawSyntax(.unexpectedNodes, [local])
+      }
+      return RawSyntax(.localDeclaration, [local, declaration])
     }
-    if at(.keyword, "INSTANCE") {
-      return parseInstance()
+    if let definition = parseDefinition() {
+      return definition
     }
-    if atNamedTheoremStart {
-      let keyword = consumeAnyToken()
-      let name = expectIdentifier()
-      let definingToken = expect(.punctuation, "==", diagnostic: "missingDefiningOperator")
-      let statement = parseSequenceExpression()
-      return RawSyntax(.theoremDeclaration, [keyword, name, definingToken, statement])
-    }
-    if atFunctionDefinitionStart {
-      return parseFunctionDefinition()
+    if atTheoremKeyword {
+      return parseTheorem()
     }
     if at(.keyword, "EXTENDS") {
       diagnose("misplacedExtends", "EXTENDS must precede the module declarations.")
@@ -147,6 +144,40 @@ extension Parser {
       abandonParsing("unexpectedModuleMember", "Expected a declaration or the module terminator.")
     }
     return nil
+  }
+
+  private mutating func parseDefinition() -> RawSyntax? {
+    if atDefinitionStart || atOperatorParameterList { return parseOperatorDefinition() }
+    if atFunctionDefinitionStart { return parseFunctionDefinition() }
+    if at(.keyword, "INSTANCE") { return parseInstance() }
+    return nil
+  }
+
+  private mutating func parseTheorem() -> RawSyntax {
+    var fields = [consumeAnyToken()]
+    if atDefinitionStart {
+      fields.append(expectIdentifier())
+      fields.append(consumeAnyToken())
+    }
+    if at(.keyword, "ASSUME") || at(.punctuation, "[]") && peek().text == "ASSUME" {
+      abandonParsing("unsupportedAssumeProve", "ASSUME/PROVE statements are outside the supported grammar.")
+    }
+    fields.append(parseSequenceExpression())
+    if !hasAbandonedParsing {
+      if isTerminalProofTerminator(currentToken) {
+        fields.append(RawSyntax(.terminalProof, [consumeAnyToken()]))
+      } else if at(.keyword, "PROOF"), isTerminalProofTerminator(peek()) {
+        let keyword = consumeAnyToken()
+        fields.append(RawSyntax(.terminalProof, [keyword, consumeAnyToken()]))
+      } else if atProofStart {
+        abandonParsing("unsupportedProof", "The supported theorem proofs are OBVIOUS and OMITTED.")
+      }
+    }
+    return RawSyntax(.theoremDeclaration, fields)
+  }
+
+  private func isTerminalProofTerminator(_ token: Lexer.Lexeme) -> Bool {
+    token.tokenKind == .keyword && ["OBVIOUS", "OMITTED"].contains(token.text)
   }
 
   private mutating func parseOperatorDefinition() -> RawSyntax {
@@ -265,11 +296,24 @@ extension Parser {
       || at(.keyword) && ["DOMAIN", "ENABLED", "SUBSET", "UNCHANGED", "UNION"].contains(currentToken.text)
   }
 
-  private var atNamedTheoremStart: Bool {
-    guard at(.keyword, "THEOREM") else { return false }
+  var atTheoremKeyword: Bool {
+    at(.keyword) && ["THEOREM", "LEMMA", "COROLLARY", "PROPOSITION"].contains(currentToken.text)
+  }
+
+  var atProofStart: Bool {
+    if at(.keyword) { return ["PROOF", "BY", "OBVIOUS", "OMITTED"].contains(currentToken.text) }
+    return atProofStepStart
+  }
+
+  /// Numerals and relative levels are contiguous within a proof step marker.
+  var atProofStepStart: Bool {
+    guard at(.punctuation, "<") else { return false }
     var lookahead = lexemes
-    guard lookahead.next()?.tokenKind == .identifier, let definingToken = lookahead.next() else { return false }
-    return definingToken.tokenKind == .punctuation && definingToken.text == "=="
+    guard let level = lookahead.next(), level.leadingTrivia.isEmpty else { return false }
+    let close = lookahead.peek()
+    guard close.tokenKind == .punctuation, close.text == ">", close.leadingTrivia.isEmpty else { return false }
+    if level.tokenKind == .integer { return level.spelling.allSatisfy { (48...57).contains($0) } }
+    return level.tokenKind == .punctuation && ["*", "+"].contains(level.text)
   }
 
   private var atFunctionDefinitionStart: Bool {

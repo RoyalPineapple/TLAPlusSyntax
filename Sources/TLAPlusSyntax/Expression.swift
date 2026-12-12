@@ -48,6 +48,7 @@ public struct ExprSyntax: SyntaxProtocol {
   public enum Kind: Sendable, Equatable {
     case reference, integer, missing, stringLiteral, prime, parentheses, conditional, tuple, qualifiedReference,
       alwaysStuttering, booleanLiteral, labeled, setEnumeration, quantified
+    case memberAccess, functionConstructor, functionSet, recordLiteral, recordSet
     case infix(Operator)
     case junctionList(Operator)
     case prefix(PrefixOperator)
@@ -94,7 +95,7 @@ public struct ExprSyntax: SyntaxProtocol {
 
   /// Preserve the operand tree, including same-precedence children.
   func grouped(under parent: Kind, at index: Int? = nil) -> Self {
-    if parent == .functionEvaluation, index == 0 { return groupedAsCallee }
+    if parent == .functionEvaluation || parent == .memberAccess, index == 0 { return groupedAsCallee }
     switch (parent, expressionKind) {
     case (.prime, .quantified), (.prefix, .quantified), (.infix, .quantified),
       (.prime, .labeled), (.prefix, .labeled), (.infix, .labeled),

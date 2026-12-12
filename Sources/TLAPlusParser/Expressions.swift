@@ -37,7 +37,7 @@ extension Parser {
       let column = currentToken.column
       let outdented = column <= frames[index].layoutColumn
 
-      if !hasAbandonedParsing, frames[index].exceptPhase == .path {
+      if !hasAbandonedParsing, case .exceptPath = frames[index].bracketPhase {
         parseExceptPathStep(in: &frames, nestingLevel: nestingLevel, outdented: outdented)
         continue
       }
@@ -103,7 +103,7 @@ extension Parser {
                 usesCallerTerminator: kind == .quantified && usesCallerTerminator
               )
               if kind == .except {
-                frame.exceptPhase = .base
+                startBracketFrame(in: &frame)
               }
               if kind == .letIn {
                 if atDefinitionStart {
@@ -149,6 +149,16 @@ extension Parser {
           }
         } else if at(.punctuation, "::") {
           abandonParsing("unsupportedLabel", "Expected a bare identifier before '::'.")
+        } else if at(.punctuation, ".") {
+          if frames[index].endsInInteger, peek().tokenKind == .integer {
+            abandonParsing("unsupportedExpression", "Real numbers are outside the supported grammar.")
+          } else {
+            let base = frames[index].takeOperand()
+            let dot = consumeAnyToken()
+            let name = expectFieldName(after: frames[index].layoutColumn)
+            frames[index].appendOperand(RawSyntax(.expression(.memberAccess), [base, dot, name]))
+            continue
+          }
         } else if at(.punctuation, "[") || at(.punctuation, "(") && frames[index].hasOperatorApplicationBase {
           if nestingLevel + index < maximumNestingLevel {
             let kind: ExprSyntax.Kind = at(.punctuation, "[") ? .functionEvaluation : .operatorApplication
@@ -163,7 +173,7 @@ extension Parser {
             continue
           }
           abandonParsing("maximumNestingLevel", "Expression nesting exceeds the parser limit.")
-        } else if at(.punctuation), ["(", "[", ".", "!"].contains(currentToken.text) {
+        } else if at(.punctuation), ["(", "[", "!"].contains(currentToken.text) {
           abandonParsing("unsupportedExpression", "This postfix expression is outside the supported grammar.")
         } else if let incoming = currentInfixOperator {
           // A line break does not terminate an infix sequence. The active
@@ -182,8 +192,8 @@ extension Parser {
 
       var finished = frames.removeLast()
       let expression = finished.finish()
-      if let phase = finished.exceptPhase {
-        finishExceptPhase(phase, in: &frames, frame: &finished, expression: expression, outdented: outdented)
+      if let phase = finished.bracketPhase {
+        finishBracketPhase(phase, in: &frames, frame: &finished, expression: expression, outdented: outdented)
         continue
       }
       if let binding = finished.quantifierBinding {
@@ -290,10 +300,11 @@ extension Parser {
     if atCallerTerminator || at(.endOfFile) || at(.delimiter) || at(.punctuation, ")") || atDefinitionStart
       || atParameterizedDefinitionStart || at(.keyword, "INSTANCE")
       || atConstantsKeyword || atAssumptionKeyword
-      || at(.keyword, "VARIABLE") || at(.keyword, "VARIABLES") || at(.keyword, "EXTENDS") || at(.keyword, "THEOREM")
+      || at(.keyword, "VARIABLE") || at(.keyword, "VARIABLES") || at(.keyword, "EXTENDS")
+      || atTheoremKeyword || at(.keyword, "LOCAL") || atProofStart
       || at(.keyword, "THEN") || at(.keyword, "ELSE") || at(.keyword, "IN") || at(.keyword, "EXCEPT")
       || at(.punctuation, "]") || at(.punctuation, ">>") || at(.punctuation, "}") || at(.punctuation, ",")
-      || at(.punctuation, ":")
+      || at(.punctuation, ":") || atMapsto || atFunctionSetArrow
     {
       diagnoseMissing("missingExpression", "Expected an expression.")
       return RawSyntax(.expression(.missing), [])
@@ -397,6 +408,57 @@ extension Parser {
     }
   }
 
+  private var atMapsto: Bool {
+    at(.punctuation, "|->") || at(.punctuation, "↦")
+  }
+
+  private var atFunctionSetArrow: Bool {
+    at(.punctuation, "->") || at(.punctuation, "→")
+  }
+
+  /// Dispatch identifier-led bracket forms before the first expression. An
+  /// arrow or EXCEPT following a complete expression selects the other forms.
+  private mutating func startBracketFrame(in frame: inout ExpressionSequence) {
+    frame.bracketPhase = .base
+    guard at(.identifier), currentToken.column > frame.layoutColumn else { return }
+    let separator = peek()
+    guard separator.tokenKind == .punctuation, separator.column > frame.layoutColumn else { return }
+    switch separator.text {
+    case "|->", "↦":
+      startRecordField(in: &frame, kind: .recordLiteral)
+    case ":":
+      startRecordField(in: &frame, kind: .recordSet)
+    case "\\in", "∈":
+      let name = consumeAnyToken()
+      let membership = consumeAnyToken()
+      frame.bracketPhase = .constructorDomain([name, membership])
+    default:
+      break
+    }
+  }
+
+  private mutating func expectFieldName(after layoutColumn: Int) -> RawSyntax {
+    guard currentToken.column > layoutColumn, !atDefinitionStart, !atParameterizedDefinitionStart else {
+      diagnoseMissing("missingIdentifier", "Expected a field name.")
+      return missingToken(.identifier)
+    }
+    return expectIdentifier()
+  }
+
+  private mutating func startRecordField(in frame: inout ExpressionSequence, kind: ExprSyntax.Kind) {
+    let name = expectFieldName(after: frame.layoutColumn)
+    let separator: RawSyntax
+    if kind == .recordSet {
+      separator = expect(.punctuation, ":", diagnostic: "missingRecordFieldSeparator")
+    } else if atMapsto {
+      separator = consumeAnyToken()
+    } else {
+      diagnoseMissing("missingRecordFieldSeparator", "Expected '|->' after the field name.")
+      separator = missingToken(.punctuation, "|->")
+    }
+    frame.bracketPhase = .recordValue(kind, [name, separator])
+  }
+
   private mutating func parseExceptPathStep(
     in frames: inout [ExpressionSequence], nestingLevel: Int, outdented: Bool
   ) {
@@ -422,28 +484,34 @@ extension Parser {
         fields: [open], layoutColumn: frames[index].layoutColumn,
         inheritedPreviousValue: frames[index].allowsPreviousValue
       )
-      frame.exceptPhase = .index
+      frame.bracketPhase = .exceptIndex
       frames.append(frame)
     } else if frames[index].exceptPath.count == 1 {
       abandonParsing("missingExceptPath", "Expected an index or field after '!'.")
     } else if let equals = consume(if: .punctuation, "=") {
       let path = RawSyntax(.exceptPath, frames[index].exceptPath)
       frames[index].exceptPath = [path, equals]
-      frames[index].exceptPhase = .value
+      frames[index].bracketPhase = .exceptValue
     } else {
       abandonParsing("missingExceptEquals", "Expected '=' after the EXCEPT path.")
     }
   }
 
-  private mutating func finishExceptPhase(
-    _ phase: ExceptPhase, in frames: inout [ExpressionSequence], frame: inout ExpressionSequence,
+  private mutating func finishBracketPhase(
+    _ phase: BracketPhase, in frames: inout [ExpressionSequence], frame: inout ExpressionSequence,
     expression: RawSyntax, outdented: Bool
   ) {
     let parentIndex = frames.count - 1
     switch phase {
     case .base:
       frame.fields.append(expression)
-      guard !hasAbandonedParsing, !outdented, let keyword = consume(if: .keyword, "EXCEPT") else {
+      if !hasAbandonedParsing, !outdented, atFunctionSetArrow {
+        frame.fields.append(consumeAnyToken())
+        frame.bracketPhase = .functionSetRange
+      } else if !hasAbandonedParsing, !outdented, let keyword = consume(if: .keyword, "EXCEPT") {
+        frame.fields.append(keyword)
+        frame.bracketPhase = .exceptPath
+      } else {
         if !hasAbandonedParsing {
           abandonParsing("unsupportedExpression", "This bracket expression is outside the supported grammar.")
         }
@@ -451,12 +519,10 @@ extension Parser {
         frames[parentIndex].appendOperand(RawSyntax(.expression(.missing), [unresolved]))
         return
       }
-      frame.fields.append(keyword)
-      frame.exceptPhase = .path
       frame.resetOperands()
       frames.append(frame)
 
-    case .path:
+    case .exceptPath:
       // Path parsing stopped before a complete update. Retain the partial path.
       if !frame.exceptPath.isEmpty {
         frame.fields.append(RawSyntax(.unexpectedNodes, frame.exceptPath))
@@ -464,30 +530,74 @@ extension Parser {
       frame.fields.append(missingToken(.punctuation, "]"))
       frames[parentIndex].appendOperand(RawSyntax(.expression(.except), frame.fields))
 
-    case .index:
-      let close = closeExceptBracket(outdented: outdented)
+    case .exceptIndex:
+      let close = closeBracket(outdented: outdented)
       frame.fields.append(contentsOf: [expression, close])
       frames[parentIndex].exceptPath.append(RawSyntax(.exceptIndex, frame.fields))
 
-    case .value:
+    case .exceptValue:
       frame.fields.append(RawSyntax(.exceptUpdate, frame.exceptPath + [expression]))
       if !hasAbandonedParsing, !outdented, let comma = consume(if: .punctuation, ",") {
         frame.fields.append(comma)
         frame.exceptPath.removeAll(keepingCapacity: true)
-        frame.exceptPhase = .path
+        frame.bracketPhase = .exceptPath
         frame.resetOperands()
         frames.append(frame)
       } else {
-        let close = closeExceptBracket(outdented: outdented)
+        let close = closeBracket(outdented: outdented)
         frame.fields.append(close)
         frames[parentIndex].appendOperand(RawSyntax(.expression(.except), frame.fields))
       }
+
+    case .recordValue(let kind, let header):
+      frame.fields.append(RawSyntax(.recordField, header + [expression]))
+      if !hasAbandonedParsing, !outdented, let comma = consume(if: .punctuation, ",") {
+        frame.fields.append(comma)
+        startRecordField(in: &frame, kind: kind)
+        frame.resetOperands()
+        frames.append(frame)
+      } else {
+        let close = closeBracket(outdented: outdented)
+        frame.fields.append(close)
+        frames[parentIndex].appendOperand(RawSyntax(.expression(kind), frame.fields))
+      }
+
+    case .constructorDomain(let binding):
+      frame.fields.append(RawSyntax(.quantifierBinding, binding + [expression]))
+      if !hasAbandonedParsing, outdented {
+        abandonParsing("invalidJunctionIndentation", "Function constructor separator falls outside the junction item.")
+      }
+      if !hasAbandonedParsing, at(.punctuation, ",") {
+        abandonParsing("unsupportedExpression", "Function constructors with multiple binders are outside the supported grammar.")
+      }
+      if !hasAbandonedParsing, atMapsto {
+        frame.fields.append(consumeAnyToken())
+      } else {
+        if !hasAbandonedParsing {
+          diagnoseMissing("missingFunctionConstructorSeparator", "Expected '|->' after the function binding.")
+        }
+        frame.fields.append(missingToken(.punctuation, "|->"))
+      }
+      frame.bracketPhase = .constructorBody
+      frame.resetOperands()
+      frames.append(frame)
+
+    case .constructorBody, .functionSetRange:
+      let close = closeBracket(outdented: outdented)
+      frame.fields.append(contentsOf: [expression, close])
+      let kind: ExprSyntax.Kind
+      if case .constructorBody = phase {
+        kind = .functionConstructor
+      } else {
+        kind = .functionSet
+      }
+      frames[parentIndex].appendOperand(RawSyntax(.expression(kind), frame.fields))
     }
   }
 
-  private mutating func closeExceptBracket(outdented: Bool) -> RawSyntax {
+  private mutating func closeBracket(outdented: Bool) -> RawSyntax {
     if !hasAbandonedParsing, outdented {
-      abandonParsing("invalidJunctionIndentation", "EXCEPT delimiter falls outside the junction item.")
+      abandonParsing("invalidJunctionIndentation", "Bracket delimiter falls outside the junction item.")
     }
     if hasAbandonedParsing {
       return missingToken(.punctuation, "]")
@@ -517,13 +627,15 @@ extension Parser {
   }
 
   private var currentInfixOperator: ExprSyntax.Operator? {
-    guard at(.punctuation) else { return nil }
+    guard at(.punctuation), !atProofStepStart else { return nil }
     return ExprSyntax.Operator(spelling: currentToken.text)
   }
 }
 
-private enum ExceptPhase: Equatable {
-  case base, path, index, value
+private enum BracketPhase {
+  case base, exceptPath, exceptIndex, exceptValue
+  case recordValue(ExprSyntax.Kind, [RawSyntax])
+  case constructorDomain([RawSyntax]), constructorBody, functionSetRange
 }
 
 private enum SequenceOperator {
@@ -560,7 +672,7 @@ private struct ExpressionSequence {
   var localDefinitionHeader: [RawSyntax]?
   var quantifierBinding: [RawSyntax]?
   var quantifierAllowsMultipleBindings = false
-  var exceptPhase: ExceptPhase?
+  var bracketPhase: BracketPhase?
   var exceptPath: [RawSyntax] = []
   private(set) var expectsOperand = true
   private var operands: [RawSyntax] = []
@@ -578,7 +690,8 @@ private struct ExpressionSequence {
   }
 
   var allowsPreviousValue: Bool {
-    inheritedPreviousValue || exceptPhase == .value
+    if case .exceptValue = bracketPhase { return true }
+    return inheritedPreviousValue
   }
 
   mutating func resetOperands() {
@@ -588,6 +701,10 @@ private struct ExpressionSequence {
 
   var endsInMissingOperand: Bool {
     operands.last?.kind == .expression(.missing)
+  }
+
+  var endsInInteger: Bool {
+    operands.last?.kind == .expression(.integer)
   }
 
   var hasOperatorApplicationBase: Bool {

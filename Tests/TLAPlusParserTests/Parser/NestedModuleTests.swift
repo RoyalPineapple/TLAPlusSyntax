@@ -31,7 +31,7 @@ import Testing
   #expect(first.operatorDeclarations.isEmpty)
   #expect(leaf.operatorDeclarations.map(\.name.text) == ["Inside"])
   #expect(outer.operatorDeclarations.map(\.name.text) == ["Before", "After"])
-  #expect(theorem.name.text == "T")
+  #expect(theorem.name?.text == "T")
   let statement = try #require(theorem.statement.as(BooleanLiteralExprSyntax.self))
   #expect(statement.literal.text == "TRUE")
 

@@ -55,3 +55,21 @@ import Testing
   #expect(read.operatorDeclarations.first?.parameters == [s])
   #expect(read.operatorDeclarations.first?.body.trimmedDescription == #"\A x \in S: x = x"#)
 }
+
+@Test func buildRecordFunctionsAndTerminalProof() throws {
+  let x = try IdentifierSyntax(validating: "x")
+  let domain = SetEnumerationExprSyntax(elements: [.integer(1)]).expression
+  let value = try RecordExprSyntax(.literal, fields: [(x, .reference(x))])
+  let constructor = try FunctionConstructorExprSyntax(name: x, domain: domain, body: value.expression)
+  let range = try RecordExprSyntax(.set, fields: [(x, domain)])
+  let type = FunctionSetExprSyntax(domain: domain, range: range.expression)
+  let module = try ModuleSyntax(name: "Records") {
+    try OperatorDeclSyntax("F", body: constructor.expression)
+    TheoremDeclSyntax(.lemma, statement: .member(.reference(try IdentifierSyntax(validating: "F")), type.expression),
+      proof: TerminalProofSyntax(.omitted))
+  }
+  let read = try Parser.parse(source: module.syntaxTextBytes).requireSingleCompleteModule()
+  #expect(read.operatorDeclarations.first?.body.trimmedDescription == #"[x \in {1} |-> [x |-> x]]"#)
+  #expect(read.theoremDeclarations.first?.statement.trimmedDescription == #"F \in [{1} -> [x : {1}]]"#)
+  #expect(read.theoremDeclarations.first?.proof?.terminator.text == "OMITTED")
+}
