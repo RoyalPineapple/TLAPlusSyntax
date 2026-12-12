@@ -546,6 +546,9 @@ struct ExpressionView {
 let simpleExpressions = [
   ExpressionView(name: "ProofStepReferenceExprSyntax", kind: "proofStepReference", fields: [("reference", "ProofStepReferenceSyntax")]),
   ExpressionView(name: "PreviousFactExprSyntax", kind: "previousFact", fields: [("atSign", "TokenSyntax")]),
+  ExpressionView(name: "SubexpressionNavigationExprSyntax", kind: "subexpressionNavigation", fields: [
+    ("base", "ExprSyntax"), ("exclamationMark", "TokenSyntax"), ("selectorToken", "TokenSyntax"),
+  ]),
   ExpressionView(name: "SubexpressionColonExprSyntax", kind: "subexpressionColon", fields: [
     ("base", "ExprSyntax"), ("exclamationMark", "TokenSyntax"), ("colon", "TokenSyntax"),
   ]),
