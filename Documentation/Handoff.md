@@ -40,8 +40,8 @@ constructor bodies and infix separators. Check the assembled module with
 Generated TLA+ views cover the declaration list, imports, variables,
 constants, recursive signatures, symbolic and ordinary operator definitions,
 indexed functions and theorems. Typed `LOCAL` composition retains the qualifier
-and its comments. The generator also emits four PlusCal statement layouts and 36
-PlusCal visitor callbacks. The shared iterative walker visits embedded TLA+
+and its comments. The generator also emits five PlusCal statement layouts, six direct-child
+collections and their visitor dispatch. The shared iterative walker visits embedded TLA+
 expressions and balances skipped children. [Architecture review](ArchitectureReview.md)
 
 All 35 pinned PlusCal paths have typed edit checks, including six P-style
