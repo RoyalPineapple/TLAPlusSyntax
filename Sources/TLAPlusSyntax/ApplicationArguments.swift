@@ -41,7 +41,7 @@ extension ExprSyntax {
     case .operatorReference:
       guard let symbol = OperatorReferenceExprSyntax(self) else { return false }
       let token = symbol.operator
-      return token.presence == .present && OperatorReferenceExprSyntax.acceptsUnqualifiedCallee(token.spelling, kind: token.tokenKind)
+      return token.presence == .present && OperatorReferenceExprSyntax.acceptsUnqualifiedHead(token.spelling, kind: token.tokenKind)
     default:
       return false
     }

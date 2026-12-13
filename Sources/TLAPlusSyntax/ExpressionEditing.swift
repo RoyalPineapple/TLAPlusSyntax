@@ -78,10 +78,7 @@ extension ExprSyntax {
     if let parent, case .expression(let kind) = parent.kind {
       if kind.isActionFramePosition(index), !isActionFrameSubscript { return nil }
       if isInsideNamedActionFrame(in: parent, at: index), !isNamedActionFrame { return nil }
-      if index == 0 {
-        let acceptsBase = kind == .operatorApplication ? isOperatorApplicationBase : kind.acceptsBase(expressionKind)
-        guard acceptsBase else { return nil }
-      }
+      if index == 0, !kind.acceptsBase(self) { return nil }
       grouped = self.grouped(under: kind, at: index)
     } else if parent?.kind == .caseArm {
       grouped = self.grouped(under: .caseExpression)
