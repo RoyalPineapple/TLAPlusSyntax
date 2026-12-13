@@ -96,3 +96,6 @@ The script checks the JAR digest, invokes SANY separately on each temporary copy
 | SymbolicDefineC | Accepted after translation | C `define` mixes named, indexed, prefix, infix and postfix definitions. |
 | SymbolicDefineP | Accepted after translation | P `define` has the same mixture with `end define`. |
 | BadSymbolicDefineHead | Syntax rejection at translated line 14 | A postfix symbol appears before its parameter. |
+| ExtendedDefineC | Accepted after translation | C `define` contains `LOCAL`, `RECURSIVE`, named and nameless `ASSUME`, and named and bare `INSTANCE` with substitutions. |
+| ExtendedDefineP | Accepted after translation | P `define` contains the same ordered declaration forms. |
+| BadLocalAssumeDefine | Syntax rejection at translated line 14 | `LOCAL` cannot qualify an assumption. |

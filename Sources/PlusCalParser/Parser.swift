@@ -39,6 +39,8 @@ public struct Parser {
   /// Parse a document whose enclosing comment also contains a prose epilogue.
   /// The supplied UTF-8 position must immediately follow the algorithm's final
   /// token. The parser verifies that boundary and preserves the entire comment.
+  /// In P-style source, a boundary immediately after `end algorithm` leaves
+  /// any following semicolon in the comment's trailing trivia.
   public static func parseDocument(
     source: [UInt8], algorithmEnd: AbsolutePosition
   ) -> PlusCalSyntax.SourceFileSyntax {
@@ -193,7 +195,7 @@ public struct Parser {
     }
     let payload: (fields: [RawSyntax], end: Int)
     if dialect == .p {
-      payload = try parsePAlgorithmBody()
+      payload = try parsePAlgorithmBody(algorithmEnd: algorithmEnd)
     } else {
       payload = try parseCAlgorithmBody()
     }
@@ -241,7 +243,7 @@ public struct Parser {
     return (fields, end)
   }
 
-  private mutating func parsePAlgorithmBody() throws(ParseDiagnostic) -> (fields: [RawSyntax], end: Int) {
+  private mutating func parsePAlgorithmBody(algorithmEnd: Int?) throws(ParseDiagnostic) -> (fields: [RawSyntax], end: Int) {
     var fields = try parseAlgorithmDeclarations()
     if atProcessDeclStart {
       fields.append(try parseProcessList())
@@ -252,7 +254,7 @@ public struct Parser {
     fields.append(try expectKeyword("end"))
     var end = tla.currentToken.offset + tla.currentToken.spelling.count
     fields.append(try expectKeyword("algorithm"))
-    if at(";") {
+    if at(";"), algorithmEnd != end {
       end = tla.currentToken.offset + tla.currentToken.spelling.count
       fields.append(tla.consumeAnyToken())
     }
@@ -352,7 +354,7 @@ public struct Parser {
     while !at(ending, kind: endingKind), tla.currentToken.tokenKind != .endOfFile {
       let start = tla.currentToken.offset - tla.currentToken.leadingTrivia.count
       let unsupported = diagnostic(
-        "plusCal.unsupportedDefinition", "Expected a TLA+ operator or indexed function definition."
+        "plusCal.unsupportedDefinition", "Expected a supported TLA+ declaration in the definition block."
       )
       guard let raw = tla.parseEmbeddedDefinition(stoppingBefore: ending, kind: endingKind),
         let definition = DefinitionSyntax(Syntax(root: raw, offset: start))

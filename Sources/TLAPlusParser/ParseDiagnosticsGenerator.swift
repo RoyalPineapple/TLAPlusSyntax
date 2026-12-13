@@ -83,6 +83,11 @@ public enum ParseDiagnosticsGenerator {
         else { return Diagnostic(diagnostic: diagnostic, fixIts: []) }
       }
 
+      if delimiter == .tuple,
+        (try? token._syntaxNode.checkTokenBoundaries(replacingWith: .leaf(delimiter.rawValue), within: root.id)) == nil
+      {
+        return Diagnostic(diagnostic: diagnostic, fixIts: [])
+      }
       let edit = SourceEdit.insert(delimiter.rawValue, before: token)
       return Diagnostic(diagnostic: diagnostic, fixIts: [FixIt(message: "Insert '\(delimiter.rawValue)'.", edits: [edit])])
     }
@@ -123,6 +128,7 @@ public enum ParseDiagnosticsGenerator {
     case parenthesis = ")"
     case bracket = "]"
     case brace = "}"
+    case tuple = ">>"
 
     init?(diagnostic: ParseDiagnostic) {
       guard diagnostic.range.isEmpty else { return nil }
@@ -130,6 +136,7 @@ public enum ParseDiagnosticsGenerator {
       case "missingRightParen": self = .parenthesis
       case "missingRightBracket": self = .bracket
       case "missingRightBrace": self = .brace
+      case "missingRightAngle": self = .tuple
       default: return nil
       }
     }
@@ -139,12 +146,14 @@ public enum ParseDiagnosticsGenerator {
       case .parenthesis: "("
       case .bracket: "["
       case .brace: "{"
+      case .tuple: "<<"
       }
     }
 
     func openingIndex(for kind: SyntaxKind) -> Int? {
       switch (self, kind) {
-      case (.parenthesis, .expression(.parentheses)), (.brace, .expression(.setEnumeration)):
+      case (.parenthesis, .expression(.parentheses)), (.brace, .expression(.setEnumeration)),
+        (.tuple, .expression(.tuple)):
         0
       case (.parenthesis, .expression(.operatorApplication)), (.bracket, .expression(.functionEvaluation)),
         (.bracket, .functionDeclaration):
