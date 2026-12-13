@@ -602,6 +602,9 @@ extension Parser {
   private func atQualifiedOperatorMember(
     after layoutColumn: Int, allowingOperatorArgument: Bool, stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool
   ) -> Bool {
+    // Qualified product symbols enter through the qualified-name grammar,
+    // including the ASCII spellings excluded from bare operator arguments.
+    if at(.punctuation), OperatorReferenceExprSyntax.isCartesianSpelling(currentToken.spelling) { return true }
     guard atOperatorReferenceSymbol else { return false }
     let next = peek()
     if next.column > layoutColumn, next.tokenKind == .punctuation, !isTerminator(next),

@@ -144,6 +144,14 @@ private func constructApplication(
   for (index, argument) in arguments.enumerated() {
     let node = argument.expression.node
     guard node.byteLength > node.leadingTrivia.count else { throw SyntaxError.expectedExpression }
+    if let reference = OperatorReferenceExprSyntax(argument.expression),
+      OperatorReferenceExprSyntax.isCartesianSpelling(reference.operator.spelling),
+      !usesParentheses || !OperatorReferenceExprSyntax.acceptsReferenceSymbol(
+        reference.operator.spelling, kind: reference.operator.tokenKind
+      )
+    {
+      throw SyntaxError.expectedOperatorName
+    }
     let trivia = argument.leadingTrivia.syntaxTextBytes + node.leadingTrivia
     guard ModuleSyntax.acceptsLeadingTrivia(trivia) else { throw SyntaxError.invalidTrivia }
     let placed = node.withLeadingTrivia(trivia)
