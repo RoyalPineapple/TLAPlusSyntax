@@ -93,7 +93,7 @@ import Testing
   let variable = try VariablesDeclSyntax([name])
   let instance = UnnamedInstanceDeclSyntax(module: name)
   let supported = try OperatorDeclSyntax("Ready", body: .boolean(true))
-  let unsupported: [DeclSyntax] = [.variables(variable), .unnamedInstance(instance), .local(.definition(supported))]
+  let unsupported: [DeclSyntax] = [.variables(variable), .unnamedInstance(instance), .local(.unnamedInstance(instance))]
   for invalid in unsupported {
     #expect(throws: SyntaxError.invalidProofLayout) { try DefineProofStepSyntax(definitions: [.definition(supported), invalid]) }
   }

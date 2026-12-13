@@ -170,12 +170,20 @@ extension Parser {
     return nil
   }
 
-  private mutating func parseLocalDeclaration(
-    stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool = { _ in false }
+  mutating func parseLocalDeclaration(
+    stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool = { _ in false }, inProofDefinition: Bool = false
   ) -> RawSyntax {
     let local = consumeAnyToken()
+    if inProofDefinition, at(.keyword, "INSTANCE") {
+      diagnose("unexpectedUnnamedProofInstance", "Expected a named definition after LOCAL in the proof step.")
+      return RawSyntax(.unexpectedNodes, [local, parseInstance(stoppingBefore: isTerminator)])
+    }
     guard let declaration = parseDefinition(stoppingBefore: isTerminator) else {
-      abandonParsing("unsupportedLocalDeclaration", "Expected a supported definition or INSTANCE after LOCAL.")
+      if inProofDefinition, atProofDefinitionBoundary || at(.keyword, "LOCAL") {
+        diagnoseMissing("missingProofDefinition", "Expected a definition after LOCAL in the proof step.")
+      } else {
+        abandonParsing("unsupportedLocalDeclaration", "Expected a supported definition or INSTANCE after LOCAL.")
+      }
       return RawSyntax(.unexpectedNodes, [local])
     }
     return RawSyntax(.localDeclaration, [local, declaration])
