@@ -14,17 +14,17 @@ import Testing
     take: .init(bindings: [tuple, named]))
   let takeUnbounded = try ProofStepSyntax(marker: .init(level: "1", name: "takeUnbounded"),
     take: .init(bindings: [unbounded]))
-  let innerQed = try ProofStepSyntax(qed: .init(level: "2", leadingTrivia: .spaces(2)), proof: .init(.obvious))
+  let innerQed = try ProofStepSyntax(qed: .init(level: "2", leadingTrivia: .spaces(2)), proof: .terminal(.init(.obvious)))
   let comment = try Parser.parseExpression(source: "(* λ *) TRUE").requireCompleteSyntax()
   let pickBounded = try ProofStepSyntax(marker: .init(level: "1", name: "pickBounded"),
-    pick: .init(bindings: [tuple, named], statement: comment), structuredProof: .init(steps: [innerQed]))
+    pick: .init(bindings: [tuple, named], statement: comment), proof: .structured(.init(steps: [innerQed])))
   let reference = try ProofStepReferenceExprSyntax(level: "1", name: "pickBounded")
   let pickUnbounded = try ProofStepSyntax(marker: .init(level: "1", name: "pickUnbounded"),
     pick: .init(bindings: [unbounded], statement: .boolean(true)),
-    proof: .init(by: .init(facts: [.expression(reference.expression)]), includesProof: true))
-  let qed = try ProofStepSyntax(qed: .init(level: "1"), proof: .init(.obvious))
+    proof: .terminal(.init(by: .init(facts: [.expression(reference.expression)]), includesProof: true)))
+  let qed = try ProofStepSyntax(qed: .init(level: "1"), proof: .terminal(.init(.obvious)))
   let proof = try StructuredProofSyntax(steps: [takeBounded, takeUnbounded, pickBounded, pickUnbounded, qed])
-  let theorem = try TheoremDeclSyntax(statement: .boolean(true), structuredProof: proof)
+  let theorem = try TheoremDeclSyntax(statement: .boolean(true), proof: .structured(proof))
   let expected = [
     "THEOREM TRUE",
     #"<01>takeBounded. TAKE <<x, y>> \in {<<1, 2>>}, z, w \in Nat"#,
@@ -37,23 +37,22 @@ import Testing
   #expect(theorem.trimmedDescription == expected)
   let source = "---- MODULE BuiltProofBindings ----\nEXTENDS Naturals\n" + theorem.description + "\n====\n"
   let module = try Parser.parse(source: source).requireSingleCompleteModule()
-  let reread = try #require(module.theoremDeclarations.first?.structuredProof)
+  let reread = try #require(module.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self))
   try #require(reread.steps.count == 5)
   let take = try #require(reread.steps[0].takeStep)
   #expect(take.parent?.id == reread.steps[0].id)
   #expect(take.bindings.map(\.isTuple) == [true, false])
   #expect(take.bindings.map { $0.names.map(\.text) } == [["x", "y"], ["z", "w"]])
   #expect(take.bindings.map { $0.domain?.trimmedDescription } == ["{<<1, 2>>}", "Nat"])
-  #expect(reread.steps[0].terminalProof == nil)
-  #expect(reread.steps[0].structuredProof == nil)
+  #expect(reread.steps[0].proof == nil)
   #expect(reread.steps[1].takeStep?.bindings.map { $0.names.map(\.text) } == [["a", "b"]])
   let pick = try #require(reread.steps[2].pickStep)
   #expect(pick.bindings.map(\.isTuple) == [true, false])
   #expect(pick.statement.expressionKind == .booleanLiteral)
   #expect(pick.statement.tokens().first?.leadingTrivia == Array(" (* λ *) ".utf8))
-  #expect(reread.steps[2].structuredProof?.steps.first?.isQed == true)
+  #expect(reread.steps[2].proof?.as(StructuredProofSyntax.self)?.steps.first?.isQed == true)
   #expect(reread.steps[3].pickStep?.bindings.first?.domain == nil)
-  #expect(reread.steps[3].terminalProof?.useBody?.facts.map(\.trimmedDescription) == ["<1>pickBounded"])
+  #expect(reread.steps[3].proof?.as(TerminalProofSyntax.self)?.useBody?.facts.map(\.trimmedDescription) == ["<1>pickBounded"])
   #expect(module.syntaxTextBytes == Array(source.utf8))
 }
 
@@ -62,11 +61,11 @@ import Testing
   let domain = try SubexpressionColonExprSyntax(base: base)
   let binding = try QuantifierBindingSyntax(names: [IdentifierSyntax(validating: "x")], domain: domain.expression)
   let step = try ProofStepSyntax(marker: .init(level: "1", name: "p"),
-    pick: .init(bindings: [binding], statement: .boolean(true)), proof: .init(.obvious))
+    pick: .init(bindings: [binding], statement: .boolean(true)), proof: .terminal(.init(.obvious)))
   #expect(step.trimmedDescription == #"<1>p. PICK x \in Domain!: : TRUE OBVIOUS"#)
   let source = "---- MODULE ColonBinding ----\nTHEOREM TRUE\n" + step.description + "\n<1>. QED OBVIOUS\n====\n"
   let module = try Parser.parse(source: source).requireSingleCompleteModule()
-  let reread = try #require(module.theoremDeclarations.first?.structuredProof?.steps.first?.pickStep)
+  let reread = try #require(module.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps.first?.pickStep)
   #expect(reread.bindings.first?.domain?.as(SubexpressionColonExprSyntax.self)?.trimmedDescription == "Domain!:")
   #expect(reread.colon.text == ":")
   #expect(reread.statement.trimmedDescription == "TRUE")
@@ -91,11 +90,6 @@ import Testing
   #expect(throws: SyntaxError.expectedExpression) {
     try PickProofStepSyntax(bindings: [plain], statement: obligation.expression)
   }
-  let pick = try PickProofStepSyntax(bindings: [plain], statement: .boolean(true))
-  let inner = try StructuredProofSyntax(steps: [ProofStepSyntax(qed: .init(level: "2"), proof: .init(.obvious))])
-  #expect(throws: SyntaxError.invalidProofLayout) {
-    try ProofStepSyntax(marker: .init(level: "1"), pick: pick, proof: .init(.obvious), structuredProof: inner)
-  }
 }
 
 @Test func recoveredProofBindersRemainReadableAndCannotBeRebuiltAsCompleteSteps() throws {
@@ -114,7 +108,7 @@ import Testing
   #expect(file.diagnostics.map(\.code) == [
     "missingQuantifierMembership", "missingExpression", "missingExpression", "unexpectedStepProof",
   ])
-  let steps = try #require(file.module?.theoremDeclarations.first?.structuredProof?.steps)
+  let steps = try #require(file.module?.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps)
   try #require(steps.count == 4)
   let take = try #require(steps[0].takeStep)
   let pick = try #require(steps[1].pickStep)
@@ -124,6 +118,6 @@ import Testing
   #expect(throws: SyntaxError.invalidProofLayout) {
     try PickProofStepSyntax(bindings: pick.bindings, statement: pick.statement)
   }
-  #expect(steps[2].structuredProof?.steps.first?.isQed == true)
+  #expect(steps[2].proof?.as(StructuredProofSyntax.self)?.steps.first?.isQed == true)
   #expect(steps[3].isQed)
 }

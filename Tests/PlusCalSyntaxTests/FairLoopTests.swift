@@ -60,7 +60,7 @@ import Testing
   #expect(labeled.children(viewMode: .all).count == 3)
   #expect(labeled.trailingSemicolon?.id == inner.trailingSemicolon?.id)
   #expect(inner.trailingSemicolon?.text == ";")
-  #expect(inner.label == nil)
+  #expect(inner.children(viewMode: .all).first?.as(TokenSyntax.self)?.text == "while")
   #expect(inner.parent?.id == labeled.id)
   #expect(inner.statements.parent?.id == inner.id)
   #expect(inner.assignments.isEmpty)

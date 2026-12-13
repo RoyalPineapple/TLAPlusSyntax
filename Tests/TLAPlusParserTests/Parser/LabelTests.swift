@@ -191,7 +191,7 @@ import Testing
     ====
     """#
   let module = try Parser.parse(source: source).requireSingleCompleteModule()
-  let steps = try #require(module.theoremDeclarations.first?.structuredProof?.steps)
+  let steps = try #require(module.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps)
   try #require(steps.count == 3)
   let assertion = try #require(steps[0].statement?.as(QuantifiedExprSyntax.self))
   let suffices = try #require(steps[1].suffices?.statement.as(QuantifiedExprSyntax.self))

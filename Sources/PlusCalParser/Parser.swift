@@ -234,7 +234,7 @@ public struct Parser {
       let bodyOpen = try expect("{", code: "plusCal.unsupportedStatement")
       let statements = try parseStatementList(isSequentialBody: true)
       let bodyClose = try expectClosingStatementBrace(code: "plusCal.unsupportedStatement")
-      body = [bodyOpen, Self.foldingSingleWhileLabel(in: statements), bodyClose]
+      body = [bodyOpen, statements, bodyClose]
     }
     let end = tla.currentToken.offset + tla.currentToken.spelling.count
     let close = try expectClosingStatementBrace()
@@ -249,7 +249,7 @@ public struct Parser {
       fields.append(try parseProcessList())
     } else {
       fields.append(try expectKeyword("begin", code: "plusCal.unsupportedDialect"))
-      fields.append(Self.foldingSingleWhileLabel(in: try parseStatementList(isSequentialBody: true)))
+      fields.append(try parseStatementList(isSequentialBody: true))
     }
     fields.append(try expectKeyword("end"))
     var end = tla.currentToken.offset + tla.currentToken.spelling.count
@@ -499,15 +499,6 @@ public struct Parser {
     }
     if at(";") { fields.append(tla.consumeAnyToken()) }
     return fields
-  }
-
-  private static func foldingSingleWhileLabel(in body: RawSyntax) -> RawSyntax {
-    let statements = body.children
-    guard statements.count == 1, statements[0].kind == .plusCalLabeledStmt else { return body }
-    let labeled = statements[0].children
-    guard labeled.count == 3, labeled[2].kind == .plusCalWhileStmt else { return body }
-    let loop = RawSyntax(.plusCalWhileStmt, Array(labeled.prefix(2)) + labeled[2].children)
-    return RawSyntax(.plusCalStatementList, [loop])
   }
 
   private mutating func parseWhileHeader() throws(ParseDiagnostic) -> [RawSyntax] {
@@ -1143,7 +1134,7 @@ public struct Parser {
   }
 
   private mutating func expectStatementIdentifier(code: String, message: String) throws(ParseDiagnostic) -> RawSyntax {
-    guard !WhileStmtSyntax.statementKeywords.contains(tla.currentToken.text) else {
+    guard !StatementSyntax.statementKeywords.contains(tla.currentToken.text) else {
       throw diagnostic(code, message)
     }
     return try expectIdentifier(code: code)

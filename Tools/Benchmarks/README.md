@@ -36,9 +36,16 @@ do not establish portable timing or memory budgets.
 Run `swift run --package-path Tools/Benchmarks -c release DocumentBenchmarks`.
 One digit is inserted into a declaration in the middle module. Each input
 contains 10,000 definitions distributed evenly across the outer modules.
-After a warm-up, the benchmark alternates the order of full and incremental
-parses and checks both byte streams and the exact reuse count. The timings
-include edit validation and skip output verification.
+The benchmark alternates the order of full and incremental parses. The
+warm-up verifies the selected integer edit in its module. Each pair must
+match the expected bytes and agree on diagnostics, node kinds, child order,
+UTF-8 ranges, token presence, spelling and trivia. The reuse callback must
+report exactly the unchanged outer-module occurrences in source order.
+
+The timers include parse transition validation and callback recording.
+Tree comparison runs outside the timers. The process peak RSS includes
+verification, so compare peak memory using the same verification on both
+revisions. The no-argument CSV schema is unchanged.
 
 | Outer modules | Modules reused | Full parse | Incremental parse |
 |---:|---:|---:|---:|
@@ -47,7 +54,8 @@ include edit validation and skip output verification.
 | 100 | 99 | 33.21 ms | 0.56 ms |
 
 These are medians of five local macOS Release samples using the parser
-at `f21cdf7`. The edit in a single module leaves no sibling to reuse.
+at `f21cdf7`, before the positioned tree check. The edit in a single
+module leaves no sibling to reuse.
 These synthetic timings do not predict performance on the Examples corpus.
 
 ## Incremental declarations within one module

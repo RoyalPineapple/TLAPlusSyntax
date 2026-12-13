@@ -10,8 +10,8 @@
 //
 //===----------------------------------------------------------------------===//
 
-// Adapted from SwiftSyntax's SyntaxNodesFile.swift and SyntaxCollectionsFile.swift
-// at 51d9b4a7 for PlusCal macro signatures, calls, and statement bodies.
+// Adapted from SwiftSyntax's SyntaxNodesFile.swift at 51d9b4a7 for
+// PlusCal macro signatures, calls, and statement bodies.
 
 import TLAPlusSyntax
 
@@ -94,32 +94,6 @@ public struct MacroDeclSyntax: SyntaxProtocol {
   public var rightBrace: TokenSyntax? { dialect == .c ? TokenSyntax(children(viewMode: .all)[7]) : nil }
 }
 
-/// A positioned list of macro parameter names. Its syntax children include commas.
-public struct MacroParameterListSyntax: SyntaxProtocol, RandomAccessCollection {
-  public let _syntaxNode: Syntax
-  private let elements: [TokenSyntax]
-
-  public init?(_ node: some SyntaxProtocol) {
-    guard node.kind == .plusCalMacroParameterList,
-      let elements = commaSeparatedElements(in: node, casting: { child -> TokenSyntax? in
-        guard let token = TokenSyntax(child), token.tokenKind == .identifier else { return nil }
-        return token
-      })
-    else { return nil }
-    self._syntaxNode = node._syntaxNode
-    self.elements = elements
-  }
-
-  public init(_ parameters: [IdentifierSyntax]) {
-    let names = parameters.map { RawSyntax.leaf($0.text, .identifier) }
-    self = Self(Syntax(root: RawSyntax(.plusCalMacroParameterList, separatingWithCommas(names))))!
-  }
-
-  public var startIndex: Int { elements.startIndex }
-  public var endIndex: Int { elements.endIndex }
-  public subscript(index: Int) -> TokenSyntax { elements[index] }
-}
-
 /// A PlusCal macro call in a statement position.
 public struct MacroCallStmtSyntax: SyntaxProtocol {
   public let _syntaxNode: Syntax
@@ -157,29 +131,6 @@ public struct MacroCallStmtSyntax: SyntaxProtocol {
   public var rightParen: TokenSyntax { TokenSyntax(children(viewMode: .all)[3])! }
 }
 
-/// A positioned list of TLA+ macro arguments. Its syntax children include commas.
-public struct MacroArgumentListSyntax: SyntaxProtocol, RandomAccessCollection {
-  public let _syntaxNode: Syntax
-  private let elements: [ExprSyntax]
-
-  public init?(_ node: some SyntaxProtocol) {
-    guard node.kind == .plusCalMacroArgumentList,
-      let elements = commaSeparatedElements(in: node, casting: { ExprSyntax($0) })
-    else { return nil }
-    self._syntaxNode = node._syntaxNode
-    self.elements = elements
-  }
-
-  public init(_ arguments: [ExprSyntax]) {
-    let raw = separatingWithCommas(arguments.map { $0._syntaxNode.raw })
-    self = Self(Syntax(root: RawSyntax(.plusCalMacroArgumentList, raw)))!
-  }
-
-  public var startIndex: Int { elements.startIndex }
-  public var endIndex: Int { elements.endIndex }
-  public subscript(index: Int) -> ExprSyntax { elements[index] }
-}
-
 func punctuation(_ node: Syntax, _ spelling: String) -> TokenSyntax? {
   guard let token = TokenSyntax(node), token.tokenKind == .punctuation, token.text == spelling else { return nil }
   return token
@@ -188,29 +139,4 @@ func punctuation(_ node: Syntax, _ spelling: String) -> TokenSyntax? {
 func keywordToken(_ node: Syntax, _ spelling: String) -> TokenSyntax? {
   guard let token = TokenSyntax(node), token.tokenKind == .keyword, token.text == spelling else { return nil }
   return token
-}
-
-private func commaSeparatedElements<Element>(
-  in node: some SyntaxProtocol, casting element: (Syntax) -> Element?
-) -> [Element]? {
-  let children = node.children(viewMode: .all)
-  if children.isEmpty { return [] }
-  guard !children.count.isMultiple(of: 2) else { return nil }
-
-  var elements: [Element] = []
-  for index in stride(from: 0, to: children.count, by: 2) {
-    guard let value = element(children[index]), index == 0 || punctuation(children[index - 1], ",") != nil
-    else { return nil }
-    elements.append(value)
-  }
-  return elements
-}
-
-private func separatingWithCommas(_ elements: [RawSyntax]) -> [RawSyntax] {
-  var children: [RawSyntax] = []
-  for (index, element) in elements.enumerated() {
-    if index > 0 { children.append(.leaf(",")) }
-    children.append(index == 0 ? element : element.prefixed(" "))
-  }
-  return children
 }

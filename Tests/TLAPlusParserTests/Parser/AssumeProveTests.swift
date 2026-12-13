@@ -32,9 +32,9 @@ import Testing
   #expect(statement.assumptions.last?.kind == .expression(.infix(.equal)))
   #expect(statement.assumptions.last?.trimmedDescription == "F(m, n) = limit")
   #expect(statement.conclusion.expressionKind == .infix(.member))
-  #expect(theorems[0].proof?.terminator.text == "BY")
+  #expect(theorems[0].proof?.as(TerminalProofSyntax.self)?.terminator.text == "BY")
   #expect(theorems[1].statement.expressionKind == .assumeProve)
-  #expect(theorems[1].proof?.terminator.text == "OBVIOUS")
+  #expect(theorems[1].proof?.as(TerminalProofSyntax.self)?.terminator.text == "OBVIOUS")
   #expect(file.tokens().flatMap { $0.leadingTrivia + $0.spelling } == Array(source.utf8))
 }
 
@@ -95,7 +95,7 @@ func parserReadsBoxedAssumeProveTokens(_ statement: String) throws {
     "<1>a. SUFFICES ASSUME NEW x, x = 3 PROVE x = (* λ *) 3", "<1>. QED BY <1>a", "====", "",
   ]
   let module = try Parser.parse(source: source.joined(separator: "\r\n")).requireSingleCompleteModule()
-  let step = try #require(module.theoremDeclarations.first?.structuredProof?.steps.first?.suffices)
+  let step = try #require(module.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps.first?.suffices)
   let statement = try #require(step.statement.as(AssumeProveExprSyntax.self))
   let equality = try #require(statement.conclusion.as(InfixOperatorExprSyntax.self))
   let target = equality.rightOperand.id
@@ -162,7 +162,7 @@ func parserReadsBoxedAssumeProveTokens(_ statement: String) throws {
     ====
     """
   let module = try Parser.parse(source: source).requireSingleCompleteModule()
-  let proof = try #require(module.theoremDeclarations.first?.structuredProof)
+  let proof = try #require(module.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self))
   try #require(proof.steps.count == 3)
   let assertion = try #require(proof.steps[0].statement?.as(AssumeProveExprSyntax.self))
   #expect(assertion.assumptions.first?.as(AssumeProveExprSyntax.self)?.conclusion.expressionKind == .booleanLiteral)

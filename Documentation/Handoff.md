@@ -2,10 +2,11 @@
 
 ## Active revision
 
-Use an ordinary clone of the public RoyalPineapple/TLAPlusSyntax repository.
-The implementation notes describe this checkout. The release evidence
-below applies to `0.0.6` at `0b9bb43`. Check the latest `origin/main` and
-active PR head before resuming. [0.0.6 release notes](https://github.com/RoyalPineapple/TLAPlusSyntax/releases/tag/0.0.6)
+The [0.0.8 release](https://github.com/RoyalPineapple/TLAPlusSyntax/releases/tag/0.0.8)
+at `5e2b81d` includes contextual PlusCal assignment fields. The working
+tree has since changed the representation of assignments, statement labels
+and proofs. Use the [migration examples](../README.md#structured-proofs)
+for this checkout. The measurements below identify their own revisions.
 
 Keep subsequent work in small draft PRs. Before opting a validated change
 into auto-merge, verify the expected head and all four required GitHub
@@ -40,18 +41,20 @@ constructor bodies and infix separators. Check the assembled module with
 Generated TLA+ views cover the declaration list, imports, variables,
 constants, recursive signatures, symbolic and ordinary operator definitions,
 indexed functions and theorems. Typed `LOCAL` composition retains the qualifier
-and its comments. The generator also emits five PlusCal statement layouts, six direct-child
-collections and their visitor dispatch. The shared iterative walker visits embedded TLA+
+and its comments. The generator also emits five PlusCal statement layouts, eight
+collections, including macro arguments and parameters, and their visitor dispatch. The shared iterative walker visits embedded TLA+
 expressions and balances skipped children. [Architecture review](ArchitectureReview.md)
 
 All 35 pinned PlusCal paths have typed edit checks, including six P-style
 examples. Twenty-five parse strictly. Ten require an explicit
 UTF-8 end position before prose or punctuation. Sequential statements are
-available through `algorithm.statements`. The convenience `algorithm.loop`
-and `loop.assignment` are optional. A binding can omit its initializer,
+available through `algorithm.statements`. Each explicit label belongs to its
+positioned `LabeledStmtSyntax`, including the label on a single sequential while.
+The convenience `algorithm.loop` projects the underlying while when it is the
+sole statement. A binding can omit its initializer,
 so `initialValue` and `initializerOperator` are optional as well.
 
-The overlay supports process fairness, label modifiers, initialized and
+The overlay supports print statements, process fairness, label modifiers, initialized and
 uninitialized locals, goto, assertions, braced and bare conditionals,
 grouped bindings, mixed choices, labeled loops, macros and indexed writes.
 P-style processes retain their physical delimiters. Simultaneous assignments
@@ -61,6 +64,12 @@ field assignments. Procedures, calls, returns and a semicolon before
 C-style else have separate controls. [Procedure controls](../Tools/Conformance/PlusCal/Procedures/Findings.md)
 Global declarations can be absent, so `algorithm.variable` is optional.
 The initializer for macros plus a loop requires matching dialects.
+
+Use `SourceFileSyntax.replacingOuterModule(_:with:)` from the builder to
+replace one direct module in a parsed document. Select by occurrence ID,
+even when several siblings have the same name. The document keeps its
+exterior text and EOF. A replacement with its own EOF is rejected.
+[Document edit controls](../Tests/TLAPlusSyntaxBuilderTests/OuterModuleEditingTests.swift)
 
 The incremental document API reuses unchanged outer modules and can opt in
 to reuse eligible operator declarations in an unchanged suffix of an edited
@@ -149,7 +158,7 @@ passed before Wave 33 integration.
 - [x] Add goto, label modifiers, default initialization and all 29 C-style corpus edits.
 - [x] Verify typed edits and reference translations for all 35 PlusCal paths.
 - [x] Support procedures, calls and return beyond the pinned corpus.
-- [ ] Extend remaining PlusCal forms, including print and broader definition blocks.
+- [x] Support print and mixed declarations in both PlusCal definition dialects.
 - [ ] Complete TLA+ grammar coverage.
 - [ ] Complete typed construction and rewriting coverage.
 - [ ] Close justified SwiftSyntax architectural differences.

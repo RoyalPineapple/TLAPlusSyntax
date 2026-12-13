@@ -19,6 +19,7 @@ let package = Package(
       dependencies: [
         .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
         .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
+        .product(name: "TLAPlusSyntaxBuilder", package: "TLAPlusSyntax"),
       ]
     ),
     .executableTarget(

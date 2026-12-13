@@ -10,7 +10,7 @@ import Testing
   }
   let outer = try ModuleSyntax(name: "Outer") {
     inner
-    TheoremDeclSyntax(name: try IdentifierSyntax(validating: "T"), statement: .boolean(true))
+    try TheoremDeclSyntax(name: try IdentifierSyntax(validating: "T"), statement: .boolean(true))
   }
   let parsed = try Parser.parse(source: outer.syntaxTextBytes).requireSingleCompleteModule()
   #expect(parsed.description == outer.description)
@@ -65,13 +65,13 @@ import Testing
   let type = FunctionSetExprSyntax(domain: domain, range: range.expression)
   let module = try ModuleSyntax(name: "Records") {
     try OperatorDeclSyntax("F", body: constructor.expression)
-    TheoremDeclSyntax(.lemma, statement: .member(.reference(try IdentifierSyntax(validating: "F")), type.expression),
-      proof: TerminalProofSyntax(.omitted))
+    try TheoremDeclSyntax(.lemma, statement: .member(.reference(try IdentifierSyntax(validating: "F")), type.expression),
+      proof: .terminal(.init(.omitted)))
   }
   let read = try Parser.parse(source: module.syntaxTextBytes).requireSingleCompleteModule()
   #expect(read.operatorDeclarations.first?.body.trimmedDescription == #"[x \in {1} |-> [x |-> x]]"#)
   #expect(read.theoremDeclarations.first?.statement.trimmedDescription == #"F \in [{1} -> [x : {1}]]"#)
-  #expect(read.theoremDeclarations.first?.proof?.terminator.text == "OMITTED")
+  #expect(read.theoremDeclarations.first?.proof?.as(TerminalProofSyntax.self)?.terminator.text == "OMITTED")
 }
 
 @Test func buildRecursiveSignatureAndSetBindings() throws {

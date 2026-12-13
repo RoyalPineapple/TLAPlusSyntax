@@ -20,7 +20,7 @@ import Testing
   try #require(theorems.count == 5)
   #expect(theorems.map(\.keyword.text) == ["THEOREM", "LEMMA", "COROLLARY", "PROPOSITION", "THEOREM"])
   #expect(theorems.map { $0.name?.text } == ["First", "Second", nil, "Fourth", nil])
-  #expect(theorems.map { $0.proof?.terminator.text } == [nil, "OBVIOUS", "OMITTED", "OMITTED", "OBVIOUS"])
+  #expect(theorems.map { $0.proof?.as(TerminalProofSyntax.self)?.terminator.text } == [nil, "OBVIOUS", "OMITTED", "OMITTED", "OBVIOUS"])
   #expect(theorems[1].statement.expressionKind == .infix(.lessThan))
 
   let declarations = try #require(module.children(viewMode: .all).first { $0.kind == .declarationList })
@@ -96,7 +96,7 @@ func parserReadsRelativeTheoremProofs(_ proof: String) throws {
   let source = "---- MODULE Proofs ----\nTHEOREM T == TRUE\n\(proof)\n====\n"
   let file = Parser.parse(source: source)
   let module = try file.requireSingleCompleteModule()
-  #expect(module.theoremDeclarations.first?.structuredProof?.steps.count == 2)
+  #expect(module.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps.count == 2)
   #expect(file.tokens().flatMap { $0.leadingTrivia + $0.spelling } == Array(source.utf8))
 }
 
@@ -129,7 +129,7 @@ func malformedBoxedProofKeywordsRemainLossless(_ statement: String) {
 @Test func numericProofUsesTheSameLevelThroughQed() throws {
   let source = "---- MODULE Proofs ----\nTHEOREM T == TRUE\n<1>1. TRUE\n<1> QED\n====\n"
   let module = try Parser.parse(source: source).requireSingleCompleteModule()
-  let proof = try #require(module.theoremDeclarations.first?.structuredProof)
+  let proof = try #require(module.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self))
   #expect(proof.steps.count == 2)
   #expect(proof.steps.last?.isQed == true)
   #expect(module.syntaxTextBytes == Array(source.utf8))

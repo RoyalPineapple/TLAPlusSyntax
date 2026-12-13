@@ -29,7 +29,7 @@ import Testing
   #expect(declarations[2].useBody.facts.map(\.trimmedDescription) == ["TRUE"])
   #expect(declarations[2].useBody.definitions.isEmpty)
 
-  let theoremProof = try #require(module.theoremDeclarations.first?.proof)
+  let theoremProof = try #require(module.theoremDeclarations.first?.proof?.as(TerminalProofSyntax.self))
   #expect(theoremProof.terminator.text == "BY")
   #expect(theoremProof.useBody?.facts.map(\.trimmedDescription) == ["TRUE"])
   let members = try #require(module.children(viewMode: .all).first { $0.kind == .declarationList })

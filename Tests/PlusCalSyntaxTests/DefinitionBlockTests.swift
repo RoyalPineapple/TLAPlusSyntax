@@ -123,12 +123,10 @@ func plusCalConstructsAnEmptyDefinitionBlockWithOptionalSemicolon(_ hasSemicolon
   let file = algorithm.embedded(in: module)
   let overlay = try file.requireSingleCompleteAlgorithm()
   let block = try #require(overlay.definitionBlock)
-  let overlayLoop = try #require(overlay.loop)
-  let label = try #require(overlayLoop.labelToken)
+  let label = try #require(overlay.statements?.first?.as(LabeledStmtSyntax.self)?.labelToken)
   let relabeled = try file.replacingLabel(label.id, with: IdentifierSyntax(validating: "Advance"))
   let relabeledOverlay = try relabeled.requireSingleCompleteAlgorithm()
-  let relabeledOverlayLoop = try #require(relabeledOverlay.loop)
-  #expect(relabeledOverlayLoop.label?.text == "Advance")
+  #expect(relabeledOverlay.statements?.first?.as(LabeledStmtSyntax.self)?.label.text == "Advance")
   #expect(relabeledOverlay.definitionBlock?.syntaxTextBytes == block.syntaxTextBytes)
 
   let initializer = try #require(relabeledOverlay.variable?.initialValue)
@@ -136,8 +134,7 @@ func plusCalConstructsAnEmptyDefinitionBlockWithOptionalSemicolon(_ hasSemicolon
   let editedOverlay = try edited.requireSingleCompleteAlgorithm()
   let editedBlock = try #require(editedOverlay.definitionBlock)
   #expect(editedOverlay.variable?.initialValue?.trimmedDescription == "42")
-  let editedOverlayLoop = try #require(editedOverlay.loop)
-  #expect(editedOverlayLoop.label?.text == "Advance")
+  #expect(editedOverlay.statements?.first?.as(LabeledStmtSyntax.self)?.label.text == "Advance")
   #expect(editedBlock.syntaxTextBytes == block.syntaxTextBytes)
   #expect(editedBlock.position.utf8Offset == block.position.utf8Offset + 1)
 }
@@ -159,14 +156,15 @@ private func makeDefinitionAlgorithm(leadingBodyTrivia: String = "") throws -> A
       definitions: DefinitionListSyntax([limitDefinition, .operator(plusOne)]), trailingSemicolon: true
     )
   }
-  return AlgorithmSyntax(
-    name: try IdentifierSyntax(validating: "Definitions"),
+  let loop = WhileStmtSyntax(
+    condition: .lessThan(count, .reference(limit.name)),
+    assignment: AssignmentStmtSyntax(target: countName, value: .add(count, .integer(1)))
+  )
+  let start = LabeledStmtSyntax(label: try IdentifierSyntax(validating: "Step"), statement: .whileLoop(loop))
+  return try AlgorithmSyntax(
+    name: IdentifierSyntax(validating: "Definitions"),
     variable: VariableDeclSyntax(name: countName, initialValue: .integer(0)),
     definitionBlock: block,
-    loop: WhileStmtSyntax(
-      label: try IdentifierSyntax(validating: "Step"),
-      condition: .lessThan(count, .reference(limit.name)),
-      assignment: AssignmentStmtSyntax(target: countName, value: .add(count, .integer(1)))
-    )
+    statements: [.labeled(start)]
   )
 }
