@@ -4,6 +4,14 @@ extension ExprSyntax {
     case caretPlus = "^+"
     case caretStar = "^*"
     case caretHash = "^#"
+
+    private static let aliases = ["⁺": Self.caretPlus]
+    package static let spellings = allCases.map(\.rawValue) + Array(aliases.keys)
+
+    package init?(spelling: String) {
+      guard let op = Self(rawValue: spelling) ?? Self.aliases[spelling] else { return nil }
+      self = op
+    }
   }
 }
 
