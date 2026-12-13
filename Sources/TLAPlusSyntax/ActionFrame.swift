@@ -15,7 +15,7 @@ public struct ActionFrameExprSyntax: SyntaxProtocol {
   }
 
   public init(action: ExprSyntax, frame: ExprSyntax, allowsStuttering: Bool) throws {
-    guard frame.expressionKind.isActionFrameSubscript else { throw SyntaxError.invalidActionFrame }
+    guard frame.isActionFrameSubscript else { throw SyntaxError.invalidActionFrame }
     let kind: ExprSyntax.Kind = allowsStuttering ? .stutteringAction : .nonstutteringAction
     expression = ExprSyntax(node: RawSyntax(.expression(kind), [
       .leaf(allowsStuttering ? "[" : "<<"), action.node, .leaf(allowsStuttering ? "]_" : ">>_"), frame.node,
@@ -23,11 +23,12 @@ public struct ActionFrameExprSyntax: SyntaxProtocol {
   }
 }
 
-extension ExprSyntax.Kind {
+extension ExprSyntax {
   var isActionFrameSubscript: Bool {
-    switch self {
-    case .reference, .qualifiedReference, .tuple, .parentheses,
-      .recordLiteral, .recordSet, .functionConstructor, .functionSet, .except,
+    switch expressionKind {
+    case .reference, .qualifiedReference, .operatorApplication:
+      isNamedActionFrame
+    case .tuple, .parentheses, .recordLiteral, .recordSet, .functionConstructor, .functionSet, .except,
       .setEnumeration, .setFilter, .setMap, .stutteringAction, .nonstutteringAction:
       true
     default:
@@ -35,6 +36,33 @@ extension ExprSyntax.Kind {
     }
   }
 
+  /// Names and applications in a reduced frame form an identifier-only chain.
+  var isNamedActionFrame: Bool {
+    var part = node
+    while true {
+      switch part.kind {
+      case .expression(.reference):
+        return part.children.first?.isPresentFrameIdentifier == true
+      case .expression(.operatorApplication), .expression(.qualifiedReference):
+        if part.kind == .expression(.qualifiedReference), part.children.last?.isPresentFrameIdentifier != true {
+          return false
+        }
+        guard let qualifier = part.children.first else { return false }
+        part = qualifier
+      default:
+        return part.isPresentFrameIdentifier
+      }
+    }
+  }
+}
+
+private extension RawSyntax {
+  var isPresentFrameIdentifier: Bool {
+    token?.kind == .identifier && token?.presence == .present
+  }
+}
+
+extension ExprSyntax.Kind {
   func isActionFramePosition(_ index: Int) -> Bool {
     switch self {
     case .stutteringAction, .nonstutteringAction: index == 3

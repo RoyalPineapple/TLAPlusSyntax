@@ -7,6 +7,7 @@ public enum SyntaxError: Error, Equatable, Sendable {
   case invalidTrivia, invalidIndentation
   case invalidNumeral(String)
   case invalidLetDeclaration, invalidLetLayout
+  case invalidProofLayout, invalidProofSymbol
   case misplacedExtends
   case staleOccurrence
   case expectedExpression
@@ -151,7 +152,7 @@ public struct ExprSyntax: SyntaxProtocol {
         if endsBeforeInfixOperator(.and), Self.hasCompleteSingleLineLayout([node]) { return self }
       case (.infix(.and), .alwaysStuttering) where index == 2:
         // The action ends at ]_ and the frame uses its own restricted grammar.
-        if let action = AlwaysStutteringExprSyntax(self), action.frame.expressionKind.isActionFrameSubscript,
+        if let action = AlwaysStutteringExprSyntax(self), action.frame.isActionFrameSubscript,
           Self.hasCompleteSingleLineLayout([node])
         {
           return self

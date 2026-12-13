@@ -547,7 +547,9 @@ let simpleExpressions = [
   ExpressionView(name: "RealLiteralExprSyntax", kind: "realLiteral", fields: [
     ("wholePart", "TokenSyntax"), ("period", "TokenSyntax"), ("fractionalPart", "TokenSyntax"),
   ]),
-  ExpressionView(name: "ProofStepReferenceExprSyntax", kind: "proofStepReference", fields: [("reference", "ProofStepReferenceSyntax")]),
+  ExpressionView(name: "ProofStepReferenceExprSyntax", kind: "proofStepReference", fields: [
+    ("leftAngle", "TokenSyntax"), ("level", "TokenSyntax"), ("rightAngle", "TokenSyntax"), ("name", "TokenSyntax"),
+  ]),
   ExpressionView(name: "PreviousFactExprSyntax", kind: "previousFact", fields: [("atSign", "TokenSyntax")]),
   ExpressionView(name: "SubexpressionNavigationExprSyntax", kind: "subexpressionNavigation", fields: [
     ("base", "ExprSyntax"), ("exclamationMark", "TokenSyntax"), ("selectorToken", "TokenSyntax"),
@@ -786,7 +788,6 @@ let views = [
   (name: "StructuredProofSyntax", kind: "structuredProof"),
   (name: "ProofStepSyntax", kind: "proofStep"),
   (name: "ProofStepMarkerSyntax", kind: "proofStepMarker"),
-  (name: "ProofStepReferenceSyntax", kind: "proofStepReference"),
   (name: "ProofQedSyntax", kind: "proofQed"),
   (name: "ExceptIndexSyntax", kind: "exceptIndex"),
   (name: "SufficesProofStepSyntax", kind: "proofSuffices"),

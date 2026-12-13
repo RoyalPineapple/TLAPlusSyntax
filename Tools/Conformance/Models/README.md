@@ -33,6 +33,8 @@ The script checks the JAR digest, invokes SANY separately on each temporary copy
 | FairnessTupleMissingParen | Syntax rejection at line 7 | The module terminator arrives before the closing parenthesis. |
 | DelimitedActionFrames | Accepted | Direct bracket and set frames in actions, boxed actions and fairness, including an index outside the completed action. |
 | DelimitedActionFrameMissingAction | Syntax rejection at line 3 | Fairness with a bracket frame still needs its parenthesized action. |
+| NamedFrameCalls | Accepted | Single and double fairness groups, parameterized qualifiers, an action-call frame and an outer index. |
+| NamedFrameCallExtraGroup | Syntax rejection at line 5 | An action-call frame takes one terminal argument group. |
 | NestedProof | Accepted | Inner and outer QED steps cite facts at their own levels. |
 | NestedProofMissingInnerQed | Syntax rejection at line 6 | The outer QED arrives while the inner proof is open. |
 | AssumeNew | Accepted | A theorem introduces a bounded NEW symbol and a separate assumption before PROVE. |

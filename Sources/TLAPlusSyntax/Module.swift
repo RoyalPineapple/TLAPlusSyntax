@@ -327,11 +327,7 @@ public struct ModuleSyntax: SyntaxProtocol {
     guard let target = node(at: id) else { throw SyntaxError.expectedExpression }
     try checkSourceDiagnostics()
     let changed = try target.preparedExpressionReplacement(with: replacement, discardingInternalComments: discardingInternalComments)
-    if let parent = target.parent, !parent.preservesTokenBoundaries(
-      of: changed, replacing: target.layoutIndexInParent, among: parent.raw.children, within: self.id
-    ) {
-      throw ModuleAssemblyError.unseparatedTokens
-    }
+    try target.checkTokenBoundaries(replacingWith: changed, within: self.id)
     guard let raw = _syntaxNode.replacingRawDescendant(target, with: changed) else {
       throw SyntaxError.staleOccurrence
     }

@@ -34,7 +34,7 @@ import Testing
   #expect(steps.map { $0.terminalProof?.terminator.text } == ["BY", "OBVIOUS", "BY"])
 
   let qedBody = try #require(steps[2].terminalProof?.useBody)
-  let references = qedBody.facts.compactMap { $0.as(ProofStepReferenceSyntax.self) }
+  let references = qedBody.facts.compactMap { $0.as(ProofStepReferenceExprSyntax.self) }
   #expect(references.map(\.trimmedDescription) == ["<1>1", "<1>2"])
   #expect(references.map(\.level.text) == ["1", "1"])
   #expect(references.map(\.name.text) == ["1", "2"])
@@ -98,7 +98,7 @@ import Testing
   let hide = try #require(steps[2].children(viewMode: .all).compactMap { UseOrHideDeclSyntax($0) }.first)
   #expect(use.keyword.text == "USE")
   #expect(use.tokens().prefix(2).map(\.text) == ["USE", "ONLY"])
-  #expect(use.useBody.facts.map(\.kind) == [.proofStepReference])
+  #expect(use.useBody.facts.map(\.kind) == [.expression(.proofStepReference)])
   #expect(use.useBody.facts.map(\.trimmedDescription) == ["<1>a"])
   #expect(use.useBody.definitions.map(\.trimmedDescription) == ["Flag"])
   #expect(hide.keyword.text == "HIDE")

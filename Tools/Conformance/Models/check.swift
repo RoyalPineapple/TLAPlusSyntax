@@ -155,6 +155,8 @@ private func main(_ arguments: [String]) throws {
     ("FairnessTupleMissingParen", .syntaxError(line: 7)),
     ("DelimitedActionFrames", .accepted),
     ("DelimitedActionFrameMissingAction", .syntaxError(line: 3, diagnostic: "Ill-structured fairness expression")),
+    ("NamedFrameCalls", .accepted),
+    ("NamedFrameCallExtraGroup", .syntaxError(line: 5)),
     ("NestedProof", .accepted),
     ("NestedProofMissingInnerQed", .syntaxError(line: 6, diagnostic: "QED step's number has bad level.")),
     ("AssumeNew", .accepted),

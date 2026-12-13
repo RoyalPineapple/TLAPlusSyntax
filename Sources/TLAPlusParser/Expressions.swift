@@ -25,7 +25,7 @@ extension Parser {
     allowingOperatorArgument: Bool = false,
     allowingPreviousFact: Bool = false,
     allowingPreviousValue: Bool = false,
-    allowingProofStepReferences: Bool = false,
+    allowingProofOperators: Bool = false,
     recoveringFunctionDomain: Bool = false,
     nestingLevel: Int = 0
   ) -> RawSyntax {
@@ -55,8 +55,8 @@ extension Parser {
       }
 
       if frames[index].expectsOperand {
-        if allowingProofStepReferences, !hasAbandonedParsing, !atCallerTerminator, !outdented, atProofStepReference {
-          frames[index].appendOperand(RawSyntax(.expression(.proofStepReference), [parseProofStepReference()]))
+        if !hasAbandonedParsing, !atCallerTerminator, !outdented, !frames[index].isParsingActionFrame, atProofStepReference {
+          frames[index].appendOperand(parseProofStepReference())
           continue
         }
         if frames[index].isParsingActionFrame,
@@ -227,6 +227,28 @@ extension Parser {
         continue
       }
 
+      if !hasAbandonedParsing, !atCallerTerminator, !outdented, frames[index].isParsingActionFrame {
+        if at(.punctuation, "!"), frames[index].hasQualifiedReferenceBase {
+          appendActionFrameMember(to: &frames[index])
+          continue
+        }
+        if at(.punctuation, "("), frames[index].hasOperatorApplicationBase,
+          !owesFairnessAction(frames) || atFairnessFrameArguments(after: frames[index].layoutColumn)
+        {
+          guard nestingLevel + index < maximumNestingLevel else {
+            abandonParsing("maximumNestingLevel", "Expression nesting exceeds the parser limit.")
+            continue
+          }
+          let base = frames[index].takeOperand()
+          let open = consumeAnyToken()
+          frames.append(ExpressionSequence(
+            group: .operatorApplication, fields: [base, open], layoutColumn: frames[index].layoutColumn,
+            inheritedPreviousValue: frames[index].allowsPreviousValue
+          ))
+          continue
+        }
+      }
+
       if !hasAbandonedParsing, !atCallerTerminator, !outdented, !frames[index].endsInMissingOperand,
         !frames[index].isParsingActionFrame
       {
@@ -279,10 +301,12 @@ extension Parser {
             if atSuffixBoundary || atDefinitionBoundary {
               diagnoseMissing("missingIdentifier", "Expected a qualified member name.")
               member = missingToken(.identifier)
-            } else if atQualifiedOperatorMember(
-              after: layoutColumn, allowingOperatorArgument: frames[index].canStartOperatorArgument,
-              stoppingBefore: { usesCallerTerminator && isTerminator($0) }
-            ) {
+            } else if (allowingProofOperators && atProofListOperatorReference)
+              || atQualifiedOperatorMember(
+                after: layoutColumn, allowingOperatorArgument: frames[index].canStartOperatorArgument,
+                stoppingBefore: { usesCallerTerminator && isTerminator($0) }
+              )
+            {
               member = consumeAnyToken()
             } else {
               member = expectIdentifier()
@@ -591,22 +615,58 @@ extension Parser {
   private mutating func parseActionFrameName(after layoutColumn: Int) -> RawSyntax {
     if !hasAbandonedParsing {
       if currentToken.column > layoutColumn, at(.identifier), !atExpressionDefinitionStart {
-        let name = expectIdentifier()
-        if currentToken.column > layoutColumn, let bang = consume(if: .punctuation, "!") {
-          let member: RawSyntax
-          if currentToken.column > layoutColumn, !atExpressionDefinitionStart {
-            member = expectIdentifier()
-          } else {
-            diagnoseMissing("missingIdentifier", "Expected a qualified action frame name.")
-            member = missingToken(.identifier)
-          }
-          return RawSyntax(.expression(.qualifiedReference), [name, bang, member])
-        }
-        return RawSyntax(.expression(.reference), [name])
+        return RawSyntax(.expression(.reference), [expectIdentifier()])
       }
       diagnoseMissing("missingActionFrameExpression", "Expected a name or delimited expression for the action subscript.")
     }
     return RawSyntax(.expression(.missing), [])
+  }
+
+  private mutating func appendActionFrameMember(to frame: inout ExpressionSequence) {
+    let base = frame.takeOperand()
+    let qualifier = base.kind == .expression(.reference) ? base.children[0] : base
+    let bang = consumeAnyToken()
+    let member: RawSyntax
+    if currentToken.column > frame.layoutColumn, !atExpressionDefinitionStart {
+      member = expectIdentifier()
+    } else {
+      diagnoseMissing("missingIdentifier", "Expected a qualified action frame name.")
+      member = missingToken(.identifier)
+    }
+    frame.appendOperand(RawSyntax(.expression(.qualifiedReference), [qualifier, bang, member]))
+  }
+
+  /// An action subscript can itself end in another action subscript.
+  /// In WF_[B]_x(A), the final group still belongs to the outer WF_.
+  private func owesFairnessAction(_ frames: [ExpressionSequence]) -> Bool {
+    for frame in frames.reversed() {
+      guard frame.isParsingActionFrame else { break }
+      if frame.isParsingFairnessFrame { return true }
+    }
+    return false
+  }
+
+  /// A fairness frame takes an argument list only when a qualifier separator
+  /// or the separate fairness-action opener follows it.
+  private func atFairnessFrameArguments(after layoutColumn: Int) -> Bool {
+    var lookahead = lexemes
+    var depth = 1
+    while let token = lookahead.next(), token.tokenKind != .delimiter, token.tokenKind != .endOfFile,
+      token.column > layoutColumn
+    {
+      guard token.tokenKind == .punctuation else { continue }
+      if token.text == "(" {
+        depth += 1
+        if depth > maximumNestingLevel { return false }
+      } else if token.text == ")" {
+        depth -= 1
+        if depth == 0 {
+          let next = lookahead.peek()
+          return next.column > layoutColumn && next.tokenKind == .punctuation && ["!", "("].contains(next.text)
+        }
+      }
+    }
+    return false
   }
 
   private mutating func finishActionPhase(
@@ -1534,6 +1594,11 @@ private struct ExpressionSequence {
     case .frame, .fairnessFrame: true
     default: false
     }
+  }
+
+  var isParsingFairnessFrame: Bool {
+    if case .fairnessFrame = actionPhase { return true }
+    return false
   }
 
   mutating func resetOperands() {
