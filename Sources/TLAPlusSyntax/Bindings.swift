@@ -130,7 +130,9 @@ public struct LetInExprSyntax: SyntaxProtocol {
 
 extension QuantifierBindingSyntax {
   public var isTuple: Bool {
-    children(viewMode: .all).first.flatMap { TokenSyntax($0) }?.text == "<<"
+    guard let node = children(viewMode: .all).first, let first = TokenSyntax(node), first.tokenKind == .punctuation
+    else { return false }
+    return TupleDelimiter(rawValue: first.text) != nil
   }
 
   public var names: [TokenSyntax] {

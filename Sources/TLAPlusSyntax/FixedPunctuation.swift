@@ -4,13 +4,13 @@ package enum FixedPunctuation {
   package static let spellingsByFirstByte: [UInt8: [[UInt8]]] = {
     let spellings = #"""
       = == => =< =| # ## ' ^ ^^ ^+ ^* ^# ~ ~> - -- -. -| -|- -+-> ---> -> * ** + ++
-      < <= <: <=> <> << <- > >= >> >>_ . .. ... | || |- |= |-> |} & && $ $$ ?? % %% @ @@
+      < <= <: <=> <> << <- > >= >> >>_ . .. ... | || |- |= |-> |} & && $ $$ ?? % %% @ @@ ∷
       ! !! : :: :> := ::= ( (+) (-) (.) (/) (\X) ) [ [] []ASSUME []PROVE ] ]_ { {| } , ;
       / // /\ /= \ \/ \A \AA \E \EE \X \approx \asymp \bigcirc \bullet \cap \cdot \circ
       \cong \cup \div \doteq \equiv \geq \gg \in \intersect \land \leq \ll \lnot \lor
       \neg \notin \o \odot \ominus \oplus \oslash \otimes \prec \preceq \propto \sim
       \simeq \sqcap \sqcup \sqsubset \sqsubseteq \sqsupset \sqsupseteq \star
-      \subset \subseteq \succ \succeq \supset \supseteq \times \union \uplus \wr
+      \subset \subseteq \succ \succeq \supset \supseteq \times \union \uplus \wr ⟨ ⟩ ⟩_
       """#.split(whereSeparator: \.isWhitespace).map { Array($0.utf8) }
     return Dictionary(grouping: spellings, by: { $0[0] }).mapValues { bucket in
       bucket.sorted { $0.count > $1.count }
@@ -18,6 +18,23 @@ package enum FixedPunctuation {
   }()
 
   static let maximumLength = spellingsByFirstByte.values.reduce(0) { max($0, $1.first?.count ?? 0) }
+}
+
+/// Punctuation with alternate spellings in specific TLA+ grammar roles.
+package enum StructuralPunctuation: String {
+  case definingOperator = "=="
+  case substitutionArrow = "<-"
+  case labelSeparator = "::"
+
+  package func matches(_ kind: TokenKind, _ text: String) -> Bool {
+    guard kind == .punctuation else { return false }
+    let alternate = switch self {
+    case .definingOperator: "≜"
+    case .substitutionArrow: "←"
+    case .labelSeparator: "∷"
+    }
+    return text == rawValue || text == alternate
+  }
 }
 
 /// A numeral can consume a compact operator such as the composition
@@ -42,5 +59,20 @@ package enum BasedNaturalPrefix {
     case .octal: return (48...55).contains(digit)
     case .hexadecimal: return (48...57).contains(digit) || (65...70).contains(digit) || (97...102).contains(digit)
     }
+  }
+}
+
+package enum TupleDelimiter: String {
+  case ascii = "<<"
+  case unicode = "⟨"
+
+  package var closingSpelling: String { self == .ascii ? ">>" : "⟩" }
+
+  package static func isClosing(_ spelling: String) -> Bool {
+    spelling == ">>" || spelling == "⟩"
+  }
+
+  package static func isActionClosing(_ spelling: String) -> Bool {
+    spelling == ">>_" || spelling == "⟩_"
   }
 }

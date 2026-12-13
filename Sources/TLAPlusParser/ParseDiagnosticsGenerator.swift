@@ -57,7 +57,7 @@ public enum ParseDiagnosticsGenerator {
       guard let delimiter = Delimiter(diagnostic: diagnostic),
         let site = sites[offset], site.count == 1,
         let candidates = missingTokens[offset], candidates.count == 1, let token = candidates.first,
-        token.tokenKind == .punctuation, token.text == delimiter.rawValue,
+        token.tokenKind == .punctuation,
         let group = token.parent, isInParsedSource(group),
         let openingIndex = delimiter.openingIndex(for: group.kind)
       else {
@@ -66,7 +66,8 @@ public enum ParseDiagnosticsGenerator {
       let fields = group.children(viewMode: .all)
       guard fields.count > openingIndex + 1,
         let opener = TokenSyntax(fields[openingIndex]), opener.presence == .present,
-        opener.tokenKind == .punctuation, opener.text == delimiter.opener
+        opener.tokenKind == .punctuation, let spelling = delimiter.closingSpelling(for: opener.text),
+        token.text == spelling
       else {
         return Diagnostic(diagnostic: diagnostic, fixIts: [])
       }
@@ -84,12 +85,12 @@ public enum ParseDiagnosticsGenerator {
       }
 
       if delimiter == .tuple,
-        (try? token._syntaxNode.checkTokenBoundaries(replacingWith: .leaf(delimiter.rawValue), within: root.id)) == nil
+        (try? token._syntaxNode.checkTokenBoundaries(replacingWith: .leaf(spelling), within: root.id)) == nil
       {
         return Diagnostic(diagnostic: diagnostic, fixIts: [])
       }
-      let edit = SourceEdit.insert(delimiter.rawValue, before: token)
-      return Diagnostic(diagnostic: diagnostic, fixIts: [FixIt(message: "Insert '\(delimiter.rawValue)'.", edits: [edit])])
+      let edit = SourceEdit.insert(spelling, before: token)
+      return Diagnostic(diagnostic: diagnostic, fixIts: [FixIt(message: "Insert '\(spelling)'.", edits: [edit])])
     }
   }
 
@@ -98,7 +99,7 @@ public enum ParseDiagnosticsGenerator {
     let bracketIndex = fields.count - 3
     guard fields[bracketIndex].id == token.id,
       let equals = TokenSyntax(fields[bracketIndex + 1]), equals.presence == .present,
-      equals.tokenKind == .punctuation, equals.text == "==",
+      equals.isSpelled(.definingOperator),
       let body = ExprSyntax(fields[bracketIndex + 2]),
       isComplete(fields.prefix(bracketIndex)), isComplete(fields.suffix(2))
     else { return false }
@@ -124,11 +125,8 @@ public enum ParseDiagnosticsGenerator {
     return true
   }
 
-  private enum Delimiter: String {
-    case parenthesis = ")"
-    case bracket = "]"
-    case brace = "}"
-    case tuple = ">>"
+  private enum Delimiter {
+    case parenthesis, bracket, brace, tuple
 
     init?(diagnostic: ParseDiagnostic) {
       guard diagnostic.range.isEmpty else { return nil }
@@ -141,12 +139,12 @@ public enum ParseDiagnosticsGenerator {
       }
     }
 
-    var opener: String {
+    func closingSpelling(for opener: String) -> String? {
       switch self {
-      case .parenthesis: "("
-      case .bracket: "["
-      case .brace: "{"
-      case .tuple: "<<"
+      case .parenthesis: opener == "(" ? ")" : nil
+      case .bracket: opener == "[" ? "]" : nil
+      case .brace: opener == "{" ? "}" : nil
+      case .tuple: TupleDelimiter(rawValue: opener)?.closingSpelling
       }
     }
 
@@ -179,7 +177,9 @@ public enum ParseDiagnosticsGenerator {
       if token.presence == .missing { continue }
       if token.tokenKind == .endOfFile || startsOnNewLine(token) {
         safe = true
-      } else if token.tokenKind != .punctuation || ![")", "]", "}", ">>"].contains(token.text) {
+      } else if token.tokenKind != .punctuation
+        || !([")", "]", "}"].contains(token.text) || TupleDelimiter.isClosing(token.text))
+      {
         safe = false
       }
     }

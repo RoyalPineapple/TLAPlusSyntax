@@ -97,7 +97,7 @@ extension Parser {
           continue
         }
         let isParsingLocalFunctionDomain = frames[index].isParsingLocalFunctionDomain
-        if !hasAbandonedParsing, isParsingLocalFunctionDomain, at(.punctuation, "==") {
+        if !hasAbandonedParsing, isParsingLocalFunctionDomain, currentToken.isSpelled(.definingOperator) {
           diagnoseMissing("missingExpression", "Expected a domain in the local function definition.")
           frames[index].appendOperand(RawSyntax(.expression(.missing), []))
           continue
@@ -162,11 +162,12 @@ extension Parser {
           if nestingLevel + index < maximumNestingLevel {
             let isChoose = at(.keyword, "CHOOSE")
             let isTemporalQuantifier = kind == .quantified && (at(.punctuation, "\\AA") || at(.punctuation, "\\EE"))
+            let tupleOpening = kind == .tuple ? currentToken.tupleOpening : nil
             let open = consumeAnyToken()
             if kind.allowsEmptyContents, currentToken.column > frames[index].layoutColumn,
-              let close = consume(if: .punctuation, kind.closingDelimiter.spelling)
+              tupleOpening != nil ? currentToken.isTupleClosing : at(.punctuation, kind.closingDelimiter.spelling)
             {
-              frames[index].appendOperand(RawSyntax(.expression(kind), [open, close]))
+              frames[index].appendOperand(RawSyntax(.expression(kind), [open, consumeAnyToken()]))
             } else {
               var frame = ExpressionSequence(
                 group: kind, fields: [open], layoutColumn: frames[index].layoutColumn,
@@ -174,6 +175,7 @@ extension Parser {
                 usesCallerTerminator: (kind == .quantified || kind == .letIn || kind == .caseExpression || kind == .lambda)
                   && usesCallerTerminator
               )
+              frame.tupleOpening = tupleOpening
               if kind == .alwaysStuttering {
                 frame.fields.append(consumeAnyToken())
                 frame.actionPhase = .alwaysBody
@@ -260,8 +262,8 @@ extension Parser {
             frames[index].appendPostfix(kind, consumeAnyToken())
             continue
           }
-        } else if at(.punctuation, "::") {
-          abandonParsing("unsupportedLabel", "Expected a label name and optional identifier list before '::'.")
+        } else if currentToken.isSpelled(.labelSeparator) {
+          abandonParsing("unsupportedLabel", "Expected a label name and optional identifier list before '\(currentToken.text)'.")
         } else if at(.punctuation, "!"), frames[index].hasQualifiedReferenceBase {
           let next = peek()
           let layoutColumn = frames[index].layoutColumn
@@ -433,7 +435,7 @@ extension Parser {
         continue
       }
       guard let kind = finished.group else { return expression }
-      if kind == .tuple, !hasAbandonedParsing, !outdented, at(.punctuation, ">>_") {
+      if kind == .tuple, !hasAbandonedParsing, !outdented, currentToken.isTupleActionClosing {
         if finished.fields.count == 1 {
           let close = consumeAnyToken()
           finished.fields.append(contentsOf: [expression, close])
@@ -442,7 +444,7 @@ extension Parser {
           frames.append(finished)
           continue
         }
-        abandonParsing("invalidNonstutteringAction", "Expected one action expression before '>>_'.")
+        abandonParsing("invalidNonstutteringAction", "Expected one action expression before '\(currentToken.text)'.")
       }
       if let phase = finished.localDefinition {
         finishLocalDefinition(phase, in: &finished, expression: expression, outdented: outdented)
@@ -505,11 +507,15 @@ extension Parser {
         if outdented && !hasAbandonedParsing {
           abandonParsing("invalidJunctionIndentation", "Group delimiter falls outside the junction item.")
         }
-        let (delimiter, diagnostic) = kind.closingDelimiter
-        let close =
-          hasAbandonedParsing
-          ? missingToken(.punctuation, delimiter)
-          : expect(.punctuation, delimiter, diagnostic: diagnostic)
+        let (defaultDelimiter, diagnostic) = kind.closingDelimiter
+        let delimiter = finished.tupleOpening?.closingSpelling ?? defaultDelimiter
+        let close = if hasAbandonedParsing {
+          missingToken(.punctuation, delimiter)
+        } else if kind == .tuple, currentToken.isTupleClosing {
+          consumeAnyToken()
+        } else {
+          expect(.punctuation, delimiter, diagnostic: diagnostic)
+        }
         finished.fields.append(close)
       }
       let group = RawSyntax(.expression(kind), finished.fields)
@@ -563,7 +569,7 @@ extension Parser {
       || at(.keyword, "VARIABLE") || at(.keyword, "VARIABLES") || at(.keyword, "EXTENDS")
       || atTheoremKeyword || at(.keyword, "LOCAL") || at(.keyword, "RECURSIVE") || atProofStart
       || at(.keyword, "THEN") || at(.keyword, "ELSE") || at(.keyword, "IN") || at(.keyword, "EXCEPT")
-      || at(.punctuation, "]") || at(.punctuation, "]_") || at(.punctuation, ">>") || at(.punctuation, ">>_")
+      || at(.punctuation, "]") || at(.punctuation, "]_") || currentToken.isTupleClosing || currentToken.isTupleActionClosing
       || at(.punctuation, "}") || at(.punctuation, ",") || at(.punctuation, ":") || atMapsto || atRightArrow
   }
 
@@ -574,8 +580,9 @@ extension Parser {
 
   private var atOperatorReferenceSymbol: Bool {
     guard at(.punctuation) || at(.keyword) else { return false }
+    let spelling = currentToken.text
     return currentInfixOperator != nil || currentPrefixOperator != nil
-      || [".", "-.", "^+", "^*", "^#", "'", "′"].contains(currentToken.text)
+      || Self.isPostfixOperator(spelling) || [".", "-.", "′"].contains(spelling)
   }
 
   private func atUnqualifiedSymbolicCall(
@@ -609,7 +616,7 @@ extension Parser {
   }
 
   private var atDelimitedActionFrame: Bool {
-    at(.punctuation) && ["(", "<<", "[", "{"].contains(currentToken.text)
+    currentToken.tupleOpening != nil || at(.punctuation) && ["(", "[", "{"].contains(currentToken.text)
   }
 
   private mutating func parseActionFrameName(after layoutColumn: Int) -> RawSyntax {
@@ -719,18 +726,18 @@ extension Parser {
   }
 
   private func labelHead(after layoutColumn: Int, stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool) -> LabelHead? {
-    if at(.punctuation, "::") { return .bare }
+    if currentToken.isSpelled(.labelSeparator) { return .bare }
     guard at(.identifier) else { return nil }
 
     func isLabelSeparator(_ token: Lexer.Lexeme) -> Bool {
-      token.tokenKind == .punctuation && token.text == "::" && token.column > layoutColumn && !isTerminator(token)
+      token.isSpelled(.labelSeparator) && token.column > layoutColumn && !isTerminator(token)
     }
 
     let next = peek()
     if isLabelSeparator(next) { return .bare }
     guard next.tokenKind == .punctuation, next.text == "(", next.column > layoutColumn else { return nil }
 
-    // The following :: distinguishes a label from a call. Scan only bare
+    // The separator distinguishes a label from a call. Scan only bare
     // names and commas, leaving a nested call or expression to normal parsing.
     var lookahead = lexemes
     _ = lookahead.next()
@@ -767,7 +774,7 @@ extension Parser {
   private func currentExpressionGroup(allowingLambda: Bool) -> ExprSyntax.Kind? {
     if at(.punctuation, "[]"), peek().text == "[" { return .alwaysStuttering }
     if at(.punctuation, "(") { return .parentheses }
-    if at(.punctuation, "<<") { return .tuple }
+    if currentToken.tupleOpening != nil { return .tuple }
     if at(.punctuation, "{") { return .setEnumeration }
     if at(.punctuation, "[") { return .except }
     if at(.keyword, "IF") { return .conditional }
@@ -822,7 +829,8 @@ extension Parser {
     after layoutColumn: Int, allowsMultipleNames: Bool, requiresDomain: Bool, allowsDomain: Bool = true,
     allowsUnboundedTuple: Bool = false
   ) -> (fields: [RawSyntax], hasDomain: Bool) {
-    let isTuple = currentToken.column > layoutColumn && at(.punctuation, "<<")
+    let tupleOpening = currentToken.column > layoutColumn ? currentToken.tupleOpening : nil
+    let isTuple = tupleOpening != nil
     if isTuple && !allowsDomain {
       diagnose("invalidTemporalTupleBinding", "Temporal quantifiers take unbounded identifier lists.")
     }
@@ -843,14 +851,15 @@ extension Parser {
       binding.append(comma)
     } while true
 
-    if isTuple {
-      if !hasAbandonedParsing, currentToken.column > layoutColumn, let close = consume(if: .punctuation, ">>") {
-        binding.append(close)
+    if let tupleOpening {
+      if !hasAbandonedParsing, currentToken.column > layoutColumn, currentToken.isTupleClosing {
+        binding.append(consumeAnyToken())
       } else {
+        let delimiter = tupleOpening.closingSpelling
         if !hasAbandonedParsing {
-          diagnoseMissing("missingTupleBinderEnd", "Expected '>>' after the tuple binding names.")
+          diagnoseMissing("missingTupleBinderEnd", "Expected '\(delimiter)' after the tuple binding names.")
         }
-        binding.append(missingToken(.punctuation, ">>"))
+        binding.append(missingToken(.punctuation, delimiter))
       }
     }
 
@@ -898,12 +907,12 @@ extension Parser {
   }
 
   private func lookaheadPastTupleMembership(after layoutColumn: Int) -> Lexer.LexemeSequence? {
-    guard at(.punctuation, "<<"), currentToken.column > layoutColumn else { return nil }
+    guard currentToken.tupleOpening != nil, currentToken.column > layoutColumn else { return nil }
     var lookahead = lexemes
     while let name = lookahead.next(), name.tokenKind == .identifier, name.column > layoutColumn,
       let separator = lookahead.next(), separator.tokenKind == .punctuation, separator.column > layoutColumn
     {
-      if separator.text == ">>" {
+      if separator.isTupleClosing {
         guard let membership = lookahead.next(), membership.tokenKind == .punctuation,
           membership.column > layoutColumn, membership.text == "\\in" || membership.text == "∈"
         else { return nil }
@@ -1297,7 +1306,7 @@ extension Parser {
   }
 
   /// Indexed expressions can also begin with a membership expression. Only a
-  /// matching closing bracket followed by == makes one a subsequent definition.
+  /// matching closing bracket and defining operator make one a subsequent definition.
   var atIndexedLocalDefinitionStart: Bool {
     guard var lookahead = lookaheadPastIndexedBindingName() else { return false }
     var depth = 1
@@ -1309,8 +1318,7 @@ extension Parser {
       case "]", "]_":
         depth -= 1
         if depth == 0 {
-          let next = lookahead.peek()
-          return token.text == "]" && next.tokenKind == .punctuation && next.text == "=="
+          return token.text == "]" && lookahead.peek().isSpelled(.definingOperator)
         }
       default:
         break
@@ -1324,7 +1332,7 @@ extension Parser {
     var lookahead = lexemes
     _ = lookahead.next()
     guard let binder = lookahead.next() else { return nil }
-    if binder.tokenKind == .punctuation, binder.text == "<<" { return lookahead }
+    if binder.tupleOpening != nil { return lookahead }
     let separator = lookahead.peek()
     guard binder.tokenKind == .identifier, separator.tokenKind == .punctuation,
       ["\\in", "∈", ","].contains(separator.text)
@@ -1383,7 +1391,7 @@ extension Parser {
       let equals =
         hasAbandonedParsing
         ? missingToken(.punctuation, "==")
-        : expect(.punctuation, "==", diagnostic: "missingDefiningOperator")
+        : expect(.definingOperator, diagnostic: "missingDefiningOperator")
       frame.localDefinitionHeader = [name] + parameters + [equals]
       if !hasAbandonedParsing, at(.keyword, "INSTANCE") {
         frame.localDefinitionHeader.append(contentsOf: parseInstantiationHeader())
@@ -1419,7 +1427,7 @@ extension Parser {
         let equals =
           hasAbandonedParsing
           ? missingToken(.punctuation, "==")
-          : expect(.punctuation, "==", diagnostic: "missingDefiningOperator")
+          : expect(.definingOperator, diagnostic: "missingDefiningOperator")
         frame.localDefinitionHeader.append(contentsOf: [close, equals])
         frame.localDefinition = .body(.functionDeclaration)
       }
@@ -1537,6 +1545,7 @@ private struct ExpressionSequence {
   let usesCallerTerminator: Bool
   let allowsOperatorArgument: Bool
   var fields: [RawSyntax]
+  var tupleOpening: TupleDelimiter?
   var labelRange: Range<Int>?
   var localDefinition: LocalDefinitionPhase?
   var localDefinitionHeader: [RawSyntax] = []
