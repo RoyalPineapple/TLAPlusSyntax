@@ -1,5 +1,6 @@
 import Dispatch
 import Foundation
+import RetainedHeapSupport
 import TLAPlusSyntax
 
 private enum Workload: String, CaseIterable {
@@ -38,17 +39,17 @@ private enum Workload: String, CaseIterable {
     self == .nestedGroups ? 2 * size + 9 : 3 * size + 6
   }
 
-  func expectedEditedBytes(size: Int) -> [UInt8] {
+  func expectedBytes(size: Int, targetLiteral: UInt = 0) -> [UInt8] {
     let body: String
     switch self {
     case .nestedGroups:
       let opening = String(repeating: "(", count: size)
       let closing = String(repeating: ")", count: size)
-      body = "Value == \(opening)9\(closing)"
+      body = "Value == \(opening)\(targetLiteral)\(closing)"
     case .wideDeclarations:
       let target = self.targetLiteralIndex(size: size)
       body = (0..<size).map { index in
-        let value = index == target ? 9 : 0
+        let value = index == target ? targetLiteral : 0
         return "Value\(index) == \(value)"
       }.joined(separator: "\n")
     }
@@ -106,6 +107,13 @@ struct SyntaxBenchmarks {
   static func main() {
     do {
       let arguments = CommandLine.arguments.dropFirst()
+      if arguments.first == "--retained-memory" {
+        guard arguments.count <= 2, let samples = Int(arguments.dropFirst().first ?? "5"), samples > 0 else {
+          throw BenchmarkError(description: "Usage: SyntaxBenchmarks --retained-memory [positive-sample-count]")
+        }
+        try runRetainedMemory(samples: samples)
+        return
+      }
       guard arguments.count <= 1, let samples = Int(arguments.first ?? "3"), samples > 0 else {
         throw BenchmarkError(description: "Usage: SyntaxBenchmarks [positive-sample-count]")
       }
@@ -159,7 +167,7 @@ struct SyntaxBenchmarks {
 
     var bytes: [UInt8] = []
     let printing = measure { bytes = edited!.syntaxTextBytes }
-    guard bytes == workload.expectedEditedBytes(size: size) else {
+    guard bytes == workload.expectedBytes(size: size, targetLiteral: 9) else {
       throw BenchmarkError(description: "\(workload.rawValue)/\(size): edited bytes differ from the expected module")
     }
 
@@ -173,5 +181,40 @@ struct SyntaxBenchmarks {
       String(bytes.count),
     ]
     print(columns.joined(separator: ","))
+  }
+
+  private static func runRetainedMemory(samples: Int) throws {
+    try RetainedHeapMeasurement.requireAvailable()
+    print("workload,size,sample,expressions,tokens,output_bytes,\(RetainedHeapMeasurement.Readings.csvHeader)")
+    for workload in Workload.allCases {
+      for size in [1_000, 10_000] {
+        let outputBytes = try verifyRetainedFixture(workload, size: size)
+        for sample in 0...samples {
+          let readings = try RetainedHeapMeasurement.measure(building: { try workload.makeModule(size: size) }) { module in
+            guard module.totalLength.utf8Length == outputBytes else {
+              throw BenchmarkError(description: "\(workload.rawValue)/\(size): measured module differs from the verified fixture")
+            }
+          }
+          if sample == 0 { continue }
+          let columns = [
+            workload.rawValue, String(size), String(sample), String(workload.expectedExpressionCount(size: size)),
+            String(workload.expectedTokenCount(size: size)), String(outputBytes), readings.csv,
+          ]
+          print(columns.joined(separator: ","))
+        }
+      }
+    }
+  }
+
+  @inline(never)
+  private static func verifyRetainedFixture(_ workload: Workload, size: Int) throws -> Int {
+    let module = try workload.makeModule(size: size)
+    let visitor = CountingVisitor(targetLiteralIndex: workload.targetLiteralIndex(size: size))
+    visitor.walk(module)
+    let expected = workload.expectedBytes(size: size)
+    guard visitor.target != nil, visitor.expressionCount == workload.expectedExpressionCount(size: size),
+      visitor.tokenCount == workload.expectedTokenCount(size: size), module.syntaxTextBytes == expected
+    else { throw BenchmarkError(description: "\(workload.rawValue)/\(size): invalid retained-memory fixture") }
+    return expected.count
   }
 }

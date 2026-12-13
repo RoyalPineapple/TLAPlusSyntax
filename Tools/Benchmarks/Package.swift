@@ -5,6 +5,7 @@ let package = Package(
   name: "ReaderBenchmarks",
   dependencies: [.package(name: "TLAPlusSyntax", path: "../..")],
   targets: [
+    .target(name: "RetainedHeapSupport"),
     .executableTarget(
       name: "ConfigurationBenchmarks",
       dependencies: [
@@ -16,13 +17,14 @@ let package = Package(
     .executableTarget(
       name: "DocumentBenchmarks",
       dependencies: [
+        "RetainedHeapSupport",
         .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
         .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
       ]
     ),
     .executableTarget(
       name: "SyntaxBenchmarks",
-      dependencies: [.product(name: "TLAPlusSyntax", package: "TLAPlusSyntax")]
+      dependencies: ["RetainedHeapSupport", .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax")]
     ),
     .executableTarget(
       name: "ModuleBenchmarks",
