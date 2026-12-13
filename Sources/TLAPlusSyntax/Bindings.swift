@@ -52,12 +52,31 @@ public struct PrefixOperatorExprSyntax: SyntaxProtocol {
   }
 
   public init(operator op: ExprSyntax.PrefixOperator, operand: ExprSyntax, grouping: ExprSyntax.Grouping) {
+    let tokenKind: TokenKind = IdentifierSyntax.reserved.contains(op.rawValue) ? .keyword : .punctuation
+    self.init(operator: op, spelling: op.rawValue, tokenKind: tokenKind, operand: operand, grouping: grouping)
+  }
+
+  /// Construct a prefix expression using the supplied spelling and the operator's usual precedence.
+  public init(
+    operator reference: OperatorReferenceExprSyntax, operand: ExprSyntax, grouping: ExprSyntax.Grouping = .conservative
+  ) throws {
+    let token = reference.operator
+    guard token.presence == .present, OperatorReferenceExprSyntax.acceptsReferenceSymbol(token.spelling, kind: token.tokenKind),
+      let op = ExprSyntax.PrefixOperator(spelling: token.text)
+    else { throw SyntaxError.expectedOperatorName }
+    self.init(operator: op, spelling: token.text, tokenKind: token.tokenKind, operand: operand, grouping: grouping)
+  }
+
+  private init(
+    operator op: ExprSyntax.PrefixOperator, spelling: String, tokenKind: TokenKind,
+    operand: ExprSyntax, grouping: ExprSyntax.Grouping
+  ) {
     let kind = ExprSyntax.Kind.prefix(op)
-    let keyword = IdentifierSyntax.reserved.contains(op.rawValue)
-    let spelling = RawSyntax.leaf(op.rawValue, keyword ? .keyword : .punctuation)
+    let token = RawSyntax.leaf(spelling, tokenKind)
     let grouped = operand.grouped(under: kind, grouping: grouping).node
-    let body = keyword || operand.expressionKind == .prefix(.negative) ? grouped.prefixed(" ") : grouped.separatedAfter(spelling)
-    expression = ExprSyntax(node: RawSyntax(.expression(kind), [spelling, body]))
+    let body = tokenKind == .keyword || operand.expressionKind == .prefix(.negative)
+      ? grouped.prefixed(" ") : grouped.separatedAfter(token)
+    expression = ExprSyntax(node: RawSyntax(.expression(kind), [token, body]))
   }
 
   public var `operator`: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }

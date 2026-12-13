@@ -649,6 +649,11 @@ for view in simpleExpressions {
       """
 
       public struct LabeledExprSyntax: SyntaxProtocol {
+        public enum Separator: String, Sendable {
+          case ascii = "::"
+          case unicode = "∷"
+        }
+
         public let expression: ExprSyntax
         public var _syntaxNode: Syntax { expression._syntaxNode }
 
@@ -674,8 +679,11 @@ for view in simpleExpressions {
           self.expression = expression
         }
 
-        public init(label: IdentifierSyntax, parameters: [IdentifierSyntax] = [], body: ExprSyntax) {
-          expression = .labeled(label, parameters: parameters, body: body)
+        public init(
+          label: IdentifierSyntax, parameters: [IdentifierSyntax] = [], separator: Separator = .ascii,
+          body: ExprSyntax
+        ) {
+          expression = .labeled(label, parameters: parameters, separator: separator, body: body)
         }
 
         public var label: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
