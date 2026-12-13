@@ -2,16 +2,19 @@ package enum FixedPunctuation {
   /// Fixed spellings from the SANY token vocabulary, in descending byte length
   /// within each leading-byte bucket. Parsing assigns their role and identity.
   package static let spellingsByFirstByte: [UInt8: [[UInt8]]] = {
-    let spellings = #"""
+    let punctuation = #"""
       = == => =< =| # ## ' ^ ^^ ^+ ^* ^# ~ ~> - -- -. -| -|- -+-> ---> -> * ** + ++
       < <= <: <=> <> << <- > >= >> >>_ . .. ... | || |- |= |-> |} & && $ $$ ?? % %% @ @@ ∷
       ! !! : :: :> := ::= ( (+) (-) (.) (/) (\X) ) [ [] []ASSUME []PROVE ] ]_ { {| } , ;
-      / // /\ /= \ \/ \A \AA \E \EE \X \approx \asymp \bigcirc \bullet \cap \cdot \circ
-      \cong \cup \div \doteq \equiv \geq \gg \in \intersect \land \leq \ll \lnot \lor
+      / // /\ /= \ \/ \X \approx \asymp \bigcirc \bullet \cap \cdot \circ
+      \cong \cup \div \doteq \equiv \geq \gg \intersect \land \leq \ll \lnot \lor
       \neg \notin \o \odot \ominus \oplus \oslash \otimes \prec \preceq \propto \sim
       \simeq \sqcap \sqcup \sqsubset \sqsubseteq \sqsupset \sqsupseteq \star
       \subset \subseteq \succ \succeq \supset \supseteq \times \union \uplus \wr ⟨ ⟩ ⟩_
       """#.split(whereSeparator: \.isWhitespace).map { Array($0.utf8) }
+    let quantifiers = QuantifiedExprSyntax.Quantifier.allCases.filter { $0.tokenKind == .punctuation }
+    let spellings = punctuation + quantifiers.map { Array($0.rawValue.utf8) }
+      + MembershipSpelling.allCases.map { Array($0.rawValue.utf8) }
     return Dictionary(grouping: spellings, by: { $0[0] }).mapValues { bucket in
       bucket.sorted { $0.count > $1.count }
     }
@@ -60,6 +63,12 @@ package enum BasedNaturalPrefix {
     case .hexadecimal: return (48...57).contains(digit) || (65...70).contains(digit) || (97...102).contains(digit)
     }
   }
+}
+
+/// The written membership token used before a binding domain.
+public enum MembershipSpelling: String, Sendable, CaseIterable {
+  case ascii = "\\in"
+  case unicode = "∈"
 }
 
 /// A spelling family for a tuple's opening or closing token.

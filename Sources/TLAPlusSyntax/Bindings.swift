@@ -125,38 +125,63 @@ public struct LetInExprSyntax: SyntaxProtocol {
 }
 
 extension QuantifierBindingSyntax {
-  public var isTuple: Bool {
-    guard let node = children(viewMode: .all).first, let first = TokenSyntax(node), first.tokenKind == .punctuation
-    else { return false }
-    return TupleDelimiter(rawValue: first.text) != nil
+  public var isTuple: Bool { leftAngle != nil }
+
+  public var leftAngle: TokenSyntax? {
+    guard let first = children(viewMode: .all).first.flatMap({ TokenSyntax($0) }),
+      first.tokenKind == .punctuation, TupleDelimiter(rawValue: first.text) != nil
+    else { return nil }
+    return first
+  }
+
+  public var rightAngle: TokenSyntax? {
+    guard isTuple else { return nil }
+    return children(viewMode: .all).lazy.compactMap { TokenSyntax($0) }.first {
+      $0.tokenKind == .punctuation && TupleDelimiter.isClosing($0.text)
+    }
   }
 
   public var names: [TokenSyntax] {
     children(viewMode: .all).compactMap { TokenSyntax($0) }.filter { $0.tokenKind == .identifier }
   }
 
+  public var membershipOperator: TokenSyntax? {
+    children(viewMode: .all).lazy.compactMap { TokenSyntax($0) }.first {
+      $0.tokenKind == .punctuation && MembershipSpelling(rawValue: $0.text) != nil
+    }
+  }
+
   public var domain: ExprSyntax? {
     children(viewMode: .all).last.flatMap { ExprSyntax($0) }
   }
 
-  public init(names: [IdentifierSyntax], domain: ExprSyntax? = nil) throws {
-    try self.init(names: names, domain: domain, isTuple: false)
+  public init(names: [IdentifierSyntax], domain: ExprSyntax? = nil, membership: MembershipSpelling = .ascii) throws {
+    try self.init(names: names, domain: domain, membership: membership, opening: nil, closing: nil)
   }
 
-  public init(tupleNames: [IdentifierSyntax], domain: ExprSyntax? = nil) throws {
-    try self.init(names: tupleNames, domain: domain, isTuple: true)
+  /// Construct a tuple binder with a matching closer by default.
+  public init(
+    tupleNames: [IdentifierSyntax], domain: ExprSyntax? = nil, membership: MembershipSpelling = .ascii,
+    openingDelimiter: TupleDelimiter = .ascii, closingDelimiter: TupleDelimiter? = nil
+  ) throws {
+    try self.init(names: tupleNames, domain: domain, membership: membership,
+      opening: openingDelimiter, closing: closingDelimiter ?? openingDelimiter)
   }
 
-  private init(names: [IdentifierSyntax], domain: ExprSyntax?, isTuple: Bool) throws {
+  private init(
+    names: [IdentifierSyntax], domain: ExprSyntax?, membership: MembershipSpelling,
+    opening: TupleDelimiter?, closing: TupleDelimiter?
+  ) throws {
     guard !names.isEmpty else { throw SyntaxError.emptyList }
-    var fields: [RawSyntax] = isTuple ? [.leaf("<<")] : []
+    guard domain != nil || membership == .ascii else { throw SyntaxError.invalidQuantifierBindings }
+    var fields: [RawSyntax] = opening.map { [.leaf($0.rawValue)] } ?? []
     for (index, name) in names.enumerated() {
       if index > 0 { fields.append(.leaf(",")) }
       fields.append(name.node.prefixed(index == 0 ? "" : " "))
     }
-    if isTuple { fields.append(.leaf(">>")) }
+    if let closing { fields.append(.leaf(closing.closingSpelling)) }
     if let domain {
-      fields.append(.leaf("\\in", space: " "))
+      fields.append(.leaf(membership.rawValue, space: " "))
       fields.append(domain.node.prefixed(" "))
     }
     _syntaxNode = Syntax(root: RawSyntax(.quantifierBinding, fields))
@@ -164,17 +189,26 @@ extension QuantifierBindingSyntax {
 }
 
 public struct QuantifiedExprSyntax: SyntaxProtocol {
-  public enum Quantifier: String, Sendable {
+  /// The written quantifier token, including accepted aliases for ordinary quantifiers.
+  public enum Quantifier: String, Sendable, CaseIterable {
     case universal = "\\A"
     case existential = "\\E"
+    case longUniversal = "\\forall"
+    case longExistential = "\\exists"
+    case unicodeUniversal = "∀"
+    case unicodeExistential = "∃"
     case temporalUniversal = "\\AA"
     case temporalExistential = "\\EE"
     case choose = "CHOOSE"
+
+    package var isTemporal: Bool { self == .temporalUniversal || self == .temporalExistential }
+    package var tokenKind: TokenKind { self == .choose ? .keyword : .punctuation }
   }
 
   public let expression: ExprSyntax
   public var _syntaxNode: Syntax { expression._syntaxNode }
   public var quantifier: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+  public var quantifierSpelling: Quantifier? { Quantifier(rawValue: quantifier.text) }
   public var bindings: [QuantifierBindingSyntax] {
     children(viewMode: .all).compactMap { QuantifierBindingSyntax($0) }
   }
@@ -196,14 +230,13 @@ public struct QuantifiedExprSyntax: SyntaxProtocol {
     bodyTrivia: Trivia = .space
   ) throws {
     guard let first = bindings.first else { throw SyntaxError.emptyList }
-    if quantifier == .temporalUniversal || quantifier == .temporalExistential {
-      guard bindings.count == 1, first.domain == nil else { throw SyntaxError.invalidQuantifierBindings }
-    }
-    guard bindings.allSatisfy({ ($0.domain == nil) == (first.domain == nil) }),
+    guard (!quantifier.isTemporal || first.domain == nil),
+      (first.domain != nil || bindings.count == 1),
+      bindings.allSatisfy({ ($0.domain == nil) == (first.domain == nil) }),
       quantifier == .choose || bindings.allSatisfy({ !$0.isTuple || $0.domain != nil }),
       quantifier != .choose || (bindings.count == 1 && (first.isTuple || first.names.count == 1))
     else { throw SyntaxError.invalidQuantifierBindings }
-    var fields = [RawSyntax.leaf(quantifier.rawValue, quantifier == .choose ? .keyword : .punctuation)]
+    var fields = [RawSyntax.leaf(quantifier.rawValue, quantifier.tokenKind)]
     for (index, binding) in bindings.enumerated() {
       if index > 0 { fields.append(.leaf(",")) }
       fields.append(binding._syntaxNode.raw.prefixed(" "))

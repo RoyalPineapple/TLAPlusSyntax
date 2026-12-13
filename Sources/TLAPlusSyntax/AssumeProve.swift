@@ -76,11 +76,6 @@ extension NewProofSymbolSyntax {
     fileprivate var permitsSignature: Bool { self != .variable && self != .variables }
   }
 
-  public enum MembershipSpelling: String, Sendable {
-    case ascii = "\\in"
-    case unicode = "∈"
-  }
-
   public init(
     name: IdentifierSyntax, qualifier: Qualifier? = nil, includesNew: Bool = true,
     domain: ExprSyntax? = nil, membership: MembershipSpelling = .ascii
@@ -139,7 +134,9 @@ extension NewProofSymbolSyntax {
   }
 
   public var membershipOperator: TokenSyntax? {
-    children(viewMode: .all).lazy.compactMap { TokenSyntax($0) }.first { $0.text == "\\in" || $0.text == "∈" }
+    children(viewMode: .all).lazy.compactMap { TokenSyntax($0) }.first {
+      $0.tokenKind == .punctuation && MembershipSpelling(rawValue: $0.text) != nil
+    }
   }
 
   public var domain: ExprSyntax? { children(viewMode: .all).last.flatMap { ExprSyntax($0) } }
