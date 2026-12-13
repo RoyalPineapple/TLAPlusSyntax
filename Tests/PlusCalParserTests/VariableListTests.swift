@@ -31,7 +31,8 @@ func plusCalReadsInitializedVariableListsWithNestedCommas(_ keyword: String) thr
   #expect(limit.trimmedRange.lowerBound.utf8Offset == expectedOffset)
   #expect(limit.leadingTrivia == Array(" (* λ *) ".utf8))
   let algorithmLoop = try #require(algorithm.loop)
-  #expect(algorithmLoop.label?.text == "Step")
+  #expect(algorithmLoop.parent?.id == algorithm.statements?.first?.id)
+  #expect(algorithm.statements?.first?.as(LabeledStmtSyntax.self)?.label.text == "Step")
   #expect(algorithmLoop.assignment?.target.text == "cursor")
   #expect(file.syntaxTextBytes == source)
   #expect(file.diagnostics.isEmpty)
@@ -88,7 +89,8 @@ func plusCalStopsVariablesBeforeADefinitionBlock(_ separator: String) throws {
   #expect(block.definitions.map(\.nameToken?.text) == ["Limit"])
   #expect(block.definitions[0].body?.trimmedDescription == "bound")
   let algorithmLoop = try #require(algorithm.loop)
-  #expect(algorithmLoop.label?.text == "Step")
+  #expect(algorithmLoop.parent?.id == algorithm.statements?.first?.id)
+  #expect(algorithm.statements?.first?.as(LabeledStmtSyntax.self)?.label.text == "Step")
   #expect(file.syntaxTextBytes == source)
 }
 

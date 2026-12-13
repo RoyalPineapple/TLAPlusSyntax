@@ -46,15 +46,61 @@ import Testing
   #expect(file.syntaxTextBytes == source)
 }
 
-@Test func plusCalRetainsTheSoleSequentialWhileProjection() throws {
-  let source = Array("(* --algorithm Single { variables x = 0; { Start: while (TRUE) { Inner: skip } } } *)".utf8)
+@Test(arguments: [AlgorithmSyntax.Dialect.c, .p], [false, true])
+func plusCalKeepsTheSameWhileLabelLayoutWithOrWithoutASibling(
+  _ dialect: AlgorithmSyntax.Dialect, _ hasSibling: Bool
+) throws {
+  let header = dialect == .c ? "{\r\n  {" : "\r\n  begin"
+  let body = dialect == .c ? "while (TRUE) { Inner: skip };" : "while TRUE do Inner: skip; end while;"
+  let footer = dialect == .c ? "\r\n  }\r\n} *)" : "\r\n  end algorithm; *)"
+  let prefix = "---- MODULE LoopLabel ----\r\n(* --algorithm LoopLabel " + header + "\r\n    (* label λ *) "
+  let suffix = ": (* loop π *) " + body + (hasSibling ? "\r\n    skip;" : "") + footer + "\r\n====\r\n"
+  let source = Array((prefix + "Start" + suffix).utf8)
   let file = PlusCalParser.Parser.parse(source: source)
   let algorithm = try file.requireSingleCompleteAlgorithm()
-  let statement = try #require(algorithm.statements?.first?.as(WhileStmtSyntax.self))
-  #expect(algorithm.loop?.id == statement.id)
-  #expect(statement.label?.text == "Start")
-  #expect(statement.statements.first?.as(LabeledStmtSyntax.self)?.label.text == "Inner")
+  let statements = try #require(algorithm.statements)
+  let label = try #require(statements.first?.as(LabeledStmtSyntax.self))
+  let loop = try #require(label.statement.as(WhileStmtSyntax.self))
+  #expect(statements.count == (hasSibling ? 2 : 1))
+  #expect(algorithm.loop?.id == (hasSibling ? nil : loop.id))
+  #expect(label.label.text == "Start")
+  #expect(label.labelToken.trimmedRange.lowerBound.utf8Offset == prefix.utf8.count)
+  #expect(label.labelToken.leadingTrivia == Array("\r\n    (* label λ *) ".utf8))
+  #expect(label.colon.parent?.id == label.id)
+  #expect(label.parent?.id == statements.id)
+  #expect(loop.parent?.id == label.id)
+  #expect(loop.tokens().first?.text == "while")
+  #expect(loop.tokens().first?.leadingTrivia == Array(" (* loop π *) ".utf8))
+  #expect(loop.statements.first?.as(LabeledStmtSyntax.self)?.label.text == "Inner")
+  #expect(label.trailingSemicolon?.id == loop.trailingSemicolon?.id)
+  #expect(loop.trailingSemicolon?.parent?.id == loop.id)
   #expect(file.syntaxTextBytes == source)
+
+  let visitor = WhileLabelVisitor()
+  visitor.walk(algorithm)
+  let inner = try #require(loop.statements.first?.as(LabeledStmtSyntax.self))
+  #expect(visitor.entered == [label.id, loop.id, inner.id])
+
+  let edited = try file.replacingLabel(label.labelToken.id, with: IdentifierSyntax(validating: "Entry"))
+  #expect(edited.syntaxTextBytes == Array((prefix + "Entry" + suffix).utf8))
+  let reread = try PlusCalParser.Parser.parse(source: edited.syntaxTextBytes).requireSingleCompleteAlgorithm()
+  let updated = try #require(reread.statements?.first?.as(LabeledStmtSyntax.self))
+  #expect(updated.label.text == "Entry")
+  #expect(updated.statement.syntaxTextBytes == loop.syntaxTextBytes)
+}
+
+private final class WhileLabelVisitor: PlusCalSyntaxVisitor {
+  var entered: [SyntaxIdentifier] = []
+
+  override func visit(_ node: LabeledStmtSyntax) -> SyntaxVisitorContinueKind {
+    entered.append(node.id)
+    return .visitChildren
+  }
+
+  override func visit(_ node: WhileStmtSyntax) -> SyntaxVisitorContinueKind {
+    entered.append(node.id)
+    return .visitChildren
+  }
 }
 
 @Test func plusCalReadsBareTwoPhaseCommitConditionalsAtADocumentBoundary() throws {

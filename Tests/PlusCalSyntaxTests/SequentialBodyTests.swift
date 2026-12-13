@@ -35,11 +35,14 @@ import Testing
   let updated = try file.replacingLabel(label.labelToken.id, with: IdentifierSyntax(validating: "Enter"))
   #expect(updated.algorithm?.statements?.first?.as(LabeledStmtSyntax.self)?.label.text == "Enter")
 
-  let loop = WhileStmtSyntax(label: first, condition: .boolean(true), assignment: write)
-  let oldBuilder = AlgorithmSyntax(name: name, variable: variable, loop: loop)
-  #expect(oldBuilder.loop?.id == oldBuilder.statements?.first?.id)
-  #expect(oldBuilder.loop?.label == first)
-  #expect(oldBuilder.loop?.parent?.id == oldBuilder.statements?.id)
+  let loop = WhileStmtSyntax(condition: .boolean(true), assignment: write)
+  let start = LabeledStmtSyntax(label: first, statement: .whileLoop(loop))
+  let sole = try AlgorithmSyntax(name: name, variable: variable, statements: [.labeled(start)])
+  let positionedStart = try #require(sole.statements?.first?.as(LabeledStmtSyntax.self))
+  #expect(sole.loop?.id == positionedStart.statement.id)
+  #expect(positionedStart.label == first)
+  #expect(sole.loop?.parent?.id == positionedStart.id)
+  #expect(positionedStart.parent?.id == sole.statements?.id)
 
   #expect(throws: SyntaxError.emptyList) { try AlgorithmSyntax(name: name, variable: variable, statements: []) }
 }
