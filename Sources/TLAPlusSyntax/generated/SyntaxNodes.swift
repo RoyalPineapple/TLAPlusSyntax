@@ -260,6 +260,7 @@ public struct OperatorDeclSyntax: SyntaxProtocol {
     try self.init(name, parameterSignatures: parameters.map { OperatorSignatureSyntax(name: $0, arity: 0) }, body: body)
   }
 
+  /// Preserve supplied parameter trivia and default to a space after commas.
   public init(_ name: String, parameterSignatures: [OperatorSignatureSyntax], body: ExprSyntax) throws {
     self.init(name: try IdentifierSyntax(validating: name), parameterSignatures: parameterSignatures, body: body)
   }
@@ -346,6 +347,7 @@ public struct FunctionDeclSyntax: SyntaxProtocol {
     try! self.init(name: name, bindings: [QuantifierBindingSyntax(names: [binder], domain: domain)], body: body)
   }
 
+  /// Preserve supplied binder trivia and default to a space after commas.
   public init(name: IdentifierSyntax, bindings: [QuantifierBindingSyntax], body: ExprSyntax) throws {
     guard let first = bindings.first, let token = first.names.first, first.domain != nil,
       bindings.allSatisfy({ !$0.names.isEmpty && $0.domain != nil })
@@ -355,7 +357,8 @@ public struct FunctionDeclSyntax: SyntaxProtocol {
     var fields = [name.node, RawSyntax.leaf("[")]
     for (index, binding) in bindings.enumerated() {
       if index > 0 { fields.append(.leaf(",")) }
-      fields.append(binding._syntaxNode.raw.withLeadingTrivia(index == 0 ? [] : [32]))
+      let node = binding._syntaxNode.raw
+      fields.append(index > 0 && node.leadingTrivia.isEmpty ? node.prefixed(" ") : node)
     }
     fields += [.leaf("]"), .leaf("==", space: " "), body.node.withExpressionTrivia([32])]
     self = Self(Syntax(root: RawSyntax(.functionDeclaration, fields)))!

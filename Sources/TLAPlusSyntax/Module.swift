@@ -196,7 +196,8 @@ package func definitionHead(_ name: IdentifierSyntax, parameters: [OperatorSigna
     fields.append(.leaf("("))
     for (index, parameter) in parameters.enumerated() {
       if index > 0 { fields.append(.leaf(",")) }
-      fields.append(parameter.declarationNode.withLeadingTrivia(index == 0 ? [] : [32]))
+      let node = parameter.declarationNode
+      fields.append(index > 0 && node.leadingTrivia.isEmpty ? node.prefixed(" ") : node)
     }
     fields.append(.leaf(")"))
   }
@@ -346,8 +347,10 @@ extension OperatorSignatureSyntax {
 
   static func forDeclarationField(_ field: Syntax) -> Self? {
     if let signature = Self(field) { return signature }
-    guard let token = TokenSyntax(field), let identifier = try? IdentifierSyntax(validating: token.text) else { return nil }
-    return Self(name: identifier, arity: 0)
+    guard let token = TokenSyntax(field), (try? IdentifierSyntax(validating: token.text)) != nil else { return nil }
+    // A bare parameter remains a token in the declaration, but its typed
+    // signature still carries the original spelling, trivia, and byte position.
+    return Self(Syntax(root: RawSyntax(.operatorSignature, [field.raw]), offset: field.position.utf8Offset))
   }
 
   var identifier: IdentifierSyntax? { try? IdentifierSyntax(validating: name.text) }
