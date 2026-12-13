@@ -120,13 +120,10 @@ Resolve coordinates in the reported target revision first. Convert the external 
 
 Test a repeated read with identical spelling, two syntactically identical additions on different arms, an outlined helper with several callers, Unicode before an error, a synthetic guard with no unique source, and an intentionally stale document revision.
 
-## Possible SwiftTLA adoption, after the library stands alone
+## SwiftTLA adoption
 
-At SwiftTLA-next revision `467c6de80c390ec57db498935c6ad314121e5e32`, inspect these consumer boundaries. They are examples, never dependencies.
+[SwiftTLA PR #481](https://github.com/RoyalPineapple/SwiftTLA/pull/481) merged with [an exact dependency on 0.1.0](https://github.com/RoyalPineapple/SwiftTLA/blob/a944ae6afd5961234acee47c67219777d7d4d569/Package.swift). The integration reported byte-identical output for 248 TLA+ modules and 186 configurations. That comparison covers the emitted files at adoption.
 
-1. `Sources/SwiftTLA/SpecCompilation.swift`, around lines 843–900, reconstructs the target variable list from text, recognizes a prior INSTANCE by a whole line and inserts definitions before the final delimiter. Carry a typed module through linking and render once at export. Keep the existing public file bundle.
-2. `Sources/SwiftTLA/CompiledTLARenderer.swift`, around line 2672, mixes text fragments and operand indices. Convert one operator family at a time while preserving the explicit work stack. Do not transfer client-specific semantic choices into the printer.
-3. `Sources/SwiftTLA/AlgorithmPlusCalRenderer.swift` already separates statements from expressions. Return statement nodes and reuse the expression builder. Retain the independent translator route.
-4. `Sources/SwiftTLANativeCompiler/MacroCompilation.swift`, around line 104, already returns paired artifacts. Reuse that composition point for an optional debugging client. Leave Swift-only generation independent.
+A second control changed a `WITH` substitution to a different syntactically valid operand. Parsing still succeeded. SwiftTLA's independent operand comparison caught the change. Keep that distinction in client tests. This package can represent and preserve both spellings. Only the consumer knows which operand it intended.
 
-For each adoption, compare imports, selected CFG behavior, values, transitions, failure observations and origin locations on the same input. A text-format change requires an explicit compatibility decision where a consumer binds exact bytes. Keep independent checks of the physical output. No change in another repository is part of the standalone package's first release.
+For a new integration, compare source bytes and tree shape separately from the consumer's checks of bindings, selected configuration and behavior. Keep the independent checks on the physical output.
