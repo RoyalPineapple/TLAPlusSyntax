@@ -320,7 +320,7 @@ extension ModuleSyntax {
     if declarations.dropFirst().contains(where: { $0.kind == .extendsDeclaration }) { throw SyntaxError.misplacedExtends }
   }
 
-  private static func checkRemoval(of source: Syntax, discardingInternalComments: Bool) throws {
+  package static func checkRemoval(of source: Syntax, discardingInternalComments: Bool) throws {
     if !discardingInternalComments, source.tokens().dropFirst().contains(where: { hasComment($0.leadingTrivia) }) {
       throw SyntaxError.wouldDiscardComments
     }
