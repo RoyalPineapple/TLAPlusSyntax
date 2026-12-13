@@ -16,6 +16,28 @@ public struct SubexpressionApplicationExprSyntax: SyntaxProtocol {
   public var rightParen: TokenSyntax { TokenSyntax(children(viewMode: .all).last!)! }
 }
 
+extension SubexpressionIndexExprSyntax {
+  /// Construct a selector using its decimal spelling, including leading zeroes.
+  public init(base: ExprSyntax, index: String) throws {
+    guard base.isSubexpressionSelectorBase else { throw SyntaxError.expectedOperatorName }
+    guard !index.utf8.isEmpty, index.utf8.allSatisfy({ (48...57).contains($0) }) else {
+      throw SyntaxError.invalidNumeral(index)
+    }
+    expression = ExprSyntax(node: RawSyntax(.expression(.subexpressionIndex), [
+      base.node, .leaf("!"), .leaf(index, .integer),
+    ]))
+  }
+}
+
+extension SubexpressionColonExprSyntax {
+  public init(base: ExprSyntax) throws {
+    guard base.isSubexpressionSelectorBase else { throw SyntaxError.expectedOperatorName }
+    expression = ExprSyntax(node: RawSyntax(.expression(.subexpressionColon), [
+      base.node, .leaf("!"), .leaf(":"),
+    ]))
+  }
+}
+
 extension SubexpressionNavigationExprSyntax {
   /// The written navigation symbol. Its interpretation depends on the client.
   public enum Selector: String, Sendable {
@@ -27,12 +49,18 @@ extension SubexpressionNavigationExprSyntax {
   public var selector: Selector { Selector(rawValue: selectorToken.text)! }
 
   public init(base: ExprSyntax, selector: Selector) throws {
-    guard ExprSyntax.Kind.subexpressionNavigation.acceptsBase(base.expressionKind) else {
+    guard base.isSubexpressionSelectorBase else {
       throw SyntaxError.expectedOperatorName
     }
     expression = ExprSyntax(node: RawSyntax(.expression(.subexpressionNavigation), [
       base.node, .leaf("!", .punctuation), .leaf(selector.rawValue, .punctuation),
     ]))
+  }
+}
+
+extension ExprSyntax {
+  var isSubexpressionSelectorBase: Bool {
+    Kind.subexpressionNavigation.acceptsBase(expressionKind) && hasCompleteExpressionSyntax
   }
 }
 

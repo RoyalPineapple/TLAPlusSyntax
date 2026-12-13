@@ -44,7 +44,7 @@ extension QualifiedReferenceExprSyntax {
       }
       base = qualifier.node
     }
-    guard Self.isCompleteQualifier(qualifier) else { throw SyntaxError.expectedOperatorName }
+    guard qualifier.hasCompleteExpressionSyntax else { throw SyntaxError.expectedOperatorName }
     return base
   }
 
@@ -55,18 +55,23 @@ extension QualifiedReferenceExprSyntax {
       .expression(.qualifiedReference), [qualifier, .leaf("!"), distinctMember]
     ))
   }
+}
 
-  private static func isCompleteQualifier(_ qualifier: ExprSyntax) -> Bool {
-    let byteRange = qualifier.position.utf8Offset..<qualifier.endPosition.utf8Offset
-    guard !qualifier._syntaxNode.arena.diagnostics.contains(where: { $0.range.overlaps(byteRange) }) else { return false }
-    var pending = [qualifier.node]
-    while let node = pending.popLast() {
-      if node.token?.presence == .missing || node.kind == .expression(.missing)
-        || node.kind == .unexpectedNodes || node.kind == .token(.unexpected)
+extension ExprSyntax {
+  /// References and their arguments accept expressions, including a proof
+  /// step reference in its own proof context.
+  var hasCompleteExpressionSyntax: Bool {
+    let byteRange = position.utf8Offset..<endPosition.utf8Offset
+    guard !_syntaxNode.arena.diagnostics.contains(where: { $0.range.overlaps(byteRange) }) else { return false }
+    var pending = [node]
+    while let child = pending.popLast() {
+      if child.token?.presence == .missing || child.kind == .expression(.missing)
+        || child.kind == .unexpectedNodes || child.kind == .token(.unexpected)
+        || child.kind == .expression(.assumeProve) || child.kind == .expression(.previousFact)
       {
         return false
       }
-      pending.append(contentsOf: node.children)
+      pending.append(contentsOf: child.children)
     }
     return true
   }
