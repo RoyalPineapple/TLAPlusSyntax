@@ -206,7 +206,7 @@ extension Parser {
     repeat {
       var binding = parseBindingPrefix(after: -1, allowsMultipleNames: true, requiresDomain: requiresDomain)
       if binding.hasDomain {
-        let domain = parseSequenceExpression(stoppingBefore: Self.isProofBindingSeparator)
+        let domain = parseSequenceExpression(stoppingBefore: .proofBinding)
         binding.fields.append(domain)
       }
       fields.append(RawSyntax(.quantifierBinding, binding.fields))
@@ -217,14 +217,10 @@ extension Parser {
     return fields
   }
 
-  private static func isProofBindingSeparator(_ token: Lexer.Lexeme) -> Bool {
-    token.tokenKind == .punctuation && (token.text == "," || token.text == ":")
-  }
-
   private mutating func parseWitnessProofStep() -> RawSyntax {
     var fields = [consumeAnyToken()]
     repeat {
-      fields.append(parseSequenceExpression(stoppingBefore: { $0.tokenKind == .punctuation && $0.text == "," }))
+      fields.append(parseSequenceExpression(stoppingBefore: .witness))
       guard !hasAbandonedParsing, let comma = consume(if: .punctuation, ",") else { break }
       fields.append(comma)
     } while true

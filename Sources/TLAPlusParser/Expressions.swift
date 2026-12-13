@@ -15,13 +15,48 @@
 import TLAPlusSyntax
 
 extension Parser {
+  /// Use a value for the caller's boundary so the optimizer can share one
+  /// expression loop across the different contexts that invoke it.
+  enum ExpressionTerminator {
+    case none
+    case definition(DefinitionTerminator)
+    case substitution(DefinitionTerminator)
+    case functionDomain(DefinitionTerminator)
+    case assumeProve, proofList, proofBinding, witness
+    case embedded(Set<String>)
+
+    func callAsFunction(_ token: Lexer.Lexeme) -> Bool {
+      switch self {
+      case .none:
+        return false
+      case .definition(let end):
+        return end(token)
+      case .substitution(let end):
+        return token.text == "," || end(token)
+      case .functionDomain(let end):
+        return end(token) || token.isSpelled(.definingOperator)
+          || (token.tokenKind == .punctuation && (token.text == "," || token.text == "]"))
+      case .assumeProve:
+        return Parser.isAssumeProveSeparator(token)
+      case .proofList:
+        return Parser.isProofListSeparator(token)
+      case .proofBinding:
+        return token.tokenKind == .punctuation && (token.text == "," || token.text == ":")
+      case .witness:
+        return token.tokenKind == .punctuation && token.text == ","
+      case .embedded(let spellings):
+        return spellings.contains(token.text)
+      }
+    }
+  }
+
   /// Parse a sequence of expressions. Each open group has its own sequence
   /// frame, and the fixed operator table determines when infix nodes can fold.
   ///
   /// The caller can stop the sequence before a separator or keyword. A
   /// parenthesized expression has its own terminator at the next nesting level.
   mutating func parseSequenceExpression(
-    stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool = { _ in false },
+    stoppingBefore isTerminator: ExpressionTerminator = .none,
     allowingOperatorArgument: Bool = false,
     allowingPreviousFact: Bool = false,
     allowingPreviousValue: Bool = false,
@@ -44,7 +79,8 @@ extension Parser {
     while true {
       let index = frames.count - 1
       let usesCallerTerminator = frames[index].allowsCallerTerminator
-      let atCallerTerminator = !hasAbandonedParsing && usesCallerTerminator && isTerminator(currentToken)
+      let boundary = usesCallerTerminator ? isTerminator : .none
+      let atCallerTerminator = !hasAbandonedParsing && boundary(currentToken)
       let column = currentToken.column
       let outdented = column <= frames[index].layoutColumn
       let recoveringOuterDomain = recoveringFunctionDomain && index == 0
@@ -103,13 +139,13 @@ extension Parser {
           continue
         }
         if !hasAbandonedParsing, !atCallerTerminator, frames[index].canStartOperatorArgument,
-          atBareOperatorArgument(stoppingBefore: { usesCallerTerminator && isTerminator($0) })
+          atBareOperatorArgument(stoppingBefore: boundary)
         {
           frames[index].appendOperand(RawSyntax(.expression(.operatorReference), [consumeAnyToken()]))
           continue
         }
         if !hasAbandonedParsing, !atCallerTerminator,
-          atUnqualifiedSymbolicHead(after: frames[index].layoutColumn, stoppingBefore: { usesCallerTerminator && isTerminator($0) })
+          atUnqualifiedSymbolicHead(after: frames[index].layoutColumn, stoppingBefore: boundary)
         {
           if peek().text == "!" {
             frames[index].appendOperand(RawSyntax(.expression(.operatorReference), [consumeAnyToken()]))
@@ -129,7 +165,7 @@ extension Parser {
         }
         if !hasAbandonedParsing, !atCallerTerminator,
           let head = labelHead(
-            after: frames[index].layoutColumn, stoppingBefore: { usesCallerTerminator && isTerminator($0) }
+            after: frames[index].layoutColumn, stoppingBefore: boundary
           )
         {
           guard nestingLevel + index < maximumNestingLevel else {
@@ -271,7 +307,7 @@ extension Parser {
           let next = peek()
           let layoutColumn = frames[index].layoutColumn
           let atLayoutBoundary = next.column <= layoutColumn
-          let atSuffixBoundary = atLayoutBoundary || (usesCallerTerminator && isTerminator(next))
+          let atSuffixBoundary = atLayoutBoundary || boundary(next)
           let hasArguments = !atSuffixBoundary && next.tokenKind == .punctuation && next.text == "("
           if hasArguments, nestingLevel + index >= maximumNestingLevel {
             abandonParsing("maximumNestingLevel", "Expression nesting exceeds the parser limit.")
@@ -309,7 +345,7 @@ extension Parser {
             } else if (allowingProofOperators && atProofListOperatorReference)
               || atQualifiedOperatorMember(
                 after: layoutColumn, allowingOperatorArgument: frames[index].canStartOperatorArgument,
-                stoppingBefore: { usesCallerTerminator && isTerminator($0) }
+                stoppingBefore: boundary
               )
             {
               member = consumeAnyToken()
@@ -576,7 +612,7 @@ extension Parser {
       || at(.punctuation, "}") || at(.punctuation, ",") || at(.punctuation, ":") || atMapsto || atRightArrow
   }
 
-  private func atBareOperatorArgument(stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool) -> Bool {
+  private func atBareOperatorArgument(stoppingBefore isTerminator: ExpressionTerminator) -> Bool {
     // Prefix and junction spellings can also start a complete expression.
     atOperatorReferenceSymbol && followingTokenEndsExpression(stoppingBefore: isTerminator)
   }
@@ -586,7 +622,7 @@ extension Parser {
   }
 
   private func atUnqualifiedSymbolicHead(
-    after layoutColumn: Int, stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool
+    after layoutColumn: Int, stoppingBefore isTerminator: ExpressionTerminator
   ) -> Bool {
     guard OperatorReferenceExprSyntax.acceptsUnqualifiedHead(currentToken.spelling, kind: currentToken.tokenKind) else {
       return false
@@ -596,7 +632,7 @@ extension Parser {
       && (next.text == "(" || next.text == "!") && !isTerminator(next)
   }
 
-  private func followingTokenEndsExpression(stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool) -> Bool {
+  private func followingTokenEndsExpression(stoppingBefore isTerminator: ExpressionTerminator) -> Bool {
     var lookahead = self
     guard let next = lookahead.lexemes.next() else { return false }
     lookahead.currentToken = next
@@ -604,7 +640,7 @@ extension Parser {
   }
 
   private func atQualifiedOperatorMember(
-    after layoutColumn: Int, allowingOperatorArgument: Bool, stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool
+    after layoutColumn: Int, allowingOperatorArgument: Bool, stoppingBefore isTerminator: ExpressionTerminator
   ) -> Bool {
     // Qualified product symbols enter through the qualified-name grammar,
     // including the ASCII spellings excluded from bare operator arguments.
@@ -729,7 +765,7 @@ extension Parser {
     case bare, parameterized
   }
 
-  private func labelHead(after layoutColumn: Int, stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool) -> LabelHead? {
+  private func labelHead(after layoutColumn: Int, stoppingBefore isTerminator: ExpressionTerminator) -> LabelHead? {
     if currentToken.isSpelled(.labelSeparator) { return .bare }
     guard at(.identifier) else { return nil }
 
@@ -1392,7 +1428,7 @@ extension Parser {
       if !hasAbandonedParsing, at(.keyword, "INSTANCE") {
         let inClosesLet = inClosesLetAfterInstanceKeyword()
         frame.localDefinitionHeader.append(contentsOf: parseInstantiationHeader(
-          stoppingBefore: { $0.text == "IN" && inClosesLet }
+          stoppingBefore: inClosesLet ? .letBody : .none
         ))
         if let keyword = consume(if: .keyword, "WITH") {
           frame.localDefinitionHeader.append(keyword)

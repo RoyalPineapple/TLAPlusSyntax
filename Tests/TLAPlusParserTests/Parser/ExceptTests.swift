@@ -57,7 +57,7 @@ import Testing
 
 @Test func parserLeavesCallerDelimiterWhenExceptCloserIsMissing() {
   var parser = Parser(Array("[a EXCEPT ![f[x]] = 1)".utf8))
-  let expression = parser.parseSequenceExpression(stoppingBefore: { $0.text == ")" })
+  let expression = parser.parseSequenceExpression(stoppingBefore: .embedded([")"]))
   #expect(expression.kind == .expression(.except))
   #expect(parser.currentToken.text == ")")
   #expect(parser.diagnostics.first?.code == "missingRightBracket")

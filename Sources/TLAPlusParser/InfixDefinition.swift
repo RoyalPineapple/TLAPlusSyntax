@@ -18,9 +18,9 @@ extension Parser {
     [consumeAnyToken(), consumeAnyToken(), consumeAnyToken(), consumeAnyToken()]
   }
 
-  mutating func parseInfixDefinition(stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool = { _ in false }) -> RawSyntax? {
+  mutating func parseInfixDefinition(stoppingBefore isTerminator: DefinitionTerminator = .none) -> RawSyntax? {
     guard atInfixDefinitionStart else { return nil }
     let head = consumeInfixDefinitionHead()
-    return RawSyntax(.infixOperatorDeclaration, head + [parseSequenceExpression(stoppingBefore: isTerminator)])
+    return RawSyntax(.infixOperatorDeclaration, head + [parseSequenceExpression(stoppingBefore: .definition(isTerminator))])
   }
 }

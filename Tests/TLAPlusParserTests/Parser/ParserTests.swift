@@ -104,7 +104,7 @@ import Testing
 
 @Test func parserLeavesCallerTerminatorAtOuterExpressionDepth() {
   var parser = Parser(Array("(a + b) + c".utf8))
-  let expression = parser.parseSequenceExpression(stoppingBefore: { $0.text == "+" })
+  let expression = parser.parseSequenceExpression(stoppingBefore: .embedded(["+"]))
   #expect(parser.diagnostics.isEmpty)
   #expect(expression.kind == .expression(.parentheses))
   #expect(expression.children.count == 3)
