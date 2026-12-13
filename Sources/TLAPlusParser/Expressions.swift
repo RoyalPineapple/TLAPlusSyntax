@@ -25,7 +25,6 @@ extension Parser {
     allowingOperatorArgument: Bool = false,
     allowingPreviousFact: Bool = false,
     allowingPreviousValue: Bool = false,
-    allowingProofStepReferences: Bool = false,
     allowingProofOperators: Bool = false,
     recoveringFunctionDomain: Bool = false,
     nestingLevel: Int = 0
@@ -56,7 +55,7 @@ extension Parser {
       }
 
       if frames[index].expectsOperand {
-        if allowingProofStepReferences, !hasAbandonedParsing, !atCallerTerminator, !outdented, atProofStepReference {
+        if !hasAbandonedParsing, !atCallerTerminator, !outdented, atProofStepReference {
           frames[index].appendOperand(parseProofStepReference())
           continue
         }

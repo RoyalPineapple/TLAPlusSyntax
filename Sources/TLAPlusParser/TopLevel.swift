@@ -419,7 +419,7 @@ extension Parser {
     token.tokenKind == .keyword && ["BY", "OBVIOUS", "OMITTED"].contains(token.text)
   }
 
-  mutating func parseTerminalProof(allowingStepReferences: Bool = false) -> RawSyntax {
+  mutating func parseTerminalProof() -> RawSyntax {
     var fields: [RawSyntax] = []
     if let proof = consume(if: .keyword, "PROOF") {
       fields.append(proof)
@@ -430,13 +430,13 @@ extension Parser {
       if let only = consume(if: .keyword, "ONLY") {
         fields.append(only)
       }
-      fields.append(parseProofUseBody(allowingStepReferences: allowingStepReferences))
+      fields.append(parseProofUseBody())
     }
     return RawSyntax(.terminalProof, fields)
   }
 
-  mutating func parseUseOrHide(inProof: Bool = false) -> RawSyntax {
-    let allowsOnly = inProof && at(.keyword, "USE")
+  mutating func parseUseOrHide() -> RawSyntax {
+    let allowsOnly = inNumberedProof && at(.keyword, "USE")
     var fields = [consumeAnyToken()]
     var unexpected: RawSyntax?
     if at(.keyword, "ONLY") {
@@ -447,41 +447,40 @@ extension Parser {
         unexpected = RawSyntax(.unexpectedNodes, [consumeAnyToken()])
       }
     }
-    let body = parseProofUseBody(allowingStepReferences: inProof)
+    let body = parseProofUseBody()
     fields.append(unexpected.map { RawSyntax(.proofUseBody, [$0] + body.children) } ?? body)
     return RawSyntax(.useOrHideDeclaration, fields)
   }
 
   /// As in SANY's UseOrHideOrBy, the optional fact list precedes a DEF list.
-  mutating func parseProofUseBody(allowingStepReferences: Bool = false) -> RawSyntax {
+  mutating func parseProofUseBody() -> RawSyntax {
     var fields: [RawSyntax] = []
-    if atProofUseBodyBoundary, !(allowingStepReferences && atProofStepReference) {
+    if atProofUseBodyBoundary, !atProofStepReference {
       diagnoseMissing("missingProofUseBody", "Expected proof facts or a DEF list.")
     } else if !Self.isProofDefinitionKeyword(currentToken) {
-      let facts = parseProofReferenceList(isDefinition: false, allowingStepReferences: allowingStepReferences)
+      let facts = parseProofReferenceList(isDefinition: false)
       fields.append(RawSyntax(.proofFactList, facts))
     }
     if !hasAbandonedParsing, Self.isProofDefinitionKeyword(currentToken) {
       let keyword = consumeAnyToken()
-      let definitions = parseProofReferenceList(isDefinition: true, allowingStepReferences: allowingStepReferences)
+      let definitions = parseProofReferenceList(isDefinition: true)
       fields.append(RawSyntax(.proofDefinitionList, [keyword] + definitions))
     }
     return RawSyntax(.proofUseBody, fields)
   }
 
-  private mutating func parseProofReferenceList(isDefinition: Bool, allowingStepReferences: Bool) -> [RawSyntax] {
+  private mutating func parseProofReferenceList(isDefinition: Bool) -> [RawSyntax] {
     var fields: [RawSyntax] = []
     repeat {
-      fields.append(parseProofReference(isDefinition: isDefinition, allowingStepReferences: allowingStepReferences))
+      fields.append(parseProofReference(isDefinition: isDefinition))
       guard !hasAbandonedParsing, let comma = consume(if: .punctuation, ",") else { break }
       fields.append(comma)
     } while true
     return fields
   }
 
-  private mutating func parseProofReference(isDefinition: Bool, allowingStepReferences: Bool) -> RawSyntax {
-    let startsStepReference = allowingStepReferences && atProofStepReference
-    if (!startsStepReference && atProofUseBodyBoundary) || Self.isProofListSeparator(currentToken) {
+  private mutating func parseProofReference(isDefinition: Bool) -> RawSyntax {
+    if (atProofUseBodyBoundary && !atProofStepReference) || Self.isProofListSeparator(currentToken) {
       if isDefinition {
         diagnoseMissing("missingProofDefinition", "Expected a definition reference.")
       } else {
@@ -502,10 +501,7 @@ extension Parser {
     if atStandaloneProofOperator(isDefinition: isDefinition) {
       return RawSyntax(.proofOperatorReference, [consumeAnyToken()])
     }
-    return parseSequenceExpression(
-      stoppingBefore: Self.isProofListSeparator, allowingProofStepReferences: allowingStepReferences,
-      allowingProofOperators: true
-    )
+    return parseSequenceExpression(stoppingBefore: Self.isProofListSeparator, allowingProofOperators: true)
   }
 
   private static func isProofListSeparator(_ token: Lexer.Lexeme) -> Bool {
