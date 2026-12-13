@@ -41,10 +41,28 @@ extension ProofStepSyntax {
     try self.init(marker: marker, payload: payload, proof: proof, structuredProof: structuredProof)
   }
 
+  init(
+    marker: ProofStepMarkerSyntax, payload: some SyntaxProtocol,
+    proof: TerminalProofSyntax? = nil, structuredProof: StructuredProofSyntax? = nil
+  ) throws {
+    try requireCompleteProofSyntax(payload._syntaxNode)
+    let raw = payload._syntaxNode.raw
+    try self.init(
+      marker: marker, payload: raw.leadingTrivia.isEmpty ? raw.prefixed(" ") : raw,
+      proof: proof, structuredProof: structuredProof
+    )
+  }
+
   private init(
     marker: ProofStepMarkerSyntax, payload: RawSyntax, proof: TerminalProofSyntax?, structuredProof: StructuredProofSyntax?
   ) throws {
     guard proof == nil || structuredProof == nil else { throw SyntaxError.invalidProofLayout }
+    if proof != nil || structuredProof != nil {
+      switch payload.kind {
+      case .expression, .proofQed, .proofCase, .proofSuffices, .proofPick: break
+      default: throw SyntaxError.invalidProofLayout
+      }
+    }
     try requireCompleteProofSyntax(marker._syntaxNode)
     var fields = [marker._syntaxNode.raw, payload]
     if let proof {
@@ -260,7 +278,7 @@ private func onProofLine(_ raw: RawSyntax) -> RawSyntax {
   return raw.prefixed("\n")
 }
 
-private func requireAssertion(_ statement: ExprSyntax) throws {
+func requireAssertion(_ statement: ExprSyntax) throws {
   if statement.expressionKind == .assumeProve {
     try requireCompleteProofSyntax(statement._syntaxNode)
   } else {
