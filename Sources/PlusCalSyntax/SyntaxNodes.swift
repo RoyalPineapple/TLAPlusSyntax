@@ -29,6 +29,8 @@ public struct AlgorithmSyntax: SyntaxProtocol {
   public let macros: MacroDeclListSyntax?
   public let procedures: ProcedureListSyntax?
   public let statements: StatementListSyntax?
+  /// The while statement when the sequential body contains exactly one loop.
+  /// An explicit label belongs to the enclosing statement.
   public let loop: WhileStmtSyntax?
   public let processes: ProcessListSyntax?
   public let dialect: Dialect
@@ -110,7 +112,13 @@ public struct AlgorithmSyntax: SyntaxProtocol {
     self.macros = macros
     self.procedures = procedures
     self.statements = statements
-    self.loop = statements.flatMap { $0.count == 1 ? $0[0].as(WhileStmtSyntax.self) : nil }
+    self.loop = statements.flatMap { statements in
+      guard statements.count == 1 else { return nil }
+      var statement = statements[statements.startIndex]
+      if case .labeled(let labeled) = statement { statement = labeled.statement }
+      guard case .whileLoop(let loop) = statement else { return nil }
+      return loop
+    }
     self.processes = processes
     self.dialect = dialect
   }
@@ -576,14 +584,7 @@ public struct VariableBindingSyntax: SyntaxProtocol {
 }
 
 public struct WhileStmtSyntax: SyntaxProtocol {
-  // PlusCal statement introducers and body delimiters are reserved as labels.
-  package static let statementKeywords: Set<String> = [
-    "assert", "await", "call", "either", "else", "elsif", "end", "goto",
-    "if", "or", "print", "return", "skip", "when", "while", "with",
-  ]
-
   public let _syntaxNode: Syntax
-  public let label: IdentifierSyntax?
   public let condition: ExprSyntax
   public let dialect: AlgorithmSyntax.Dialect
   public let doKeyword: TokenSyntax?
@@ -594,23 +595,13 @@ public struct WhileStmtSyntax: SyntaxProtocol {
   public init?(_ node: some SyntaxProtocol) {
     guard node.kind == .plusCalWhileStmt else { return nil }
     let children = node.children(viewMode: .all)
-    guard (5...10).contains(children.count) else { return nil }
-    let offset: Int
-    if keywordToken(children[0], "while") != nil {
-      label = nil
-      offset = 0
-    } else {
-      guard let name = identifier(children[0]), punctuation(children[1], ":") != nil else { return nil }
-      label = name
-      offset = 2
-    }
-    guard children.count >= offset + 5, keywordToken(children[offset], "while") != nil else { return nil }
+    guard (5...8).contains(children.count), keywordToken(children[0], "while") != nil else { return nil }
     let condition: ExprSyntax
     let body: StatementBodyLayout
     let end: Int
-    if punctuation(children[offset + 1], "(") != nil {
-      guard let test = ExprSyntax(children[offset + 2]), punctuation(children[offset + 3], ")") != nil,
-        let layout = StatementBodyLayout(children, at: offset + 4)
+    if punctuation(children[1], "(") != nil {
+      guard let test = ExprSyntax(children[2]), punctuation(children[3], ")") != nil,
+        let layout = StatementBodyLayout(children, at: 4)
       else { return nil }
       condition = test
       body = layout
@@ -620,15 +611,15 @@ public struct WhileStmtSyntax: SyntaxProtocol {
       self.endKeyword = nil
       self.endWhileKeyword = nil
     } else {
-      guard (6...7).contains(children.count - offset), let test = ExprSyntax(children[offset + 1]),
-        let doKeyword = keywordToken(children[offset + 2], "do"),
-        let layout = StatementBodyLayout(children, at: offset + 3, keywordDelimited: true),
-        let endKeyword = keywordToken(children[offset + 4], "end"),
-        let endWhileKeyword = keywordToken(children[offset + 5], "while")
+      guard (6...7).contains(children.count), let test = ExprSyntax(children[1]),
+        let doKeyword = keywordToken(children[2], "do"),
+        let layout = StatementBodyLayout(children, at: 3, keywordDelimited: true),
+        let endKeyword = keywordToken(children[4], "end"),
+        let endWhileKeyword = keywordToken(children[5], "while")
       else { return nil }
       condition = test
       body = layout
-      end = offset + 6
+      end = 6
       self.dialect = .p
       self.doKeyword = doKeyword
       self.endKeyword = endKeyword
@@ -644,51 +635,47 @@ public struct WhileStmtSyntax: SyntaxProtocol {
   }
 
   public init(
-    label: IdentifierSyntax? = nil, condition: ExprSyntax, assignment: AssignmentStmtSyntax, dialect: AlgorithmSyntax.Dialect = .c
+    condition: ExprSyntax, assignment: AssignmentStmtSyntax, dialect: AlgorithmSyntax.Dialect = .c
   ) {
-    self.init(label: label, condition: condition, nonemptyStatements: [.assignment(assignment)],
+    self.init(condition: condition, nonemptyStatements: [.assignment(assignment)],
       dialect: dialect, trailingSemicolon: true)
   }
 
   /// Construct a while body with one or more sequential assignments.
   /// A semicolon is supplied between assignments when the preceding statement has none.
-  public init(label: IdentifierSyntax? = nil, condition: ExprSyntax, assignments: [AssignmentStmtSyntax]) throws {
-    try self.init(label: label, condition: condition, statements: assignments.map(StatementSyntax.assignment))
+  public init(condition: ExprSyntax, assignments: [AssignmentStmtSyntax]) throws {
+    try self.init(condition: condition, statements: assignments.map(StatementSyntax.assignment))
   }
 
-  public init(label: IdentifierSyntax? = nil, condition: ExprSyntax, statements: [StatementSyntax]) throws {
-    try self.init(label: label, condition: condition, statements: statements, trailingSemicolon: true)
+  public init(condition: ExprSyntax, statements: [StatementSyntax]) throws {
+    try self.init(condition: condition, statements: statements, trailingSemicolon: true)
   }
 
   public init(
-    label: IdentifierSyntax? = nil, condition: ExprSyntax, statements: [StatementSyntax], dialect: AlgorithmSyntax.Dialect = .c,
+    condition: ExprSyntax, statements: [StatementSyntax], dialect: AlgorithmSyntax.Dialect = .c,
     trailingSemicolon: Bool
   ) throws {
     guard !statements.isEmpty else { throw SyntaxError.emptyList }
     try StatementSyntax.checkDialect(dialect, in: statements)
-    self.init(label: label, condition: condition, nonemptyStatements: statements, dialect: dialect,
+    self.init(condition: condition, nonemptyStatements: statements, dialect: dialect,
       trailingSemicolon: trailingSemicolon)
   }
 
   /// Construct a C-style loop whose body is one statement without enclosing braces.
   public init(
-    label: IdentifierSyntax? = nil, condition: ExprSyntax, bareBody: StatementSyntax, trailingSemicolon: Bool = false
+    condition: ExprSyntax, bareBody: StatementSyntax, trailingSemicolon: Bool = false
   ) throws {
     try StatementSyntax.checkDialect(.c, in: [bareBody])
     guard bareBody.kind != .plusCalBlockStmt else { throw PlusCalSyntaxError.expectedSingleBareStatement }
-    self.init(label: label, condition: condition, nonemptyStatements: [bareBody], dialect: .c,
+    self.init(condition: condition, nonemptyStatements: [bareBody], dialect: .c,
       isBraced: false, trailingSemicolon: trailingSemicolon)
   }
 
   private init(
-    label: IdentifierSyntax?, condition: ExprSyntax, nonemptyStatements: [StatementSyntax],
+    condition: ExprSyntax, nonemptyStatements: [StatementSyntax],
     dialect: AlgorithmSyntax.Dialect, isBraced: Bool = true, trailingSemicolon: Bool
   ) {
-    var fields: [RawSyntax] = []
-    if let label {
-      fields = [.leaf(label.text, .identifier), .leaf(":")]
-    }
-    fields.append(.leaf("while", .keyword, space: label == nil ? "" : " "))
+    var fields: [RawSyntax] = [.leaf("while", .keyword)]
     let body = StatementListSyntax.formattedBody(nonemptyStatements, prefix: isBraced ? "\n      " : " ")
     if dialect == .p {
       fields += [
@@ -711,7 +698,6 @@ public struct WhileStmtSyntax: SyntaxProtocol {
     try trivia.applying(to: self, listKind: .plusCalStatementList) { Self($0) }
   }
 
-  public var labelToken: TokenSyntax? { label == nil ? nil : TokenSyntax(children(viewMode: .all)[0]) }
   // Open just the direct statements on access, including for a nested while.
   public var statements: StatementListSyntax { StatementListSyntax(body.list)! }
   public var isBraced: Bool { body.isBraced }

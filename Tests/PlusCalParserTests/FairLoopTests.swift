@@ -26,7 +26,7 @@ func plusCalKeepsTheFairMarkerAndSumSequenceLoop(_ markerSpace: String) throws {
   #expect(markerToken.text == marker)
   #expect(markerToken.trimmedRange.lowerBound.utf8Offset == preamble.utf8.count + opening.utf8.count)
   let loop = try #require(algorithm.loop)
-  #expect(loop.label?.text == "a")
+  #expect(algorithm.statements?.first?.as(LabeledStmtSyntax.self)?.label.text == "a")
   #expect(loop.condition.trimmedDescription == "n =< Len(seq)")
   #expect(loop.assignments.map(\.target.text) == ["sum", "n"])
   #expect(loop.assignments.map(\.value.trimmedDescription) == ["sum + seq[n]", "n+1"])
@@ -60,7 +60,7 @@ func plusCalKeepsTheFairMarkerAndSumSequenceLoop(_ markerSpace: String) throws {
     return
   }
   #expect(start.label.text == "l0")
-  #expect(loop.label == nil)
+  #expect(loop.parent?.id == start.id)
   #expect(loop.condition.expressionKind == .booleanLiteral)
   try #require(loop.statements.map(\.kind) == [.plusCalSkipStmt, .plusCalLabeledStmt, .plusCalLabeledStmt, .plusCalLabeledStmt])
   let inner = loop.statements

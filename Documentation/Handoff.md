@@ -47,8 +47,10 @@ expressions and balances skipped children. [Architecture review](ArchitectureRev
 All 35 pinned PlusCal paths have typed edit checks, including six P-style
 examples. Twenty-five parse strictly. Ten require an explicit
 UTF-8 end position before prose or punctuation. Sequential statements are
-available through `algorithm.statements`. The convenience `algorithm.loop`
-and `loop.assignment` are optional. A binding can omit its initializer,
+available through `algorithm.statements`. Each explicit label belongs to its
+positioned `LabeledStmtSyntax`, including the label on a single sequential while.
+The convenience `algorithm.loop` projects the underlying while when it is the
+sole statement. A binding can omit its initializer,
 so `initialValue` and `initializerOperator` are optional as well.
 
 The overlay supports process fairness, label modifiers, initialized and

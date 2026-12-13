@@ -26,8 +26,10 @@ import Testing
 
   let loop = try #require(overlay.loop)
   #expect(loop.dialect == .p)
-  #expect(loop.id == overlay.statements?.first?.id)
-  #expect(loop.label?.text == "Repeat")
+  let labeled = try #require(overlay.statements?.first?.as(LabeledStmtSyntax.self))
+  #expect(labeled.label.text == "Repeat")
+  #expect(labeled.statement.id == loop.id)
+  #expect(loop.parent?.id == labeled.id)
   #expect(loop.doKeyword?.text == "do")
   #expect(loop.endKeyword?.text == "end")
   #expect(loop.endWhileKeyword?.text == "while")
@@ -98,9 +100,10 @@ private func makePAlgorithm() throws -> (AlgorithmSyntax, ModuleSyntax) {
     VariableBindingSyntax(name: b, initialValue: .reference(a)),
   ], statements: [.ifStatement(conditional), .skip(SkipStmtSyntax())], dialect: .p, trailingSemicolon: true)
   let finish = LabeledStmtSyntax(label: try IdentifierSyntax(validating: "Finish"), statement: .skip(SkipStmtSyntax()))
-  let loop = try WhileStmtSyntax(label: IdentifierSyntax(validating: "Repeat"), condition: .boolean(true),
+  let loop = try WhileStmtSyntax(condition: .boolean(true),
     statements: [.with(group), .labeled(finish)], dialect: .p, trailingSemicolon: true)
+  let start = LabeledStmtSyntax(label: try IdentifierSyntax(validating: "Repeat"), statement: .whileLoop(loop))
   let algorithm = try AlgorithmSyntax(name: name, variable: variables, definitionBlock: definition,
-    statements: [.whileLoop(loop)], dialect: .p, terminatingSemicolon: false)
+    statements: [.labeled(start)], dialect: .p, terminatingSemicolon: false)
   return (algorithm, try ModuleSyntax(name: name, declarations: []))
 }

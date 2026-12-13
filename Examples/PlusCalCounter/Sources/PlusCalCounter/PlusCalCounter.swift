@@ -62,14 +62,15 @@ struct PlusCalCounter {
     let count = try IdentifierSyntax(validating: "count")
     let label = try IdentifierSyntax(validating: "Advance")
     let read = ExprSyntax.reference(count)
-    let algorithm = AlgorithmSyntax(
+    let loop = WhileStmtSyntax(
+      condition: .lessThan(read, .integer(3)),
+      assignment: AssignmentStmtSyntax(target: count, value: .add(read, .integer(1)))
+    )
+    let start = LabeledStmtSyntax(label: label, statement: .whileLoop(loop))
+    let algorithm = try AlgorithmSyntax(
       name: name,
       variable: VariableDeclSyntax(name: count, initialValue: .integer(0)),
-      loop: WhileStmtSyntax(
-        label: label,
-        condition: .lessThan(read, .integer(3)),
-        assignment: AssignmentStmtSyntax(target: count, value: .add(read, .integer(1)))
-      )
+      statements: [.labeled(start)]
     )
     let module = try ModuleSyntax(name: name.text) { try ExtendsDeclSyntax("Naturals") }
     let source = algorithm.embedded(in: module).syntaxTextBytes
@@ -88,16 +89,16 @@ struct PlusCalCounter {
       throw CounterError("The overlay changed input bytes during parsing")
     }
     let algorithm = try? file.requireSingleCompleteAlgorithm()
-    var label = algorithm?.loop?.label?.text
+    let statements = algorithm?.statements
+    let sole = statements.flatMap { $0.count == 1 ? $0.first : nil }
+    let labeled = sole?.as(LabeledStmtSyntax.self)
+    var label = algorithm?.loop == nil ? nil : labeled?.label.text
     var body: String?
-    if let algorithm, algorithm.variable == nil, let list = algorithm.statements, list.count == 1 {
-      switch list[0] {
-      case .skip: body = "skip"
-      case .labeled(let labeled):
-        if case .skip = labeled.statement {
-          label = labeled.label.text
-          body = "skip"
-        }
+    if algorithm?.variable == nil, let statement = labeled?.statement ?? sole {
+      switch statement {
+      case .skip:
+        label = labeled?.label.text
+        body = "skip"
       case .whileLoop(let loop):
         if loop.statements.count == 1, case .skip = loop.statements[0] {
           body = "while " + loop.condition.trimmedDescription + " do skip"
@@ -169,7 +170,7 @@ struct PlusCalCounter {
   private static func verify(_ algorithm: AlgorithmSyntax, in source: [UInt8], label: String) throws -> TokenSyntax {
     guard let variable = algorithm.variable, let loop = algorithm.loop, algorithm.name.text == "CounterPCal", variable.name.text == "count",
       variable.initialValue?.as(IntegerLiteralExprSyntax.self)?.literal.text == "0",
-      loop.label?.text == label, let labelToken = loop.labelToken,
+      let start = algorithm.statements?.first?.as(LabeledStmtSyntax.self), start.label.text == label,
       let assignment = loop.assignment, assignment.target.text == "count",
       let condition = loop.condition.as(InfixOperatorExprSyntax.self), condition.operator.text == "<",
       condition.leftOperand.tokens().map(\.text) == ["count"],
@@ -181,6 +182,7 @@ struct PlusCalCounter {
       throw CounterError("The overlay does not describe the expected Counter loop and assignment")
     }
     let commentRange = algorithm.range.lowerBound.utf8Offset..<algorithm.range.upperBound.utf8Offset
+    let labelToken = start.labelToken
     let tokenRange = labelToken.trimmedRange
     let labelRange = tokenRange.lowerBound.utf8Offset..<tokenRange.upperBound.utf8Offset
     guard commentRange.lowerBound >= 0, commentRange.upperBound <= source.count,

@@ -83,12 +83,10 @@ private final class InitializerVisitor: SyntaxVisitor {
   let (algorithm, module) = try makeVariableBindingAlgorithm()
   let file = algorithm.embedded(in: module)
   let overlay = try file.requireSingleCompleteAlgorithm()
-  let overlayLoop = try #require(overlay.loop)
-  let label = try #require(overlayLoop.labelToken)
+  let label = try #require(overlay.statements?.first?.as(LabeledStmtSyntax.self)?.labelToken)
   let changed = try file.replacingLabel(label.id, with: IdentifierSyntax(validating: "Advance"))
   let updated = try changed.requireSingleCompleteAlgorithm()
-  let updatedLoop = try #require(updated.loop)
-  #expect(updatedLoop.label?.text == "Advance")
+  #expect(updated.statements?.first?.as(LabeledStmtSyntax.self)?.label.text == "Advance")
   #expect(updated.variable?.syntaxTextBytes == overlay.variable?.syntaxTextBytes)
   #expect(updated.variable?.bindings.map(\.range) == overlay.variable?.bindings.map(\.range))
   #expect(updated.variable?.bindings.map(\.name.text) == ["x", "y"])
@@ -175,10 +173,12 @@ private func makeVariableBindingAlgorithm(secondValue: ExprSyntax? = nil) throws
     VariableBindingSyntax(name: y, initialValue: secondValue ?? .reference(x)),
   ])
   let loop = WhileStmtSyntax(
-    label: try IdentifierSyntax(validating: "Step"),
     condition: .lessThan(.reference(x), .integer(3)),
     assignment: AssignmentStmtSyntax(target: x, value: .add(.reference(x), .integer(1)))
   )
-  let algorithm = AlgorithmSyntax(name: try IdentifierSyntax(validating: "Multiple"), variable: variable, loop: loop)
+  let start = LabeledStmtSyntax(label: try IdentifierSyntax(validating: "Step"), statement: .whileLoop(loop))
+  let algorithm = try AlgorithmSyntax(
+    name: IdentifierSyntax(validating: "Multiple"), variable: variable, statements: [.labeled(start)]
+  )
   return (algorithm, try ModuleSyntax(name: algorithm.name, declarations: []))
 }

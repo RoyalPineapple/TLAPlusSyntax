@@ -32,7 +32,7 @@ func plusCalReadsAdjacentOperatorDefinitions(_ separator: String, _ lastDefiniti
   #expect(pick.trimmedRange.lowerBound.utf8Offset == (preamble + blockStart + first + trivia).utf8.count)
   #expect(pick.leadingTrivia == Array(trivia.utf8))
   let algorithmLoop = try #require(algorithm.loop)
-  #expect(algorithmLoop.label?.text == "Step")
+  #expect(algorithm.statements?.first?.as(LabeledStmtSyntax.self)?.label.text == "Step")
   #expect(algorithm.syntaxTextBytes == Array(comment.utf8))
   #expect(file.syntaxTextBytes == source)
 
