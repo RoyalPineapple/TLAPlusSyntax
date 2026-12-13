@@ -27,7 +27,7 @@ func constructedProofReferenceMatchesItsParsedTokens(_ level: String, _ name: St
   ].joined(separator: "\r\n") + "\r\n"
   let module = try Parser.parse(source: source).requireSingleCompleteModule()
   let fact = try #require(
-    module.theoremDeclarations.first?.structuredProof?.steps.last?.terminalProof?.useBody?.facts.first
+    module.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps.last?.proof?.as(TerminalProofSyntax.self)?.useBody?.facts.first
   )
   let reparsed = try #require(fact.as(ProofStepReferenceExprSyntax.self))
   #expect(reparsed.kind == reference.kind)
@@ -49,7 +49,7 @@ func constructedProofReferenceMatchesItsParsedTokens(_ level: String, _ name: St
   let tail = ", <*>CASE\r\n====\r\n"
   let module = try Parser.parse(source: head + "TRUE" + tail).requireSingleCompleteModule()
   let originalFact = try #require(
-    module.theoremDeclarations.first?.structuredProof?.steps.last?.terminalProof?.useBody?.facts.first?.as(ExprSyntax.self)
+    module.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps.last?.proof?.as(TerminalProofSyntax.self)?.useBody?.facts.first?.as(ExprSyntax.self)
   )
 
   let reference = try ProofStepReferenceExprSyntax(level: "01", name: "WF_SF_branch")
@@ -61,7 +61,7 @@ func constructedProofReferenceMatchesItsParsedTokens(_ level: String, _ name: St
   #expect(replaced.syntaxTextBytes == Array(expected.utf8))
 
   let reparsed = try Parser.parse(source: replaced.syntaxTextBytes).requireSingleCompleteModule()
-  let facts = try #require(reparsed.theoremDeclarations.first?.structuredProof?.steps.last?.terminalProof?.useBody?.facts)
+  let facts = try #require(reparsed.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps.last?.proof?.as(TerminalProofSyntax.self)?.useBody?.facts)
   try #require(facts.count == 2)
   let selected = try #require(facts[0].as(SubexpressionColonExprSyntax.self))
   let reparsedApplication = try #require(selected.base.as(SubexpressionApplicationExprSyntax.self))

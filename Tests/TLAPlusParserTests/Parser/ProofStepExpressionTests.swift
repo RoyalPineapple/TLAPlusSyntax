@@ -23,13 +23,13 @@ import Testing
     ====
     """#
   let module = try Parser.parse(source: source).requireSingleCompleteModule()
-  let steps = try #require(module.theoremDeclarations.first?.structuredProof?.steps)
+  let steps = try #require(module.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps)
   try #require(steps.count == 10)
   let condition = try #require(steps[1].caseStep?.statement.as(ProofStepReferenceExprSyntax.self))
   #expect(condition.leftAngle.leadingTriviaPieces.contains(.blockComment("(* λ *)")))
   #expect(condition.level.text == "1")
   #expect(condition.name.text == "a")
-  #expect(steps[1].terminalProof?.terminator.text == "OBVIOUS")
+  #expect(steps[1].proof?.as(TerminalProofSyntax.self)?.terminator.text == "OBVIOUS")
   #expect(steps[2].haveStep?.statement.as(ProofStepReferenceExprSyntax.self)?.name.text == "a")
 
   let pick = try #require(steps[3].pickStep)
@@ -74,7 +74,7 @@ import Testing
   expected.replaceSubrange(nameRange.lowerBound.utf8Offset..<nameRange.upperBound.utf8Offset, with: "b".utf8)
   #expect(changed.syntaxTextBytes == expected)
   let rebuilt = try Parser.parse(source: changed.syntaxTextBytes).requireSingleCompleteModule()
-  #expect(rebuilt.theoremDeclarations.first?.structuredProof?.steps[1].caseStep?.statement.as(ProofStepReferenceExprSyntax.self)?.name.text == "b")
+  #expect(rebuilt.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps[1].caseStep?.statement.as(ProofStepReferenceExprSyntax.self)?.name.text == "b")
 }
 
 @Test func missingWitnessExpressionKeepsTheNextDottedStepAndQed() throws {
@@ -91,7 +91,7 @@ import Testing
   let parsed = Parser.parse(source: source)
   #expect(parsed.diagnostics.map(\.code) == ["missingExpression"])
   #expect(throws: ParseDiagnostic.self) { try parsed.requireSingleCompleteModule() }
-  let steps = try #require(parsed.module?.theoremDeclarations.first?.structuredProof?.steps)
+  let steps = try #require(parsed.module?.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps)
   try #require(steps.count == 4)
   #expect(steps[1].witnessStep?.witnesses.map(\.expressionKind) == [.proofStepReference, .missing])
   #expect(steps[2].marker.name?.text == "next")

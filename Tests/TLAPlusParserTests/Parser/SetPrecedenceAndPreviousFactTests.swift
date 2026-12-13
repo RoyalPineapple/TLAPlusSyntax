@@ -29,7 +29,7 @@ func conflictingSetOperatorsStillRequireGrouping(_ body: String) {
     ====
     """
   let module = try Parser.parse(source: source).requireSingleCompleteModule()
-  let proof = try #require(module.theoremDeclarations.first?.structuredProof)
+  let proof = try #require(module.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self))
   let statement = try #require(proof.steps[1].statement?.as(InfixOperatorExprSyntax.self))
   let fact = try #require(statement.leftOperand.as(PreviousFactExprSyntax.self))
   #expect(fact.atSign.text == "@")
@@ -56,7 +56,7 @@ func previousFactRequiresAPrecedingStepAndLeftPosition(_ step: String) {
     ====
     """
   let module = try Parser.parse(source: source).requireSingleCompleteModule()
-  let proof = try #require(module.theoremDeclarations.first?.structuredProof)
+  let proof = try #require(module.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self))
   try #require(proof.steps.count == 3)
   let statement = try #require(proof.steps[1].statement?.as(InfixOperatorExprSyntax.self))
   let ref = try #require(statement.rightOperand.as(ProofStepReferenceExprSyntax.self))

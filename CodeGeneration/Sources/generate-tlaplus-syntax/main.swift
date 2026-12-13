@@ -443,8 +443,7 @@ print(
     public let nameToken: TokenSyntax?
     public let equalEqual: TokenSyntax?
     public let statement: ExprSyntax
-    public let proof: TerminalProofSyntax?
-    public let structuredProof: StructuredProofSyntax?
+    public let proof: ProofSyntax?
 
     public enum Kind: String, Sendable {
       case theorem = "THEOREM"
@@ -460,9 +459,8 @@ print(
         keyword.tokenKind == .keyword, Kind(rawValue: keyword.text) != nil
       else { return nil }
 
-      let proof = fields.last.flatMap { TerminalProofSyntax($0) }
-      let structuredProof = fields.last.flatMap { StructuredProofSyntax($0) }
-      let statementIndex = fields.count - (proof == nil && structuredProof == nil ? 1 : 2)
+      let proof = fields.last.flatMap { ProofSyntax($0) }
+      let statementIndex = fields.count - (proof == nil ? 1 : 2)
       guard statementIndex == 1 || statementIndex == 3, let statement = ExprSyntax(fields[statementIndex]) else {
         return nil
       }
@@ -485,19 +483,18 @@ print(
       self.keyword = keyword
       self.statement = statement
       self.proof = proof
-      self.structuredProof = structuredProof
     }
 
     public init(
-      _ kind: Kind = .theorem, name: IdentifierSyntax? = nil, statement: ExprSyntax, proof: TerminalProofSyntax? = nil
-    ) {
+      _ kind: Kind = .theorem, name: IdentifierSyntax? = nil, statement: ExprSyntax, proof: ProofSyntax? = nil
+    ) throws {
       var fields = [RawSyntax.leaf(kind.rawValue, .keyword)]
       if let name {
         fields.append(name.node.prefixed(" "))
         fields.append(.leaf("==", space: " "))
       }
       fields.append(statement.node.withExpressionTrivia([32]))
-      if let proof { fields.append(proof._syntaxNode.raw.prefixed(" ")) }
+      if let proof { fields.append(try proof.placedAfterTheorem(statement)) }
       self = Self(Syntax(root: RawSyntax(.\(theoremDeclarationView.kind), fields)))!
     }
   }

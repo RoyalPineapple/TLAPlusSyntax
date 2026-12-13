@@ -19,7 +19,7 @@ import Testing
     "====",
   ].joined(separator: "\r\n") + "\r\n"
   let module = try Parser.parse(source: source).requireSingleCompleteModule()
-  let steps = try #require(module.theoremDeclarations.first?.structuredProof?.steps)
+  let steps = try #require(module.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps)
   try #require(steps.count == 9)
   #expect(steps.map { $0.marker.anonymousSuffix?.text } == ["*", "-", "-", "-", nil, "-", nil, "*", nil])
   #expect(steps.allSatisfy { $0.marker.name == nil })
@@ -62,9 +62,9 @@ import Testing
     ====
     """
   let module = try Parser.parse(source: source).requireSingleCompleteModule()
-  let steps = try #require(module.theoremDeclarations.first?.structuredProof?.steps)
+  let steps = try #require(module.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps)
   let markers = steps.dropLast().compactMap(\.marker.name)
-  let facts = try #require(steps.last?.terminalProof?.useBody?.facts)
+  let facts = try #require(steps.last?.proof?.as(TerminalProofSyntax.self)?.useBody?.facts)
   let references = facts.compactMap { $0.as(ProofStepReferenceExprSyntax.self)?.name }
   for names in [markers, references] {
     #expect(names.map(\.text) == ["1_2", "_2", "__", "_", "CASE", "WF_entry", "SF_1_2", "WF_SF_"])
@@ -85,7 +85,7 @@ import Testing
   let parsed = Parser.parse(source: source)
   #expect(parsed.diagnostics.map(\.code) == ["missingExpression"])
   #expect(throws: ParseDiagnostic.self) { try parsed.requireSingleCompleteModule() }
-  let steps = try #require(parsed.module?.theoremDeclarations.first?.structuredProof?.steps)
+  let steps = try #require(parsed.module?.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps)
   #expect(steps.count == 3)
   #expect(steps.first?.marker.anonymousSuffix?.text == "*")
   #expect(steps.first?.statement?.expressionKind == .missing)

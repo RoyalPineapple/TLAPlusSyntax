@@ -71,7 +71,7 @@ private final class SharedDeclarationVisitor: SyntaxVisitor {
   let bareChild = try #require(localBare.declarationNode.as(UnnamedInstanceDeclSyntax.self))
   let bare = try #require(module.unnamedInstances.first)
   let nested = try #require(module.nestedModules.first?.assumptionDeclarations.first)
-  let proofStep = try #require(module.theoremDeclarations.first?.structuredProof?.steps.first)
+  let proofStep = try #require(module.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps.first)
   let proofInstance = try #require(proofStep.instance)
 
   let visitor = SharedDeclarationVisitor()

@@ -19,7 +19,7 @@ import Testing
   let theorems = module.theoremDeclarations
   try #require(theorems.map { $0.name?.text } == ["Stable", "DefinitionsOnly", "FactsOnly"])
 
-  let proof = try #require(theorems[0].proof)
+  let proof = try #require(theorems[0].proof?.as(TerminalProofSyntax.self))
   #expect(proof.terminator.text == "BY")
   #expect(proof.onlyKeyword?.text == "ONLY")
   #expect(proof.tokens().prefix(3).map(\.text) == ["PROOF", "BY", "ONLY"])
@@ -37,10 +37,10 @@ import Testing
   #expect(useBody.definitions.map(\.trimmedDescription) == ["Body", "Base!Init", "|", "MODULE Integers"])
   #expect(useBody.tokens().contains { $0.text == "DEFS" && $0.tokenKind == .keyword })
 
-  let definitionProof = try #require(theorems[1].proof?.useBody)
+  let definitionProof = try #require(theorems[1].proof?.as(TerminalProofSyntax.self)?.useBody)
   #expect(definitionProof.facts.isEmpty)
   #expect(definitionProof.definitions.map(\.trimmedDescription) == ["Body", "~"])
-  let factualProof = try #require(theorems[2].proof?.useBody)
+  let factualProof = try #require(theorems[2].proof?.as(TerminalProofSyntax.self)?.useBody)
   #expect(factualProof.facts.map(\.kind) == [.expression(.booleanLiteral)])
   #expect(factualProof.definitions.isEmpty)
   #expect(module.operatorDeclarations.map(\.name.text) == ["Tail"])
@@ -56,7 +56,7 @@ import Testing
     """
   let file = Parser.parse(source: source)
   let module = try file.requireSingleCompleteModule()
-  let proof = try #require(module.theoremDeclarations.first?.proof?.useBody)
+  let proof = try #require(module.theoremDeclarations.first?.proof?.as(TerminalProofSyntax.self)?.useBody)
   #expect(proof.definitions.map(\.kind) == [.expression(.prefix(.not)), .proofOperatorReference])
   #expect(module.operatorDeclarations.map(\.name.text) == ["Later"])
   #expect(file.syntaxTextBytes == Array(source.utf8))
@@ -87,6 +87,6 @@ func parserDiagnosesAnEmptyByProof(_ proof: String) throws {
   #expect(module.theoremDeclarations.map { $0.name?.text } == [
     "MissingFact", "MissingDefinition", "MissingModule", "Good",
   ])
-  #expect(module.theoremDeclarations.last?.proof?.terminator.text == "OBVIOUS")
+  #expect(module.theoremDeclarations.last?.proof?.as(TerminalProofSyntax.self)?.terminator.text == "OBVIOUS")
   #expect(file.tokens().flatMap { $0.leadingTrivia + $0.spelling } == Array(source.utf8))
 }

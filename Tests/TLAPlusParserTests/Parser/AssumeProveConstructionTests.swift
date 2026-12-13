@@ -27,7 +27,7 @@ import Testing
   let checked = try IdentifierSyntax(validating: "Checked")
   let module = try ModuleSyntax(name: "ProofConstruction") {
     try ExtendsDeclSyntax("Naturals")
-    TheoremDeclSyntax(name: checked, statement: statement.expression)
+    try TheoremDeclSyntax(name: checked, statement: statement.expression)
   }
 
   let parsed = try Parser.parse(source: module.syntaxTextBytes).requireSingleCompleteModule()

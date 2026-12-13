@@ -41,10 +41,10 @@ import Testing
   let parentheses = try #require(implication.leftOperand.as(ParenthesizedExprSyntax.self))
   #expect(parentheses.element.as(DeclReferenceExprSyntax.self)?.baseName.text == "ready")
   #expect(implication.rightOperand.trimmedDescription == "[]stable")
-  let proof = try #require(theorem.structuredProof)
-  let originalProof = try #require(originalModule.theoremDeclarations.first?.structuredProof)
+  let proof = try #require(theorem.proof?.as(StructuredProofSyntax.self))
+  let originalProof = try #require(originalModule.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self))
   #expect(proof.syntaxTextBytes == originalProof.syntaxTextBytes)
-  let qed = try #require(proof.steps.last?.terminalProof?.useBody)
+  let qed = try #require(proof.steps.last?.proof?.as(TerminalProofSyntax.self)?.useBody)
   #expect(qed.facts.compactMap { $0.as(ProofStepReferenceExprSyntax.self)?.name.text } == ["1"])
   #expect(qed.facts.map(\.trimmedDescription) == ["<1>1", "ready"])
 }

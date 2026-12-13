@@ -86,7 +86,7 @@ import Testing
   let tail = "\r\n====\r\n"
   let parsed = try Parser.parse(source: head + "<1>fact" + tail).requireSingleCompleteModule()
   let reference = try #require(
-    parsed.theoremDeclarations.first?.structuredProof?.steps.last?.terminalProof?.useBody?.facts.first?.as(ProofStepReferenceExprSyntax.self)
+    parsed.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps.last?.proof?.as(TerminalProofSyntax.self)?.useBody?.facts.first?.as(ProofStepReferenceExprSyntax.self)
   )
   let index = try SubexpressionIndexExprSyntax(base: reference.expression, index: "03")
   let application = try SubexpressionApplicationExprSyntax(base: index.expression, arguments: [.boolean(true)])
@@ -95,7 +95,7 @@ import Testing
   #expect(edited.syntaxTextBytes == Array((head + "<1>fact!03!(TRUE)!:" + tail).utf8))
   let reparsed = try Parser.parse(source: edited.syntaxTextBytes).requireSingleCompleteModule()
   let selected = try #require(
-    reparsed.theoremDeclarations.first?.structuredProof?.steps.last?.terminalProof?.useBody?.facts.first?.as(SubexpressionColonExprSyntax.self)
+    reparsed.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps.last?.proof?.as(TerminalProofSyntax.self)?.useBody?.facts.first?.as(SubexpressionColonExprSyntax.self)
   )
   let applied = try #require(selected.base.as(SubexpressionApplicationExprSyntax.self))
   let selectedIndex = try #require(applied.base.as(SubexpressionIndexExprSyntax.self))

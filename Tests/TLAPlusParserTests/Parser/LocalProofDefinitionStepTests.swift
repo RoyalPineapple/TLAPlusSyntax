@@ -13,7 +13,7 @@ import Testing
   ]
   let source = lines.joined(separator: "\r\n")
   let module = try Parser.parse(source: source).requireSingleCompleteModule()
-  let steps = try #require(module.theoremDeclarations.first?.structuredProof?.steps)
+  let steps = try #require(module.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps)
   try #require(steps.count == 3)
   let explicit = try #require(steps[0].defineStep)
   let implicit = try #require(steps[1].defineStep)
@@ -44,7 +44,7 @@ import Testing
   let rebuiltSource = "---- MODULE RebuiltLocal ----\r\nEXTENDS Naturals\r\nTHEOREM TRUE\r\n" + rebuiltStep.description
     + "\r\n<1>. QED OBVIOUS\r\n====\r\n"
   let reread = try Parser.parse(source: rebuiltSource).requireSingleCompleteModule()
-  let rereadDefinitions = try #require(reread.theoremDeclarations.first?.structuredProof?.steps.first?.defineStep?.definitions)
+  let rereadDefinitions = try #require(reread.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps.first?.defineStep?.definitions)
   guard case .local(.instance(let rereadView))? = rereadDefinitions.last else {
     Issue.record("Expected the rebuilt instance to remain local.")
     return
@@ -67,7 +67,7 @@ func constructsLocalDeclarationsWithTheRequiredDefinePosition(_ includesDefine: 
   #expect(step.trimmedDescription == expected)
   let source = "---- MODULE NewLocal ----\nTHEOREM TRUE\n" + step.description + "\n<1>. QED OBVIOUS\n====\n"
   let module = try Parser.parse(source: source).requireSingleCompleteModule()
-  let parsed = try #require(module.theoremDeclarations.first?.structuredProof?.steps.first?.defineStep)
+  let parsed = try #require(module.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps.first?.defineStep)
   #expect(parsed.keyword?.text == (includesDefine ? "DEFINE" : nil))
   guard case .local(.definition(let readQualified))? = parsed.definitions.last else {
     Issue.record("Expected a LOCAL operator definition.")
@@ -94,7 +94,7 @@ func constructsLocalDeclarationsWithTheRequiredDefinePosition(_ includesDefine: 
   ])
   let first = "---- MODULE BadLocalSteps ----\nEXTENDS Naturals\nTHEOREM TRUE\n<1>a. ".utf8.count
   #expect(file.diagnostics.first?.range == first..<(first + "LOCAL".utf8.count))
-  let steps = try #require(file.module?.theoremDeclarations.first?.structuredProof?.steps)
+  let steps = try #require(file.module?.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps)
   try #require(steps.count == 5)
   let invalidStart = try #require(steps[0].defineStep)
   #expect(invalidStart.keyword == nil)
