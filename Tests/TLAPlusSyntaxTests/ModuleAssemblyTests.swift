@@ -2,8 +2,8 @@ import Testing
 import TLAPlusSyntax
 
 @Test func typedModuleAssemblyPlacesCommentAndMarkerTriviaAroundDeclarations() throws {
-  let name = try IdentifierSyntax(validating: "Assembly")
-  let base = try IdentifierSyntax(validating: "Naturals")
+  let name = try ModuleNameSyntax(validating: "Assembly")
+  let base = try ModuleNameSyntax(validating: "Naturals")
   let constant = try IdentifierSyntax(validating: "Limit")
   let local = try IdentifierSyntax(validating: "count")
   let declarations = try DeclListSyntax([
@@ -33,7 +33,7 @@ import TLAPlusSyntax
 }
 
 @Test func typedModuleAssemblyReusesPositionedDeclarationsWithoutReserializingThem() throws {
-  let name = try IdentifierSyntax(validating: "Reuse")
+  let name = try ModuleNameSyntax(validating: "Reuse")
   let x = try IdentifierSyntax(validating: "x")
   let initial = try ModuleSyntax(name: name, declarations: [
     .variables(VariablesDeclSyntax([x])),
@@ -62,7 +62,7 @@ import TLAPlusSyntax
 }
 
 @Test func typedModuleAssemblyRejectsTriviaThatWouldSwallowFrameTokens() throws {
-  let name = try IdentifierSyntax(validating: "Assembly")
+  let name = try ModuleNameSyntax(validating: "Assembly")
   let declarations = DeclListSyntax([])
   #expect(throws: ModuleAssemblyError.invalidTrivia) {
     try ModuleSyntax(name: name, declarations: declarations, leadingTrivia: .lineComment("\\* header"))
@@ -76,7 +76,7 @@ import TLAPlusSyntax
 }
 
 @Test func exactModuleAssemblyRejectsMergingTheKeywordWithTheName() throws {
-  let name = try IdentifierSyntax(validating: "Assembly")
+  let name = try ModuleNameSyntax(validating: "Assembly")
   let module = try ModuleSyntax(name: name, declarations: [])
   #expect(throws: ModuleAssemblyError.unseparatedTokens) {
     try ModuleSyntax(openingDashes: module.openingDashes, moduleKeyword: module.moduleKeyword,
@@ -86,7 +86,7 @@ import TLAPlusSyntax
 }
 
 @Test func declarationInsertionRejectsLeadingTriviaThatWouldSwallowOrMergeTheDeclaration() throws {
-  let name = try IdentifierSyntax(validating: "Assembly")
+  let name = try ModuleNameSyntax(validating: "Assembly")
   let first = try DeclSyntax.definition(OperatorDeclSyntax("First", body: .integer(0)))
   let next = try DeclSyntax.definition(OperatorDeclSyntax("NextValue", body: .integer(1)))
   let module = try ModuleSyntax(name: name, declarations: [first])

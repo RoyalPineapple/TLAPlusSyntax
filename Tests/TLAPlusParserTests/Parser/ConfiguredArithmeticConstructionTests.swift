@@ -44,7 +44,7 @@ import Testing
   let module = try ModuleSyntax(name: "CheckedInt64") {
     try ExtendsDeclSyntax("Integers")
     try LocalDeclSyntax(declaration: .instance(InstanceDeclSyntax(
-      math.text, module: IdentifierSyntax(validating: "Integers"), substitutions: []
+      math.text, module: ModuleNameSyntax(validating: "Integers"), substitutions: []
     )))
     try LocalDeclSyntax(declaration: .definition(OperatorDeclSyntax(prefix + "Add", parameters: [a, b], body: result.expression)))
     try LocalDeclSyntax(declaration: .definition(OperatorDeclSyntax(prefix + "InRange", parameters: [a], body: rangeCheck.expression)))

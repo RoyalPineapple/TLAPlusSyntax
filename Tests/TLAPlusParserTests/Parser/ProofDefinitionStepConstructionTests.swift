@@ -6,7 +6,7 @@ import Testing
   let x = try IdentifierSyntax(validating: "x")
   let y = try IdentifierSyntax(validating: "y")
   let nat = try IdentifierSyntax(validating: "Nat")
-  let naturals = try IdentifierSyntax(validating: "Naturals")
+  let naturals = try ModuleNameSyntax(validating: "Naturals")
   let op = try IdentifierSyntax(validating: "Op")
   let call = try OperatorApplicationExprSyntax(base: .reference(op), arguments: [.reference(x)]).expression
   let operatorDecl = try OperatorDeclSyntax("Apply", parameterSignatures: [.init(name: op, arity: 1), .init(name: x, arity: 0)],
@@ -90,7 +90,7 @@ import Testing
   }
   let name = try IdentifierSyntax(validating: "View")
   let variable = try VariablesDeclSyntax([name])
-  let instance = UnnamedInstanceDeclSyntax(module: name)
+  let instance = UnnamedInstanceDeclSyntax(module: ModuleNameSyntax(name))
   let supported = try OperatorDeclSyntax("Ready", body: .boolean(true))
   let localInstance = try LocalDeclSyntax(declaration: .unnamedInstance(instance))
   let unsupported: [DeclSyntax] = [.variables(variable), .unnamedInstance(instance), .local(localInstance)]

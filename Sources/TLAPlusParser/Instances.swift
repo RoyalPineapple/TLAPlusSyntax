@@ -33,11 +33,20 @@ extension Parser {
     stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool = { _ in false }
   ) -> [RawSyntax] {
     let keyword = consumeAnyToken()
-    if isTerminator(currentToken) {
-      diagnoseMissing("missingIdentifier", "Expected an identifier.")
+    if isTerminator(currentToken) || atSubstitutionClauseWithoutModule {
+      diagnoseMissing("missingIdentifier", "Expected a module name.")
       return [keyword, missingToken(.identifier)]
     }
-    return [keyword, expectIdentifier()]
+    return [keyword, expectModuleName(preservingFollowingDeclaration: true)]
+  }
+
+  private var atSubstitutionClauseWithoutModule: Bool {
+    guard at(.keyword, "WITH") else { return false }
+    var following = self
+    _ = following.consumeAnyToken()
+    return (following.at(.identifier)
+      || OperatorReferenceExprSyntax.acceptsStandaloneSymbol(following.currentToken.spelling, kind: following.currentToken.tokenKind))
+      && following.peek().isSpelled(.substitutionArrow)
   }
 
   mutating func parseInstanceSubstitutionHeader(

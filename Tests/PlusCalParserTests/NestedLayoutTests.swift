@@ -62,7 +62,7 @@ import Testing
   #expect(algorithm.syntaxTextBytes == Array(expectedComment.utf8))
 
   let newline = Trivia.carriageReturnLineFeed
-  let module = try ModuleSyntax(name: name, declarations: DeclListSyntax(reusing: []),
+  let module = try ModuleSyntax(name: ModuleNameSyntax(name), declarations: DeclListSyntax(reusing: []),
     beforeTerminator: newline, afterTerminator: newline)
   let prelude = try module.inserting(.definition(try OperatorDeclSyntax("Before", body: .integer(0))), at: 0,
     leadingTrivia: newline)

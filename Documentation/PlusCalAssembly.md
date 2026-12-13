@@ -13,7 +13,7 @@ func assemble(
   translated: DeclSyntax,
   postlude: DeclSyntax
 ) throws -> ModuleSyntax {
-  let module = try ModuleSyntax(name: name, declarations: DeclListSyntax(reusing: []))
+  let module = try ModuleSyntax(name: ModuleNameSyntax(name), declarations: DeclListSyntax(reusing: []))
   let before = try module.inserting(prelude, at: 0, leadingTrivia: .newline)
   let withTranslation = try before.inserting(
     translated, at: 1,

@@ -17,7 +17,7 @@ public struct RecordFieldNameSyntax: Sendable, Hashable {
 
   // SANY's FieldVal branch admits these in the initial literal field, and
   // field selection and EXCEPT admit them immediately after a dot.
-  private static let contextualNames: Set<String> = [
+  static let contextualNames: Set<String> = [
     "_", "ACTION", "ACTIONS", "ASSUME", "[]ASSUME", "ASSUMPTION", "AXIOM", "BY",
     "CASE", "CHOOSE", "CONSTANT", "CONSTANTS", "COROLLARY", "DEF", "DEFS", "DEFINE",
     "DOMAIN", "ELSE", "ENABLED", "EXCEPT", "EXTENDS", "HAVE", "HIDE", "IF", "IN",
@@ -30,7 +30,7 @@ public struct RecordFieldNameSyntax: Sendable, Hashable {
 
   // SANY lexes these as identifiers even though they have distinct expression
   // roles. @ is additionally excluded in an EXCEPT path.
-  private static let ordinaryFieldNames: Set<String> = ["TRUE", "FALSE", "BOOLEAN", "STRING", "@"]
+  static let ordinaryFieldNames: Set<String> = ["TRUE", "FALSE", "BOOLEAN", "STRING", "@"]
 
   package var requiresContext: Bool { Self.contextualNames.contains(text) }
   package var allowsExceptPath: Bool { text != "@" }

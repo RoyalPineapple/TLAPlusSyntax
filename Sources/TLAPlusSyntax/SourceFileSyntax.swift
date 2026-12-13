@@ -68,3 +68,17 @@ extension RawSyntax {
     return true
   }
 }
+
+extension ExtramodularTextSyntax {
+  /// Construct opaque exterior text, preserving the supplied bytes even when
+  /// they are not valid UTF-8.
+  public init(bytes: [UInt8]) {
+    _syntaxNode = Syntax(root: .extramodularText(bytes))
+  }
+}
+
+extension RawSyntax {
+  package static func extramodularText(_ bytes: some Collection<UInt8>) -> Self {
+    Self(.extramodularText, [Self(RawTokenSyntax(kind: .extramodularText, spelling: Array(bytes)))])
+  }
+}

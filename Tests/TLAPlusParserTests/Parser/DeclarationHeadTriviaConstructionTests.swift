@@ -33,7 +33,7 @@ import Testing
 
   let oper = try OperatorDeclSyntax("Rebuilt", parameterSignatures: signatures, body: .boolean(false))
   let instance = try InstanceDeclSyntax(
-    "Alias", parameterSignatures: signatures, module: IdentifierSyntax(validating: "Template"), substitutions: []
+    "Alias", parameterSignatures: signatures, module: ModuleNameSyntax(validating: "Template"), substitutions: []
   )
   #expect(oper.description == "Rebuilt" + parameters + " == FALSE")
   #expect(instance.description == "Alias" + parameters + " == INSTANCE Template")

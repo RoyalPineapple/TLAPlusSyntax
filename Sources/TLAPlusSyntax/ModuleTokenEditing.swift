@@ -68,6 +68,7 @@ extension ModuleSyntax {
     }
     switch token.tokenKind {
     case .identifier:
+      if token.isModuleName { return ModuleNameSyntax(replacement) != nil }
       guard (try? IdentifierSyntax(validating: replacement.text)) != nil else { return false }
       return NewProofSymbolSyntax.Qualifier(rawValue: replacement.text) == nil || !startsContextualProofRole(token)
     case .integer:
@@ -186,6 +187,19 @@ extension ModuleSyntax {
 }
 
 extension TokenSyntax {
+  fileprivate var isModuleName: Bool {
+    let index = _syntaxNode.layoutIndexInParent
+    switch parent?.kind {
+    case .module: return index == 2
+    case .extendsDeclaration: return index % 2 == 1
+    case .unnamedInstanceDeclaration: return index == 1
+    case .instanceDeclaration:
+      guard let parent, index > 0 else { return false }
+      return TokenSyntax(parent.children(viewMode: .all)[index - 1])?.text == "INSTANCE"
+    default: return false
+    }
+  }
+
   fileprivate var isInsideProofMarker: Bool {
     guard _syntaxNode.layoutIndexInParent > 0 else { return false }
     switch parent?.kind {

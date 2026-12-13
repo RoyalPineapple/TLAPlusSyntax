@@ -105,5 +105,5 @@ private func makePAlgorithm() throws -> (AlgorithmSyntax, ModuleSyntax) {
   let start = LabeledStmtSyntax(label: try IdentifierSyntax(validating: "Repeat"), statement: .whileLoop(loop))
   let algorithm = try AlgorithmSyntax(name: name, variable: variables, definitionBlock: definition,
     statements: [.labeled(start)], dialect: .p, terminatingSemicolon: false)
-  return (algorithm, try ModuleSyntax(name: name, declarations: []))
+  return (algorithm, try ModuleSyntax(name: ModuleNameSyntax(name), declarations: []))
 }

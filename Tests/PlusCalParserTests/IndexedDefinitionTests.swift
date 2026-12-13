@@ -116,7 +116,7 @@ func plusCalConstructsAndEmbedsAnIndexedDefinitionInBothDialects(_ dialect: Algo
   let algorithm = try AlgorithmSyntax(
     name: name, definitionBlock: block, statements: [.skip(SkipStmtSyntax())], dialect: dialect
   )
-  let module = try ModuleSyntax(name: name, declarations: DeclListSyntax(reusing: []))
+  let module = try ModuleSyntax(name: ModuleNameSyntax(name), declarations: DeclListSyntax(reusing: []))
   let enclosed = try module.inserting(.definition(named), at: 0,
     leadingTrivia: .newline + algorithm.commentTrivia() + .newline)
   let bytes = enclosed.syntaxTextBytes

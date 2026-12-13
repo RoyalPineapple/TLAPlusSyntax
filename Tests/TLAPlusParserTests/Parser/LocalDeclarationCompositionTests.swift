@@ -35,7 +35,7 @@ func localDeclarationsRetainTheirAuthoredWrapperWhenComposed(_ definition: Strin
 }
 
 @Test func detachedInstancesUseCanonicalLocalSpacingAcrossRepeatedComposition() throws {
-  let instance = UnnamedInstanceDeclSyntax(module: try IdentifierSyntax(validating: "Base"))
+  let instance = UnnamedInstanceDeclSyntax(module: try ModuleNameSyntax(validating: "Base"))
   let local = try DeclListSyntax([.local(LocalDeclSyntax(declaration: .unnamedInstance(instance)))])
   #expect(local.description == "LOCAL INSTANCE Base")
   #expect(DeclListSyntax(Array(local)).syntaxTextBytes == local.syntaxTextBytes)

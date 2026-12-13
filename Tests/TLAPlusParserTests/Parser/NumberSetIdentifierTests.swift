@@ -5,7 +5,7 @@ import Testing
 @Test(arguments: ["ℕ", "ℤ", "ℝ"])
 func standaloneNumberSetGlyphsUseTheOrdinaryIdentifierLayout(_ spelling: String) throws {
   let identifier = try IdentifierSyntax(validating: spelling)
-  let moduleName = try IdentifierSyntax(validating: "Glyphs")
+  let moduleName = try ModuleNameSyntax(validating: "Glyphs")
   let declaration = try OperatorDeclSyntax(spelling, body: .reference(identifier))
   let built = try ModuleSyntax(name: moduleName, declarations: [.definition(declaration)])
   let expected = "---- MODULE Glyphs ----\n\n\(spelling) == \(spelling)\n====\n"

@@ -17,7 +17,7 @@ import TLAPlusSyntax
 
   let before = try OperatorDeclSyntax("Before", body: .integer(0))
   let after = try OperatorDeclSyntax("After", body: .integer(3))
-  let initial = try ModuleSyntax(name: name, declarations: DeclListSyntax(reusing: []),
+  let initial = try ModuleSyntax(name: ModuleNameSyntax(name), declarations: DeclListSyntax(reusing: []),
     beforeTerminator: newline, afterTerminator: newline)
   let withBefore = try initial.inserting(.definition(before), at: 0, leadingTrivia: newline)
   let withOrdinary = try insertingFragment(ordinary, into: withBefore, leadingTrivia: newline)
@@ -54,7 +54,7 @@ import TLAPlusSyntax
   let empty = TLAPlusParser.Parser.parseDeclarationList(source: commentOnly)
   #expect(try empty.requireCompleteSyntax().isEmpty)
 
-  let initial = try ModuleSyntax(name: name, declarations: DeclListSyntax(reusing: []),
+  let initial = try ModuleSyntax(name: ModuleNameSyntax(name), declarations: DeclListSyntax(reusing: []),
     beforeTerminator: newline, afterTerminator: [])
   let body = try insertingFragment(fragment, into: initial, leadingTrivia: newline)
   let footer = fragment.endOfFileToken.leadingTriviaPieces + newline + empty.endOfFileToken.leadingTriviaPieces + comment + newline

@@ -7,6 +7,10 @@ import TLAPlusSyntax
 struct DocumentBenchmarks {
   static func main() throws {
     let arguments = CommandLine.arguments.dropFirst()
+    if arguments.first == "--retained-memory" {
+      try RetainedHeapBenchmarks.run(arguments: arguments.dropFirst())
+      return
+    }
     if arguments.first == "--declarations" {
       try DeclarationBenchmarks.run(arguments: arguments.dropFirst())
       return
