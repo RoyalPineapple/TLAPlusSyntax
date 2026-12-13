@@ -69,10 +69,18 @@ C-style else have separate controls. [Procedure controls](../Tools/Conformance/P
 Global declarations can be absent, so `algorithm.variable` is optional.
 The initializer for macros plus a loop requires matching dialects.
 
-Use `SourceFileSyntax.replacingOuterModule(_:with:)` from the builder to
-replace one direct module in a parsed document. Select by occurrence ID,
-even when several siblings have the same name. The document keeps its
-exterior text and EOF. A replacement with its own EOF is rejected.
+Use the builder's `SourceFileSyntax(topLevelItems:endOfFileToken:)` to
+assemble modules and `ExtramodularTextSyntax(bytes:)` as one document.
+You can pass a parsed document's `topLevelItems` to reuse its layout.
+Supply the item separators in their trivia. A standalone module's final
+trivia precedes the next item or the document's final trivia, and only the
+document owns an EOF token. The builder checks boundaries by reparsing.
+[Document construction controls](../Tests/TLAPlusSyntaxBuilderTests/DocumentConstructionTests.swift)
+
+Use `SourceFileSyntax.replacingOuterModule(_:with:)` to replace one direct
+module by occurrence ID, including when siblings have identical names.
+The document keeps its exterior text and EOF. Pass a replacement that
+belongs inside a document and therefore has no EOF token.
 [Document edit controls](../Tests/TLAPlusSyntaxBuilderTests/OuterModuleEditingTests.swift)
 
 Use `LetInExprSyntax.positionedDeclarations` with the builder to insert
