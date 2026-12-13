@@ -27,15 +27,15 @@ the generated visitor.
 | `LAMBDA` as a direct operator argument or `WITH` substitution value | Keyword, parameter commas and colon | Nonempty identifier parameters | Bytes | `LambdaExprSyntax` | `LambdaExprSyntax` | Body expression | Missing parameter, colon or body | SANY HigherOrder and Standalone controls |
 | Bare operator symbols as direct operator arguments, selector arguments or `WITH` values, such as `Apply(+, x, y)` | ASCII and selected Unicode | `OperatorReferenceExprSyntax` in a typed application, selector argument list or substitution | Bytes | `OperatorReferenceExprSyntax` | `OperatorReferenceExprSyntax` | Argument or substitution value expression | Missing argument-list closer and following declaration retained | v1.7.4 SANY syntax and semantic acceptance for supported argument positions |
 | Parentheses | Yes | Yes | Bytes | `ParenthesizedExprSyntax` | `ParenthesizedExprSyntax` | Expression | Missing expression or closer | Explicit grouping fixtures |
-| Prefix operators | RFC expression spellings and four Unicode aliases | Nine identities | Bytes | `PrefixOperatorExprSyntax` | `PrefixOperatorExprSyntax` | Operand | Missing operand or precedence conflict | Negation projection, translated Counter |
+| Prefix operators | Prefix spellings and aliases | Nine identities and checked operator references | Bytes | `PrefixOperatorExprSyntax` | `PrefixOperatorExprSyntax` | Operand | Missing operand or precedence conflict | Negation projection, translated Counter |
 | Infix operators | All RFC ASCII and 61 generated Unicode spellings | 85 identities | Bytes | `InfixOperatorExprSyntax`; period is member access | `InfixOperatorExprSyntax`, `MemberAccessExprSyntax` | Operands | Missing operand or precedence conflict | Counter, GH87 and precedence controls |
 | Postfix operators `'`, `^+`, `^*` and `^#` | RFC ASCII and `⁺` for `^+` | Prime and all three symbolic postfix operators | Bytes | `PrimeExprSyntax`, `PostfixOperatorExprSyntax` | `PrimeExprSyntax`, `PostfixOperatorExprSyntax` | Base | Missing operand or invalid placement | Prime projections and PostfixDefinitions and PostfixBeforeOperand SANY controls |
 | Label without parameters | `::` or `∷` | Yes | Bytes | `LabeledExprSyntax` | `LabeledExprSyntax` | Body | Missing name/body, precedence conflict | RFC GH87 |
-| Label with parameters | Parentheses, identifier list and `::` or `∷` | `LabeledExprSyntax(label:parameters:body:)` | Bytes | Positioned parameters, commas, parentheses and body | `LabeledExprSyntax` | Parameter tokens and body | Missing parameters, trailing comma and invalid arguments | LabelTests |
-| Bounded ordinary quantifiers | `\A`, `\E`, `∀`, `∃`, `\in`, `∈` | Names and domain groups | Bytes | `QuantifiedExprSyntax`, `QuantifierBindingSyntax` | `QuantifiedExprSyntax`, `QuantifierBindingSyntax` | Domains and body | Missing name, domain or colon | — |
-| Unbounded ordinary quantifiers | `\A`, `\E`, `∀`, `∃` | Identifier list | Bytes | Quantified expression and bindings | `QuantifiedExprSyntax`, `QuantifierBindingSyntax` | Body | Missing name, body or colon | — |
+| Label with parameters | Parentheses, identifier list and `::` or `∷` | `LabeledExprSyntax(label:parameters:separator:body:)` | Bytes | Positioned parameters, commas, parentheses and body | `LabeledExprSyntax` | Parameter tokens and body | Missing parameters, trailing comma and invalid arguments | LabelTests |
+| Bounded ordinary quantifiers | `\A`, `\E`, `\forall`, `\exists`, `∀`, `∃`, `\in`, `∈` | Names and domain groups | Bytes | `QuantifiedExprSyntax`, `QuantifierBindingSyntax` | `QuantifiedExprSyntax`, `QuantifierBindingSyntax` | Domains and body | Missing name, domain or colon | — |
+| Unbounded ordinary quantifiers | `\A`, `\E`, `\forall`, `\exists`, `∀`, `∃` | Identifier list | Bytes | Quantified expression and bindings | `QuantifiedExprSyntax`, `QuantifierBindingSyntax` | Body | Missing name, body or colon | — |
 | Unbounded temporal quantifiers | ASCII `\AA` and `\EE` | One unbounded identifier group | Bytes | `QuantifiedExprSyntax` with `.temporalUniversal` and `.temporalExistential` construction cases | `QuantifiedExprSyntax`, `QuantifierBindingSyntax` | Body | Missing name, colon or body; bound domains diagnosed | — |
-| Tuple binders in bounded ordinary quantifiers | `<<` / `⟨`, `>>` / `⟩` and membership spellings | `QuantifierBindingSyntax(tupleNames:domain:)` | Bytes | `QuantifiedExprSyntax.bindings` with positioned tuple names and domains | `QuantifiedExprSyntax`, `QuantifierBindingSyntax` | Domains and body | Missing name, tuple delimiter, domain or colon | TupleBindings SANY control and missing-name negative |
+| Tuple binders in bounded ordinary quantifiers | `<<` / `⟨`, `>>` / `⟩` and membership spellings | `QuantifierBindingSyntax(tupleNames:domain:membership:openingDelimiter:closingDelimiter:)` | Bytes | `QuantifiedExprSyntax.bindings` with positioned tuple names and domains | `QuantifiedExprSyntax`, `QuantifierBindingSyntax` | Domains and body | Missing name, tuple delimiter, domain or colon | TupleBindings SANY control and missing-name negative |
 | `CHOOSE` with one identifier or tuple, with or without a domain | `<<` / `⟨`, `>>` / `⟩` and membership spellings | `QuantifiedExprSyntax`, `QuantifierBindingSyntax` | Bytes | Quantified expression and one binding with `isTuple` | `QuantifiedExprSyntax`, `QuantifierBindingSyntax` | Domain and body | Missing name, domain, tuple delimiter or colon | — |
 | Finite set enumeration, including empty and nested sets | Yes | Yes | Bytes | `SetEnumerationExprSyntax` | `SetEnumerationExprSyntax` | Elements | Missing element and brace | Finite set projection |
 | Set filter with one identifier | `\in` and `∈` | Yes | Bytes | `SetFilterExprSyntax` | `SetFilterExprSyntax`, `QuantifierBindingSyntax` | Domain and predicate | Missing domain, predicate or brace | SANY SetModels |
@@ -58,7 +58,7 @@ the generated visitor.
 | Nonstuttering action `<<A>>_v` | `<<` / `⟨` and `>>_` / `⟩_` | `ActionFrameExprSyntax` | Bytes | Nonstuttering action with named, qualified, tuple, bracket, set or parenthesized frame | `ActionFrameExprSyntax` | Action and frame expressions | Missing action or frame, multiple action expressions diagnosed | ParenthesizedActionFrames SANY control |
 | Weak and strong fairness `WF_` / `SF_` | Separate prefix token | `FairnessExprSyntax` | Bytes | Strength keyword, frame and action, including direct bracket and set frames | `FairnessExprSyntax` | Frame and action | Missing action delimiter or invalid frame | FairnessFrames, ParenthesizedActionFrames and malformed fairness SANY controls |
 | `IF` / `THEN` / `ELSE` | Yes | Yes | Bytes | `IfThenElseExprSyntax` | `IfThenElseExprSyntax` | Branches and condition | Missing branch or keyword | — |
-| `CASE` arms and optional final `OTHER` | `[]`/`□`, `->`/`→` | Ordered nonempty arms | Bytes | `CaseExprSyntax`, `CaseArmSyntax` | `CaseExprSyntax`, `CaseArmSyntax` | Conditions and values | Missing arrow or arm expression, invalid `OTHER` placement | SANY CaseBranches and CaseMissingArrow |
+| `CASE` arms and optional final `OTHER` | `[]`/`□`, `->`/`→` | Ordered nonempty arms with a choice of arrow per arm and separator per boundary | Bytes | `CaseExprSyntax`, `CaseArmSyntax` | `CaseExprSyntax`, `CaseArmSyntax` | Conditions and values | Missing arrow or arm expression, invalid `OTHER` placement | SANY CaseBranches and CaseMissingArrow |
 | `LET` nullary or parameterized named definitions and `IN` body | Identifiers, delimiters and placeholder tokens | Definitions with identifiers, named operator parameters or supported infix signatures such as `_+_` | Bytes | `LetInExprSyntax.definitions`, `OperatorSignatureSyntax.infixOperator` and arity | `LetInExprSyntax`, `OperatorDeclSyntax`, `OperatorSignatureSyntax` | Definition bodies and result | Missing body, `IN` or operator placeholder | Nullary LET projection |
 | `LET` indexed function definitions | `\in` and `∈` | Grouped identifiers, tuple binders and multiple domains | Bytes | `LetInExprSyntax.functionDefinitions`, `FunctionDeclSyntax.bindings` | `LetInExprSyntax`, `FunctionDeclSyntax`, `QuantifierBindingSyntax` | Domains, definition bodies and result | Missing domain, bracket or body | IndexedLet and GroupedFunction SANY controls |
 | `LET` infix definitions such as `LET a \prec b == a IN TRUE` | Supported infix spellings and complete definition head | `InfixOperatorDeclSyntax` in `LetInExprSyntax(declarations:body:)` | Bytes | `LetInExprSyntax.infixDefinitions` and positioned definition tokens | `LetInExprSyntax`, `InfixOperatorDeclSyntax` | Definition body and result | Missing body preserves the following declaration or `IN` | — |
@@ -127,7 +127,28 @@ The lexer recognizes all 101 RFC ASCII infix spellings. The generated table cove
 
 The pinned TLA+ tools v1.7.4 JAR loads prefix `DOMAIN`, `SUBSET` and `UNION` at `100...130` from its embedded default parser configuration. The newer `Operators.java` source at the documented pin lists `90...90` for `DOMAIN` and `80...80` for `SUBSET` and `UNION`. The reader uses the JAR ranges. These prefixes bind before binary set difference, intersection and union at `80...80`. A prefix and an immediately following Cartesian product share the `100...130` interval and require explicit grouping. The staged SANY outputs in `.build/wave29/precedence/` record those accepted groupings and the overlap rejection. [Prefix binding table](../Sources/TLAPlusSyntax/Bindings.swift) · [Newer SANY operator source](https://github.com/tlaplus/tlaplus/blob/308bdb6df1b3f4e3cea97d274c9624d41c70d884/tlatools/org.lamport.tlatools/src/tla2sany/parser/Operators.java) · [Native precedence controls](../Tests/TLAPlusParserTests/Parser/SetPrecedenceAndPreviousFactTests.swift).
 
-## Remaining gaps and evidence
+## Choosing spellings in constructed syntax
+
+`IntegerLiteralExprSyntax(validating:)` preserves numeral spelling without
+decoding the number. `TupleExprSyntax` and nonstuttering `ActionFrameExprSyntax`
+can select their opening and closing angle spellings independently. A moved
+inline junction can start a new line to keep later bullets aligned.
+[Tuple layout tests](../Tests/TLAPlusParserTests/Parser/TupleJunctionPlacementTests.swift)
+and [action and CASE tests](../Tests/TLAPlusParserTests/Parser/ActionAndCaseSpellingConstructionTests.swift)
+check the reparsed tree.
+
+Choose `LabeledExprSyntax.Separator` for `::` or `∷`. Prefix and infix
+constructors accept checked operator references. A prefix reference must
+have a prefix spelling. [Alias and label tests](../Tests/TLAPlusParserTests/Parser/PrefixAndLabelSpellingTests.swift)
+
+Use `QuantifiedExprSyntax.Quantifier` to choose short, long or Unicode
+ordinary quantifier tokens. `MembershipSpelling` selects `\in` or `∈`
+in bounded bindings and proof symbols. The v1.7.4 SANY syntax controls
+accepted `\forall` and `\exists`. Unicode spellings have separate native
+coverage against the newer grammar.
+[Quantifier and binder tests](../Tests/TLAPlusParserTests/Parser/QuantifierSpellingConstructionTests.swift)
+
+## Reference differences and evidence
 
 The RFC limits structural numeric selectors to decimal digits. The reader
 and `SubexpressionIndexExprSyntax(base:index:)` follow that rule and retain

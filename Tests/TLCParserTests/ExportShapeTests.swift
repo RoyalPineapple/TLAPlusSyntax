@@ -101,9 +101,9 @@ private let exportConfiguration = #"""
 @Test func configConstructionCanBeReadAsTheSameTypedConfiguration() throws {
   let initialize = try DirectiveSyntax(.initial, values: [ConfigValueSyntax(identifier: "Initialize")])
   let advance = try DirectiveSyntax(.next, values: [ConfigValueSyntax(identifier: "Advance")])
-  let tuning = try ConstantBindingSyntax(name: IdentifierSyntax(validating: "Tuning"), value: ConfigValueSyntax(integer: -2))
+  let tuning = try ConstantBindingSyntax(name: ConfigNameSyntax(validating: "Tuning"), value: ConfigValueSyntax(integer: -2))
   let flags = try ConstantBindingSyntax(
-    name: IdentifierSyntax(validating: "Flags"),
+    name: ConfigNameSyntax(validating: "Flags"),
     value: ConfigValueSyntax(elements: [ConfigValueSyntax(identifier: "Ready"), ConfigValueSyntax(identifier: "Spare")])
   )
   let constants = try DirectiveSyntax(.constants, bindings: [tuning, flags])

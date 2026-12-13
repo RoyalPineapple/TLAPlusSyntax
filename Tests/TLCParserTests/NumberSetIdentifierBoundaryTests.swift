@@ -6,15 +6,14 @@ import Testing
 @Test(arguments: ["ℕ", "ℤ", "ℝ"])
 func tlcConfigurationStillRequiresAsciiWordsInConstruction(_ spelling: String) throws {
   let glyph = try IdentifierSyntax(validating: spelling)
-  let ascii = try IdentifierSyntax(validating: "ConfigName")
+  let ascii = try ConfigNameSyntax(validating: "ConfigName")
   let value = ConfigValueSyntax(integer: 1)
   let error = ConfigurationSyntaxError.invalidIdentifier(spelling)
   #expect(throws: error) { try ConfigValueSyntax(identifier: glyph) }
   #expect(throws: error) { try ConfigValueSyntax(modelValue: spelling) }
-  #expect(throws: error) { try ConstantBindingSyntax(name: glyph, value: value) }
-  #expect(throws: error) { try ConstantBindingSyntax(name: ascii, nameSuffix: [glyph], value: value) }
-  #expect(throws: error) { try ConstantBindingSyntax(name: ascii, module: glyph, value: value) }
-  #expect(throws: error) { try ConstantBindingSyntax(name: ascii, operation: .substitution, module: glyph, spaceAfterModule: true, value: value) }
+  #expect(throws: error) { try ConfigNameSyntax(validating: spelling) }
+  #expect(throws: error) { try ConstantBindingSyntax(name: ascii, module: spelling, value: value) }
+  #expect(throws: error) { try ConstantBindingSyntax(name: ascii, operation: .substitution, module: spelling, spaceAfterModule: true, value: value) }
   #expect(throws: error) { try ConstantBindingSyntax(name: ascii, overrideModule: spelling, overrideTarget: "Value") }
   #expect(throws: error) { try ConstantBindingSyntax(name: ascii, overrideTarget: spelling) }
 }

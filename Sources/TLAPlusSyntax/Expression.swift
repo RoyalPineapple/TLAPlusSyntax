@@ -110,11 +110,10 @@ public struct ExprSyntax: SyntaxProtocol {
     Self(node: RawSyntax(.expression(.booleanLiteral), [.leaf(value ? "TRUE" : "FALSE", .keyword)]))
   }
 
-  public static func labeled(_ label: IdentifierSyntax, body: Self) -> Self {
-    labeled(label, parameters: [], body: body)
-  }
-
-  public static func labeled(_ label: IdentifierSyntax, parameters: [IdentifierSyntax], body: Self) -> Self {
+  public static func labeled(
+    _ label: IdentifierSyntax, parameters: [IdentifierSyntax] = [],
+    separator: LabeledExprSyntax.Separator = .ascii, body: Self
+  ) -> Self {
     var fields = [label.node]
     if !parameters.isEmpty {
       fields.append(.leaf("("))
@@ -124,7 +123,7 @@ public struct ExprSyntax: SyntaxProtocol {
       }
       fields.append(.leaf(")"))
     }
-    fields += [.leaf("::", space: " "), body.node.prefixed(" ")]
+    fields += [.leaf(separator.rawValue, space: " "), body.node.prefixed(" ")]
     return Self(node: RawSyntax(.expression(.labeled), fields))
   }
 
@@ -365,7 +364,7 @@ public struct IntegerLiteralExprSyntax: SyntaxProtocol {
 
   public var literal: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
 
-  static func acceptsSpelling(_ bytes: some Collection<UInt8>) -> Bool {
+  package static func acceptsSpelling(_ bytes: some Collection<UInt8>) -> Bool {
     guard let first = bytes.first else { return false }
     if first != UInt8(ascii: "\\") { return bytes.allSatisfy { (48...57).contains($0) } }
     let markerAndDigits = bytes.dropFirst()

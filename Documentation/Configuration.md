@@ -10,7 +10,7 @@ import TLCSyntax
 import TLCParser
 
 let limit = try ConstantBindingSyntax(
-  name: IdentifierSyntax(validating: "Limit"), value: ConfigValueSyntax(integer: 3)
+  name: ConfigNameSyntax(validating: "Limit"), value: ConfigValueSyntax(integer: 3)
 )
 let file = try ConfigurationSyntax(directives: [
   DirectiveSyntax(.specification, values: [ConfigValueSyntax(identifier: "Spec")]),
@@ -31,14 +31,25 @@ for binding in parsed.directives.flatMap(\.bindings) {
 - Name lists follow singular or plural invariants, properties, constraints,
   action constraints and postconditions, as well as `_POSSIBLE`.
 - `CONSTANT` and `CONSTANTS` contain ordered assignments and overrides.
-  A binding can include a qualified name, arguments for an assignment,
-  and a bracketed module qualifier after the assignment or override token.
+  Use `ConfigNameSyntax(validating:)` for the name and each `!`-separated
+  component on the left. TLA+ keywords such as `BOOLEAN` can be ordinary
+  configuration names. Directive spellings such as `NEXT` delimit sections.
+  A binding can include arguments for an assignment and a bracketed module
+  qualifier after the assignment or override token. Pass the module spelling
+  as a string.
   New module overrides print as `Nat <- [ZSequences]ZSequencesNat`.
   Pass `spaceAfterModule: true` to print `Nat <- [ZSequences] ZSequencesNat`.
+  An underscore at the start of a value needs a separator after the bracket,
+  as in `Nat <- [ZSequences] _Bound`. Construction and value edits supply a
+  space where needed to keep the bracket separate.
   Unqualified overrides keep the separator in `Limit <- LimitDef`.
   Parsed bindings retain their original spacing.
-  Values include words, signed decimal integers, booleans, strings and
-  nested sets. A substitution target is a single scalar token.
+  Values include words, numerals, booleans, strings and nested sets.
+  Use `ConfigValueSyntax(integerSpelling: "003")` to preserve digits,
+  including leading zeros and an optional minus sign. The reader and
+  constructor also accept the shared binary, octal and hexadecimal numeral
+  spellings. `ConfigValueSyntax(integer:)` emits canonical decimal.
+  A substitution target is a single scalar token.
   Use `ConfigValueSyntax(modelValue:)` for a word such as `NEXT` on an
   equality's right side or in one of its set elements. A scalar with a
   directive spelling stays on the equality's line. In

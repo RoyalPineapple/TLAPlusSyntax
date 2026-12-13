@@ -323,6 +323,8 @@ public struct ModuleSyntax: SyntaxProtocol {
     guard id.rootId === _syntaxNode.arena.revision else { throw SyntaxError.staleOccurrence }
     guard let target = node(at: id) else { throw SyntaxError.expectedExpression }
     try checkSourceDiagnostics()
+    if let issue = replacement._syntaxNode.overlappingParseDiagnostic { throw issue }
+    guard replacement.node.hasCompleteSourceLayout else { throw SyntaxError.expectedExpression }
     let changed = try target.preparedExpressionReplacement(with: replacement, discardingInternalComments: discardingInternalComments)
     try target.checkTokenBoundaries(replacingWith: changed, within: self.id)
     guard let raw = _syntaxNode.replacingRawDescendant(target, with: changed) else {
