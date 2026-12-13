@@ -5,7 +5,7 @@ import Testing
 
 @Test(arguments: [false, true])
 func directiveSpellingsRoundTripInModuleOverrides(_ spaced: Bool) throws {
-  let name = try IdentifierSyntax(validating: "Nat")
+  let name = try ConfigNameSyntax(validating: "Nat")
   let invariant = try DirectiveSyntax(.invariant, values: [ConfigValueSyntax(identifier: "Safe")])
   for (module, target) in [("ZSequences", "INVARIANT"), ("NEXT", "Bound")] {
     let binding = try ConstantBindingSyntax(name: name, overrideModule: module, overrideTarget: target, spaceAfterModule: spaced)
@@ -49,7 +49,7 @@ func directiveSpellingsRoundTripInModuleOverrides(_ spaced: Bool) throws {
 @Test func wholeBindingAndDirectiveEditsKeepCompactContextualOverrides() throws {
   let source = "CONSTANT Nat <- [Other]Bound\r\nINVARIANT Safe\r\n"
   let original = TLCParser.Parser.parse(source: source)
-  let nat = try IdentifierSyntax(validating: "Nat")
+  let nat = try ConfigNameSyntax(validating: "Nat")
   let targetKeyword = try ConstantBindingSyntax(name: nat, overrideModule: "ZSequences", overrideTarget: "INVARIANT")
   let binding = try #require(original.directives.first?.bindings.first)
   let editedBinding = try original.replacingBinding(binding.id, with: targetKeyword)
@@ -70,7 +70,7 @@ func directiveSpellingsRoundTripInModuleOverrides(_ spaced: Bool) throws {
 }
 
 @Test func unqualifiedOverrideCanUseAContextualTarget() throws {
-  let nat = try IdentifierSyntax(validating: "Nat")
+  let nat = try ConfigNameSyntax(validating: "Nat")
   let binding = try ConstantBindingSyntax(name: nat, overrideTarget: "NEXT")
   #expect(binding.description == "Nat <- NEXT")
   let parsed = TLCParser.Parser.parse(source: "CONSTANT \(binding)\nINVARIANT Safe\n")
@@ -109,7 +109,7 @@ func directiveSpellingsRoundTripInModuleOverrides(_ spaced: Bool) throws {
 }
 
 @Test func contextualOverrideBuildersAndEditsRejectInjectedSyntax() throws {
-  let nat = try IdentifierSyntax(validating: "Nat")
+  let nat = try ConfigNameSyntax(validating: "Nat")
   let text = "NEXT]\nINVARIANT Safe"
   #expect(throws: ConfigurationSyntaxError.invalidIdentifier(text)) {
     try ConstantBindingSyntax(name: nat, overrideModule: text, overrideTarget: "Bound")
@@ -133,7 +133,7 @@ func directiveSpellingsRoundTripInModuleOverrides(_ spaced: Bool) throws {
   let original = TLCParser.Parser.parse(source: "CONSTANT Nat <- [NEXT]INVARIANT\nINVARIANT Safe\n")
   let contextual = try #require(original.directives.first?.bindings.first?.value)
   #expect(throws: ConfigurationSyntaxError.invalidDirectivePayload) { try DirectiveSyntax(.invariant, values: [contextual]) }
-  let nat = try IdentifierSyntax(validating: "Nat")
+  let nat = try ConfigNameSyntax(validating: "Nat")
   let equality = try ConstantBindingSyntax(name: nat, value: ConfigValueSyntax(elements: [contextual]))
   #expect(equality.description == "Nat = {INVARIANT}")
   let built = try ConfigurationSyntax(directives: [DirectiveSyntax(.constant, bindings: [equality])])

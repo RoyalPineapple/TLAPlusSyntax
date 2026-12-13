@@ -108,7 +108,7 @@ public struct ConfigurationSyntax: SyntaxProtocol {
   public func replacingOverrideModule(_ id: SyntaxIdentifier, with spelling: String) throws -> Self {
     let occurrence = try editableOccurrence(at: id)
     guard overrideBinding(containing: occurrence)?.module?.id == id else { throw ConfigurationSyntaxError.invalidSubstitution }
-    guard ConfigValueSyntax.isIdentifier(spelling, allowingDirectiveName: true) else {
+    guard ConfigNameSyntax.accepts(spelling, allowingDirectiveName: true) else {
       throw ConfigurationSyntaxError.invalidIdentifier(spelling)
     }
     let token = TokenSyntax(.identifier, text: spelling)
@@ -135,7 +135,16 @@ public struct ConfigurationSyntax: SyntaxProtocol {
           || !occurrence.raw.leadingTrivia.contains(where: { $0 == 10 || $0 == 13 })
       else { throw ConfigurationSyntaxError.invalidIdentifier(contextual) }
     }
-    return try replacingOccurrence(occurrence, with: value, discardingInternalComments: discardingInternalComments)
+    var leadingTrivia = occurrence.raw.leadingTrivia
+    if leadingTrivia.isEmpty, ConstantBindingSyntax.needsSpaceAfterModule(before: value),
+      let binding = occurrence.parent?.as(ConstantBindingSyntax.self), binding.module != nil,
+      binding.value.id == occurrence.id
+    {
+      leadingTrivia = [32]
+    }
+    return try replacingOccurrence(
+      occurrence, with: value, leadingTrivia: leadingTrivia, discardingInternalComments: discardingInternalComments
+    )
   }
 
   private func equalityValue(containing occurrence: Syntax) -> Syntax? {
@@ -329,12 +338,14 @@ public struct ConfigurationSyntax: SyntaxProtocol {
   }
 
   private func replacingOccurrence(
-    _ occurrence: Syntax, with replacement: some SyntaxProtocol, discardingInternalComments: Bool
+    _ occurrence: Syntax, with replacement: some SyntaxProtocol, leadingTrivia: [UInt8]? = nil,
+    discardingInternalComments: Bool
   ) throws -> Self {
-    let leadingTrivia = occurrence.raw.leadingTrivia
-    let before = occurrence.syntaxTextBytes.dropFirst(leadingTrivia.count)
+    let originalLeading = occurrence.raw.leadingTrivia
+    let leadingTrivia = leadingTrivia ?? originalLeading
+    let before = occurrence.syntaxTextBytes.dropFirst(originalLeading.count)
     let after = replacement.syntaxTextBytes.dropFirst(replacement._syntaxNode.raw.leadingTrivia.count)
-    if before.elementsEqual(after) { return self }
+    if leadingTrivia == originalLeading, before.elementsEqual(after) { return self }
     if !discardingInternalComments, Self.hasInternalComment(in: occurrence) {
       throw SyntaxError.wouldDiscardComments
     }

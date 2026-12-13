@@ -365,7 +365,7 @@ public struct IntegerLiteralExprSyntax: SyntaxProtocol {
 
   public var literal: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
 
-  static func acceptsSpelling(_ bytes: some Collection<UInt8>) -> Bool {
+  package static func acceptsSpelling(_ bytes: some Collection<UInt8>) -> Bool {
     guard let first = bytes.first else { return false }
     if first != UInt8(ascii: "\\") { return bytes.allSatisfy { (48...57).contains($0) } }
     let markerAndDigits = bytes.dropFirst()

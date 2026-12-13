@@ -65,10 +65,15 @@ public struct ConstantBindingSyntax: SyntaxProtocol {
     value.valueKind != .set && value.minusToken == nil
   }
 
+  /// Keep the qualifier closer separate from a word that would form the TLA+ token `]_`.
+  static func needsSpaceAfterModule(before value: ConfigValueSyntax) -> Bool {
+    value.valueKind == .identifier && value.literal?.spelling.first == UInt8(ascii: "_")
+  }
+
   /// Construct a binding using compact module overrides and spaced equalities.
   public init(
-    name: IdentifierSyntax, nameSuffix: [IdentifierSyntax] = [], arguments: [ConfigValueSyntax] = [],
-    operation: Operation = .equals, module: IdentifierSyntax? = nil, value: ConfigValueSyntax
+    name: ConfigNameSyntax, nameSuffix: [ConfigNameSyntax] = [], arguments: [ConfigValueSyntax] = [],
+    operation: Operation = .equals, module: String? = nil, value: ConfigValueSyntax
   ) throws {
     try self.init(
       name: name, nameSuffix: nameSuffix, arguments: arguments, operation: operation,
@@ -77,20 +82,21 @@ public struct ConstantBindingSyntax: SyntaxProtocol {
   }
 
   /// Choose whether to insert a space after the closing module bracket.
-  /// Unqualified bindings always use a separator. Existing value trivia is retained.
+  /// Unqualified bindings use a separator. So do qualified values beginning with an underscore.
+  /// Existing value trivia is retained.
   public init(
-    name: IdentifierSyntax, nameSuffix: [IdentifierSyntax] = [], arguments: [ConfigValueSyntax] = [],
-    operation: Operation = .equals, module: IdentifierSyntax? = nil, spaceAfterModule: Bool,
+    name: ConfigNameSyntax, nameSuffix: [ConfigNameSyntax] = [], arguments: [ConfigValueSyntax] = [],
+    operation: Operation = .equals, module: String? = nil, spaceAfterModule: Bool,
     value: ConfigValueSyntax
   ) throws {
     try self.init(name: name, nameSuffix: nameSuffix, arguments: arguments, operation: operation,
-      moduleName: module?.text, spaceAfterModule: spaceAfterModule, value: value)
+      moduleName: module, spaceAfterModule: spaceAfterModule, value: value)
   }
 
   /// Build a constant override whose module and target can include directive spellings.
   /// The module qualifier is optional. Its closing bracket is compact by default.
   public init(
-    name: IdentifierSyntax, nameSuffix: [IdentifierSyntax] = [], overrideModule: String? = nil,
+    name: ConfigNameSyntax, nameSuffix: [ConfigNameSyntax] = [], overrideModule: String? = nil,
     overrideTarget: String, spaceAfterModule: Bool = false
   ) throws {
     try self.init(name: name, nameSuffix: nameSuffix, arguments: [], operation: .substitution,
@@ -98,14 +104,11 @@ public struct ConstantBindingSyntax: SyntaxProtocol {
   }
 
   private init(
-    name: IdentifierSyntax, nameSuffix: [IdentifierSyntax], arguments: [ConfigValueSyntax], operation: Operation,
+    name: ConfigNameSyntax, nameSuffix: [ConfigNameSyntax], arguments: [ConfigValueSyntax], operation: Operation,
     moduleName: String?, spaceAfterModule: Bool, value: ConfigValueSyntax
   ) throws {
     let names = [name] + nameSuffix
-    for identifier in names {
-      guard ConfigValueSyntax.isIdentifier(identifier.text) else { throw ConfigurationSyntaxError.invalidIdentifier(identifier.text) }
-    }
-    if let moduleName, !ConfigValueSyntax.isIdentifier(moduleName, allowingDirectiveName: operation == .substitution) {
+    if let moduleName, !ConfigNameSyntax.accepts(moduleName, allowingDirectiveName: operation == .substitution) {
       throw ConfigurationSyntaxError.invalidIdentifier(moduleName)
     }
     guard operation == .equals || (arguments.isEmpty && Self.acceptsSubstitution(value)) else {
@@ -134,8 +137,10 @@ public struct ConstantBindingSyntax: SyntaxProtocol {
     }
     fields.append(.leaf(operation.rawValue, space: " "))
     if let moduleName { fields += [.leaf("[", space: " "), .leaf(moduleName, .identifier), .leaf("]")] }
+    let rawValue = value._syntaxNode.raw
     let needsSpace = moduleName == nil || spaceAfterModule
-    fields.append(value._syntaxNode.raw.prefixed(needsSpace ? " " : ""))
+      || (rawValue.leadingTrivia.isEmpty && Self.needsSpaceAfterModule(before: value))
+    fields.append(rawValue.prefixed(needsSpace ? " " : ""))
     self = Self(Syntax(root: RawSyntax(.tlcConstantBinding, fields)))!
   }
 }
