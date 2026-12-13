@@ -165,8 +165,7 @@ func requireCompleteProofSyntax(
   _ node: Syntax, allowsObligations: Bool = true, allowsProofStepReferences: Bool = true,
   allowsLeadingPreviousFact: Bool = false
 ) throws {
-  let range = node.position.utf8Offset..<node.endPosition.utf8Offset
-  if let issue = node.parseDiagnostics.first(where: { $0.range.overlaps(range) }) { throw issue }
+  if let issue = node.overlappingParseDiagnostic { throw issue }
   var pending = [(node.raw, allowsLeadingPreviousFact)]
   while let (child, allowsLeadingPreviousFact) = pending.popLast() {
     if child.kind == .expression(.assumeProve), !allowsObligations { throw SyntaxError.expectedExpression }

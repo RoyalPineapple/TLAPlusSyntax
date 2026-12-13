@@ -85,10 +85,7 @@ extension FragmentParseResult where Value == ExprSyntax {
   ) throws -> Self {
     guard let target = root.node(at: id) else { throw SyntaxError.staleOccurrence }
     _ = try requireCompleteSyntax()
-    let replacementRange = replacement.position.utf8Offset..<replacement.endPosition.utf8Offset
-    if let issue = replacement._syntaxNode.parseDiagnostics.first(where: { $0.range.overlaps(replacementRange) }) {
-      throw issue
-    }
+    if let issue = replacement._syntaxNode.overlappingParseDiagnostic { throw issue }
     try Self.requireCompleteLayout(replacement._syntaxNode)
     let changed = try target.preparedExpressionReplacement(with: replacement, discardingInternalComments: discardingInternalComments)
     if replacement.expressionKind == .lambda || replacement.expressionKind == .operatorReference {
