@@ -355,9 +355,7 @@ public enum DefinitionSyntax: SyntaxProtocol {
       guard let definition = InfixOperatorDeclSyntax(node) else { return nil }
       self = .infix(definition)
     case .localDeclaration:
-      guard let declaration = LocalDeclSyntax(node), declaration.declarationNode.kind != .localDeclaration,
-        declaration.declaration?.positionedLocalDefinition != nil
-      else { return nil }
+      guard let declaration = LocalDeclSyntax(node) else { return nil }
       self = .local(declaration)
     case .recursiveDeclaration:
       guard let declaration = RecursiveDeclSyntax(node) else { return nil }

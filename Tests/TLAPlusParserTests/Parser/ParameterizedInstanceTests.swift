@@ -20,7 +20,7 @@ import Testing
   guard case .instance(let nullary) = declarations[0],
     case .instance(let parameterized) = declarations[1],
     case .unnamedInstance(let bare) = declarations[2],
-    case .local(.instance(let local)) = declarations[3]
+    case .local(let localWrapper) = declarations[3], case .instance(let local) = localWrapper.declaration
   else {
     Issue.record("Expected named, parameterized, bare and local instances in source order")
     return

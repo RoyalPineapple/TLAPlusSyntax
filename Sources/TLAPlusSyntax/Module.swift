@@ -82,13 +82,12 @@ public enum DeclSyntax: Sendable {
   case constants(ConstantsDeclSyntax)
   case recursive(RecursiveDeclSyntax)
   case assumption(AssumptionDeclSyntax)
-  indirect case local(DeclSyntax)
+  indirect case local(LocalDeclSyntax)
   case theorem(TheoremDeclSyntax)
   case function(FunctionDeclSyntax)
   case useOrHide(UseOrHideDeclSyntax)
 
   package init?(_ syntax: Syntax) {
-    let fields = syntax.children(viewMode: .all)
     switch syntax.kind {
     case .extendsDeclaration:
       guard let decl = ExtendsDeclSyntax(syntax) else { return nil }
@@ -109,8 +108,8 @@ public enum DeclSyntax: Sendable {
       guard let module = ModuleSyntax(syntax) else { return nil }
       self = .module(module)
     case .localDeclaration:
-      guard fields.count == 2, let child = DeclSyntax(fields[1]) else { return nil }
-      self = .local(child)
+      guard let decl = LocalDeclSyntax(syntax) else { return nil }
+      self = .local(decl)
     case .theoremDeclaration:
       guard let decl = TheoremDeclSyntax(syntax) else { return nil }
       self = .theorem(decl)
@@ -121,6 +120,7 @@ public enum DeclSyntax: Sendable {
       guard let decl = FunctionDeclSyntax(syntax) else { return nil }
       self = .function(decl)
     case .moduleSeparator:
+      let fields = syntax.children(viewMode: .all)
       guard fields.count == 1, let token = TokenSyntax(fields[0]) else { return nil }
       self = .separator(token)
     case .prefixOperatorDeclaration:
@@ -155,15 +155,7 @@ public enum DeclSyntax: Sendable {
     case .module(let module):
       // The enclosing file owns the single EOF.
       return RawSyntax(.module, Array(module._syntaxNode.raw.children.prefix(6)))
-    case .local(let declaration):
-      // The public case carries the definition. A parsed definition still
-      // has its positioned LOCAL wrapper, including the qualifier's trivia.
-      if let child = declaration.positionedLocalDefinition, let parent = child.parent,
-        parent.kind == .localDeclaration, child.layoutIndexInParent == 1
-      {
-        return parent.raw
-      }
-      return RawSyntax(.localDeclaration, [.leaf("LOCAL", .keyword), declaration.node.prefixed(" ")])
+    case .local(let item): return item._syntaxNode.raw
     case .theorem(let item): return item._syntaxNode.raw
     case .useOrHide(let item): return item._syntaxNode.raw
     case .function(let item): return item._syntaxNode.raw
@@ -207,6 +199,7 @@ package func definitionHead(_ name: IdentifierSyntax, parameters: [OperatorSigna
 
 @resultBuilder
 public enum ModuleBuilder {
+  public static func buildExpression(_ decl: LocalDeclSyntax) -> [DeclSyntax] { [.local(decl)] }
   public static func buildExpression(_ decl: UseOrHideDeclSyntax) -> [DeclSyntax] { [.useOrHide(decl)] }
   public static func buildExpression(_ decl: RecursiveDeclSyntax) -> [DeclSyntax] { [.recursive(decl)] }
   public static func buildExpression(_ decl: UnnamedInstanceDeclSyntax) -> [DeclSyntax] { [.unnamedInstance(decl)] }

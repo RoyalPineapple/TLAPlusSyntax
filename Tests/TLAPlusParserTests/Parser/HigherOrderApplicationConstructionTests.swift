@@ -25,7 +25,7 @@ import Testing
   )
   let module = try ModuleSyntax(name: "HigherOrderApplication") {
     try ExtendsDeclSyntax("Integers")
-    DeclSyntax.local(.instance(try InstanceDeclSyntax(
+    try LocalDeclSyntax(declaration: .instance(InstanceDeclSyntax(
       math.text, module: IdentifierSyntax(validating: "Integers"), substitutions: []
     )))
     try OperatorDeclSyntax(

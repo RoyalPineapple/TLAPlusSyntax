@@ -48,11 +48,11 @@ import Testing
   let module = try file.requireSingleCompleteModule()
   let members = Array(module.declarations)
   try #require(members.count == 6)
-  if case .local(.definition(let value)) = members[0],
-    case .local(.definition(let add)) = members[1],
-    case .local(.function(let function)) = members[2],
-    case .local(.instance(let named)) = members[3],
-    case .local(.unnamedInstance(let unnamed)) = members[4],
+  if case .local(let localValue) = members[0], case .definition(let value) = localValue.declaration,
+    case .local(let localAdd) = members[1], case .definition(let add) = localAdd.declaration,
+    case .local(let localFunction) = members[2], case .function(let function) = localFunction.declaration,
+    case .local(let localNamed) = members[3], case .instance(let named) = localNamed.declaration,
+    case .local(let localUnnamed) = members[4], case .unnamedInstance(let unnamed) = localUnnamed.declaration,
     case .definition(let use) = members[5]
   {
     #expect(value.name.text == "Value")
@@ -81,7 +81,7 @@ import Testing
   let module = try #require(file.module)
   #expect(module.theoremDeclarations.first?.name?.text == "T")
   let final = try #require(module.declarations.last)
-  if case .local(.definition(let definition)) = final {
+  if case .local(let local) = final, case .definition(let definition) = local.declaration {
     #expect(definition.body.trimmedDescription == "1")
   } else {
     Issue.record("Expected LOCAL definition after the incomplete theorem")
