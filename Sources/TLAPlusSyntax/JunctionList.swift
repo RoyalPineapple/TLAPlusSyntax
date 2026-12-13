@@ -46,13 +46,13 @@ extension JunctionListExprSyntax {
     self.junction = op
   }
 
-  fileprivate static func placingElement(_ element: ExprSyntax, below indentation: Int) throws -> RawSyntax {
+  static func placingElement(_ element: some SyntaxProtocol, below indentation: Int) throws -> RawSyntax {
     let tokens = element.tokens()
     guard let first = tokens.first else { throw SyntaxError.expectedExpression }
     let firstStartsLine = first.leadingTrivia.contains(where: isLineBreak)
     let multiline = tokens.contains { $0.leadingTrivia.contains(where: isLineBreak) }
-    let isJunction = if case .junctionList = element.expressionKind { true } else { false }
-    guard isJunction || multiline else { return element.node.prefixed(" ") }
+    let isJunction = if case .expression(.junctionList) = element.kind { true } else { false }
+    guard isJunction || multiline else { return element._syntaxNode.raw.prefixed(" ") }
 
     let originalColumn: Int
     if firstStartsLine {
@@ -72,13 +72,13 @@ extension JunctionListExprSyntax {
       shift = ((shift + 7) / 8) * 8
     }
     let padding = [UInt8](repeating: 32, count: shift)
-    if firstStartsLine, padding.isEmpty { return element.node }
+    if firstStartsLine, padding.isEmpty { return element._syntaxNode.raw }
     let firstTrivia = if firstStartsLine {
       first.leadingTrivia + padding
     } else {
       [10] + first.leadingTrivia + [UInt8](repeating: 32, count: originalColumn - column(after: first.leadingTrivia) + shift)
     }
-    return shiftingLines(in: element.node, padding: padding, firstTrivia: firstTrivia)
+    return shiftingLines(in: element._syntaxNode.raw, padding: padding, firstTrivia: firstTrivia)
   }
 
   fileprivate static func isLineBreak(_ byte: UInt8) -> Bool { byte == 10 || byte == 13 }

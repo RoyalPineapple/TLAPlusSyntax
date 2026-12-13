@@ -224,7 +224,7 @@ extension ExprSyntax {
   }
 
   public static func alwaysStuttering(action: Self, frame: Self) throws -> Self {
-    guard frame.expressionKind.isActionFrameSubscript else { throw SyntaxError.invalidActionFrame }
+    guard frame.isActionFrameSubscript else { throw SyntaxError.invalidActionFrame }
     return makeAlwaysStuttering(action: action, frame: frame)
   }
 

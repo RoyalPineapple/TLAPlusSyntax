@@ -23,6 +23,7 @@ public struct Parser {
 
   package private(set) var diagnostics: [ParseDiagnostic] = []
   var hasAbandonedParsing = false
+  var inNumberedProof = false
 
   /// Parenthesized groups each occupy a frame on the expression stack.
   let maximumNestingLevel = 128

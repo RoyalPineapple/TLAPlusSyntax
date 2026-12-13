@@ -45,7 +45,7 @@ import Testing
   let originalProof = try #require(originalModule.theoremDeclarations.first?.structuredProof)
   #expect(proof.syntaxTextBytes == originalProof.syntaxTextBytes)
   let qed = try #require(proof.steps.last?.terminalProof?.useBody)
-  #expect(qed.facts.compactMap { $0.as(ProofStepReferenceSyntax.self)?.name.text } == ["1"])
+  #expect(qed.facts.compactMap { $0.as(ProofStepReferenceExprSyntax.self)?.name.text } == ["1"])
   #expect(qed.facts.map(\.trimmedDescription) == ["<1>1", "ready"])
 }
 

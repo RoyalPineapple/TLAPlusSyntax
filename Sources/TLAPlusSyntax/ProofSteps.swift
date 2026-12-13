@@ -22,11 +22,6 @@ extension ProofStepMarkerSyntax {
   }
 }
 
-extension ProofStepReferenceSyntax {
-  public var level: TokenSyntax { TokenSyntax(children(viewMode: .all)[1])! }
-  public var name: TokenSyntax { TokenSyntax(children(viewMode: .all)[3])! }
-}
-
 extension ProofStepSyntax {
   public var useOrHide: UseOrHideDeclSyntax? { UseOrHideDeclSyntax(children(viewMode: .all)[1]) }
 }

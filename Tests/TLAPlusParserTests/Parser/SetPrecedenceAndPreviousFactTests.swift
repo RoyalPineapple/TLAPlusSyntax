@@ -60,7 +60,7 @@ func previousFactRequiresAPrecedingStepAndLeftPosition(_ step: String) {
   try #require(proof.steps.count == 3)
   let statement = try #require(proof.steps[1].statement?.as(InfixOperatorExprSyntax.self))
   let ref = try #require(statement.rightOperand.as(ProofStepReferenceExprSyntax.self))
-  #expect(ref.reference.level.text == "1")
-  #expect(ref.reference.name.text == "1")
+  #expect(ref.level.text == "1")
+  #expect(ref.name.text == "1")
   #expect(module.syntaxTextBytes == Array(source.utf8))
 }
