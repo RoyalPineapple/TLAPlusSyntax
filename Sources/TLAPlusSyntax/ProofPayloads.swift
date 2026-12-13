@@ -40,16 +40,16 @@ extension ProofStepSyntax {
 
   public init(
     marker: ProofStepMarkerSyntax, caseStep: CaseProofStepSyntax,
-    proof: TerminalProofSyntax? = nil, structuredProof: StructuredProofSyntax? = nil
+    proof: ProofSyntax? = nil
   ) throws {
-    try self.init(marker: marker, payload: caseStep, proof: proof, structuredProof: structuredProof)
+    try self.init(marker: marker, payload: caseStep, proof: proof)
   }
 
   public init(
     marker: ProofStepMarkerSyntax, suffices: SufficesProofStepSyntax,
-    proof: TerminalProofSyntax? = nil, structuredProof: StructuredProofSyntax? = nil
+    proof: ProofSyntax? = nil
   ) throws {
-    try self.init(marker: marker, payload: suffices, proof: proof, structuredProof: structuredProof)
+    try self.init(marker: marker, payload: suffices, proof: proof)
   }
 
   public init(marker: ProofStepMarkerSyntax, witnessStep: WitnessProofStepSyntax) throws {

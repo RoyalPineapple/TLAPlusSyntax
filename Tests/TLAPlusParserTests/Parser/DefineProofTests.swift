@@ -19,7 +19,7 @@ import Testing
   ].joined(separator: "\r\n")
   let file = Parser.parse(source: source)
   let module = try file.requireSingleCompleteModule()
-  let proof = try #require(module.theoremDeclarations.first?.structuredProof)
+  let proof = try #require(module.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self))
   try #require(proof.steps.count == 3)
   let explicit = try #require(proof.steps[0].defineStep)
   #expect(explicit.keyword?.text == "DEFINE")
@@ -65,7 +65,7 @@ import Testing
     """#
   let file = Parser.parse(source: source)
   let module = try file.requireSingleCompleteModule()
-  let proof = try #require(module.theoremDeclarations.first?.structuredProof)
+  let proof = try #require(module.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self))
   try #require(proof.steps.count == 3)
   #expect(proof.steps[0].defineStep == nil)
   #expect(proof.steps[0].statement?.trimmedDescription == #"Flags[x \in Nat]"#)
@@ -89,7 +89,7 @@ import Testing
   let file = Parser.parse(source: source)
   #expect(throws: ParseDiagnostic.self) { try file.requireSingleCompleteModule() }
   #expect(file.diagnostics.map(\.code) == ["missingProofDefinition"])
-  let proof = try #require(file.module?.theoremDeclarations.first?.structuredProof)
+  let proof = try #require(file.module?.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self))
   #expect(proof.steps.first?.defineStep?.definitions.isEmpty == true)
   #expect(proof.steps.last?.isQed == true)
   #expect(file.tokens().flatMap { $0.leadingTrivia + $0.spelling } == Array(source.utf8))
@@ -107,7 +107,7 @@ import Testing
   let file = Parser.parse(source: source)
   #expect(throws: ParseDiagnostic.self) { try file.requireSingleCompleteModule() }
   #expect(file.diagnostics.map(\.code) == ["unexpectedStepProof"])
-  let proof = try #require(file.module?.theoremDeclarations.first?.structuredProof)
+  let proof = try #require(file.module?.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self))
   #expect(proof.steps.first?.defineStep?.definitions.count == 1)
   #expect(proof.steps.last?.isQed == true)
   #expect(file.tokens().flatMap { $0.leadingTrivia + $0.spelling } == Array(source.utf8))
@@ -127,7 +127,7 @@ import Testing
     "====",
   ].joined(separator: "\r\n") + "\r\n"
   let module = try Parser.parse(source: source).requireSingleCompleteModule()
-  let steps = try #require(module.theoremDeclarations.first?.structuredProof?.steps)
+  let steps = try #require(module.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps)
   try #require(steps.count == 2)
   let step = try #require(steps.first?.defineStep)
   #expect(step.keyword?.text == "DEFINE")
@@ -160,7 +160,7 @@ import Testing
   expected.replaceSubrange(bodyRange.lowerBound.utf8Offset..<bodyRange.upperBound.utf8Offset, with: "TRUE".utf8)
   #expect(edited.syntaxTextBytes == expected)
   let reparsed = try Parser.parse(source: edited.syntaxTextBytes).requireSingleCompleteModule()
-  guard case .prefixDefinition(let updated)? = reparsed.theoremDeclarations.first?.structuredProof?.steps.first?.defineStep?.definitions.first else {
+  guard case .prefixDefinition(let updated)? = reparsed.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps.first?.defineStep?.definitions.first else {
     Issue.record("Expected the first proof definition to retain its fixity.")
     return
   }
@@ -182,7 +182,7 @@ func parserReadsImplicitFixityDefinitionSteps(_ definition: String, _ symbol: St
     ====
     """
   let module = try Parser.parse(source: source).requireSingleCompleteModule()
-  let proof = try #require(module.theoremDeclarations.first?.structuredProof)
+  let proof = try #require(module.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self))
   let step = try #require(proof.steps.first?.defineStep)
   #expect(step.keyword == nil)
   let declaration = try #require(step.definitions.first)
@@ -211,7 +211,7 @@ func parserReadsImplicitFixityDefinitionSteps(_ definition: String, _ symbol: St
     ====
     """
   let module = try Parser.parse(source: source).requireSingleCompleteModule()
-  let steps = try #require(module.theoremDeclarations.first?.structuredProof?.steps)
+  let steps = try #require(module.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps)
   try #require(steps.count == 4)
   #expect(steps.dropLast().allSatisfy { $0.defineStep == nil })
   #expect(steps.dropLast().map { $0.statement?.expressionKind } == [.prefix(.not), .infix(.mapTo), .postfixOperator])
@@ -232,7 +232,7 @@ func parserReadsImplicitFixityDefinitionSteps(_ definition: String, _ symbol: St
   let file = Parser.parse(source: source)
   #expect(file.diagnostics.map(\.code) == ["missingExpression"])
   #expect(throws: ParseDiagnostic.self) { try file.requireSingleCompleteModule() }
-  let steps = try #require(file.module?.theoremDeclarations.first?.structuredProof?.steps)
+  let steps = try #require(file.module?.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps)
   try #require(steps.count == 3)
   let definitions = try #require(steps.first?.defineStep?.definitions)
   try #require(definitions.count == 2)

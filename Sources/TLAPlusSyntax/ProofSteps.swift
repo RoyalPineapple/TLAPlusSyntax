@@ -27,37 +27,36 @@ extension ProofStepSyntax {
   /// Construct a numbered assertion with an optional attached proof.
   public init(
     marker: ProofStepMarkerSyntax, statement: ExprSyntax,
-    proof: TerminalProofSyntax? = nil, structuredProof: StructuredProofSyntax? = nil
+    proof: ProofSyntax? = nil
   ) throws {
     try requireAssertion(statement)
-    try self.init(marker: marker, payload: placeProofComponent(statement), proof: proof, structuredProof: structuredProof)
+    try self.init(marker: marker, payload: placeProofComponent(statement), proof: proof)
   }
 
   /// Construct the QED step that ends a numbered proof.
   public init(
-    qed marker: ProofStepMarkerSyntax, proof: TerminalProofSyntax? = nil, structuredProof: StructuredProofSyntax? = nil
+    qed marker: ProofStepMarkerSyntax, proof: ProofSyntax? = nil
   ) throws {
     let payload = RawSyntax(.proofQed, [.leaf("QED", .keyword, space: " ")])
-    try self.init(marker: marker, payload: payload, proof: proof, structuredProof: structuredProof)
+    try self.init(marker: marker, payload: payload, proof: proof)
   }
 
   init(
     marker: ProofStepMarkerSyntax, payload: some SyntaxProtocol,
-    proof: TerminalProofSyntax? = nil, structuredProof: StructuredProofSyntax? = nil
+    proof: ProofSyntax? = nil
   ) throws {
     try requireCompleteProofSyntax(payload._syntaxNode)
     let raw = payload._syntaxNode.raw
     try self.init(
       marker: marker, payload: raw.leadingTrivia.isEmpty ? raw.prefixed(" ") : raw,
-      proof: proof, structuredProof: structuredProof
+      proof: proof
     )
   }
 
   private init(
-    marker: ProofStepMarkerSyntax, payload: RawSyntax, proof: TerminalProofSyntax?, structuredProof: StructuredProofSyntax?
+    marker: ProofStepMarkerSyntax, payload: RawSyntax, proof: ProofSyntax?
   ) throws {
-    guard proof == nil || structuredProof == nil else { throw SyntaxError.invalidProofLayout }
-    if proof != nil || structuredProof != nil {
+    if proof != nil {
       switch payload.kind {
       case .expression, .proofQed, .proofCase, .proofSuffices, .proofPick: break
       default: throw SyntaxError.invalidProofLayout
@@ -65,12 +64,7 @@ extension ProofStepSyntax {
     }
     try requireCompleteProofSyntax(marker._syntaxNode)
     var fields = [marker._syntaxNode.raw, payload]
-    if let proof {
-      try requireCompleteProofSyntax(proof._syntaxNode)
-      let raw = proof._syntaxNode.raw
-      fields.append(raw.leadingTrivia.isEmpty ? raw.prefixed(" ") : raw)
-    }
-    if let structuredProof { fields.append(onProofLine(structuredProof._syntaxNode.raw)) }
+    if let proof { fields.append(try proof.placedAfterStatement()) }
     _syntaxNode = Syntax(root: RawSyntax(.proofStep, fields))
   }
 
@@ -78,8 +72,8 @@ extension ProofStepSyntax {
   public var statement: ExprSyntax? { ExprSyntax(children(viewMode: .all)[1]) }
   public var qed: ProofQedSyntax? { ProofQedSyntax(children(viewMode: .all)[1]) }
   public var isQed: Bool { qed != nil }
-  public var terminalProof: TerminalProofSyntax? {
-    children(viewMode: .all).last.flatMap { TerminalProofSyntax($0) }
+  public var proof: ProofSyntax? {
+    children(viewMode: .all).last.flatMap { ProofSyntax($0) }
   }
 }
 
@@ -188,12 +182,6 @@ extension UseOrHideDeclSyntax {
 }
 
 extension ProofStepSyntax {
-  public var structuredProof: StructuredProofSyntax? {
-    children(viewMode: .all).last.flatMap { StructuredProofSyntax($0) }
-  }
-}
-
-extension ProofStepSyntax {
   public var defineStep: DefineProofStepSyntax? { DefineProofStepSyntax(children(viewMode: .all)[1]) }
 }
 
@@ -245,21 +233,6 @@ extension HaveProofStepSyntax {
   public var statement: ExprSyntax { ExprSyntax(children(viewMode: .all)[1])! }
 }
 
-extension TheoremDeclSyntax {
-  /// Construct a theorem with a numbered proof and validate its layout in that context.
-  public init(
-    _ kind: Kind = .theorem, name: IdentifierSyntax? = nil, statement: ExprSyntax, structuredProof: StructuredProofSyntax
-  ) throws {
-    try requireAssertion(statement)
-    try requireCompleteProofSyntax(structuredProof._syntaxNode)
-    try checkProofLevels(structuredProof)
-    let header = Self(kind, name: name, statement: statement)
-    var raw = header._syntaxNode.raw
-    raw.children.append(onProofLine(structuredProof._syntaxNode.raw))
-    self = Self(Syntax(root: raw))!
-  }
-}
-
 extension ProofQedSyntax {
   public var keyword: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
 }
@@ -273,7 +246,7 @@ private func proofNameToken(_ name: String) throws -> RawSyntax {
   return RawSyntax(RawTokenSyntax(kind: ProofStepReferenceExprSyntax.nameTokenKind(bytes), spelling: bytes))
 }
 
-private func onProofLine(_ raw: RawSyntax) -> RawSyntax {
+func onProofLine(_ raw: RawSyntax) -> RawSyntax {
   if raw.leadingTrivia.contains(where: { $0 == 10 || $0 == 13 }) { return raw }
   return raw.prefixed("\n")
 }
@@ -293,7 +266,7 @@ private func checkProofStepOrder(_ steps: [ProofStepSyntax]) throws {
   else { throw SyntaxError.invalidProofLayout }
 }
 
-private func checkProofLevels(_ root: StructuredProofSyntax) throws {
+func checkProofLevels(_ root: StructuredProofSyntax) throws {
   var pending: [(proof: StructuredProofSyntax, parent: Int?)] = [(root, nil)]
   while let (proof, parent) = pending.popLast() {
     let steps = proof.steps
@@ -318,7 +291,7 @@ private func checkProofLevels(_ root: StructuredProofSyntax) throws {
       guard written == "*" || (written == "+" && step.id == first.id) || Int(written) == level else {
         throw SyntaxError.invalidProofLayout
       }
-      if let child = step.structuredProof { pending.append((child, level)) }
+      if case .structured(let child)? = step.proof { pending.append((child, level)) }
     }
   }
 }

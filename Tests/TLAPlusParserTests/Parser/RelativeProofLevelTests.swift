@@ -15,11 +15,11 @@ func relativeMarkersKeepTheWrittenLevelAndNestedProof(_ first: String) throws {
     "====",
   ].joined(separator: "\r\n")
   let module = try Parser.parse(source: source).requireSingleCompleteModule()
-  let proof = try #require(module.theoremDeclarations.first?.structuredProof)
+  let proof = try #require(module.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self))
   #expect(proof.steps.map(\.marker.level.text) == [first, "*"])
-  let nested = try #require(proof.steps.first?.structuredProof)
+  let nested = try #require(proof.steps.first?.proof?.as(StructuredProofSyntax.self))
   #expect(nested.steps.map(\.marker.level.text) == ["+", "*"])
-  let ref = try #require(nested.steps.last?.terminalProof?.useBody?.facts.first?.as(ProofStepReferenceExprSyntax.self))
+  let ref = try #require(nested.steps.last?.proof?.as(TerminalProofSyntax.self)?.useBody?.facts.first?.as(ProofStepReferenceExprSyntax.self))
   #expect(ref.level.text == "*")
   #expect(ref.name.text == "inner")
   #expect(module.operatorDeclarations.first?.name.text == "Next")
@@ -37,7 +37,7 @@ func relativeMarkersKeepTheWrittenLevelAndNestedProof(_ first: String) throws {
     ====
     """
   let module = try Parser.parse(source: source).requireSingleCompleteModule()
-  #expect(module.theoremDeclarations.first?.structuredProof?.steps.count == 2)
+  #expect(module.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps.count == 2)
   #expect(module.syntaxTextBytes == Array(source.utf8))
 }
 

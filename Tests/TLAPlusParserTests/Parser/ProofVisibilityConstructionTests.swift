@@ -46,10 +46,10 @@ private final class VisibilityConstructionVisitor: SyntaxVisitor {
     ),
     try ProofStepSyntax(marker: .init(level: "1", name: "hide"), useOrHide: .hide, body: .init(facts: [.expression(fact.expression)])),
     try ProofStepSyntax(marker: .init(level: "1", name: "instance"), instance: instance),
-    try ProofStepSyntax(qed: .init(level: "1"), proof: .init(.obvious)),
+    try ProofStepSyntax(qed: .init(level: "1"), proof: .terminal(.init(.obvious))),
   ]
   let proof = try StructuredProofSyntax(steps: steps)
-  let theorem = try TheoremDeclSyntax(statement: .boolean(true), structuredProof: proof)
+  let theorem = try TheoremDeclSyntax(statement: .boolean(true), proof: .structured(proof))
   let built = try ModuleSyntax(name: "ExactProofVisibility") {
     moduleUse
     moduleHide
@@ -67,7 +67,7 @@ private final class VisibilityConstructionVisitor: SyntaxVisitor {
   let moduleDecls = reparsed.useOrHideDeclarations
   #expect(moduleDecls.map(\.keyword.text) == ["USE", "HIDE"])
   #expect(moduleDecls.allSatisfy { $0.onlyKeyword == nil })
-  let rebuilt = try #require(reparsed.theoremDeclarations.first?.structuredProof)
+  let rebuilt = try #require(reparsed.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self))
   try #require(rebuilt.steps.count == 5)
   let use = try #require(rebuilt.steps[1].useOrHide)
   let hide = try #require(rebuilt.steps[2].useOrHide)
@@ -94,7 +94,7 @@ private final class VisibilityConstructionVisitor: SyntaxVisitor {
   ]
   let source = (["---- MODULE Visibility ----"] + statements + ["====", ""]).joined(separator: "\r\n")
   let parsed = try Parser.parse(source: source).requireSingleCompleteModule()
-  let steps = try #require(parsed.theoremDeclarations.first?.structuredProof?.steps)
+  let steps = try #require(parsed.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps)
   try #require(steps.count == 4)
   let visibility = try #require(steps[1].useOrHide)
   let instance = try #require(steps[2].instance)
@@ -102,14 +102,14 @@ private final class VisibilityConstructionVisitor: SyntaxVisitor {
   let reusedVisibility = try ProofStepSyntax(marker: marker, useOrHide: visibility)
   let reusedInstance = try ProofStepSyntax(marker: steps[2].marker, instance: instance)
   let proof = try StructuredProofSyntax(steps: [steps[0], reusedVisibility, reusedInstance, steps[3]])
-  let theorem = try TheoremDeclSyntax(statement: .boolean(true), structuredProof: proof)
+  let theorem = try TheoremDeclSyntax(statement: .boolean(true), proof: .structured(proof))
   var expectedStatements = statements
   expectedStatements[2] = "<1>fresh. (* λ *) USE ONLY (* μ *) <1>fact DEFS Body"
   let expected = (["---- MODULE Visibility ----"] + expectedStatements + ["====", ""]).joined(separator: "\r\n")
   let rebuilt = "---- MODULE Visibility ----\r\n" + theorem.description + "\r\n====\r\n"
   #expect(rebuilt == expected)
   let reparsed = try Parser.parse(source: rebuilt).requireSingleCompleteModule()
-  let rebuiltSteps = try #require(reparsed.theoremDeclarations.first?.structuredProof?.steps)
+  let rebuiltSteps = try #require(reparsed.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps)
   try #require(rebuiltSteps.count == 4)
   #expect(rebuiltSteps[1].useOrHide?.syntaxTextBytes == visibility.syntaxTextBytes)
   #expect(rebuiltSteps[2].instance?.syntaxTextBytes == instance.syntaxTextBytes)

@@ -58,10 +58,16 @@ private final class TheoremDeclarationVisitor: SyntaxVisitor {
   #expect(named.equalEqual?.leadingTrivia == Array(" (* definition π *) ".utf8))
   #expect(named.keyword.leadingTrivia == Array("\r\n(* heading λ *) ".utf8))
   #expect(named.statement.tokens().first?.leadingTrivia == [32, 32])
-  let proof = try #require(named.proof)
-  #expect(proof.parent?.id == named.id)
+  let attachment = try #require(named.proof)
+  guard case .terminal(let proof) = attachment else {
+    Issue.record("Expected a terminal proof on the lemma.")
+    return
+  }
+  #expect(attachment.id == proof.id)
+  #expect(attachment.parent?.id == named.id)
+  #expect(ProofSyntax(Syntax(proof))?.id == attachment.id)
+  #expect(ProofSyntax(named.statement) == nil)
   #expect(proof.terminator.leadingTrivia == Array(" (* terminal λ *) ".utf8))
-  #expect(named.structuredProof == nil)
   #expect(named.syntaxTextBytes == Array(("\r\n" + header + "\r\n" + terminal).utf8))
   #expect(DeclListSyntax([.theorem(named)]).syntaxTextBytes == named.syntaxTextBytes)
 
@@ -69,13 +75,19 @@ private final class TheoremDeclarationVisitor: SyntaxVisitor {
   #expect(numbered.nameToken == nil)
   #expect(numbered.equalEqual == nil)
   #expect(numbered.statement.expressionKind == .assumeProve)
-  #expect(numbered.proof == nil)
-  let steps = try #require(numbered.structuredProof)
-  #expect(steps.parent?.id == numbered.id)
-  #expect(steps.steps.last?.isQed == true)
+  let numberedAttachment = try #require(numbered.proof)
+  guard case .structured(let steps) = numberedAttachment else {
+    Issue.record("Expected a numbered proof on the theorem.")
+    return
+  }
+  #expect(numberedAttachment.id == steps.id)
+  #expect(numberedAttachment.parent?.id == numbered.id)
+  let qed = try #require(steps.steps.last)
+  #expect(qed.isQed)
+  #expect(qed.proof?.kind == .terminalProof)
+  #expect(qed.proof?.parent?.id == qed.id)
   #expect(DeclListSyntax([.theorem(numbered)]).syntaxTextBytes == numbered.syntaxTextBytes)
   #expect(theorems[2].proof == nil)
-  #expect(theorems[2].structuredProof == nil)
   #expect(module.syntaxTextBytes == Array(source.utf8))
 
   let visitor = TheoremDeclarationVisitor()
@@ -87,8 +99,10 @@ private final class TheoremDeclarationVisitor: SyntaxVisitor {
 
 @Test func theoremConstructionAndRecoveryKeepExistingLayouts() throws {
   let name = try IdentifierSyntax(validating: "Selected")
-  let named = TheoremDeclSyntax(.proposition, name: name, statement: .boolean(true), proof: TerminalProofSyntax(.obvious))
-  let unnamed = TheoremDeclSyntax(statement: .boolean(false))
+  let named = try TheoremDeclSyntax(
+    .proposition, name: name, statement: .boolean(true), proof: .terminal(.init(.obvious))
+  )
+  let unnamed = try TheoremDeclSyntax(statement: .boolean(false))
   #expect(named.description == "PROPOSITION Selected == TRUE OBVIOUS")
   #expect(named.statement.parent?.id == named.id)
   #expect(named.proof?.parent?.id == named.id)

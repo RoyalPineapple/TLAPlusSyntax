@@ -19,8 +19,7 @@ import Testing
   let file = Parser.parse(source: source)
   let module = try file.requireSingleCompleteModule()
   let theorem = try #require(module.theoremDeclarations.first)
-  #expect(theorem.proof == nil)
-  let proof = try #require(theorem.structuredProof)
+  let proof = try #require(theorem.proof?.as(StructuredProofSyntax.self))
   #expect(proof.tokens().first?.text == "PROOF")
   let steps = proof.steps
   try #require(steps.count == 3)
@@ -31,9 +30,9 @@ import Testing
   #expect(steps[1].statement?.expressionKind == .infix(.implies))
   #expect(steps[1].statement?.operands.first?.operands.last?.trimmedDescription == "[Next]_reading")
   #expect(steps[2].statement == nil)
-  #expect(steps.map { $0.terminalProof?.terminator.text } == ["BY", "OBVIOUS", "BY"])
+  #expect(steps.map { $0.proof?.as(TerminalProofSyntax.self)?.terminator.text } == ["BY", "OBVIOUS", "BY"])
 
-  let qedBody = try #require(steps[2].terminalProof?.useBody)
+  let qedBody = try #require(steps[2].proof?.as(TerminalProofSyntax.self)?.useBody)
   let references = qedBody.facts.compactMap { $0.as(ProofStepReferenceExprSyntax.self) }
   #expect(references.map(\.trimmedDescription) == ["<1>1", "<1>2"])
   #expect(references.map(\.level.text) == ["1", "1"])
@@ -55,7 +54,7 @@ import Testing
   #expect(throws: ParseDiagnostic.self) { try file.requireSingleCompleteModule() }
   #expect(file.diagnostics.map(\.code) == ["missingProofQed"])
   let module = try #require(file.module)
-  #expect(module.theoremDeclarations.first?.structuredProof?.steps.count == 1)
+  #expect(module.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps.count == 1)
   #expect(module.operatorDeclarations.map(\.name.text) == ["After"])
   #expect(file.tokens().flatMap { $0.leadingTrivia + $0.spelling } == Array(source.utf8))
 }
@@ -71,7 +70,7 @@ import Testing
   let file = Parser.parse(source: source)
   #expect(throws: ParseDiagnostic.self) { try file.requireSingleCompleteModule() }
   #expect(file.diagnostics.map(\.code) == ["missingProofMarkerEnd"])
-  let qed = try #require(file.module?.theoremDeclarations.first?.structuredProof?.steps.last)
+  let qed = try #require(file.module?.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps.last)
   #expect(qed.isQed)
   #expect(qed.marker.tokens(viewMode: .all).filter { $0.presence == .missing }.map(\.text) == [">"])
   #expect(file.tokens().flatMap { $0.leadingTrivia + $0.spelling } == Array(source.utf8))
@@ -90,7 +89,7 @@ import Testing
     """
   let file = Parser.parse(source: source)
   let module = try file.requireSingleCompleteModule()
-  let proof = try #require(module.theoremDeclarations.first?.structuredProof)
+  let proof = try #require(module.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self))
   let steps = proof.steps
   try #require(steps.count == 4)
   #expect(module.useOrHideDeclarations.isEmpty)
@@ -123,7 +122,7 @@ import Testing
   let file = Parser.parse(source: source)
   #expect(throws: ParseDiagnostic.self) { try file.requireSingleCompleteModule() }
   #expect(file.diagnostics.map(\.code) == ["missingProofFact", "unexpectedOnly", "unexpectedStepProof"])
-  let proof = try #require(file.module?.theoremDeclarations.first?.structuredProof)
+  let proof = try #require(file.module?.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self))
   try #require(proof.steps.count == 4)
   #expect(proof.steps.last?.isQed == true)
   let hide = try #require(proof.steps[2].children(viewMode: .all).compactMap { UseOrHideDeclSyntax($0) }.first)
@@ -144,7 +143,7 @@ import Testing
   let file = Parser.parse(source: source)
   #expect(throws: ParseDiagnostic.self) { try file.requireSingleCompleteModule() }
   #expect(file.diagnostics.map(\.code) == ["missingProofUseBody"])
-  let steps = try #require(file.module?.theoremDeclarations.first?.structuredProof?.steps)
+  let steps = try #require(file.module?.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps)
   #expect(steps.map { $0.marker.name?.text } == ["1", "2", nil])
   #expect(steps.map(\.isQed) == [false, false, true])
   #expect(file.tokens().flatMap { $0.leadingTrivia + $0.spelling } == Array(source.utf8))
@@ -161,6 +160,6 @@ import Testing
     """
   let file = Parser.parse(source: source)
   let module = try file.requireSingleCompleteModule()
-  #expect(module.theoremDeclarations.first?.structuredProof?.steps.first?.structuredProof?.steps.first?.isQed == true)
+  #expect(module.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps.first?.proof?.as(StructuredProofSyntax.self)?.steps.first?.isQed == true)
   #expect(file.tokens().flatMap { $0.leadingTrivia + $0.spelling } == Array(source.utf8))
 }

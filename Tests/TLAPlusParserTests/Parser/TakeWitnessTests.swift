@@ -18,7 +18,7 @@ import Testing
   ].joined(separator: "\r\n")
   let file = Parser.parse(source: source)
   let module = try file.requireSingleCompleteModule()
-  let proof = try #require(module.theoremDeclarations.first?.structuredProof)
+  let proof = try #require(module.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self))
   try #require(proof.steps.count == 4)
   let bounded = try #require(proof.steps[0].takeStep)
   #expect(bounded.keyword.text == "TAKE")
@@ -48,7 +48,7 @@ import Testing
   let file = Parser.parse(source: source)
   #expect(throws: ParseDiagnostic.self) { try file.requireSingleCompleteModule() }
   #expect(file.diagnostics.map(\.code) == ["missingIdentifier", "missingExpression"])
-  let proof = try #require(file.module?.theoremDeclarations.first?.structuredProof)
+  let proof = try #require(file.module?.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self))
   try #require(proof.steps.map { $0.marker.name?.text } == ["binding", "term", nil])
   #expect(proof.steps[0].takeStep?.bindings.first?.names.first?.presence == .missing)
   #expect(proof.steps[1].witnessStep?.witnesses.last?.expressionKind == .missing)
@@ -70,10 +70,10 @@ import Testing
   let file = Parser.parse(source: source)
   #expect(throws: ParseDiagnostic.self) { try file.requireSingleCompleteModule() }
   #expect(file.diagnostics.map(\.code) == ["unexpectedStepProof", "unexpectedStepProof"])
-  let proof = try #require(file.module?.theoremDeclarations.first?.structuredProof)
+  let proof = try #require(file.module?.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self))
   try #require(proof.steps.map { $0.marker.name?.text } == ["binding", "term", nil])
-  #expect(proof.steps[0].terminalProof?.terminator.text == "OBVIOUS")
-  #expect(proof.steps[1].structuredProof?.steps.first?.isQed == true)
+  #expect(proof.steps[0].proof?.as(TerminalProofSyntax.self)?.terminator.text == "OBVIOUS")
+  #expect(proof.steps[1].proof?.as(StructuredProofSyntax.self)?.steps.first?.isQed == true)
   #expect(proof.steps[2].isQed)
   #expect(file.tokens().flatMap { $0.leadingTrivia + $0.spelling } == Array(source.utf8))
 }

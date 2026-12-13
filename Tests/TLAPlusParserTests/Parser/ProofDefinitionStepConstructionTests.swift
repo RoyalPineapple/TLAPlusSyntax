@@ -25,10 +25,10 @@ import Testing
   let implicit = try ProofStepSyntax(marker: .init(level: "1", name: "implicit"),
     defineStep: .init(definitions: [.definition(OperatorDeclSyntax("Ready", body: .boolean(true)))], includesDefine: false))
   let assertion = try ProofStepSyntax(marker: .init(level: "1", name: "claim"),
-    statement: .reference(IdentifierSyntax(validating: "Ready")), proof: .init(.obvious))
-  let qed = try ProofStepSyntax(qed: .init(level: "1"), proof: .init(.obvious))
+    statement: .reference(IdentifierSyntax(validating: "Ready")), proof: .terminal(.init(.obvious)))
+  let qed = try ProofStepSyntax(qed: .init(level: "1"), proof: .terminal(.init(.obvious)))
   let proof = try StructuredProofSyntax(steps: [explicit, implicit, assertion, qed])
-  let theorem = try TheoremDeclSyntax(statement: .boolean(true), structuredProof: proof)
+  let theorem = try TheoremDeclSyntax(statement: .boolean(true), proof: .structured(proof))
   let expected = [
     "THEOREM TRUE", "<01>defs. DEFINE Apply(Op(_), x) == Op(x)", "  -. x == (* λ *) x", "  x :> y == y", "  x^+ == x",
     #"  Fn[x \in Nat] == x"#, "  View == INSTANCE Naturals", "<1>implicit. Ready == TRUE", "<1>claim. Ready OBVIOUS",
@@ -37,13 +37,12 @@ import Testing
   #expect(theorem.trimmedDescription == expected)
   let source = "---- MODULE ConstructedDefinitions ----\nEXTENDS Naturals\n" + theorem.description + "\nTail == 42\n====\n"
   let module = try Parser.parse(source: source).requireSingleCompleteModule()
-  let steps = try #require(module.theoremDeclarations.first?.structuredProof?.steps)
+  let steps = try #require(module.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps)
   try #require(steps.count == 4)
   let declarations = try #require(steps[0].defineStep)
   #expect(declarations.parent?.id == steps[0].id)
   #expect(declarations.keyword?.text == "DEFINE")
-  #expect(steps[0].terminalProof == nil)
-  #expect(steps[0].structuredProof == nil)
+  #expect(steps[0].proof == nil)
   try #require(declarations.definitions.count == 6)
   guard case .definition(let applied) = declarations.definitions[0],
     case .prefixDefinition(let unary) = declarations.definitions[1],
@@ -79,7 +78,7 @@ import Testing
   #expect(step.trimmedDescription == "<1>d.\r\nFirst == TRUE\r\n\t(* λ *) Second == FALSE")
   let source = "---- MODULE New ----\r\nTHEOREM TRUE\r\n" + step.description + "\r\n<1>. QED OBVIOUS\r\n====\r\n"
   let reread = try Parser.parse(source: source).requireSingleCompleteModule()
-  let reparsed = try #require(reread.theoremDeclarations.first?.structuredProof?.steps.first?.defineStep)
+  let reparsed = try #require(reread.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps.first?.defineStep)
   #expect(reparsed.keyword == nil)
   #expect(reparsed.definitions.count == 2)
   #expect(reread.syntaxTextBytes == Array(source.utf8))
@@ -117,7 +116,7 @@ import Testing
   let file = Parser.parse(source: source)
   #expect(file.syntaxTextBytes == Array(source.utf8))
   #expect(file.diagnostics.map(\.code) == ["missingProofDefinition", "missingExpression", "unexpectedStepProof"])
-  let steps = try #require(file.module?.theoremDeclarations.first?.structuredProof?.steps)
+  let steps = try #require(file.module?.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps)
   try #require(steps.count == 4)
   let empty = try #require(steps[0].defineStep)
   let incomplete = try #require(steps[1].defineStep)

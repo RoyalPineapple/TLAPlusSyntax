@@ -46,7 +46,7 @@ private final class ReplaceOneInModule: SyntaxRewriter {
   #expect(function.body.parent?.id == function.id)
   #expect(theorem.statement.trimmedDescription == "5 = 2")
   #expect(theorem.proof?.parent?.id == theorem.id)
-  #expect(theorem.proof?.terminator.leadingTrivia == Array(" (* keep proof *) ".utf8))
+  #expect(theorem.proof?.as(TerminalProofSyntax.self)?.terminator.leadingTrivia == Array(" (* keep proof *) ".utf8))
 }
 
 private final class ReplaceCalleeAndArgument: SyntaxRewriter {
