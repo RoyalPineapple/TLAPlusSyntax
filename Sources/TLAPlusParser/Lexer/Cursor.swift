@@ -44,6 +44,12 @@ extension Lexer {
       }
     }
 
+    mutating func restart(at offset: Int, column: Int) {
+      precondition(offset >= input.startIndex && offset <= input.endIndex)
+      self.offset = offset
+      self.column = column
+    }
+
     /// Layout uses Unicode scalars and eight-column tabs. Source spans remain byte offsets.
     private mutating func advanceColumn(over range: Range<Int>) {
       for byte in input[range] {

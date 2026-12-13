@@ -25,6 +25,8 @@ The script checks the JAR digest, invokes SANY separately on each temporary copy
 | ProofMissingQED | Syntax rejection at line 13 | The module terminator arrives before QED. |
 | NumberedUseHide | Accepted | Numbered USE, USE ONLY, and HIDE steps with facts and DEF lists. |
 | RootLevelTwo | Accepted | A root proof starts at level two and cites its named step in QED. |
+| ProofMarkerSpellings | Syntax acceptance with SANY `-S` | Anonymous suffixes, adjacent and separated minus, and a named reference containing an underscore. |
+| ProofMarkerAnonymousReference | Syntax rejection at line 4 with SANY `-S` | An anonymous suffix does not supply a step name for `BY`. |
 | ProofHideOnly | Syntax rejection at line 7 | HIDE takes a DEF list without ONLY. |
 | ProofUseMissingFact | Syntax rejection at line 8 | The next step starts before the fact following a comma. |
 | ProofUseWithSubproof | Syntax rejection at line 7 | SANY reports “proof of step that does not take a proof.” |
@@ -58,6 +60,7 @@ The script checks the JAR digest, invokes SANY separately on each temporary copy
 | ProofWitnessWithSubproof | Syntax rejection at line 5 | WITNESS cannot own a numbered subproof. |
 | ProofHave | Accepted | A numbered HAVE with a conjunction and no attached proof. |
 | ProofHaveMissingExpression | Syntax rejection at line 5 | HAVE needs a statement before QED. |
+| ProofHaveWithSubproof | Syntax rejection at line 3 with SANY `-S` | HAVE cannot own a terminal proof. |
 | ProofBareInstance | Accepted | A bare INSTANCE in a proof imports Naturals for a subsequent assertion. |
 | ProofBareInstanceMissingModule | Syntax rejection at line 5 | INSTANCE needs a module name before QED. |
 | GroupedFunction | Accepted | Grouped and multiple indexed binders, grouped LET function, and indexed evaluation. |
