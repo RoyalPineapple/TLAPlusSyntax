@@ -67,7 +67,7 @@ extension Parser {
     let priorDiagnosticCount = diagnostics.count
     let start = currentToken.offset - currentToken.leadingTrivia.count
     let node = parseSequenceExpression(
-      stoppingBefore: { terminators.contains($0.text) }, allowingPreviousValue: allowingPreviousValue
+      stoppingBefore: .embedded(terminators), allowingPreviousValue: allowingPreviousValue
     )
     guard !hasAbandonedParsing, diagnostics.count == priorDiagnosticCount else { return nil }
     guard terminators.contains(currentToken.text) else {

@@ -28,10 +28,10 @@ extension Parser {
     [consumeAnyToken(), consumeAnyToken(), consumeAnyToken()]
   }
 
-  mutating func parseUnaryOperatorDefinition(stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool = { _ in false }) -> RawSyntax? {
+  mutating func parseUnaryOperatorDefinition(stoppingBefore isTerminator: DefinitionTerminator = .none) -> RawSyntax? {
     guard let kind = unaryOperatorDefinitionKind else { return nil }
     let head = consumeUnaryDefinitionHead()
-    return RawSyntax(kind, head + [parseSequenceExpression(stoppingBefore: isTerminator)])
+    return RawSyntax(kind, head + [parseSequenceExpression(stoppingBefore: .definition(isTerminator))])
   }
 
   static func isPostfixOperator(_ text: String) -> Bool {
