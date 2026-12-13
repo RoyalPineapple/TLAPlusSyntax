@@ -534,17 +534,13 @@ extension Parser {
   }
 
   var atProofListOperatorReference: Bool {
-    guard at(.punctuation) || at(.keyword) else { return false }
-    let spelling = currentToken.text
-    return OperatorSignatureSyntax.acceptsOperator(spelling, kind: currentToken.tokenKind, fixity: .infix)
-      || ExprSyntax.PrefixOperator(spelling: spelling) != nil
-      || ["-.", "^+", "^*", "^#", "'", "′"].contains(spelling)
+    OperatorReferenceExprSyntax.acceptsStandaloneSymbol(currentToken.spelling, kind: currentToken.tokenKind)
   }
 
   private func atStandaloneProofOperator(isDefinition: Bool) -> Bool {
     guard atProofListOperatorReference else { return false }
     // A standalone prefix expression in a fact still requires its operand.
-    if !isDefinition, ExprSyntax.PrefixOperator(spelling: currentToken.text) != nil { return false }
+    if !isDefinition, !ProofOperatorReferenceSyntax.canStandAloneAsFact(currentToken.text) { return false }
 
     // Prefix and junction operators can also start a full expression.
     var lookahead = self

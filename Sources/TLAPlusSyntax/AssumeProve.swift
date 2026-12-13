@@ -145,14 +145,14 @@ extension NewProofSymbolSyntax {
   public var domain: ExprSyntax? { children(viewMode: .all).last.flatMap { ExprSyntax($0) } }
 }
 
-private func placeProofComponent(_ component: some SyntaxProtocol) throws -> RawSyntax {
+func placeProofComponent(_ component: some SyntaxProtocol) throws -> RawSyntax {
   // At a proof statement's outer layout level, every nonnegative source
   // column is valid. Keeping multiline components on their own lines
   // preserves their relative indentation and their original comment bytes.
   try JunctionListExprSyntax.placingElement(component, below: -2)
 }
 
-private func requireProofExpression(_ expr: ExprSyntax) throws {
+func requireProofExpression(_ expr: ExprSyntax) throws {
   switch expr.expressionKind {
   case .lambda, .operatorReference, .previousFact:
     throw SyntaxError.expectedExpression
@@ -161,7 +161,7 @@ private func requireProofExpression(_ expr: ExprSyntax) throws {
   }
 }
 
-private func requireCompleteProofSyntax(_ node: Syntax, allowsObligations: Bool = true) throws {
+func requireCompleteProofSyntax(_ node: Syntax, allowsObligations: Bool = true) throws {
   let range = node.position.utf8Offset..<node.endPosition.utf8Offset
   if let issue = node.parseDiagnostics.first(where: { $0.range.overlaps(range) }) { throw issue }
   var pending = [node.raw]
