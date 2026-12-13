@@ -60,20 +60,21 @@ extension SubexpressionNavigationExprSyntax {
 
 extension ExprSyntax {
   var isSubexpressionSelectorBase: Bool {
-    Kind.subexpressionNavigation.acceptsBase(expressionKind) && hasCompleteExpressionSyntax
+    Kind.subexpressionNavigation.acceptsBase(self) && hasCompleteExpressionSyntax
   }
 }
 
 extension ExprSyntax.Kind {
-  func acceptsBase(_ base: Self) -> Bool {
+  func acceptsBase(_ base: ExprSyntax) -> Bool {
     switch self {
     case .operatorApplication:
-      return base == .reference || base == .qualifiedReference
+      return base.isOperatorApplicationBase
     case .qualifiedReference:
+      if base.expressionKind == .operatorReference { return base.isOperatorApplicationBase }
       return [.operatorApplication, .qualifiedReference, .subexpressionIndex, .subexpressionColon,
-        .subexpressionNavigation, .proofStepReference, .subexpressionApplication].contains(base)
+        .subexpressionNavigation, .proofStepReference, .subexpressionApplication].contains(base.expressionKind)
     case .subexpressionIndex, .subexpressionColon, .subexpressionNavigation, .subexpressionApplication:
-      return base == .reference || Self.qualifiedReference.acceptsBase(base)
+      return base.expressionKind == .reference || Self.qualifiedReference.acceptsBase(base)
     default:
       return true
     }

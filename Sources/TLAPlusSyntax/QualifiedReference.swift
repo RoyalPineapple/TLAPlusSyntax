@@ -57,7 +57,7 @@ extension QualifiedReferenceExprSyntax {
     if let reference = DeclReferenceExprSyntax(qualifier), reference.baseName.tokenKind == .identifier {
       base = reference.baseName._syntaxNode.raw
     } else {
-      guard ExprSyntax.Kind.qualifiedReference.acceptsBase(qualifier.expressionKind) else {
+      guard ExprSyntax.Kind.qualifiedReference.acceptsBase(qualifier) else {
         throw SyntaxError.expectedOperatorName
       }
       base = qualifier.node
