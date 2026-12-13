@@ -657,19 +657,35 @@ extension Parser {
   private mutating func parseIdentifierList(_ kind: SyntaxKind) -> RawSyntax {
     var fields = [consumeAnyToken()]
     repeat {
-      if atDefinitionStart || atParameterizedDefinitionStart || atFunctionDefinitionStart
-        || atInfixDefinitionStart || unaryOperatorDefinitionKind != nil
-      {
+      if atDeclarationListDefinitionStart {
         diagnoseMissing("missingIdentifier", "Expected an identifier in the declaration list.")
         fields.append(missingToken(.identifier))
         break
       }
+      let previous = currentToken
       let item = kind == .constantsDeclaration ? parseOperatorDeclaration() : expectIdentifier()
       fields.append(item)
-      guard let comma = consume(if: .punctuation, ",") else { break }
-      fields.append(comma)
+      if let comma = consume(if: .punctuation, ",") {
+        fields.append(comma)
+      } else {
+        // Recover between plain names on a single line. Leave even an
+        // incomplete parameterized or indexed head for the enclosing parser.
+        guard kind == .variablesDeclaration || kind == .extendsDeclaration,
+          previous.tokenKind == .identifier, previous.offset < currentToken.offset,
+          at(.identifier), !currentToken.leadingTrivia.contains(where: { $0 == 10 || $0 == 13 }),
+          !atOperatorParameterList, peek().text != "[", !atDeclarationListDefinitionStart,
+          (try? IdentifierSyntax(validating: previous.text)) != nil,
+          (try? IdentifierSyntax(validating: currentToken.text)) != nil
+        else { break }
+        fields.append(expect(.punctuation, ",", diagnostic: "missingComma"))
+      }
     } while true
     return RawSyntax(kind, fields)
+  }
+
+  private var atDeclarationListDefinitionStart: Bool {
+    atDefinitionStart || atParameterizedDefinitionStart || atFunctionDefinitionStart
+      || atInfixDefinitionStart || unaryOperatorDefinitionKind != nil
   }
 
   var atDefinitionStart: Bool {
