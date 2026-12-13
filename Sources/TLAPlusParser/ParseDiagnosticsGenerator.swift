@@ -98,7 +98,7 @@ public enum ParseDiagnosticsGenerator {
     let bracketIndex = fields.count - 3
     guard fields[bracketIndex].id == token.id,
       let equals = TokenSyntax(fields[bracketIndex + 1]), equals.presence == .present,
-      equals.tokenKind == .punctuation, equals.text == "==",
+      equals.isSpelled(.definingOperator),
       let body = ExprSyntax(fields[bracketIndex + 2]),
       isComplete(fields.prefix(bracketIndex)), isComplete(fields.suffix(2))
     else { return false }

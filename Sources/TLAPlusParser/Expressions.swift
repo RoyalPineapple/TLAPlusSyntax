@@ -97,7 +97,7 @@ extension Parser {
           continue
         }
         let isParsingLocalFunctionDomain = frames[index].isParsingLocalFunctionDomain
-        if !hasAbandonedParsing, isParsingLocalFunctionDomain, at(.punctuation, "==") {
+        if !hasAbandonedParsing, isParsingLocalFunctionDomain, currentToken.isSpelled(.definingOperator) {
           diagnoseMissing("missingExpression", "Expected a domain in the local function definition.")
           frames[index].appendOperand(RawSyntax(.expression(.missing), []))
           continue
@@ -260,8 +260,8 @@ extension Parser {
             frames[index].appendPostfix(kind, consumeAnyToken())
             continue
           }
-        } else if at(.punctuation, "::") {
-          abandonParsing("unsupportedLabel", "Expected a label name and optional identifier list before '::'.")
+        } else if currentToken.isSpelled(.labelSeparator) {
+          abandonParsing("unsupportedLabel", "Expected a label name and optional identifier list before '\(currentToken.text)'.")
         } else if at(.punctuation, "!"), frames[index].hasQualifiedReferenceBase {
           let next = peek()
           let layoutColumn = frames[index].layoutColumn
@@ -719,18 +719,18 @@ extension Parser {
   }
 
   private func labelHead(after layoutColumn: Int, stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool) -> LabelHead? {
-    if at(.punctuation, "::") { return .bare }
+    if currentToken.isSpelled(.labelSeparator) { return .bare }
     guard at(.identifier) else { return nil }
 
     func isLabelSeparator(_ token: Lexer.Lexeme) -> Bool {
-      token.tokenKind == .punctuation && token.text == "::" && token.column > layoutColumn && !isTerminator(token)
+      token.isSpelled(.labelSeparator) && token.column > layoutColumn && !isTerminator(token)
     }
 
     let next = peek()
     if isLabelSeparator(next) { return .bare }
     guard next.tokenKind == .punctuation, next.text == "(", next.column > layoutColumn else { return nil }
 
-    // The following :: distinguishes a label from a call. Scan only bare
+    // The separator distinguishes a label from a call. Scan only bare
     // names and commas, leaving a nested call or expression to normal parsing.
     var lookahead = lexemes
     _ = lookahead.next()
@@ -1297,7 +1297,7 @@ extension Parser {
   }
 
   /// Indexed expressions can also begin with a membership expression. Only a
-  /// matching closing bracket followed by == makes one a subsequent definition.
+  /// matching closing bracket and defining operator make one a subsequent definition.
   var atIndexedLocalDefinitionStart: Bool {
     guard var lookahead = lookaheadPastIndexedBindingName() else { return false }
     var depth = 1
@@ -1309,8 +1309,7 @@ extension Parser {
       case "]", "]_":
         depth -= 1
         if depth == 0 {
-          let next = lookahead.peek()
-          return token.text == "]" && next.tokenKind == .punctuation && next.text == "=="
+          return token.text == "]" && lookahead.peek().isSpelled(.definingOperator)
         }
       default:
         break
@@ -1383,7 +1382,7 @@ extension Parser {
       let equals =
         hasAbandonedParsing
         ? missingToken(.punctuation, "==")
-        : expect(.punctuation, "==", diagnostic: "missingDefiningOperator")
+        : expect(.definingOperator, diagnostic: "missingDefiningOperator")
       frame.localDefinitionHeader = [name] + parameters + [equals]
       if !hasAbandonedParsing, at(.keyword, "INSTANCE") {
         frame.localDefinitionHeader.append(contentsOf: parseInstantiationHeader())
@@ -1419,7 +1418,7 @@ extension Parser {
         let equals =
           hasAbandonedParsing
           ? missingToken(.punctuation, "==")
-          : expect(.punctuation, "==", diagnostic: "missingDefiningOperator")
+          : expect(.definingOperator, diagnostic: "missingDefiningOperator")
         frame.localDefinitionHeader.append(contentsOf: [close, equals])
         frame.localDefinition = .body(.functionDeclaration)
       }

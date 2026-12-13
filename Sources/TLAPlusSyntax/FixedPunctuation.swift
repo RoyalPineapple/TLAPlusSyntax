@@ -4,7 +4,7 @@ package enum FixedPunctuation {
   package static let spellingsByFirstByte: [UInt8: [[UInt8]]] = {
     let spellings = #"""
       = == => =< =| # ## ' ^ ^^ ^+ ^* ^# ~ ~> - -- -. -| -|- -+-> ---> -> * ** + ++
-      < <= <: <=> <> << <- > >= >> >>_ . .. ... | || |- |= |-> |} & && $ $$ ?? % %% @ @@
+      < <= <: <=> <> << <- > >= >> >>_ . .. ... | || |- |= |-> |} & && $ $$ ?? % %% @ @@ ∷
       ! !! : :: :> := ::= ( (+) (-) (.) (/) (\X) ) [ [] []ASSUME []PROVE ] ]_ { {| } , ;
       / // /\ /= \ \/ \A \AA \E \EE \X \approx \asymp \bigcirc \bullet \cap \cdot \circ
       \cong \cup \div \doteq \equiv \geq \gg \in \intersect \land \leq \ll \lnot \lor
@@ -18,6 +18,23 @@ package enum FixedPunctuation {
   }()
 
   static let maximumLength = spellingsByFirstByte.values.reduce(0) { max($0, $1.first?.count ?? 0) }
+}
+
+/// Punctuation with alternate spellings in specific TLA+ grammar roles.
+package enum StructuralPunctuation: String {
+  case definingOperator = "=="
+  case substitutionArrow = "<-"
+  case labelSeparator = "::"
+
+  package func matches(_ kind: TokenKind, _ text: String) -> Bool {
+    guard kind == .punctuation else { return false }
+    let alternate = switch self {
+    case .definingOperator: "≜"
+    case .substitutionArrow: "←"
+    case .labelSeparator: "∷"
+    }
+    return text == rawValue || text == alternate
+  }
 }
 
 /// A numeral can consume a compact operator such as the composition

@@ -236,7 +236,7 @@ public struct OperatorDeclSyntax: SyntaxProtocol {
     guard count == 3 || (count >= 6 && count.isMultiple(of: 2)),
       let nameToken = TokenSyntax(fields[0]), nameToken.tokenKind == .identifier,
       (try? IdentifierSyntax(validating: nameToken.text)) != nil,
-      Self.isPunctuation(fields[count - 2], "=="), ExprSyntax(fields[count - 1]) != nil
+      TokenSyntax(fields[count - 2])?.isSpelled(.definingOperator) == true, ExprSyntax(fields[count - 1]) != nil
     else { return nil }
 
     if count != 3 {
@@ -316,7 +316,7 @@ public struct FunctionDeclSyntax: SyntaxProtocol {
     guard count >= 6, count.isMultiple(of: 2), let nameToken = TokenSyntax(fields[0]),
       nameToken.tokenKind == .identifier, let name = try? IdentifierSyntax(validating: nameToken.text),
       TokenSyntax(fields[1])?.text == "[", TokenSyntax(fields[count - 3])?.text == "]",
-      TokenSyntax(fields[count - 2])?.text == "==", let body = ExprSyntax(fields[count - 1])
+      TokenSyntax(fields[count - 2])?.isSpelled(.definingOperator) == true, let body = ExprSyntax(fields[count - 1])
     else { return nil }
 
     var bindings: [QuantifierBindingSyntax] = []
@@ -406,7 +406,7 @@ public struct TheoremDeclSyntax: SyntaxProtocol {
     if statementIndex == 3 {
       guard let nameToken = TokenSyntax(fields[1]), nameToken.tokenKind == .identifier,
         let name = try? IdentifierSyntax(validating: nameToken.text),
-        let equalEqual = TokenSyntax(fields[2]), equalEqual.text == "=="
+        let equalEqual = TokenSyntax(fields[2]), equalEqual.isSpelled(.definingOperator)
       else { return nil }
       self.name = name
       self.nameToken = nameToken
@@ -753,7 +753,7 @@ public struct LabeledExprSyntax: SyntaxProtocol {
     let children = node.children(viewMode: .all)
     let count = children.count
     guard count >= 3, children[0].kind == .token(.identifier),
-      TokenSyntax(children[count - 2])?.text == "::", children[count - 1].is(ExprSyntax.self)
+      TokenSyntax(children[count - 2])?.isSpelled(.labelSeparator) == true, children[count - 1].is(ExprSyntax.self)
     else { return nil }
     if count != 3 {
       guard count >= 6, count.isMultiple(of: 2), TokenSyntax(children[1])?.text == "(",
