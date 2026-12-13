@@ -26,7 +26,7 @@ extension LetInExprSyntax {
     guard declarations.count == declarationTrivia.count else { throw SyntaxError.invalidLetLayout }
     var fields: [RawSyntax] = [.leaf("LET", .keyword)]
     for (declaration, trivia) in zip(declarations, declarationTrivia) {
-      let declaration = try Self.localDeclaration(declaration)
+      let declaration = try Self.localDeclaration(declaration).raw
       let trivia = try checkedExpressionTrivia(trivia) + declaration.leadingTrivia
       guard !trivia.isEmpty else { throw SyntaxError.invalidLetLayout }
       fields.append(declaration.withLeadingTrivia(trivia))
@@ -42,24 +42,42 @@ extension LetInExprSyntax {
   package func insertingDeclaration(
     _ declaration: DeclSyntax, before target: Syntax, leadingTrivia: Trivia
   ) throws -> RawSyntax {
-    guard target.parent?.id == id, Self.isLocalDeclaration(target.kind), DeclSyntax(target) != nil else {
-      throw SyntaxError.invalidLetDeclaration
-    }
-    let declaration = try Self.localDeclaration(declaration)
+    let index = try declarationIndex(of: target)
+    let declaration = try Self.localDeclaration(declaration).raw
     let explicitTrivia = try checkedExpressionTrivia(leadingTrivia)
     let combinedTrivia = Trivia(bytes: explicitTrivia + declaration.leadingTrivia)
     let inserted = declaration.withLeadingTrivia(try checkedExpressionTrivia(combinedTrivia))
     var result = _syntaxNode.raw
-    result.children.insert(inserted, at: target.layoutIndexInParent)
+    result.children.insert(inserted, at: index)
     return result
   }
 
-  private static func localDeclaration(_ declaration: DeclSyntax) throws -> RawSyntax {
-    if case .recursive(let recursive) = declaration { return recursive._syntaxNode.raw }
+  package func replacingDeclaration(
+    _ target: Syntax, with declaration: DeclSyntax, discardingInternalComments: Bool
+  ) throws -> RawSyntax? {
+    let index = try declarationIndex(of: target)
+    let declaration = try Self.localDeclaration(declaration)
+    if target.id == declaration.id { return nil }
+    try ModuleSyntax.checkRemoval(of: target, discardingInternalComments: discardingInternalComments)
+    let trivia = target.raw.leadingTrivia + declaration.raw.leadingTrivia
+    var result = _syntaxNode.raw
+    result.children[index] = declaration.raw.withLeadingTrivia(trivia)
+    return result
+  }
+
+  private func declarationIndex(of target: Syntax) throws -> Int {
+    guard target.parent?.id == id, Self.isLocalDeclaration(target.kind), DeclSyntax(target) != nil else {
+      throw SyntaxError.invalidLetDeclaration
+    }
+    return target.layoutIndexInParent
+  }
+
+  private static func localDeclaration(_ declaration: DeclSyntax) throws -> Syntax {
+    if case .recursive(let recursive) = declaration { return recursive._syntaxNode }
     guard let layout = declaration.positionedLocalDefinition, isLocalDeclaration(layout.kind) else {
       throw SyntaxError.invalidLetDeclaration
     }
-    return layout.raw
+    return layout
   }
 
   private static func isLocalDeclaration(_ kind: SyntaxKind) -> Bool {
