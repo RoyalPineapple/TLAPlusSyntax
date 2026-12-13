@@ -53,8 +53,9 @@ extension OperatorReferenceExprSyntax {
 
   // Match the exact lexemes. Swift String equality also accepts canonically
   // equivalent spellings such as an equals sign followed by a combining slash.
+  // The bare-argument production excludes the two ASCII product spellings.
   private static let spellings = Set((
-    ExprSyntax.Operator.spellings + ExprSyntax.PrefixOperator.spellings + ExprSyntax.PostfixOperator.spellings + ["-.", "'"]
+    ExprSyntax.Operator.spellings + ExprSyntax.PrefixOperator.spellings + ExprSyntax.PostfixOperator.spellings + ["-.", "'", "×"]
   ).map { Array($0.utf8) })
 
   private init(spelling: String) {
