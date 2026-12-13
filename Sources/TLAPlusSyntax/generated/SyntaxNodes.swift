@@ -427,6 +427,7 @@ public struct TheoremDeclSyntax: SyntaxProtocol {
     statement: ExprSyntax,
     proof: ProofSyntax? = nil
   ) throws {
+    guard !statement.containsPreviousFact else { throw SyntaxError.expectedExpression }
     var fields = [RawSyntax.leaf(kind.rawValue, .keyword)]
     if let name {
       fields.append(name.node.prefixed(" "))

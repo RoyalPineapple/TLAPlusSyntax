@@ -152,22 +152,23 @@ func placeProofComponent(_ component: some SyntaxProtocol) throws -> RawSyntax {
   try JunctionListExprSyntax.placingElement(component, below: -2)
 }
 
-func requireProofExpression(_ expr: ExprSyntax) throws {
+func requireProofExpression(_ expr: ExprSyntax, allowsLeadingPreviousFact: Bool = false) throws {
   switch expr.expressionKind {
-  case .lambda, .operatorReference, .previousFact:
+  case .lambda, .operatorReference:
     throw SyntaxError.expectedExpression
   default:
-    try requireCompleteProofSyntax(expr._syntaxNode, allowsObligations: false)
+    try requireCompleteProofSyntax(expr._syntaxNode, allowsObligations: false, allowsLeadingPreviousFact: allowsLeadingPreviousFact)
   }
 }
 
 func requireCompleteProofSyntax(
-  _ node: Syntax, allowsObligations: Bool = true, allowsProofStepReferences: Bool = true
+  _ node: Syntax, allowsObligations: Bool = true, allowsProofStepReferences: Bool = true,
+  allowsLeadingPreviousFact: Bool = false
 ) throws {
   let range = node.position.utf8Offset..<node.endPosition.utf8Offset
   if let issue = node.parseDiagnostics.first(where: { $0.range.overlaps(range) }) { throw issue }
-  var pending = [node.raw]
-  while let child = pending.popLast() {
+  var pending = [(node.raw, allowsLeadingPreviousFact)]
+  while let (child, allowsLeadingPreviousFact) = pending.popLast() {
     if child.kind == .expression(.assumeProve), !allowsObligations { throw SyntaxError.expectedExpression }
     guard allowsProofStepReferences || child.kind != .expression(.proofStepReference) else {
       throw SyntaxError.invalidProofLayout
@@ -176,7 +177,24 @@ func requireCompleteProofSyntax(
       child.kind != .proofUseBody || !child.children.isEmpty,
       child.token?.presence != .missing, child.token?.kind != .unexpected
     else { throw SyntaxError.invalidProofLayout }
-    pending.append(contentsOf: child.children)
+    if child.kind == .expression(.previousFact), !allowsLeadingPreviousFact { throw SyntaxError.expectedExpression }
+    if child.kind == .expression(.previousValue), allowsLeadingPreviousFact { throw SyntaxError.expectedExpression }
+    for (index, descendant) in child.children.enumerated() {
+      let isAssertion = child.kind == .proofStep && index == 1
+      let isLeadingOperand = allowsLeadingPreviousFact && index == 0 && exposesLeadingPreviousFact(child.kind)
+      pending.append((descendant, isAssertion || isLeadingOperand))
+    }
+  }
+}
+
+/// These nodes can wrap the leading operand in the same parser expression frame.
+private func exposesLeadingPreviousFact(_ kind: SyntaxKind) -> Bool {
+  switch kind {
+  case .expression(.infix), .expression(.cartesianProduct), .expression(.functionEvaluation),
+    .expression(.memberAccess), .expression(.prime), .expression(.postfixOperator):
+    return true
+  default:
+    return false
   }
 }
 
