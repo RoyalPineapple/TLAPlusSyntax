@@ -214,8 +214,7 @@ public struct Parser {
       }
       trailingTrivia = Array(suffix)
     } else {
-      trailingTrivia = try trailingCommentTrivia()
-      _ = tla.consumeAnyToken()
+      trailingTrivia = try consumeTrailingCommentTrivia()
     }
     let opener = RawSyntax(RawTokenSyntax(kind: .delimiter, spelling: [40, 42]))
     let closer = RawSyntax(RawTokenSyntax(kind: .delimiter, spelling: [42, 41], leadingTrivia: trailingTrivia))
@@ -273,17 +272,22 @@ public struct Parser {
     return fields
   }
 
-  private func trailingCommentTrivia() throws(ParseDiagnostic) -> [UInt8] {
-    let token = tla.currentToken
-    if token.tokenKind == .endOfFile { return token.leadingTrivia }
-
-    let decoration = commentContent[token.offset...]
-    guard token.leadingTrivia.contains(where: { $0 == 10 || $0 == 13 }),
-      decoration.allSatisfy({ byte in byte == 42 || byte == 32 || byte == 9 || byte == 10 || byte == 13 })
-    else {
-      throw diagnostic("plusCal.trailingAlgorithmSource", "Unexpected source before the comment delimiter.")
+  private mutating func consumeTrailingCommentTrivia() throws(ParseDiagnostic) -> [UInt8] {
+    let first = tla.currentToken
+    let start = first.offset - first.leadingTrivia.count
+    if first.tokenKind != .endOfFile {
+      let unexpected = diagnostic("plusCal.trailingAlgorithmSource", "Unexpected source before the comment delimiter.")
+      guard first.leadingTrivia.contains(where: { $0 == 10 || $0 == 13 }) else { throw unexpected }
+      // The lexer already owns whitespace and nested or line comments. Star
+      // decorations are the only tokens that can appear among that trivia.
+      repeat {
+        let token = tla.currentToken
+        guard token.tokenKind == .punctuation, token.spelling.allSatisfy({ $0 == 42 }) else { throw unexpected }
+        _ = tla.consumeAnyToken()
+      } while tla.currentToken.tokenKind != .endOfFile
     }
-    return token.leadingTrivia + decoration
+    _ = tla.consumeAnyToken()
+    return Array(commentContent[start...])
   }
 
   private static let variableDeclarationBoundaries: Set<String> = [
