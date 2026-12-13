@@ -168,7 +168,7 @@ private func hasNumberedProof(_ module: ModuleSyntax) -> Bool {
     qedBody.facts.count == 2
   else { return false }
   let steps = proof.steps
-  let references = qedBody.facts.compactMap { $0.as(ProofStepReferenceSyntax.self) }
+  let references = qedBody.facts.compactMap { $0.as(ProofStepReferenceExprSyntax.self) }
   return steps.map(\.marker.level.text) == ["1", "1", "1"]
     && steps.map { $0.marker.name?.text } == ["1", "2", nil]
     && steps.map(\.isQed) == [false, false, true]
@@ -211,7 +211,7 @@ private func hasLevelTwoProof(_ module: ModuleSyntax) -> Bool {
 }
 
 private func hasStepReference(_ body: ProofUseBodySyntax, level: String, name: String) -> Bool {
-  guard body.facts.count == 1, let reference = body.facts.first?.as(ProofStepReferenceSyntax.self) else {
+  guard body.facts.count == 1, let reference = body.facts.first?.as(ProofStepReferenceExprSyntax.self) else {
     return false
   }
   return reference.level.text == level && reference.name.text == name

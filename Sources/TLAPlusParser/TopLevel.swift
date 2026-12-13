@@ -463,7 +463,7 @@ extension Parser {
     }
     if !hasAbandonedParsing, Self.isProofDefinitionKeyword(currentToken) {
       let keyword = consumeAnyToken()
-      let definitions = parseProofReferenceList(isDefinition: true, allowingStepReferences: false)
+      let definitions = parseProofReferenceList(isDefinition: true, allowingStepReferences: allowingStepReferences)
       fields.append(RawSyntax(.proofDefinitionList, [keyword] + definitions))
     }
     return RawSyntax(.proofUseBody, fields)
@@ -480,17 +480,8 @@ extension Parser {
   }
 
   private mutating func parseProofReference(isDefinition: Bool, allowingStepReferences: Bool) -> RawSyntax {
-    if allowingStepReferences, atProofStepReference {
-      // Keep bare facts in their existing layout. A selector makes the
-      // numbered reference the base of an expression instead.
-      var lookahead = lexemes
-      for _ in 0..<3 { _ = lookahead.next() }
-      if lookahead.peek().text == "!" {
-        return parseSequenceExpression(stoppingBefore: Self.isProofListSeparator, allowingProofStepReferences: true)
-      }
-      return parseProofStepReference()
-    }
-    if atProofUseBodyBoundary || Self.isProofListSeparator(currentToken) {
+    let startsStepReference = allowingStepReferences && atProofStepReference
+    if (!startsStepReference && atProofUseBodyBoundary) || Self.isProofListSeparator(currentToken) {
       if isDefinition {
         diagnoseMissing("missingProofDefinition", "Expected a definition reference.")
       } else {
@@ -508,10 +499,13 @@ extension Parser {
       }
       return RawSyntax(.proofModuleReference, [keyword, name])
     }
-    if isDefinition, atStandaloneProofOperator {
+    if atStandaloneProofOperator(isDefinition: isDefinition) {
       return RawSyntax(.proofOperatorReference, [consumeAnyToken()])
     }
-    return parseSequenceExpression(stoppingBefore: Self.isProofListSeparator)
+    return parseSequenceExpression(
+      stoppingBefore: Self.isProofListSeparator, allowingProofStepReferences: allowingStepReferences,
+      allowingProofOperators: true
+    )
   }
 
   private static func isProofListSeparator(_ token: Lexer.Lexeme) -> Bool {
@@ -531,12 +525,18 @@ extension Parser {
       || atProofStepStart
   }
 
-  private var atStandaloneProofOperator: Bool {
+  var atProofListOperatorReference: Bool {
     guard at(.punctuation) || at(.keyword) else { return false }
     let spelling = currentToken.text
-    guard ExprSyntax.Operator(spelling: spelling) != nil || ExprSyntax.PrefixOperator(spelling: spelling) != nil
+    return OperatorSignatureSyntax.acceptsOperator(spelling, kind: currentToken.tokenKind, fixity: .infix)
+      || ExprSyntax.PrefixOperator(spelling: spelling) != nil
       || ["-.", "^+", "^*", "^#", "'", "′"].contains(spelling)
-    else { return false }
+  }
+
+  private func atStandaloneProofOperator(isDefinition: Bool) -> Bool {
+    guard atProofListOperatorReference else { return false }
+    // A standalone prefix expression in a fact still requires its operand.
+    if !isDefinition, ExprSyntax.PrefixOperator(spelling: currentToken.text) != nil { return false }
 
     // Prefix and junction operators can also start a full expression.
     var lookahead = self

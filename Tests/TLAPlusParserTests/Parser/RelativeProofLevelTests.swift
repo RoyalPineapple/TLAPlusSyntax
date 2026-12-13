@@ -19,7 +19,7 @@ func relativeMarkersKeepTheWrittenLevelAndNestedProof(_ first: String) throws {
   #expect(proof.steps.map(\.marker.level.text) == [first, "*"])
   let nested = try #require(proof.steps.first?.structuredProof)
   #expect(nested.steps.map(\.marker.level.text) == ["+", "*"])
-  let ref = try #require(nested.steps.last?.terminalProof?.useBody?.facts.first?.as(ProofStepReferenceSyntax.self))
+  let ref = try #require(nested.steps.last?.terminalProof?.useBody?.facts.first?.as(ProofStepReferenceExprSyntax.self))
   #expect(ref.level.text == "*")
   #expect(ref.name.text == "inner")
   #expect(module.operatorDeclarations.first?.name.text == "Next")
