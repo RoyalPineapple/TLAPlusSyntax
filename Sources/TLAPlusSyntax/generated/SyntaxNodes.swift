@@ -993,6 +993,14 @@ open class SyntaxVisitor {
   open func visitPost(_ node: FunctionDeclSyntax) {}
   open func visit(_ node: TheoremDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
   open func visitPost(_ node: TheoremDeclSyntax) {}
+  open func visit(_ node: LocalDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: LocalDeclSyntax) {}
+  open func visit(_ node: AssumptionDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: AssumptionDeclSyntax) {}
+  open func visit(_ node: InstanceDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: InstanceDeclSyntax) {}
+  open func visit(_ node: UnnamedInstanceDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: UnnamedInstanceDeclSyntax) {}
   open func visit(_ node: InfixOperatorDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
   open func visitPost(_ node: InfixOperatorDeclSyntax) {}
   open func visit(_ node: PrefixOperatorDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
@@ -1043,6 +1051,10 @@ open class SyntaxVisitor {
     case .operatorDeclaration: return OperatorDeclSyntax(node).map { visit($0) } ?? .visitChildren
     case .functionDeclaration: return FunctionDeclSyntax(node).map { visit($0) } ?? .visitChildren
     case .theoremDeclaration: return TheoremDeclSyntax(node).map { visit($0) } ?? .visitChildren
+    case .localDeclaration: return LocalDeclSyntax(node).map { visit($0) } ?? .visitChildren
+    case .assumptionDeclaration: return AssumptionDeclSyntax(node).map { visit($0) } ?? .visitChildren
+    case .instanceDeclaration: return InstanceDeclSyntax(node).map { visit($0) } ?? .visitChildren
+    case .unnamedInstanceDeclaration: return UnnamedInstanceDeclSyntax(node).map { visit($0) } ?? .visitChildren
     case .infixOperatorDeclaration: return InfixOperatorDeclSyntax(node).map { visit($0) } ?? .visitChildren
     case .prefixOperatorDeclaration: return PrefixOperatorDeclSyntax(node).map { visit($0) } ?? .visitChildren
     case .postfixOperatorDeclaration: return PostfixOperatorDeclSyntax(node).map { visit($0) } ?? .visitChildren
@@ -1089,6 +1101,10 @@ open class SyntaxVisitor {
     case .operatorDeclaration: if let typed = OperatorDeclSyntax(node) { visitPost(typed) }
     case .functionDeclaration: if let typed = FunctionDeclSyntax(node) { visitPost(typed) }
     case .theoremDeclaration: if let typed = TheoremDeclSyntax(node) { visitPost(typed) }
+    case .localDeclaration: if let typed = LocalDeclSyntax(node) { visitPost(typed) }
+    case .assumptionDeclaration: if let typed = AssumptionDeclSyntax(node) { visitPost(typed) }
+    case .instanceDeclaration: if let typed = InstanceDeclSyntax(node) { visitPost(typed) }
+    case .unnamedInstanceDeclaration: if let typed = UnnamedInstanceDeclSyntax(node) { visitPost(typed) }
     case .infixOperatorDeclaration: if let typed = InfixOperatorDeclSyntax(node) { visitPost(typed) }
     case .prefixOperatorDeclaration: if let typed = PrefixOperatorDeclSyntax(node) { visitPost(typed) }
     case .postfixOperatorDeclaration: if let typed = PostfixOperatorDeclSyntax(node) { visitPost(typed) }

@@ -815,9 +815,15 @@ let fixedLayouts = [
   (name: "ExceptFieldSyntax", kind: "exceptField", fields: [("period", "TokenSyntax"), ("name", "TokenSyntax")]),
 ]
 // Adapt SwiftSyntax's SyntaxVisitorFile.swift kind dispatch to the iterative walker.
-let declarationViews = identifierDeclarations.map { (name: $0.name, kind: $0.kind) }
+let declarationViews: [(name: String, kind: String)] = identifierDeclarations.map { (name: $0.name, kind: $0.kind) }
   + signatureDeclarations.map { (name: $0.name, kind: $0.kind) }
   + [operatorDeclarationView, functionDeclarationView, theoremDeclarationView]
+  + [
+    (name: "LocalDeclSyntax", kind: "localDeclaration"),
+    (name: "AssumptionDeclSyntax", kind: "assumptionDeclaration"),
+    (name: "InstanceDeclSyntax", kind: "instanceDeclaration"),
+    (name: "UnnamedInstanceDeclSyntax", kind: "unnamedInstanceDeclaration"),
+  ]
 let positionedViews = views + declarationViews + fixedLayouts.map { (name: $0.name, kind: $0.kind) } + [
   (name: "ExceptPathSyntax", kind: "exceptPath"),
 ]
