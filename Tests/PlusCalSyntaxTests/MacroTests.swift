@@ -2,6 +2,21 @@ import PlusCalSyntax
 import TLAPlusSyntax
 import Testing
 
+private final class StatementListVisitor: PlusCalSyntaxVisitor {
+  var lists: [SyntaxIdentifier] = []
+  var tokens: [SyntaxIdentifier] = []
+
+  override func visit(_ node: StatementListSyntax) -> SyntaxVisitorContinueKind {
+    lists.append(node.id)
+    return .visitChildren
+  }
+
+  override func visit(_ node: TokenSyntax) -> SyntaxVisitorContinueKind {
+    tokens.append(node.id)
+    return .visitChildren
+  }
+}
+
 @Test func plusCalConstructsPositionedMacrosAndMixedLoopStatements() throws {
   let x = try IdentifierSyntax(validating: "x")
   let a = try IdentifierSyntax(validating: "a")
@@ -39,9 +54,19 @@ import Testing
   let statements = overlayLoop.statements
   #expect(statements.map(\.kind) == [.plusCalGuardStmt, .plusCalMacroCallStmt, .plusCalAssignmentStmt])
   #expect(statements.map(\.trailingSemicolon?.text) == [";", ";", nil])
-  #expect(overlayLoop.assignment?.id == statements[2].id)
-  #expect(overlayLoop.assignments.map(\.id) == [statements[2].id])
-  #expect(overlayLoop.assignments.id == statements.id)
+  let assignments = statements.compactMap { $0.as(AssignmentStmtSyntax.self) }
+  let write = try #require(assignments.first)
+  #expect(assignments.map(\.id) == [statements[2].id])
+  #expect(write.parent?.id == statements.id)
+  #expect(write.range == statements[2].range)
+  #expect(statements.parent?.id == overlayLoop.id)
+  #expect(statements.children(viewMode: .all).map(\.id) == statements.map(\.id))
+  #expect(statements.range.lowerBound == statements[0].range.lowerBound)
+  #expect(statements.range.upperBound == write.range.upperBound)
+  let visitor = StatementListVisitor()
+  visitor.walk(statements)
+  #expect(visitor.lists == [statements.id])
+  #expect(visitor.tokens == statements.flatMap { $0.tokens().map(\.id) })
   let actual = try #require(statements[1].as(MacroCallStmtSyntax.self))
   #expect(actual.trimmedDescription == "Set(1, <<2, 3>>);")
   #expect(actual.arguments.map(\.expressionKind) == [.integer, .tuple])
@@ -89,9 +114,18 @@ import Testing
   #expect(binding.bindingOperator.text == #"\in"#)
   #expect(binding.statements.parent?.id == binding.id)
   let overlayLoop = try #require(overlay.loop)
-  #expect(overlayLoop.assignments.isEmpty)
-  #expect(overlayLoop.assignment == nil)
-  #expect(overlayLoop.statements[0].as(MacroCallStmtSyntax.self)?.arguments.isEmpty == true)
+  let statements = overlayLoop.statements
+  let assignments = statements.compactMap { $0.as(AssignmentStmtSyntax.self) }
+  #expect(assignments.isEmpty)
+  let call = try #require(statements.first?.as(MacroCallStmtSyntax.self))
+  #expect(call.arguments.isEmpty)
+  #expect(statements.map(\.id) == [call.id])
+  #expect(statements.range == call.range)
+  #expect(statements.children(viewMode: .all).map(\.id) == [call.id])
+  let visitor = StatementListVisitor()
+  visitor.walk(statements)
+  #expect(visitor.lists == [statements.id])
+  #expect(visitor.tokens == call.tokens().map(\.id))
 
   let changed = try file.replacingGuardCondition(condition.id, with: .boolean(false))
   let updated = try changed.requireSingleCompleteAlgorithm()

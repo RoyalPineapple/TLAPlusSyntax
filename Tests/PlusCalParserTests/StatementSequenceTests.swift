@@ -24,7 +24,7 @@ func plusCalReadsSequentialAssignmentsInAWhileBody(_ label: String, _ finalSepar
   let file = PlusCalParser.Parser.parse(source: source)
   let algorithm = try file.requireSingleCompleteAlgorithm()
   let loop = try #require(algorithm.loop)
-  let assignments = Array(loop.assignments)
+  let assignments = loop.statements.compactMap { $0.as(AssignmentStmtSyntax.self) }
   try #require(assignments.map(\.target.text) == ["result", "cursor", "message"])
   #expect(assignments.map(\.assignmentOperator.text) == [":=", ":=", ":="])
   #expect(assignments.map(\.trailingSemicolon?.text) == [";", ";", finalSeparator.isEmpty ? nil : ";"])
@@ -32,7 +32,7 @@ func plusCalReadsSequentialAssignmentsInAWhileBody(_ label: String, _ finalSepar
   #expect(assignments[0].value.trimmedDescription == "Pick(result, data[cursor])")
   #expect(assignments[2].value.trimmedDescription == #""comma, brace } and ; ||""#)
   #expect(Set(assignments.map(\.id)).count == assignments.count)
-  #expect(loop.assignment?.id == assignments[0].id)
+  #expect(loop.statements.first?.id == assignments[0].id)
   #expect(algorithm.statements?.first?.as(LabeledStmtSyntax.self)?.label.text == (label.isEmpty ? nil : "Advance"))
   let cursor = assignments[1].targetToken
   #expect(cursor.trimmedRange.lowerBound.utf8Offset == (preamble + start + first + trivia).utf8.count)
@@ -50,7 +50,8 @@ func plusCalReadsSequentialAssignmentsInAWhileBody(_ label: String, _ finalSepar
   let reread = PlusCalParser.Parser.parse(source: edited.syntaxTextBytes)
   let rereadAlgorithm = try reread.requireSingleCompleteAlgorithm()
   let rereadAlgorithmLoop = try #require(rereadAlgorithm.loop)
-  #expect(rereadAlgorithmLoop.assignments.map(\.value.trimmedDescription) == [
+  let rereadAssignments = rereadAlgorithmLoop.statements.compactMap { $0.as(AssignmentStmtSyntax.self) }
+  #expect(rereadAssignments.map(\.value.trimmedDescription) == [
     "Pick(result, data[cursor])", "(cursor + 1)", #""comma, brace } and ; ||""#,
   ])
 }
@@ -96,7 +97,7 @@ func plusCalReportsInvalidOrUnsupportedStatementBoundaries(
   let file = PlusCalParser.Parser.parse(source: source)
   let algorithm = try #require(file.algorithm)
   let algorithmLoop = try #require(algorithm.loop)
-  let assignments = algorithmLoop.assignments
+  let assignments = algorithmLoop.statements.compactMap { $0.as(AssignmentStmtSyntax.self) }
   #expect(assignments.map(\.target.text) == ["x", "y", "z"])
   #expect(assignments.map(\.value.expressionKind) == [.missing, .setEnumeration, .missing])
   #expect(assignments.map(\.trailingSemicolon?.text) == [";", ";", nil])

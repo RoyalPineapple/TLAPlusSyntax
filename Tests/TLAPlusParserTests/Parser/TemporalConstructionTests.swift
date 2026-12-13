@@ -21,14 +21,19 @@ import Testing
   }
 }
 
-@Test func appendingRetainsOriginalMemberBytesAndClosingTrivia() throws {
+@Test func insertingAtEndRetainsOriginalMemberBytesAndClosingTrivia() throws {
   let source = "---- MODULE Wrapper ----\r\nINSTANCE (* λ *) Base\r\n\\* closing\r\n====\r\n"
   let module = try Parser.parse(source: source).requireSingleCompleteModule()
-  let changed = try module.appending(.separator(TokenSyntax(.delimiter, text: "----")))
+  let changed = try module.inserting(
+    .separator(TokenSyntax(.delimiter, text: "----")), at: module.declarations.endIndex, leadingTrivia: .newline
+  )
   let read = try Parser.parse(source: changed.syntaxTextBytes).requireSingleCompleteModule()
   #expect(read.declarations.count == 2)
-  #expect(read.description == "---- MODULE Wrapper ----\r\nINSTANCE (* λ *) Base\n----\n\r\n\\* closing\r\n====\r\n")
+  #expect(read.description == "---- MODULE Wrapper ----\r\nINSTANCE (* λ *) Base\n----\r\n\\* closing\r\n====\r\n")
+  #expect(read.terminator.leadingTrivia == module.terminator.leadingTrivia)
   #expect(module.description == source)
   #expect(changed.node(at: module.id) == nil)
-  #expect(throws: SyntaxError.misplacedExtends) { try module.appending(.extends(try ExtendsDeclSyntax("Base"))) }
+  #expect(throws: SyntaxError.misplacedExtends) {
+    try module.inserting(.extends(try ExtendsDeclSyntax("Base")), at: module.declarations.endIndex)
+  }
 }

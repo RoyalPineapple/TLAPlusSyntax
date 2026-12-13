@@ -51,11 +51,14 @@ private final class DeclarationVisitor: SyntaxVisitor {
   #expect(visitor.declarations == [bases.id, variables.id])
   #expect(visitor.posts == visitor.declarations)
   #expect(visitor.tokens == ["VARIABLE", "x", ",", "y"])
-  let appended = try list.appending(.definition(OperatorDeclSyntax("Init", body: .boolean(true))))
+  let edited = try module.inserting(
+    .definition(OperatorDeclSyntax("Init", body: .boolean(true))), at: list.endIndex, leadingTrivia: .newline
+  )
+  let appended = edited.declarations
   #expect(appended.description == members + "\nInit == TRUE")
   #expect(appended.node(at: variables.id) == nil)
   #expect(module.description == source)
-  #expect(throws: SyntaxError.misplacedExtends) { try appended.appending(.extends(bases)) }
+  #expect(throws: SyntaxError.misplacedExtends) { try edited.inserting(.extends(bases), at: appended.endIndex) }
 }
 
 @Test func constructedDeclarationListsRepositionRepeatedChildren() throws {

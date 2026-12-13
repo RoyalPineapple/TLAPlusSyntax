@@ -4,12 +4,15 @@ This review describes the implementation in this checkout against pinned SwiftSy
 [SwiftSyntax at 51d9b4a7](https://github.com/swiftlang/swift-syntax/tree/51d9b4a7d007e6e63c95ab1ce9e34c3cced6ffee), [Source map](SwiftSyntax.md)
 
 The development compatibility check compiles a standalone program using
-SwiftSyntax, SwiftParser and the public TLA+ and PlusCal products. Qualified
-parser, file and token types coexist in one process. The client edits one
-occurrence in each language, checks UTF-8 token ranges and exact printing,
-and strictly reparses the edited syntax. Its PlusCal fixture also checks the
-contextual field name `DOMAIN` and the order of mixed `define` entries. The
-macOS and Ubuntu jobs use the compiler host libraries.
+SwiftSyntax, SwiftParser and all seven public TLA+, PlusCal and TLC
+configuration products. Qualified parser, file and token types coexist
+in one process. The client edits one occurrence in each syntax, checks
+UTF-8 token positions and exact printing, and strictly reparses the edits.
+The PlusCal fixture checks contextual field names and the order of mixed
+`define` entries. The CFG fixture checks a contextual model value and
+preserves the bytes and diagnostic range of an unterminated comment
+through recovery and repair. The macOS and Ubuntu jobs use the compiler
+host libraries.
 [Compatibility check](../Tools/Compatibility/check.sh)
 
 | Upstream location | Current implementation and constraint | Port decision |
@@ -57,9 +60,9 @@ seams. [Expression builders](../README.md#expression-builders)
 ## Declaration insertion and proof parsing
 
 The generated `DeclListSyntax` retains its positioned node, including parent
-and occurrence identity. List and module appending share a raw operation
-modeled on SwiftSyntax's `SyntaxCollection.appending`. Module insertion and
-replacement reuse surrounding layouts and assign a fresh revision.
+and occurrence identity. Module insertion and replacement reuse surrounding
+layouts and assign a fresh revision. To insert before the footer, use the
+declaration list's `endIndex` with `ModuleSyntax.inserting`.
 Decoding the edited list still visits all declarations because `DeclSyntax`
 is a value enum. The visitor carries positioned module and declaration-list
 views through their enter and exit callbacks. A typed module supplies its

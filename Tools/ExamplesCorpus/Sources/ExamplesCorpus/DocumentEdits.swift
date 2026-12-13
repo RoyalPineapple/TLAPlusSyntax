@@ -37,6 +37,16 @@ func checkDocumentEdits(_ files: [CorpusFile], sany: SANY?) throws {
 
 private let insertionBytes = Array("\n----\n".utf8)
 
+func insertingSeparator(in module: ModuleSyntax) throws -> ModuleSyntax {
+  let end = module.terminator
+  // Author both line breaks in the corpus insertion and retain the original footer trivia.
+  let spaced = try module.replacingToken(end.id, with: end.withLeadingTrivia(.newline + end.leadingTriviaPieces),
+    preservingLeadingTrivia: false)
+  return try spaced.inserting(
+    .separator(TokenSyntax(.delimiter, text: "----")), at: spaced.declarations.endIndex, leadingTrivia: .newline
+  )
+}
+
 func isComplete(_ document: SourceFileSyntax) -> Bool {
   guard document.diagnostics.isEmpty, !document.modules.isEmpty,
     document.topLevelItems.allSatisfy({ $0.is(ModuleSyntax.self) || $0.is(ExtramodularTextSyntax.self) })
@@ -70,7 +80,7 @@ func verifyEdit(
   guard moduleRange.contains(offset) else { throw CorpusError("Insertion fell outside the target module.") }
   var expectedModule = Array(source[moduleRange])
   expectedModule.insert(contentsOf: insertionBytes, at: offset - moduleRange.lowerBound)
-  let changed = try module.appending(.separator(TokenSyntax(.delimiter, text: "----")))
+  let changed = try insertingSeparator(in: module)
   guard changed.id != module.id, changed.node(at: end.id) == nil,
     changed.syntaxTextBytes == expectedModule, tokenBytes(of: changed) == expectedModule,
     preservesDeclarations(from: module, in: changed)

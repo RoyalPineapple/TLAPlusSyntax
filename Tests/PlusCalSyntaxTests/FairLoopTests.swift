@@ -63,7 +63,7 @@ import Testing
   #expect(inner.children(viewMode: .all).first?.as(TokenSyntax.self)?.text == "while")
   #expect(inner.parent?.id == labeled.id)
   #expect(inner.statements.parent?.id == inner.id)
-  #expect(inner.assignments.isEmpty)
+  #expect(inner.statements.allSatisfy { !$0.is(AssignmentStmtSyntax.self) })
   #expect(unlabeled.trailingSemicolon?.text == ";")
   #expect(inside.label == step)
   #expect(skip.keyword.text == "skip")
