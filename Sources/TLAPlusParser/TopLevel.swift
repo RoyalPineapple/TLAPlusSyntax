@@ -555,10 +555,12 @@ extension Parser {
     return RawSyntax(.operatorDeclaration, fields)
   }
 
-  /// Reuse named and indexed module definitions inside a bounded embedded language region.
+  /// Reuse module operator and indexed function definitions inside a bounded embedded language region.
   package mutating func parseEmbeddedDefinition(stoppingBefore spelling: String, kind: TokenKind) -> RawSyntax? {
     guard !hasAbandonedParsing else { return nil }
     let terminatesDefinition = { (token: Lexer.Lexeme) in token.tokenKind == kind && token.text == spelling }
+    if let definition = parseUnaryOperatorDefinition(stoppingBefore: terminatesDefinition) { return definition }
+    if let definition = parseInfixDefinition(stoppingBefore: terminatesDefinition) { return definition }
     if atFunctionDefinitionStart { return parseFunctionDefinition(stoppingBefore: terminatesDefinition) }
     guard atDefinitionStart || atOperatorParameterList else { return nil }
     return parseOperatorDefinition(stoppingBefore: terminatesDefinition)

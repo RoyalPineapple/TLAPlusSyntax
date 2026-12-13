@@ -80,7 +80,7 @@ import Testing
   let file = PlusCalParser.Parser.parse(source: source)
   let algorithm = try file.requireSingleCompleteAlgorithm()
   let loop = try #require(algorithm.loop)
-  #expect(algorithm.definitionBlock?.definitions.map(\.name.text) == ["Corpus", "nil"])
+  #expect(algorithm.definitionBlock?.definitions.map(\.nameToken.text) == ["Corpus", "nil"])
   #expect(algorithm.definitionBlock?.definitions.last?.body.trimmedDescription == "-1")
   #expect(algorithm.definitionBlock?.endDefineKeyword?.text == "define")
   let labels = loop.statements.compactMap { $0.as(LabeledStmtSyntax.self) }

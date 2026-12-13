@@ -85,7 +85,7 @@ func plusCalStopsVariablesBeforeADefinitionBlock(_ separator: String) throws {
   let file = PlusCalParser.Parser.parse(source: source)
   let algorithm = try file.requireSingleCompleteAlgorithm()
   let block = try #require(algorithm.definitionBlock)
-  #expect(block.definitions.map(\.name.text) == ["Limit"])
+  #expect(block.definitions.map(\.nameToken.text) == ["Limit"])
   #expect(block.definitions[0].body.trimmedDescription == "bound")
   let algorithmLoop = try #require(algorithm.loop)
   #expect(algorithmLoop.label?.text == "Step")

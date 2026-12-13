@@ -247,7 +247,7 @@ public struct AlgorithmSyntax: SyntaxProtocol {
   }
 }
 
-/// A PlusCal `define` block containing named operators and indexed functions.
+/// A PlusCal `define` block containing TLA+ operators and indexed functions.
 public struct DefinitionBlockSyntax: SyntaxProtocol {
   public let _syntaxNode: Syntax
   public let keyword: TokenSyntax
@@ -320,13 +320,28 @@ public struct DefinitionBlockSyntax: SyntaxProtocol {
 public enum DefinitionSyntax: SyntaxProtocol {
   case `operator`(OperatorDeclSyntax)
   case function(FunctionDeclSyntax)
+  case prefix(PrefixOperatorDeclSyntax)
+  case postfix(PostfixOperatorDeclSyntax)
+  case infix(InfixOperatorDeclSyntax)
 
   public init?(_ node: some SyntaxProtocol) {
-    if let definition = OperatorDeclSyntax(node) {
+    switch node.kind {
+    case .operatorDeclaration:
+      guard let definition = OperatorDeclSyntax(node) else { return nil }
       self = .operator(definition)
-    } else if let function = FunctionDeclSyntax(node) {
-      self = .function(function)
-    } else {
+    case .functionDeclaration:
+      guard let definition = FunctionDeclSyntax(node) else { return nil }
+      self = .function(definition)
+    case .prefixOperatorDeclaration:
+      guard let definition = PrefixOperatorDeclSyntax(node) else { return nil }
+      self = .prefix(definition)
+    case .postfixOperatorDeclaration:
+      guard let definition = PostfixOperatorDeclSyntax(node) else { return nil }
+      self = .postfix(definition)
+    case .infixOperatorDeclaration:
+      guard let definition = InfixOperatorDeclSyntax(node) else { return nil }
+      self = .infix(definition)
+    default:
       return nil
     }
   }
@@ -334,28 +349,31 @@ public enum DefinitionSyntax: SyntaxProtocol {
   public var _syntaxNode: Syntax {
     switch self {
     case .operator(let definition): definition._syntaxNode
-    case .function(let function): function._syntaxNode
+    case .function(let definition): definition._syntaxNode
+    case .prefix(let definition): definition._syntaxNode
+    case .postfix(let definition): definition._syntaxNode
+    case .infix(let definition): definition._syntaxNode
     }
   }
 
   public var body: ExprSyntax {
     switch self {
     case .operator(let definition): definition.body
-    case .function(let function): function.body
+    case .function(let definition): definition.body
+    case .prefix(let definition): definition.body
+    case .postfix(let definition): definition.body
+    case .infix(let definition): definition.body
     }
   }
 
-  public var name: IdentifierSyntax {
-    switch self {
-    case .operator(let definition): definition.name
-    case .function(let function): function.name
-    }
-  }
-
+  /// The original identifier or operator symbol at the definition head.
   public var nameToken: TokenSyntax {
     switch self {
     case .operator(let definition): definition.nameToken
-    case .function(let function): function.nameToken
+    case .function(let definition): definition.nameToken
+    case .prefix(let definition): definition.operator
+    case .postfix(let definition): definition.operator
+    case .infix(let definition): definition.operator
     }
   }
 }

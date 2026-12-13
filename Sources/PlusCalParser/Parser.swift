@@ -352,15 +352,15 @@ public struct Parser {
     while !at(ending, kind: endingKind), tla.currentToken.tokenKind != .endOfFile {
       let start = tla.currentToken.offset - tla.currentToken.leadingTrivia.count
       let unsupported = diagnostic(
-        "plusCal.unsupportedDefinition", "Expected a named TLA+ operator or indexed function definition."
+        "plusCal.unsupportedDefinition", "Expected a TLA+ operator or indexed function definition."
       )
-      guard let definition = tla.parseEmbeddedDefinition(stoppingBefore: ending, kind: endingKind),
-        definition.kind == .operatorDeclaration || definition.kind == .functionDeclaration
+      guard let raw = tla.parseEmbeddedDefinition(stoppingBefore: ending, kind: endingKind),
+        let definition = DefinitionSyntax(Syntax(root: raw, offset: start))
       else {
         throw unsupported
       }
-      diagnoseExpressionDelimiterIdentifiers(in: Syntax(root: definition, offset: start))
-      definitions.append(definition)
+      diagnoseExpressionDelimiterIdentifiers(in: definition._syntaxNode)
+      definitions.append(raw)
     }
     fields.append(RawSyntax(.plusCalDefinitionList, definitions))
     let code = "plusCal.missingDefinitionBlockClose"

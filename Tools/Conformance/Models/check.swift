@@ -142,7 +142,7 @@ private func main(_ arguments: [String]) throws {
     throw ConformanceError("Expected the official v1.7.4 JAR with SHA-256 \(jarDigest).\n\(digest.output)")
   }
 
-  let fixtures: [(module: String, expected: Expectation)] = [
+  let modules: [(module: String, expected: Expectation)] = [
     ("CaseBranches", .accepted),
     ("CaseMissingArrow", .syntaxError(line: 5)),
     ("ProofOnly", .accepted),
@@ -231,18 +231,29 @@ private func main(_ arguments: [String]) throws {
     ("RepeatedSetDifference", .precedenceConflict(line: 3, left: "\\", right: "\\")),
     ("PrefixProductOverlap", .precedenceConflict(line: 3, left: "UNION", right: "\\times")),
   ]
+  let algorithms: [(module: String, expected: Expectation)] = [
+    ("SymbolicDefineC", .accepted),
+    ("SymbolicDefineP", .accepted),
+    ("BadSymbolicDefineHead", .syntaxError(line: 14)),
+  ]
+  let fixtures = modules.map { (module: $0.module, expected: $0.expected, translate: false) }
+    + algorithms.map { (module: $0.module, expected: $0.expected, translate: true) }
   var failures = 0
-  for (module, expected) in fixtures {
+  for (module, expected, translate) in fixtures {
     do {
       let directory = scratch.appendingPathComponent(module)
       try files.createDirectory(at: directory, withIntermediateDirectories: false)
       let name = "\(module).tla"
       let destination = directory.appendingPathComponent(name)
       try files.copyItem(at: fixtureDirectory.appendingPathComponent(name), to: destination)
-      let java = [javaPath] + javaArguments + [
-        "-Djava.io.tmpdir=\(directory.path)", "-cp", jar.path, "tla2sany.SANY",
-      ] + expected.sanyArguments + [name]
-      let result = try run(java, in: directory)
+      let java = [javaPath] + javaArguments + ["-Djava.io.tmpdir=\(directory.path)", "-cp", jar.path]
+      if translate {
+        let translation = try run(java + ["pcal.trans", "-nocfg", name], in: directory)
+        guard translation.exit == 0, translation.output.contains("Translation completed.") else {
+          throw ConformanceError("Expected PlusCal translation, pcal.trans exited \(translation.exit).\n\(translation.output)")
+        }
+      }
+      let result = try run(java + ["tla2sany.SANY"] + expected.sanyArguments + [name], in: directory)
       guard expected.matches(result, module: module) else {
         throw ConformanceError("Expected \(expected.label), SANY exited \(result.exit).\n\(result.output)")
       }
