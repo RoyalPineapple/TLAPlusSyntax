@@ -16,6 +16,15 @@ extension Syntax {
     return grouped.node.withExpressionTrivia(raw.leadingTrivia, below: parent)
   }
 
+  /// Check the two edges of an occurrence before grafting into the original layout.
+  package func checkTokenBoundaries(replacingWith replacement: RawSyntax, within root: SyntaxIdentifier) throws {
+    if let parent, !parent.preservesTokenBoundaries(
+      of: replacement, replacing: layoutIndexInParent, among: parent.raw.children, within: root
+    ) {
+      throw ModuleAssemblyError.unseparatedTokens
+    }
+  }
+
   func preservesTokenBoundaries(
     of replacement: RawSyntax, replacing index: Int, among siblings: [RawSyntax], within root: SyntaxIdentifier
   ) -> Bool {

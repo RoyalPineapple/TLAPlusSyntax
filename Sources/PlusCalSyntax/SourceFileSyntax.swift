@@ -12,6 +12,8 @@ public enum PlusCalSyntaxError: Error, Equatable, Sendable {
   case expectedWithDomain
   case expectedMultipleEitherClauses
   case expectedAssertCondition
+  case expectedWhileCondition
+  case expectedPrintValue
   case expectedGotoTarget
   case expectedInitializedWithBinding
   case expectedSingleBareStatement
@@ -20,6 +22,9 @@ public enum PlusCalSyntaxError: Error, Equatable, Sendable {
   case invalidProcedureBinding
   case invalidThenSemicolon
   case expectedCallArgument
+  case expectedMacroCallArgument
+  case expectedProcedureParameterDefault
+  case expectedProcessDomain
   case invalidPhysicalComment
   case invalidLayoutTrivia
   case expectedBracedBody
@@ -334,6 +339,53 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     )
   }
 
+  /// Replace one macro invocation argument and invalidate any retained translation.
+  /// Use the identifier of an immediate argument in this file revision.
+  public func replacingMacroCallArgument(
+    _ id: SyntaxIdentifier, with argument: ExprSyntax, discardingInternalComments: Bool = false
+  ) throws -> Self {
+    let algorithm = try requireSingleCompleteAlgorithm()
+    guard let target = root.node(at: id) else { throw SyntaxError.staleOccurrence }
+    guard let call = target.parent?.parent?.as(MacroCallStmtSyntax.self),
+      let current = call.arguments.first(where: { $0.id == id })
+    else { throw PlusCalSyntaxError.expectedMacroCallArgument }
+    return try replacingExpression(
+      current, with: argument, in: algorithm, protecting: ",", discardingInternalComments: discardingInternalComments
+    )
+  }
+
+  /// Replace one existing procedure parameter default and invalidate any retained translation.
+  /// Use the identifier of the parameter binding's `initialValue` in this file revision.
+  public func replacingProcedureParameterDefault(
+    _ id: SyntaxIdentifier, with defaultValue: ExprSyntax, discardingInternalComments: Bool = false
+  ) throws -> Self {
+    let algorithm = try requireSingleCompleteAlgorithm()
+    guard let target = root.node(at: id) else { throw SyntaxError.staleOccurrence }
+    guard let parameter = target.parent?.as(VariableBindingSyntax.self), let current = parameter.initialValue,
+      current.id == id, let parameters = parameter.parent,
+      let procedure = parameters.parent?.as(ProcedureDeclSyntax.self), procedure.parameters.id == parameters.id
+    else { throw PlusCalSyntaxError.expectedProcedureParameterDefault }
+    return try replacingExpression(
+      current, with: defaultValue, in: algorithm, protecting: ",", discardingInternalComments: discardingInternalComments
+    )
+  }
+
+  /// Replace the expression in one process equality or membership binding, preserving the operator.
+  /// Use the identifier of the process's `domain` in this file revision.
+  public func replacingProcessDomain(
+    _ id: SyntaxIdentifier, with domain: ExprSyntax, discardingInternalComments: Bool = false
+  ) throws -> Self {
+    let algorithm = try requireSingleCompleteAlgorithm()
+    guard let target = root.node(at: id) else { throw SyntaxError.staleOccurrence }
+    guard let process = target.parent?.as(ProcessDeclSyntax.self), process.domain.id == id else {
+      throw PlusCalSyntaxError.expectedProcessDomain
+    }
+    return try replacingExpression(
+      process.domain, with: domain, in: algorithm, separatingFromWord: process.bindingOperator.text == #"\in"#,
+      discardingInternalComments: discardingInternalComments
+    )
+  }
+
   /// Replace an `await` or `when` condition and invalidate any retained translation.
   /// Use the identifier of the condition in this file revision.
   public func replacingGuardCondition(
@@ -387,6 +439,36 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     )
   }
 
+  /// Replace the condition of a single loop, preserving its dialect and body.
+  public func replacingWhileCondition(
+    _ id: SyntaxIdentifier, with condition: ExprSyntax, discardingInternalComments: Bool = false
+  ) throws -> Self {
+    let algorithm = try requireSingleCompleteAlgorithm()
+    guard let target = root.node(at: id) else { throw SyntaxError.staleOccurrence }
+    guard let loop = target.parent?.as(WhileStmtSyntax.self), loop.condition.id == id else {
+      throw PlusCalSyntaxError.expectedWhileCondition
+    }
+    return try replacingExpression(
+      loop.condition, with: condition, in: algorithm, separatingFromWord: loop.doKeyword != nil,
+      discardingInternalComments: discardingInternalComments
+    )
+  }
+
+  /// Replace the operand of one print statement without changing its terminator.
+  public func replacingPrintValue(
+    _ id: SyntaxIdentifier, with value: ExprSyntax, discardingInternalComments: Bool = false
+  ) throws -> Self {
+    let algorithm = try requireSingleCompleteAlgorithm()
+    guard let target = root.node(at: id) else { throw SyntaxError.staleOccurrence }
+    guard let statement = target.parent?.as(PrintStmtSyntax.self), statement.value.id == id else {
+      throw PlusCalSyntaxError.expectedPrintValue
+    }
+    return try replacingExpression(
+      statement.value, with: value, in: algorithm, separatingFromWord: true,
+      discardingInternalComments: discardingInternalComments
+    )
+  }
+
   /// Replace one assertion condition and invalidate any retained translation.
   /// Use the identifier of the condition in this file revision.
   public func replacingAssertCondition(
@@ -409,6 +491,12 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     allowingPreviousValue: Bool = false, afterIndexSeparator: Bool = false, discardingInternalComments: Bool
   ) throws -> Self {
     guard !Self.containsRecoverySyntax(Syntax(expression)) else { throw PlusCalSyntaxError.incompleteAlgorithm }
+    switch expression.expressionKind {
+    case .operatorReference, .lambda, .assumeProve, .previousFact, .proofStepReference:
+      throw SyntaxError.expectedExpression
+    default:
+      break
+    }
     guard allowingPreviousValue || !Self.containsUnscopedPreviousValue(expression) else {
       throw PlusCalSyntaxError.unscopedPreviousValue
     }
@@ -434,6 +522,7 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     }
 
     let replacement = newRaw.withLeadingTrivia(currentRaw.leadingTrivia)
+    try current._syntaxNode.checkTokenBoundaries(replacingWith: replacement, within: algorithm.id)
     guard let editedAlgorithm = algorithm._syntaxNode.replacingRawDescendant(Syntax(current), with: replacement) else {
       throw SyntaxError.staleOccurrence
     }
