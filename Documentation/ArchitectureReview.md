@@ -57,9 +57,9 @@ seams. [Expression builders](../README.md#expression-builders)
 ## Declaration insertion and proof parsing
 
 The generated `DeclListSyntax` retains its positioned node, including parent
-and occurrence identity. List and module appending share a raw operation
-modeled on SwiftSyntax's `SyntaxCollection.appending`. Module insertion and
-replacement reuse surrounding layouts and assign a fresh revision.
+and occurrence identity. Module insertion and replacement reuse surrounding
+layouts and assign a fresh revision. To insert before the footer, use the
+declaration list's `endIndex` with `ModuleSyntax.inserting`.
 Decoding the edited list still visits all declarations because `DeclSyntax`
 is a value enum. The visitor carries positioned module and declaration-list
 views through their enter and exit callbacks. A typed module supplies its
