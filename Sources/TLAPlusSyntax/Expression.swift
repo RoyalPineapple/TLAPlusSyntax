@@ -103,7 +103,7 @@ public struct ExprSyntax: SyntaxProtocol {
   }
 
   public static func integer(_ value: UInt) -> Self {
-    Self(node: RawSyntax(.expression(.integer), [.leaf(String(value), .integer)]))
+    IntegerLiteralExprSyntax(value).expression
   }
 
   public static func boolean(_ value: Bool) -> Self {
@@ -350,8 +350,31 @@ public struct IntegerLiteralExprSyntax: SyntaxProtocol {
     self.expression = expression
   }
 
-  public init(_ value: UInt) { expression = .integer(value) }
+  public init(_ value: UInt) { self.init(numeral: String(value)) }
+
+  /// Construct one integer literal token, preserving its digits and base marker.
+  /// A leading sign belongs to a separate prefix expression.
+  public init(validating spelling: String) throws {
+    guard Self.acceptsSpelling(spelling.utf8) else { throw SyntaxError.invalidNumeral(spelling) }
+    self.init(numeral: spelling)
+  }
+
+  private init(numeral: String) {
+    expression = ExprSyntax(node: RawSyntax(.expression(.integer), [.leaf(numeral, .integer)]))
+  }
+
   public var literal: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+
+  static func acceptsSpelling(_ bytes: some Collection<UInt8>) -> Bool {
+    guard let first = bytes.first else { return false }
+    if first != UInt8(ascii: "\\") { return bytes.allSatisfy { (48...57).contains($0) } }
+    let markerAndDigits = bytes.dropFirst()
+    let digits = markerAndDigits.dropFirst()
+    guard let letter = markerAndDigits.first, let firstDigit = digits.first,
+      let prefix = BasedNaturalPrefix(letter: letter, firstDigit: firstDigit)
+    else { return false }
+    return digits.allSatisfy(prefix.accepts)
+  }
 }
 
 /// Bullets and their operands are interleaved in lexical order.
