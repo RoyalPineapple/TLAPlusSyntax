@@ -12,9 +12,9 @@ The package reports syntax errors and recovers malformed source. Its products pe
 
 A language server and an opinionated formatter are outside the [project scope](Documentation/Plan.md#permanent-scope). Builders provide spacing for new nodes. Printing a parsed tree preserves the original layout.
 
-## API stability
+## Release status
 
-Public Swift APIs can change between releases. Pin an exact version while integrating and follow the [release notes](https://github.com/RoyalPineapple/TLAPlusSyntax/releases) when upgrading. The package removes superseded APIs. Parsed source retains its original bytes and trivia. [Development plan](Documentation/Plan.md#api-changes)
+[0.1.0](https://github.com/RoyalPineapple/TLAPlusSyntax/releases/tag/0.1.0) is the feature-complete beta for the [documented grammar](Documentation/Coverage.md). The package is in maintenance. Fixes go into 0.1.x. Public API changes require a demonstrated need and a new minor release. Pin an exact version during the beta and follow the [migration notes](https://github.com/RoyalPineapple/TLAPlusSyntax/releases) when upgrading. See the [maintenance plan](Documentation/Plan.md#api-changes) for the API policy.
 
 ## Example
 
@@ -522,7 +522,7 @@ The script accepts `--java /path/to/java`. Each run keeps generated modules, CFG
 | Generation | Source file, recovery and expression views, a declaration collection and visitor/rewriter dispatch. Run `CodeGeneration/generate.sh` after changing the schema. |
 | Reading files | The strict reader expects one module. The document reader retains sibling modules and exterior bytes. Unsupported syntax produces diagnostics. |
 
-Use [the SwiftSyntax port notes](Documentation/SwiftSyntax.md) before extending the library. See also [design](DESIGN.md), [plan](Documentation/Plan.md), and [pinned sources](Documentation/References.md). No API stability promise yet.
+Use [the SwiftSyntax port notes](Documentation/SwiftSyntax.md) before extending the library. See also [design](DESIGN.md), [maintenance handoff](Documentation/Handoff.md), and [pinned sources](Documentation/References.md).
 
 ## PlusCal
 
