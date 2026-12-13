@@ -757,7 +757,7 @@ extension Parser {
     guard let level = lookahead.next(), level.leadingTrivia.isEmpty else { return false }
     let close = lookahead.peek()
     guard close.tokenKind == .punctuation, close.text == ">", close.leadingTrivia.isEmpty else { return false }
-    if level.tokenKind == .integer { return level.spelling.allSatisfy { (48...57).contains($0) } }
+    if level.tokenKind == .integer { return ProofStepReferenceExprSyntax.isDecimalSpelling(level.spelling) }
     return level.tokenKind == .punctuation && ["*", "+"].contains(level.text)
   }
 

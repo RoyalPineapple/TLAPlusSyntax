@@ -31,6 +31,40 @@ extension ProofStepMarkerSyntax {
   }
 }
 
+extension ProofStepReferenceExprSyntax {
+  /// Construct a reference for use in a numbered proof. Keep the written
+  /// decimal level or `*` and the contextual proof name as separate tokens.
+  public init(level: String, name: String) throws {
+    let levelBytes = Array(level.utf8)
+    guard level == "*" || Self.isDecimalSpelling(levelBytes) else { throw SyntaxError.invalidNumeral(level) }
+
+    let nameBytes = Array(name.utf8)
+    guard !nameBytes.isEmpty else { throw SyntaxError.invalidIdentifier(name, utf8Offset: 0) }
+    if let invalid = nameBytes.firstIndex(where: { !Self.isNameByte($0) }) {
+      throw SyntaxError.invalidIdentifier(name, utf8Offset: invalid)
+    }
+
+    expression = ExprSyntax(node: RawSyntax(.expression(.proofStepReference), [
+      .leaf("<"),
+      RawSyntax(RawTokenSyntax(kind: level == "*" ? .punctuation : .integer, spelling: levelBytes)),
+      .leaf(">"),
+      RawSyntax(RawTokenSyntax(kind: Self.nameTokenKind(nameBytes), spelling: nameBytes)),
+    ]))
+  }
+
+  package static func isDecimalSpelling(_ spelling: [UInt8]) -> Bool {
+    !spelling.isEmpty && spelling.allSatisfy { (48...57).contains($0) }
+  }
+
+  package static func isNameByte(_ byte: UInt8) -> Bool {
+    (48...57).contains(byte) || (65...90).contains(byte) || (97...122).contains(byte) || byte == 95
+  }
+
+  package static func nameTokenKind(_ spelling: [UInt8]) -> TokenKind {
+    isDecimalSpelling(spelling) ? .integer : .identifier
+  }
+}
+
 extension ProofStepSyntax {
   public var useOrHide: UseOrHideDeclSyntax? { UseOrHideDeclSyntax(children(viewMode: .all)[1]) }
 }
