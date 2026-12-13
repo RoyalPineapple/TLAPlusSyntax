@@ -13,7 +13,7 @@ private final class DefinitionBodyVisitor: SyntaxVisitor {
 
 @Test func plusCalConstructsAndTraversesAPositionedDefinitionBlock() throws {
   let algorithm = try makeDefinitionAlgorithm()
-  let module = try ModuleSyntax(name: algorithm.name, declarations: [])
+  let module = try ModuleSyntax(name: ModuleNameSyntax(algorithm.name), declarations: [])
   let file = algorithm.embedded(in: module)
   let overlay = try file.requireSingleCompleteAlgorithm()
   let block = try #require(overlay.definitionBlock)
@@ -119,7 +119,7 @@ func plusCalConstructsAnEmptyDefinitionBlockWithOptionalSemicolon(_ hasSemicolon
 
 @Test func plusCalLabelAndInitializerEditsPreserveDefinitionBlocks() throws {
   let algorithm = try makeDefinitionAlgorithm()
-  let module = try ModuleSyntax(name: algorithm.name, declarations: [])
+  let module = try ModuleSyntax(name: ModuleNameSyntax(algorithm.name), declarations: [])
   let file = algorithm.embedded(in: module)
   let overlay = try file.requireSingleCompleteAlgorithm()
   let block = try #require(overlay.definitionBlock)

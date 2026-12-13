@@ -27,7 +27,7 @@ import Testing
     name: IdentifierSyntax(validating: "Processes"), variable: VariableDeclSyntax(name: x, initialValue: .integer(0)),
     definitionBlock: DefinitionBlockSyntax(definitions: DefinitionListSyntax([])), processes: [workers, single]
   )
-  let overlay = try algorithm.embedded(in: ModuleSyntax(name: algorithm.name, declarations: [])).requireSingleCompleteAlgorithm()
+  let overlay = try algorithm.embedded(in: ModuleSyntax(name: ModuleNameSyntax(algorithm.name), declarations: [])).requireSingleCompleteAlgorithm()
   let processes = try #require(overlay.processes)
   #expect(overlay.loop == nil)
   #expect(overlay.definitionBlock?.endPosition == processes.position)

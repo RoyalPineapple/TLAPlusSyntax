@@ -7,7 +7,7 @@ private enum Workload: String, CaseIterable {
   case wideDeclarations
 
   func makeModule(size: Int) throws -> ModuleSyntax {
-    let name = try IdentifierSyntax(validating: "Benchmark")
+    let name = try ModuleNameSyntax(validating: "Benchmark")
     let declarations: [DeclSyntax]
     switch self {
     case .nestedGroups:

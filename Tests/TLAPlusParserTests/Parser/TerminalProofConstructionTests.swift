@@ -22,7 +22,7 @@ func terminalConclusionConstructionRetainsOptionalProofKeyword(
 }
 
 @Test func terminalByOnlyConstructsPositionedFactAndDefinitionLists() throws {
-  let name = try IdentifierSyntax(validating: "Terminal")
+  let name = try ModuleNameSyntax(validating: "Terminal")
   let fact = try IdentifierSyntax(validating: "A")
   let definition = try IdentifierSyntax(validating: "Body")
   let moduleName = try IdentifierSyntax(validating: "Naturals")

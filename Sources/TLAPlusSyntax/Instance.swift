@@ -43,7 +43,7 @@ public struct UnnamedInstanceDeclSyntax: SyntaxProtocol {
   public let _syntaxNode: Syntax
   public var instanceKeyword: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
   public var moduleToken: TokenSyntax { TokenSyntax(children(viewMode: .all)[1])! }
-  public var module: IdentifierSyntax { try! IdentifierSyntax(validating: moduleToken.text) }
+  public var module: ModuleNameSyntax { ModuleNameSyntax(moduleToken)! }
   public var withKeyword: TokenSyntax? { instantiationWithKeyword(children(viewMode: .all).dropFirst(2)) }
   public var substitutions: [SubstitutionSyntax] { instantiationSubstitutions(children(viewMode: .all).dropFirst(2)) }
   public var commaTokens: [TokenSyntax] { instantiationCommas(children(viewMode: .all).dropFirst(2)) }
@@ -53,7 +53,7 @@ public struct UnnamedInstanceDeclSyntax: SyntaxProtocol {
     _syntaxNode = node._syntaxNode
   }
 
-  public init(module: IdentifierSyntax, substitutions: [SubstitutionSyntax] = []) {
+  public init(module: ModuleNameSyntax, substitutions: [SubstitutionSyntax] = []) {
     _syntaxNode = Syntax(root: RawSyntax(.unnamedInstanceDeclaration, instantiation(module: module, substitutions: substitutions)))
   }
 
@@ -72,7 +72,7 @@ public struct InstanceDeclSyntax: SyntaxProtocol {
   public var parameters: [IdentifierSyntax] { parameterSignatures.compactMap(\.identifier) }
   public var instanceKeyword: TokenSyntax { TokenSyntax(children(viewMode: .all)[instanceKeywordIndex])! }
   public var moduleToken: TokenSyntax { TokenSyntax(children(viewMode: .all)[instanceKeywordIndex + 1])! }
-  public var module: IdentifierSyntax { try! IdentifierSyntax(validating: moduleToken.text) }
+  public var module: ModuleNameSyntax { ModuleNameSyntax(moduleToken)! }
   public var withKeyword: TokenSyntax? { instantiationWithKeyword(substitutionFields) }
   public var substitutions: [SubstitutionSyntax] { instantiationSubstitutions(substitutionFields) }
   public var commaTokens: [TokenSyntax] { instantiationCommas(substitutionFields) }
@@ -89,7 +89,7 @@ public struct InstanceDeclSyntax: SyntaxProtocol {
     _syntaxNode = node._syntaxNode
   }
 
-  public init(_ name: String, parameterSignatures: [OperatorSignatureSyntax] = [], module: IdentifierSyntax, substitutions: [SubstitutionSyntax]) throws {
+  public init(_ name: String, parameterSignatures: [OperatorSignatureSyntax] = [], module: ModuleNameSyntax, substitutions: [SubstitutionSyntax]) throws {
     let header = definitionHead(try IdentifierSyntax(validating: name), parameters: parameterSignatures)
     instanceKeywordIndex = header.count
     var instance = instantiation(module: module, substitutions: substitutions)
@@ -111,7 +111,8 @@ private func isInstanceName(_ node: Syntax) -> Bool {
 
 private func isInstantiation(_ fields: ArraySlice<Syntax>) -> Bool {
   guard fields.count >= 2, let keyword = fields.first.flatMap({ TokenSyntax($0) }),
-    keyword.tokenKind == .keyword, keyword.text == "INSTANCE", isInstanceName(fields[fields.startIndex + 1])
+    keyword.tokenKind == .keyword, keyword.text == "INSTANCE",
+    let target = TokenSyntax(fields[fields.startIndex + 1]), ModuleNameSyntax(target) != nil
   else { return false }
   let suffix = fields.dropFirst(2)
   if suffix.isEmpty { return true }
@@ -135,7 +136,7 @@ private func instantiationCommas(_ suffix: ArraySlice<Syntax>) -> [TokenSyntax] 
   suffix.compactMap { TokenSyntax($0) }.filter { $0.text == "," }
 }
 
-private func instantiation(module: IdentifierSyntax, substitutions: [SubstitutionSyntax]) -> [RawSyntax] {
+private func instantiation(module: ModuleNameSyntax, substitutions: [SubstitutionSyntax]) -> [RawSyntax] {
   var fields: [RawSyntax] = [.leaf("INSTANCE", .keyword), module.node.prefixed(" ")]
   for (index, binding) in substitutions.enumerated() {
     fields.append(index == 0 ? .leaf("WITH", .keyword, space: " ") : .leaf(","))

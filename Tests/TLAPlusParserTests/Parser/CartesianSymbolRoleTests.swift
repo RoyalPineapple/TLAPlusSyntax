@@ -49,7 +49,7 @@ func constructsCartesianNonfixCallsAndQualifiedArguments(_ spelling: String) thr
   let parsed = try Parser.parseExpression(source: call.syntaxTextBytes).requireCompleteSyntax()
   let parsedCall = try #require(parsed.as(OperatorApplicationExprSyntax.self))
   #expect(parsedCall.arguments.first?.as(OperatorReferenceExprSyntax.self)?.operator.text == "×")
-  let target = try IdentifierSyntax(validating: "Base")
+  let target = try ModuleNameSyntax(validating: "Base")
   let built = try ModuleSyntax(name: "CartesianArgument") {
     UnnamedInstanceDeclSyntax(module: target, substitutions: [SubstitutionSyntax(name, value: symbol.expression)])
   }

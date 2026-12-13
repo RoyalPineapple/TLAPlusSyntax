@@ -16,7 +16,7 @@ import TLAPlusSyntax
   #expect(Trivia.beginTranslation.pieces == [.lineComment(#"\* BEGIN TRANSLATION"#)])
   #expect(Trivia.endTranslation.pieces == [.lineComment(#"\* END TRANSLATION"#)])
 
-  let module = try ModuleSyntax(name: name, declarations: DeclListSyntax(reusing: []))
+  let module = try ModuleSyntax(name: ModuleNameSyntax(name), declarations: DeclListSyntax(reusing: []))
   let prelude = try module.inserting(.definition(try OperatorDeclSyntax("Before", body: .integer(0))), at: 0,
     leadingTrivia: .newline)
   let withTranslation = try prelude.inserting(.definition(try OperatorDeclSyntax("Value", body: .integer(1))), at: 1,

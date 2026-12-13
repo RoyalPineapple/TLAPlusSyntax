@@ -55,9 +55,9 @@ import TLAPlusSyntax
   #expect(removed.description.contains("\\* retained header"))
   #expect(throws: SyntaxError.staleOccurrence) { try removed.removingImport(a.id) }
   let c = try #require(removed.extendsDeclaration?.nameTokens.last)
-  let renamed = try removed.replacingImport(c.id, with: IdentifierSyntax(validating: "Other"))
+  let renamed = try removed.replacingImport(c.id, with: ModuleNameSyntax(validating: "Other"))
   #expect(renamed.description.contains("(* C *) Other"))
-  let appended = try renamed.appendingImport(IdentifierSyntax(validating: "More"))
+  let appended = try renamed.appendingImport(ModuleNameSyntax(validating: "More"))
   #expect(appended.extendsDeclaration?.names.map(\.text) == ["B", "Other", "More"])
   let read = try Parser.parse(source: appended.syntaxTextBytes).requireSingleCompleteModule()
   #expect(read.extendsDeclaration?.names.map(\.text) == ["B", "Other", "More"])
@@ -73,7 +73,7 @@ import TLAPlusSyntax
   let read = try Parser.parse(source: edited.syntaxTextBytes).requireSingleCompleteModule()
   #expect(read.extendsDeclaration == nil)
   #expect(read.description == "---- MODULE Ext ----\n\\* Header\n (* imported *) \n\nValue == 0\n====\n")
-  let reintroduced = try read.appendingImport(IdentifierSyntax(validating: "New"))
+  let reintroduced = try read.appendingImport(ModuleNameSyntax(validating: "New"))
   let reparse = try Parser.parse(source: reintroduced.syntaxTextBytes).requireSingleCompleteModule()
   #expect(reparse.extendsDeclaration?.names.map(\.text) == ["New"])
   #expect(reparse.operatorDeclarations.map(\.name.text) == ["Value"])
@@ -128,7 +128,7 @@ import TLAPlusSyntax
   let numeral = try #require(module.operatorDeclarations.first?.body.as(IntegerLiteralExprSyntax.self))
   let string = try #require(module.operatorDeclarations.last?.body.as(StringLiteralExprSyntax.self))
   #expect(throws: ModuleAssemblyError.invalidTokenReplacement) {
-    try module.replacingToken(module.nameToken.id, with: TokenSyntax(.identifier, text: "IF"))
+    try module.replacingToken(module.nameToken.id, with: TokenSyntax(.identifier, text: "_"))
   }
   #expect(throws: ModuleAssemblyError.invalidTokenReplacement) {
     try module.replacingToken(module.nameToken.id, with: TokenSyntax(.integer, text: "2"))

@@ -89,7 +89,7 @@ extension ModuleSyntax {
   /// Assemble a module with a canonical header and the supplied declaration list.
   /// `leadingTrivia` precedes the header. `beforeTerminator` belongs to the closing delimiter.
   public init(
-    name: IdentifierSyntax, declarations: DeclListSyntax, leadingTrivia: Trivia = [], beforeTerminator: Trivia = .newline
+    name: ModuleNameSyntax, declarations: DeclListSyntax, leadingTrivia: Trivia = [], beforeTerminator: Trivia = .newline
   ) throws {
     try self.init(name: name, declarations: declarations, leadingTrivia: leadingTrivia,
       beforeTerminator: beforeTerminator, afterTerminator: .newline)
@@ -97,7 +97,7 @@ extension ModuleSyntax {
 
   /// Assembles a module with explicit final trivia, which may be empty.
   public init(
-    name: IdentifierSyntax, declarations: DeclListSyntax, leadingTrivia: Trivia = [], beforeTerminator: Trivia = .newline,
+    name: ModuleNameSyntax, declarations: DeclListSyntax, leadingTrivia: Trivia = [], beforeTerminator: Trivia = .newline,
     afterTerminator: Trivia
   ) throws {
     let list: DeclListSyntax
@@ -178,22 +178,24 @@ extension ModuleSyntax {
   }
 
   /// Append a name to `EXTENDS`, creating the declaration if needed.
-  public func appendingImport(_ name: IdentifierSyntax) throws -> Self {
+  public func appendingImport(_ name: ModuleNameSyntax) throws -> Self {
     guard let existing = extendsDeclaration else { return try inserting(.extends(ExtendsDeclSyntax(names: [name])), at: 0) }
-    return try editingDeclarations { declarations, _ in
+    return try editingDeclarations { declarations, terminator in
+      let appended = name.node.prefixed(" ")
+      let next = declarations.dropFirst().first ?? terminator
+      guard !Self.merges(appended.token, with: Syntax(root: next).tokens().first?._syntaxNode.raw.token) else {
+        throw ModuleAssemblyError.unseparatedTokens
+      }
       var raw = existing._syntaxNode.raw
-      raw.children += [.leaf(","), name.node.prefixed(" ")]
+      raw.children += [.leaf(","), appended]
       declarations[0] = raw
     }
   }
 
   /// Rename one direct `EXTENDS` name occurrence while retaining its trivia.
-  public func replacingImport(_ id: SyntaxIdentifier, with name: IdentifierSyntax) throws -> Self {
-    let target = try directImport(at: id)
-    if TokenSyntax(target)?.text == name.text { return self }
-    return try editingDeclarations { declarations, _ in
-      declarations[0].children[target.layoutIndexInParent] = name.node.withLeadingTrivia(target.raw.leadingTrivia)
-    }
+  public func replacingImport(_ id: SyntaxIdentifier, with name: ModuleNameSyntax) throws -> Self {
+    _ = try directImport(at: id)
+    return try replacingToken(id, with: TokenSyntax(.identifier, text: name.text))
   }
 
   /// Remove one `EXTENDS` name and its accompanying comma.

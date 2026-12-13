@@ -180,5 +180,5 @@ private func makeVariableBindingAlgorithm(secondValue: ExprSyntax? = nil) throws
   let algorithm = try AlgorithmSyntax(
     name: IdentifierSyntax(validating: "Multiple"), variable: variable, statements: [.labeled(start)]
   )
-  return (algorithm, try ModuleSyntax(name: algorithm.name, declarations: []))
+  return (algorithm, try ModuleSyntax(name: ModuleNameSyntax(algorithm.name), declarations: []))
 }

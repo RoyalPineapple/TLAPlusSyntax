@@ -37,7 +37,7 @@ private final class StatementListVisitor: PlusCalSyntaxVisitor {
     macros: [macro],
     loop: loop
   )
-  let module = try ModuleSyntax(name: algorithm.name, declarations: [])
+  let module = try ModuleSyntax(name: ModuleNameSyntax(algorithm.name), declarations: [])
   let file = algorithm.embedded(in: module)
   let overlay = try file.requireSingleCompleteAlgorithm()
   let macros = try #require(overlay.macros)
