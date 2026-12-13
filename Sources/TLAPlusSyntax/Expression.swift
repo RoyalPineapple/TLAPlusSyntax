@@ -16,11 +16,15 @@ public enum SyntaxError: Error, Equatable, Sendable {
   case wouldDiscardComments
 }
 
-/// Conservative ASCII names for generated declarations. Parsed spelling is kept separately.
+/// A TLA+ identifier with its exact ASCII or standalone number-set spelling.
 public struct IdentifierSyntax: Hashable, Sendable {
   public let text: String
 
   public init(validating text: String) throws {
+    if Self.isNumberSetIdentifier(text) {
+      self.text = text
+      return
+    }
     var hasLetter = false
     for (offset, byte) in text.utf8.enumerated() {
       switch byte {
@@ -32,6 +36,14 @@ public struct IdentifierSyntax: Hashable, Sendable {
     guard hasLetter else { throw SyntaxError.invalidIdentifier(text, utf8Offset: 0) }
     guard !text.hasPrefix("WF_"), !text.hasPrefix("SF_"), !Self.reserved.contains(text) else { throw SyntaxError.reservedIdentifier(text) }
     self.text = text
+  }
+
+  package static let numberSetGlyphs = Set("ℕℤℝ".unicodeScalars)
+
+  package static func isNumberSetIdentifier(_ text: String) -> Bool {
+    let scalars = text.unicodeScalars
+    guard let first = scalars.first, !first.isASCII, numberSetGlyphs.contains(first) else { return false }
+    return scalars.dropFirst().isEmpty
   }
 
   package static let reserved: Set<String> = [

@@ -31,8 +31,10 @@ the actual bytes. [Coverage](Coverage.md), [0.0.6 development evidence](Handoff.
 
 The byte lexer lives inside `TLAPlusParser`. The PlusCal parser uses it in
 bounded comment regions and the configuration parser classifies its tokens
-in directive context. TLA+ names use ASCII letters, digits and underscores
-and require an ASCII letter. The lexer also recognizes selected Unicode
+in directive context. ASCII names use letters, digits and underscores
+and require a letter. TLA+ and PlusCal also accept the standalone names
+`ℕ`, `ℤ` and `ℝ` from the newer grammar. Configuration names retain
+their ASCII spelling rules. The lexer also recognizes selected Unicode
 operator aliases and retains UTF-8 in strings and comments. Trivia precedes
 the following token. TLA+ positions count UTF-8 bytes, while junction
 columns count Unicode scalars with eight-column tab stops. The TLA+ reader
