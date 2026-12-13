@@ -67,7 +67,8 @@ import Testing
   let module = try #require(document.modules.first)
   #expect(document.diagnostics.map(\.code) == ["missingExpression"])
   #expect(!isComplete(document))
-  #expect(throws: CorpusError.self) {
+  let diagnostic = try #require(document.diagnostics.first)
+  #expect(throws: diagnostic) {
     try verifyEdit(of: module, at: 0, in: previous, source: source)
   }
 }

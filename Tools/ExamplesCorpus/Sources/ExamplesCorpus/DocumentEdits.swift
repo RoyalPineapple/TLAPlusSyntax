@@ -1,6 +1,7 @@
 import Foundation
 import TLAPlusParser
 import TLAPlusSyntax
+import TLAPlusSyntaxBuilder
 
 /// Validate each sibling independently. SANY receives the unmodified file
 /// and the complete document with only the first module edited.
@@ -75,11 +76,13 @@ func verifyEdit(
     preservesDeclarations(from: module, in: changed)
   else { throw CorpusError("Typed append changed bytes or declarations outside the separator insertion.") }
 
-  var editedSource = source
-  editedSource.replaceSubrange(moduleRange, with: changed.syntaxTextBytes)
+  let editedDocument = try document.replacingOuterModule(module.id, with: changed)
+  let editedSource = editedDocument.syntaxTextBytes
   var expectedSource = source
   expectedSource.insert(contentsOf: insertionBytes, at: offset)
-  guard editedSource == expectedSource else { throw CorpusError("Splicing the edited module changed exterior bytes.") }
+  guard editedSource == expectedSource, editedDocument.node(at: module.id) == nil,
+    preservesUntouchedItems(from: document, in: editedDocument, except: itemIndex)
+  else { throw CorpusError("The document replacement changed exterior bytes or retained an old occurrence.") }
 
   let reparsed = Parser.parseDocument(source: editedSource)
   var reused: [SyntaxIdentifier] = []
