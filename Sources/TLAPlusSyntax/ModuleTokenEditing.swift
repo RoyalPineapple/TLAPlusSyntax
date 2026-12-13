@@ -14,6 +14,7 @@ extension ModuleSyntax {
       guard Self.acceptsLeadingTrivia(trivia, atFileStart: token.position.utf8Offset == 0,
         beforeEndOfFile: token.tokenKind == .endOfFile)
       else { throw ModuleAssemblyError.invalidTokenReplacement }
+      if token.isInsideProofMarker { throw ModuleAssemblyError.invalidTokenReplacement }
     }
     if token.spelling == replacement.spelling && token.leadingTrivia == trivia { return self }
     let tokens = tokens()
@@ -46,21 +47,34 @@ extension ModuleSyntax {
 
   private static func acceptsSpelling(of replacement: TokenSyntax, replacing token: TokenSyntax) -> Bool {
     if replacement.spelling == token.spelling { return true }
+    if token.isInsideProofMarker {
+      let index = token._syntaxNode.layoutIndexInParent
+      if index == 1, token.tokenKind == .integer {
+        guard ProofStepReferenceExprSyntax.isDecimalSpelling(replacement.spelling) else { return false }
+        if token.parent?.kind == .proofStepMarker {
+          // A numbered marker can open or close a nested proof. A spelling edit
+          // preserves its level, while a reference has no effect on proof shape.
+          guard let level = Int(token.text) else { return false }
+          return Int(replacement.text) == level
+        }
+        return true
+      }
+      if index == 3, token.tokenKind == .identifier || token.tokenKind == .integer {
+        return !replacement.spelling.isEmpty
+          && replacement.spelling.allSatisfy(ProofStepReferenceExprSyntax.isNameByte)
+          && ProofStepReferenceExprSyntax.nameTokenKind(replacement.spelling) == token.tokenKind
+      }
+      return false
+    }
     switch token.tokenKind {
     case .identifier:
-      if IdentifierSyntax.isNumberSetIdentifier(replacement.text) {
-        switch token.parent?.kind {
-        case .proofStepMarker, .expression(.proofStepReference): return false
-        default: break
-        }
-      }
       return (try? IdentifierSyntax(validating: replacement.text)) != nil
     case .integer:
       let bytes = replacement.spelling
       guard let first = bytes.first else { return false }
       if first != 92 { return bytes.allSatisfy { (48...57).contains($0) } }
       switch token.parent?.kind {
-      case .proofStepMarker, .expression(.proofStepReference), .expression(.subexpressionIndex), .expression(.realLiteral):
+      case .expression(.subexpressionIndex), .expression(.realLiteral):
         return false
       default: break
       }
@@ -146,5 +160,15 @@ extension ModuleSyntax {
       if before.text == #"\o"#, replacement.spelling.first.map({ (48...57).contains($0) }) == true { return false }
     }
     return true
+  }
+}
+
+extension TokenSyntax {
+  fileprivate var isInsideProofMarker: Bool {
+    guard _syntaxNode.layoutIndexInParent > 0 else { return false }
+    switch parent?.kind {
+    case .proofStepMarker, .expression(.proofStepReference): return true
+    default: return false
+    }
   }
 }
