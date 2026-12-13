@@ -68,7 +68,7 @@ func parserSharesTupleBindingsAcrossModuleLocalAndProofDefinitions(_ opening: St
   #expect(function.bindings.map { $0.names.map(\.text) } == [["x", "y"], ["z"]])
   let read = try #require(module.operatorDeclarations.last?.body.as(LetInExprSyntax.self))
   #expect(read.functionDefinitions.first?.bindings.first?.isTuple == true)
-  let proof = try #require(module.theoremDeclarations.first?.structuredProof)
+  let proof = try #require(module.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self))
   try #require(proof.steps.count == 4)
   #expect(proof.steps[0].takeStep?.bindings.first?.names.map(\.text) == ["x", "y"])
   #expect(proof.steps[0].takeStep?.bindings.first?.isTuple == true)

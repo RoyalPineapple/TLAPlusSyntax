@@ -27,9 +27,9 @@ extension ProofStepSyntax {
   /// Construct a numbered PICK step with an optional terminal or numbered proof.
   public init(
     marker: ProofStepMarkerSyntax, pick: PickProofStepSyntax,
-    proof: TerminalProofSyntax? = nil, structuredProof: StructuredProofSyntax? = nil
+    proof: ProofSyntax? = nil
   ) throws {
-    try self.init(marker: marker, payload: pick, proof: proof, structuredProof: structuredProof)
+    try self.init(marker: marker, payload: pick, proof: proof)
   }
 }
 

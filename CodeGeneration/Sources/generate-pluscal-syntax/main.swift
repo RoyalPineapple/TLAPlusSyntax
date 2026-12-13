@@ -24,13 +24,34 @@ let statements: [(name: String, keyword: String, operand: Operand)] = [
   ("Return", "return", .none),
 ]
 
-let collections: [(name: String, element: String, summary: String, constructible: Bool)] = [
-  ("VariableBindingList", "VariableBinding", "The positioned collection of bindings under one declaration keyword.", true),
-  ("DefinitionList", "Definition", "The positioned definitions of a PlusCal `define` block.", true),
-  ("MacroDeclList", "MacroDecl", "The positioned macro declarations before an algorithm body.", false),
-  ("ProcedureList", "ProcedureDecl", "The positioned procedure declarations before an algorithm body.", true),
-  ("StatementList", "Statement", "The positioned statements in a PlusCal body.", true),
-  ("ProcessList", "ProcessDecl", "The positioned process declarations of an algorithm.", true),
+enum CollectionLayout {
+  case consecutive(constructible: Bool)
+  case commaSeparated(input: String, rawElement: String, cast: String)
+}
+
+let collections: [(name: String, element: String, summary: String, layout: CollectionLayout)] = [
+  ("VariableBindingList", "VariableBindingSyntax", "The positioned collection of bindings under one declaration keyword.",
+    .consecutive(constructible: true)),
+  ("DefinitionList", "DefinitionSyntax", "The positioned definitions of a PlusCal `define` block.",
+    .consecutive(constructible: true)),
+  ("MacroDeclList", "MacroDeclSyntax", "The positioned macro declarations before an algorithm body.",
+    .consecutive(constructible: false)),
+  ("ProcedureList", "ProcedureDeclSyntax", "The positioned procedure declarations before an algorithm body.",
+    .consecutive(constructible: true)),
+  ("StatementList", "StatementSyntax", "The positioned statements in a PlusCal body.",
+    .consecutive(constructible: true)),
+  ("ProcessList", "ProcessDeclSyntax", "The positioned process declarations of an algorithm.",
+    .consecutive(constructible: true)),
+  ("MacroParameterList", "TokenSyntax",
+    "A positioned list of macro parameter names. Its syntax children include commas.",
+    .commaSeparated(input: "IdentifierSyntax", rawElement: "RawSyntax.leaf($0.text, .identifier)", cast: """
+      { child -> TokenSyntax? in
+        guard let token = TokenSyntax(child), token.tokenKind == .identifier else { return nil }
+        return token
+      }
+      """)),
+  ("MacroArgumentList", "ExprSyntax", "A positioned list of TLA+ macro arguments. Its syntax children include commas.",
+    .commaSeparated(input: "ExprSyntax", rawElement: "$0._syntaxNode.raw", cast: "{ ExprSyntax($0) }")),
 ]
 
 print("""
@@ -104,14 +125,38 @@ for (name, keyword, operand) in statements {
 // As in SwiftSyntax's SyntaxCollectionsFile.swift, retain the positioned list
 // when casting and project elements from that occurrence.
 for collection in collections {
-  let element = "\(collection.element)Syntax"
-  let initializer = collection.constructible ? """
+  let element = collection.element
+  let projection: String
+  let initializer: String
+  switch collection.layout {
+  case .consecutive(let constructible):
+    projection = """
+      let children = node.children(viewMode: .all)
+      var elements: [\(element)] = []
+      elements.reserveCapacity(children.count)
+      for child in children {
+        guard let element = \(element)(child) else { return nil }
+        elements.append(element)
+      }
+      """
+    initializer = constructible ? """
 
       public init(_ elements: [\(element)]) {
         self = Self(Syntax(root: RawSyntax(.plusCal\(collection.name), elements.map { $0._syntaxNode.raw })))!
       }
 
     """ : ""
+  case .commaSeparated(let input, let rawElement, let cast):
+    projection = "guard let elements = commaSeparatedElements(in: node, casting: \(cast)) else { return nil }"
+    initializer = """
+
+      public init(_ elements: [\(input)]) {
+        let fields = separatingWithCommas(elements.map { \(rawElement) })
+        self = Self(Syntax(root: RawSyntax(.plusCal\(collection.name), fields)))!
+      }
+
+    """
+  }
   print("""
 
     /// \(collection.summary)
@@ -121,13 +166,7 @@ for collection in collections {
 
       public init?(_ node: some SyntaxProtocol) {
         guard node.kind == .plusCal\(collection.name) else { return nil }
-        let children = node.children(viewMode: .all)
-        var elements: [\(element)] = []
-        elements.reserveCapacity(children.count)
-        for child in children {
-          guard let element = \(element)(child) else { return nil }
-          elements.append(element)
-        }
+        \(projection)
         _syntaxNode = node._syntaxNode
         self.elements = elements
       }
@@ -139,12 +178,39 @@ for collection in collections {
     """)
 }
 
+print("""
+
+  private func commaSeparatedElements<Element>(
+    in node: some SyntaxProtocol, casting element: (Syntax) -> Element?
+  ) -> [Element]? {
+    let children = node.children(viewMode: .all)
+    if children.isEmpty { return [] }
+    guard !children.count.isMultiple(of: 2) else { return nil }
+
+    var elements: [Element] = []
+    for index in stride(from: 0, to: children.count, by: 2) {
+      guard let value = element(children[index]), index == 0 || punctuation(children[index - 1], ",") != nil
+      else { return nil }
+      elements.append(value)
+    }
+    return elements
+  }
+
+  private func separatingWithCommas(_ elements: [RawSyntax]) -> [RawSyntax] {
+    var children: [RawSyntax] = []
+    for (index, element) in elements.enumerated() {
+      if index > 0 { children.append(.leaf(",")) }
+      children.append(index == 0 ? element : element.prefixed(" "))
+    }
+    return children
+  }
+  """)
+
 // Generated from the physical PlusCal layouts. A declaration inside a
 // definition block already has a TLA+ kind and uses the inherited dispatch.
 let overlayNodes = [
   "Algorithm", "VariableDecl", "VariableBinding",
-  "DefinitionBlock", "MacroDecl", "MacroParameterList",
-  "MacroArgumentList", "MacroCallStmt", "WhileStmt", "BlockStmt", "AssignmentStmt",
+  "DefinitionBlock", "MacroDecl", "MacroCallStmt", "WhileStmt", "BlockStmt", "AssignmentStmt",
   "GuardStmt", "WithStmt", "IfStmt", "EitherStmt", "EitherClauseList", "EitherClause",
   "ProcessDecl", "LabeledStmt", "ElsifClause",
   "MultipleAssignmentStmt", "AssignmentPath", "AssignmentIndex", "AssignmentField",

@@ -62,12 +62,13 @@ import Testing
   ])
   let macro = try MacroDeclSyntax(name: choiceName, statements: [.with(withStatement)], trailingSemicolon: true)
   let loop = try WhileStmtSyntax(
-    label: IdentifierSyntax(validating: "lbl"), condition: .boolean(true),
+    condition: .boolean(true),
     statements: [.macroCall(MacroCallStmtSyntax(name: choiceName, trailingSemicolon: false))]
   )
+  let start = LabeledStmtSyntax(label: try IdentifierSyntax(validating: "lbl"), statement: .whileLoop(loop))
   let algorithm = try AlgorithmSyntax(
-    name: try IdentifierSyntax(validating: "Example"),
-    variable: VariableDeclSyntax(name: chosen, initialValue: .integer(0)), macros: [macro], loop: loop
+    name: IdentifierSyntax(validating: "Example"),
+    variable: VariableDeclSyntax(name: chosen, initialValue: .integer(0)), macros: [macro], statements: [.labeled(start)]
   )
   let prefix = Array("\\* 🪴\r\n".utf8)
   let newline: [UInt8] = [13, 10]

@@ -25,13 +25,9 @@ enum DeclarationBenchmarks {
     }
   }
 
-  private struct Failure: Error, CustomStringConvertible {
-    let description: String
-  }
-
   static func run(arguments: ArraySlice<String>) throws {
     guard arguments.count <= 1, let samples = Int(arguments.first ?? "5"), samples > 0 else {
-      throw Failure(description: "Usage: DocumentBenchmarks --declarations [positive-sample-count]")
+      throw DocumentBenchmarkFailure(description: "Usage: DocumentBenchmarks --declarations [positive-sample-count]")
     }
 
     let definitions = (0..<definitionCount).map { index in
@@ -43,14 +39,14 @@ enum DeclarationBenchmarks {
     let modules = previous.tree.modules
     guard let declarations = modules.first?.operatorDeclarations, declarations.count == definitionCount,
       previous.tree.syntaxTextBytes == original, previous.tree.diagnostics.isEmpty, modules.count == 1
-    else { throw Failure(description: "Could not parse the generated module") }
+    else { throw DocumentBenchmarkFailure(description: "Could not parse the generated module") }
 
     print("edit,definition_index,definitions,sample,mode,reused_modules,reused_declarations,parse_ns,source_bytes")
     for (name, index) in [("early", 0), ("middle", definitionCount / 2), ("end", definitionCount - 1)] {
       let declaration = declarations[index]
       guard let target = declaration.body.as(IfThenElseExprSyntax.self)?.thenExpression.operands.first,
         target.expressionKind == .integer, target.trimmedDescription == String(index)
-      else { throw Failure(description: "Unexpected edit target for \(name)") }
+      else { throw DocumentBenchmarkFailure(description: "Unexpected edit target for \(name)") }
       let edit = SourceEdit(range: target.trimmedRange, replacement: "9000000000")
       var source = original
       source.replaceSubrange(edit.range.lowerBound.utf8Offset..<edit.range.upperBound.utf8Offset, with: edit.replacementBytes)
@@ -66,7 +62,7 @@ enum DeclarationBenchmarks {
       clean.syntaxTextBytes == source, clean.diagnostics.isEmpty,
       declarations[index].body.as(IfThenElseExprSyntax.self)?.thenExpression.operands.first?.trimmedDescription
         == edit.replacement
-    else { throw Failure(description: "Clean parse did not retain the \(name) edit") }
+    else { throw DocumentBenchmarkFailure(description: "Clean parse did not retain the \(name) edit") }
 
     var moduleReuse = Reused()
     var declarationReuse = Reused()
@@ -94,32 +90,13 @@ enum DeclarationBenchmarks {
         let reuse = mode == .declarations ? declarationReuse : moduleReuse
         let expected = Reused(declarations: mode == .declarations ? expectedDeclarationReuse : 0)
         guard reuse == expected else {
-          throw Failure(description: "\(name)/\(mode.rawValue) callback counts \(reuse) differ from expected \(expected)")
+          throw DocumentBenchmarkFailure(description: "\(name)/\(mode.rawValue) callback counts \(reuse) differ from expected \(expected)")
         }
-        guard tree.syntaxTextBytes == source, tree.diagnostics == clean.diagnostics, sameShape(tree, clean) else {
-          throw Failure(description: "\(name)/\(mode.rawValue) differs from the clean parse")
-        }
+        try verifyPositionedDocument(tree, against: clean, source: source, context: "\(name)/\(mode.rawValue) sample \(sample)")
         if sample != 0 {
           print("\(name),\(index),\(definitionCount),\(sample),\(mode.rawValue),\(reuse.modules),\(reuse.declarations),\(elapsed),\(source.count)")
         }
       }
     }
-  }
-
-  private static func sameShape(_ result: SourceFileSyntax, _ clean: SourceFileSyntax) -> Bool {
-    var pending = [(Syntax(result), Syntax(clean))]
-    while let (actual, expected) = pending.popLast() {
-      let actualToken = TokenSyntax(actual)
-      let expectedToken = TokenSyntax(expected)
-      guard actual.kind == expected.kind, actual.range == expected.range, actual.trimmedRange == expected.trimmedRange,
-        actualToken?.presence == expectedToken?.presence, actualToken?.spelling == expectedToken?.spelling,
-        actualToken?.leadingTrivia == expectedToken?.leadingTrivia
-      else { return false }
-      let actualChildren = actual.children(viewMode: .all)
-      let expectedChildren = expected.children(viewMode: .all)
-      guard actualChildren.count == expectedChildren.count else { return false }
-      pending.append(contentsOf: zip(actualChildren, expectedChildren))
-    }
-    return true
   }
 }

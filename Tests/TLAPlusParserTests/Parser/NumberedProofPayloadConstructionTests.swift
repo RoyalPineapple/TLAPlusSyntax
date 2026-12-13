@@ -35,24 +35,24 @@ private final class NumberedPayloadVisitor: SyntaxVisitor {
 @Test func constructsAndVisitsNumberedProofPayloads() throws {
   let name = try IdentifierSyntax(validating: "Payloads")
   let assumption = try AssumeProveExprSyntax(premises: [.expression(.boolean(true))], conclusion: .boolean(true))
-  let innerQed = try ProofStepSyntax(qed: .init(level: "2", leadingTrivia: .spaces(2)), proof: .init(.omitted))
+  let innerQed = try ProofStepSyntax(qed: .init(level: "2", leadingTrivia: .spaces(2)), proof: .terminal(.init(.omitted)))
   let subproof = try StructuredProofSyntax(steps: [innerQed])
   let steps = [
     try ProofStepSyntax(marker: .init(level: "1", name: "h"), haveStep: .init(statement: .boolean(true))),
     try ProofStepSyntax(
       marker: .init(level: "1", name: "c"), caseStep: .init(statement: .boolean(false)),
-      proof: .init(.obvious, includesProof: true)
+      proof: .terminal(.init(.obvious, includesProof: true))
     ),
     try ProofStepSyntax(
-      marker: .init(level: "1", name: "s"), suffices: .init(statement: assumption.expression), structuredProof: subproof
+      marker: .init(level: "1", name: "s"), suffices: .init(statement: assumption.expression), proof: .structured(subproof)
     ),
     try ProofStepSyntax(
       marker: .init(level: "1", name: "w"), witnessStep: .init(witnesses: [.tuple([.integer(1), .integer(2)]), .integer(3), .boolean(true)])
     ),
-    try ProofStepSyntax(qed: .init(level: "1"), proof: .init(.obvious)),
+    try ProofStepSyntax(qed: .init(level: "1"), proof: .terminal(.init(.obvious))),
   ]
   let proof = try StructuredProofSyntax(steps: steps, includesProof: true)
-  let theorem = try TheoremDeclSyntax(name: name, statement: .boolean(true), structuredProof: proof)
+  let theorem = try TheoremDeclSyntax(name: name, statement: .boolean(true), proof: .structured(proof))
   let lines = [
     "THEOREM Payloads == TRUE", "PROOF", "<1>h. HAVE TRUE", "<1>c. CASE FALSE PROOF OBVIOUS",
     "<1>s. SUFFICES ASSUME TRUE PROVE TRUE", "  <2>. QED OMITTED", "<1>w. WITNESS <<1, 2>>, 3, TRUE", "<1>. QED OBVIOUS",
@@ -60,7 +60,7 @@ private final class NumberedPayloadVisitor: SyntaxVisitor {
   #expect(theorem.trimmedDescription == lines.joined(separator: "\n"))
   let source = (["---- MODULE Payloads ----"] + lines + ["====", ""]).joined(separator: "\n")
   let module = try Parser.parse(source: source).requireSingleCompleteModule()
-  let rebuilt = try #require(module.theoremDeclarations.first?.structuredProof)
+  let rebuilt = try #require(module.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self))
   try #require(rebuilt.steps.count == 5)
   #expect(module.syntaxTextBytes == Array(source.utf8))
   #expect(rebuilt.steps.map(\.syntaxTextBytes) == proof.steps.map(\.syntaxTextBytes))
@@ -75,10 +75,10 @@ private final class NumberedPayloadVisitor: SyntaxVisitor {
   #expect(witness.witnesses.map(\.expressionKind) == [.tuple, .integer, .booleanLiteral])
   #expect(witness.commas.map(\.text) == [",", ","])
   #expect(witness.commas.allSatisfy { $0.parent?.id == witness.id })
-  #expect(rebuilt.steps[1].terminalProof?.terminator.text == "OBVIOUS")
-  #expect(rebuilt.steps[2].structuredProof?.steps.first?.terminalProof?.terminator.text == "OMITTED")
+  #expect(rebuilt.steps[1].proof?.as(TerminalProofSyntax.self)?.terminator.text == "OBVIOUS")
+  #expect(rebuilt.steps[2].proof?.as(StructuredProofSyntax.self)?.steps.first?.proof?.as(TerminalProofSyntax.self)?.terminator.text == "OMITTED")
   for index in [0, 3] {
-    #expect(rebuilt.steps[index].terminalProof == nil && rebuilt.steps[index].structuredProof == nil)
+    #expect(rebuilt.steps[index].proof == nil)
   }
 
   let payloads = [Syntax(have), Syntax(caseStep), Syntax(suffices), Syntax(witness)]
@@ -94,23 +94,23 @@ private final class NumberedPayloadVisitor: SyntaxVisitor {
     "---- MODULE Payloads ----", "THEOREM TRUE", "<1>old. (* λ *) HAVE (* μ *) TRUE", "<1>. QED", "====", "",
   ]
   let original = try Parser.parse(source: lines.joined(separator: "\r\n")).requireSingleCompleteModule()
-  let steps = try #require(original.theoremDeclarations.first?.structuredProof?.steps)
+  let steps = try #require(original.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps)
   let have = try #require(steps.first?.haveStep)
   let qed = try #require(steps.last)
   let newMarker = try ProofStepMarkerSyntax(level: "1", name: "fresh", leadingTrivia: .carriageReturnLineFeed)
   let replaced = try ProofStepSyntax(marker: newMarker, haveStep: have)
   let proof = try StructuredProofSyntax(steps: [replaced, qed])
-  let theorem = try TheoremDeclSyntax(statement: .boolean(true), structuredProof: proof)
+  let theorem = try TheoremDeclSyntax(statement: .boolean(true), proof: .structured(proof))
   let expected = ["THEOREM TRUE", "<1>fresh. (* λ *) HAVE (* μ *) TRUE", "<1>. QED"].joined(separator: "\r\n")
   #expect(theorem.trimmedDescription == expected)
 
   let source = "---- MODULE Payloads ----\r\n" + theorem.description + "\r\n====\r\n"
   let rebuilt = try Parser.parse(source: source).requireSingleCompleteModule()
-  #expect(rebuilt.theoremDeclarations.first?.structuredProof?.steps.first?.haveStep?.syntaxTextBytes == have.syntaxTextBytes)
+  #expect(rebuilt.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps.first?.haveStep?.syntaxTextBytes == have.syntaxTextBytes)
   #expect(rebuilt.syntaxTextBytes == Array(source.utf8))
 }
 
-@Test func numberedPayloadConstructionValidatesExpressionRolesAndProofArity() throws {
+@Test func numberedPayloadConstructionValidatesExpressionRoles() throws {
   #expect(throws: SyntaxError.emptyList) { try WitnessProofStepSyntax(witnesses: []) }
   let assumption = try AssumeProveExprSyntax(premises: [.expression(.boolean(true))], conclusion: .boolean(true))
   #expect(throws: SyntaxError.expectedExpression) { try HaveProofStepSyntax(statement: assumption.expression) }
@@ -120,15 +120,9 @@ private final class NumberedPayloadVisitor: SyntaxVisitor {
   #expect(suffices.trimmedDescription == "SUFFICES TRUE")
 
   let marker = try ProofStepMarkerSyntax(level: "1")
-  let innerQed = try ProofStepSyntax(qed: .init(level: "2"))
-  let nested = try StructuredProofSyntax(steps: [innerQed])
-  #expect(throws: SyntaxError.invalidProofLayout) {
-    try ProofStepSyntax(marker: marker, suffices: suffices, proof: .init(.obvious), structuredProof: nested)
-  }
-
   let incomplete = "---- MODULE Payloads ----\nTHEOREM TRUE\n<1>. WITNESS 1,\n<1>. QED\n====\n"
   let parsed = Parser.parse(source: incomplete)
-  let recovered = try #require(parsed.module?.theoremDeclarations.first?.structuredProof?.steps.first?.witnessStep)
+  let recovered = try #require(parsed.module?.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps.first?.witnessStep)
   #expect(parsed.diagnostics.map(\.code) == ["missingExpression"])
   #expect(throws: SyntaxError.invalidProofLayout) { try ProofStepSyntax(marker: marker, witnessStep: recovered) }
 }
@@ -137,9 +131,9 @@ private final class NumberedPayloadVisitor: SyntaxVisitor {
 func forbiddenProofAttachmentsStayRecoverableAndCannotBeReassembled(_ payload: String, _ attachment: String) throws {
   let source = "---- MODULE Payloads ----\nTHEOREM TRUE\n<1>. \(payload)\(attachment)\n<1>. QED\n====\n"
   let parsed = Parser.parse(source: source)
-  let steps = try #require(parsed.module?.theoremDeclarations.first?.structuredProof?.steps)
+  let steps = try #require(parsed.module?.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps)
   #expect(parsed.diagnostics.map(\.code) == ["unexpectedStepProof"])
-  #expect(steps.first?.terminalProof != nil || steps.first?.structuredProof != nil)
+  #expect(steps.first?.proof != nil)
   #expect(steps.last?.isQed == true)
   #expect(parsed.syntaxTextBytes == Array(source.utf8))
   #expect(throws: ParseDiagnostic.self) { try parsed.requireSingleCompleteModule() }

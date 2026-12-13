@@ -385,6 +385,33 @@ let updated = Parser.parseDocumentIncrementally(
 
 The result has fresh occurrence IDs. Inconsistent edit descriptions trigger a full parse. See [incremental document parsing](Documentation/SwiftSyntax.md#incremental-document-parsing) for the reuse boundary.
 
+## Structured proofs
+
+Theorems and numbered steps expose one optional `proof` child. Use
+`.terminal` for `OBVIOUS`, `OMITTED` or `BY` and `.structured` for a
+sequence of numbered steps ending in `QED`. Constructing a theorem now
+throws if the written proof levels do not fit their enclosing proof.
+
+```swift
+import TLAPlusSyntax
+
+let assertion = try ProofStepSyntax(
+  marker: .init(level: "1", name: "claim"), statement: .boolean(true),
+  proof: .terminal(.init(.obvious))
+)
+let qed = try ProofStepSyntax(qed: .init(level: "1"), proof: .terminal(.init(.obvious)))
+let theorem = try TheoremDeclSyntax(
+  statement: .boolean(true), proof: .structured(.init(steps: [assertion, qed]))
+)
+if case .structured(let proof)? = theorem.proof {
+  print(proof.steps.count)  // 2
+}
+```
+
+The syntax tree retains the spelling of each marker and its attached
+proof. The library never determines whether an assertion follows from
+the preceding facts. [Proof construction and recovery](Documentation/ModuleCoverage.md)
+
 ## TLC configuration files
 
 Use the `TLCSyntax` and `TLCParser` products for `.cfg` files. They share source positions, tokens and occurrence identities with the TLA+ and PlusCal products. A configuration stores directives and bindings in source order. The library never loads a specification or chooses a model.
@@ -459,7 +486,7 @@ checksums unverified and marks retained translations stale after an edit.
 
 The [PlusCalCounter client](Examples/PlusCalCounter) builds a C-style algorithm and embeds it in one TLA+ block comment. Read the file with `PlusCalParser.Parser.parse(source: bytes)` and call `try file.requireSingleCompleteAlgorithm()`. For a comment with prose after the final brace, `parseDocument(source:algorithmEnd:)` checks an independently known UTF-8 end position and retains the prose on the comment closer.
 
-The C-style subset includes global and process-local declarations, optional `define` blocks, macros, guards, assertions, `goto`, label modifiers, grouped `with` bindings, bare and braced conditionals, `else if` chains, `either/or` alternatives, and sequential or process bodies. Use `algorithm.statements` for the whole sequential body. The optional `loop` projects a single while statement. Bindings can omit an initializer. Use the optional `initialValue` and `initializerOperator` to distinguish that case from an explicit initializer. The algorithm marker and process fairness modifiers are distinct. Indexed writes can refer to their previous value with `@`. The [Examples inventory](Tools/ExamplesCorpus/PlusCal.md) lists the supported forms and remaining gaps.
+The C-style subset includes global and process-local declarations, optional `define` blocks, macros, guards, assertions, `goto`, label modifiers, grouped `with` bindings, bare and braced conditionals, `else if` chains, `either/or` alternatives, and sequential or process bodies. Use `algorithm.statements` for the whole sequential body. The optional `loop` projects the while statement from a single-statement body, including a labeled loop. Bindings can omit an initializer. Use the optional `initialValue` and `initializerOperator` to distinguish that case from an explicit initializer. The algorithm marker and process fairness modifiers are distinct. Indexed writes can refer to their previous value with `@`. The [Examples inventory](Tools/ExamplesCorpus/PlusCal.md) lists the supported forms and remaining gaps.
 
 P-style bodies retain their `begin`, `do`, `then`, `elsif` and matching `end` keywords. Use `algorithm.dialect` to distinguish the two spellings. Delimiters specific to one dialect are optional. Both styles support simultaneous assignments. Match `.multipleAssignment` and inspect its `assignments` to distinguish parallel writes from a sequence of separate statements. A compound target such as `node[r].insts[s].status` exposes its ordered selectors through `path.components`.
 
@@ -467,7 +494,7 @@ A procedure exposes its parameters, optional local declarations and statement li
 
 To visit calls and embedded TLA+ expressions in one pass, subclass `PlusCalSyntaxVisitor` and call `walk(algorithm)`. Returning `.skipChildren` suppresses visits to the call arguments and still invokes `visitPost` on the call.
 
-**Client migration**  The initializer that accepts both `macros:` and `loop:` now throws on mismatched dialects. `algorithm.variable` is optional because the global declaration can be absent. `algorithm.loop` is optional because a process algorithm has `algorithm.processes` instead. A loop containing only a macro call has no direct assignment, so `loop.assignment` is optional too. Use `loop.statements` for all direct statements or `loop.assignments` for the assignment projection. Edits to labels, initializers, definition bodies, guard conditions, assignment indexes or values retain the previous translation and mark it stale. The [translator harness](Tools/Conformance/PlusCal) refreshes translations on disposable copies.
+**Client migration**  The initializer that accepts both `macros:` and `loop:` now throws on mismatched dialects. `algorithm.variable` is optional because the global declaration can be absent. Build labeled loops with `LabeledStmtSyntax(label:statement:)` and pass them to the algorithm’s `statements:` initializer. Read the label and its token on the `LabeledStmtSyntax` that contains the while statement. A loop containing only a macro call has no direct assignment, so `loop.assignment` is optional too. Use `loop.statements` for all direct statements or `loop.assignments` for the assignment projection. Edits to labels, initializers, definition bodies, guard conditions, assignment indexes or values retain the previous translation and mark it stale. The [translator harness](Tools/Conformance/PlusCal) refreshes translations on disposable copies.
 
 ## License
 

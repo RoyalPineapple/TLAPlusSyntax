@@ -36,7 +36,7 @@ import Testing
     ====
     """#
   let module = try Parser.parse(source: source).requireSingleCompleteModule()
-  let pick = try #require(module.theoremDeclarations.first?.structuredProof?.steps.first?.pickStep)
+  let pick = try #require(module.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps.first?.pickStep)
   let domain = try #require(pick.bindings.first?.domain?.as(SubexpressionColonExprSyntax.self))
   #expect(domain.base.as(DeclReferenceExprSyntax.self)?.baseName.text == "D")
   #expect(domain.colon.text == ":")

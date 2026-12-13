@@ -35,7 +35,8 @@ private let markerAlgorithm = """
   #expect(marker.trimmedRange.lowerBound.utf8Offset == preamble.utf8.count + opening.utf8.count)
   #expect(algorithm.name.text == "Increase")
   let algorithmLoop = try #require(algorithm.loop)
-  #expect(algorithmLoop.label?.text == "Step")
+  #expect(algorithmLoop.parent?.id == algorithm.statements?.first?.id)
+  #expect(algorithm.statements?.first?.as(LabeledStmtSyntax.self)?.label.text == "Step")
   #expect(algorithm.tokens().last?.text == "*)")
   #expect(algorithm.tokens().last?.leadingTrivia == Array(decoration.utf8))
 }
@@ -106,7 +107,7 @@ func plusCalStillRejectsTrailingTextOutsideADecorativeLine(_ suffix: String) thr
   let file = PlusCalParser.Parser.parse(source: source)
   let algorithm = try file.requireSingleCompleteAlgorithm()
   let algorithmLoop = try #require(algorithm.loop)
-  #expect(algorithmLoop.label == nil)
+  #expect(algorithm.statements?.first?.id == algorithmLoop.id)
   #expect(algorithmLoop.assignment?.value.expressionKind == .infix(.add))
   #expect(algorithm.syntaxTextBytes == source)
 }

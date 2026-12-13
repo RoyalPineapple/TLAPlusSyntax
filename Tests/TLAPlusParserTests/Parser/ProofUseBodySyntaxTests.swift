@@ -17,7 +17,7 @@ import Testing
     "====",
   ].joined(separator: "\r\n") + "\r\n"
   let module = try Parser.parse(source: source).requireSingleCompleteModule()
-  let body = try #require(module.theoremDeclarations.first?.proof?.useBody)
+  let body = try #require(module.theoremDeclarations.first?.proof?.as(TerminalProofSyntax.self)?.useBody)
   try #require(body.facts.count == 4)
   let call = try #require(body.facts[0].as(OperatorApplicationExprSyntax.self))
   let lambda = try #require(call.arguments.first?.as(LambdaExprSyntax.self))
@@ -57,7 +57,7 @@ import Testing
     ====
     """#
   let module = try Parser.parse(source: source).requireSingleCompleteModule()
-  let steps = try #require(module.theoremDeclarations.first?.structuredProof?.steps)
+  let steps = try #require(module.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps)
   try #require(steps.count == 4)
   let use = try #require(steps[1].useOrHide?.useBody)
   try #require(use.facts.count == 3)
@@ -75,7 +75,7 @@ import Testing
   #expect(invocation.arguments.first?.as(ProofStepReferenceExprSyntax.self)?.name.text == "a")
   let hide = try #require(steps[2].useOrHide?.useBody.facts.first?.as(InfixOperatorExprSyntax.self))
   #expect(hide.leftOperand.as(ProofStepReferenceExprSyntax.self)?.name.text == "a")
-  let qed = try #require(steps[3].terminalProof?.useBody)
+  let qed = try #require(steps[3].proof?.as(TerminalProofSyntax.self)?.useBody)
   try #require(qed.facts.count == 2)
   #expect(qed.facts[0].as(SubexpressionNavigationExprSyntax.self)?.base.as(ProofStepReferenceExprSyntax.self)?.name.text == "a")
   let condition = try #require(qed.facts[1].as(IfThenElseExprSyntax.self)?.condition)
@@ -98,7 +98,7 @@ import Testing
   renamedSource.replaceSubrange(nameRange.lowerBound.utf8Offset..<nameRange.upperBound.utf8Offset, with: "b".utf8)
   #expect(renamed.syntaxTextBytes == renamedSource)
   let reparsed = try Parser.parse(source: renamed.syntaxTextBytes).requireSingleCompleteModule()
-  let renamedUse = try #require(reparsed.theoremDeclarations.first?.structuredProof?.steps[1].useOrHide?.useBody)
+  let renamedUse = try #require(reparsed.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps[1].useOrHide?.useBody)
   #expect(renamedUse.facts.first?.as(ProofStepReferenceExprSyntax.self)?.name.text == "b")
   #expect(renamedUse.facts[1].trimmedDescription == #"(<1>a /\ TRUE)"#)
 
@@ -108,7 +108,7 @@ import Testing
   rewrittenSource.replaceSubrange(referenceRange.lowerBound.utf8Offset..<referenceRange.upperBound.utf8Offset, with: "TRUE".utf8)
   #expect(rewritten.syntaxTextBytes == rewrittenSource)
   let rewrittenModule = try Parser.parse(source: rewritten.syntaxTextBytes).requireSingleCompleteModule()
-  #expect(rewrittenModule.theoremDeclarations.first?.structuredProof?.steps[1].useOrHide?.useBody.facts.first?.kind == .expression(.booleanLiteral))
+  #expect(rewrittenModule.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps[1].useOrHide?.useBody.facts.first?.kind == .expression(.booleanLiteral))
 }
 
 private final class ProofReferenceVisitor: SyntaxVisitor {
@@ -149,7 +149,7 @@ private final class ReplaceSelectedProofReference: SyntaxRewriter {
   #expect(throws: ParseDiagnostic.self) { try parsed.requireSingleCompleteModule() }
   #expect(parsed.diagnostics.map(\.code) == ["missingIdentifier"])
   let module = try #require(parsed.module)
-  let body = try #require(module.theoremDeclarations.first?.proof?.useBody)
+  let body = try #require(module.theoremDeclarations.first?.proof?.as(TerminalProofSyntax.self)?.useBody)
   #expect(body.definitions.first?.as(QualifiedReferenceExprSyntax.self)?.member.presence == .missing)
   #expect(body.definitions.last?.as(QualifiedReferenceExprSyntax.self)?.member.text == "+")
   #expect(module.operatorDeclarations.last?.name.text == "Tail")

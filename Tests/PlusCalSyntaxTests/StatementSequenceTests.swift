@@ -15,14 +15,14 @@ private final class AssignmentValueVisitor: SyntaxVisitor {
   let x = try IdentifierSyntax(validating: "x")
   let y = try IdentifierSyntax(validating: "y")
   let loop = try WhileStmtSyntax(
-    label: IdentifierSyntax(validating: "Step"),
     condition: .lessThan(.reference(x), .integer(10)),
     assignments: [
       AssignmentStmtSyntax(target: x, value: .integer(2), trailingSemicolon: false),
       AssignmentStmtSyntax(target: y, value: .add(.reference(x), .integer(1)), trailingSemicolon: false),
     ]
   )
-  #expect(loop.description == """
+  let start = LabeledStmtSyntax(label: try IdentifierSyntax(validating: "Step"), statement: .whileLoop(loop))
+  #expect(start.description == """
     Step: while (x < 10) {
           x := 2;
           y := x + 1
@@ -71,7 +71,6 @@ private final class AssignmentValueVisitor: SyntaxVisitor {
   let z = try IdentifierSyntax(validating: "z")
   let value = ExprSyntax(node: RawSyntax(.expression(.integer), [.leaf("2", .integer, space: "(* λ *) ")]))
   let loop = try WhileStmtSyntax(
-    label: IdentifierSyntax(validating: "Step"),
     condition: .lessThan(.reference(x), .integer(10)),
     assignments: [
       AssignmentStmtSyntax(target: x, value: .integer(1)),
@@ -79,14 +78,15 @@ private final class AssignmentValueVisitor: SyntaxVisitor {
       AssignmentStmtSyntax(target: z, value: .integer(3), trailingSemicolon: false),
     ]
   )
-  let algorithm = AlgorithmSyntax(
-    name: try IdentifierSyntax(validating: "Sequence"),
+  let start = LabeledStmtSyntax(label: try IdentifierSyntax(validating: "Step"), statement: .whileLoop(loop))
+  let algorithm = try AlgorithmSyntax(
+    name: IdentifierSyntax(validating: "Sequence"),
     variable: try VariableDeclSyntax(bindings: [
       VariableBindingSyntax(name: x, initialValue: .integer(0)),
       VariableBindingSyntax(name: y, initialValue: .integer(0)),
       VariableBindingSyntax(name: z, initialValue: .integer(0)),
     ]),
-    loop: loop
+    statements: [.labeled(start)]
   )
   let prefix = Array("\\* 🪴\r\n".utf8)
   let newline: [UInt8] = [13, 10]

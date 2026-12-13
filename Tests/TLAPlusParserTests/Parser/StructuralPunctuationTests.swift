@@ -44,7 +44,7 @@ import Testing
   let localInstance = try #require(letIn.instanceDefinitions.first)
   #expect(localInstance.substitutions.map(\.arrow.text) == ["←"])
   let theorem = try #require(members[7].as(TheoremDeclSyntax.self))
-  let step = try #require(theorem.structuredProof?.steps.first?.defineStep)
+  let step = try #require(theorem.proof?.as(StructuredProofSyntax.self)?.steps.first?.defineStep)
   guard case .definition(let fact)? = step.definitions.first else {
     Issue.record("Expected a typed definition in the proof step.")
     return

@@ -63,7 +63,7 @@ import TLAPlusSyntax
 
 @Test func typedModuleAssemblyRejectsTriviaThatWouldSwallowFrameTokens() throws {
   let name = try IdentifierSyntax(validating: "Assembly")
-  let declarations = try DeclListSyntax([])
+  let declarations = DeclListSyntax([])
   #expect(throws: ModuleAssemblyError.invalidTrivia) {
     try ModuleSyntax(name: name, declarations: declarations, leadingTrivia: .lineComment("\\* header"))
   }

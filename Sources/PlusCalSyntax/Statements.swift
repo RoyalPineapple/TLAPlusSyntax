@@ -34,6 +34,12 @@ public enum StatementSyntax: SyntaxProtocol {
   case printStatement(PrintStmtSyntax)
   case gotoStatement(GotoStmtSyntax)
 
+  // PlusCal statement introducers and body delimiters are reserved as labels.
+  package static let statementKeywords: Set<String> = [
+    "assert", "await", "call", "either", "else", "elsif", "end", "goto",
+    "if", "or", "print", "return", "skip", "when", "while", "with",
+  ]
+
   // Each compound constructor checks its direct children. A label inherits
   // the dialect of its statement, while leaf statements work in either style.
   static func checkDialect(_ dialect: AlgorithmSyntax.Dialect, in statements: some Sequence<StatementSyntax>) throws {
@@ -301,7 +307,7 @@ struct StatementBodyLayout {
 extension GotoStmtSyntax {
   /// Construct a quoted label spelling. The target must be an ordinary PlusCal label identifier.
   public init(quotedTarget target: IdentifierSyntax, trailingSemicolon: Bool = true) throws {
-    guard !WhileStmtSyntax.statementKeywords.contains(target.text) else {
+    guard !StatementSyntax.statementKeywords.contains(target.text) else {
       throw SyntaxError.reservedIdentifier(target.text)
     }
     let spelling = "\"" + target.text + "\""
@@ -323,7 +329,7 @@ extension GotoStmtSyntax {
     let bytes = spelling.utf8
     guard bytes.count >= 2, bytes.first == 34, bytes.last == 34 else { return nil }
     let name = String(decoding: bytes.dropFirst().dropLast(), as: UTF8.self)
-    guard !WhileStmtSyntax.statementKeywords.contains(name) else { return nil }
+    guard !StatementSyntax.statementKeywords.contains(name) else { return nil }
     return try? IdentifierSyntax(validating: name)
   }
 }

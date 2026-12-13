@@ -193,13 +193,11 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
   public func replacingLabel(_ id: SyntaxIdentifier, with label: IdentifierSyntax) throws -> Self {
     let algorithm = try self.requireSingleCompleteAlgorithm()
     guard let target = self.root.node(at: id) else { throw SyntaxError.staleOccurrence }
-    let parent = target.parent
-    let statementLabel = parent?.as(LabeledStmtSyntax.self)?.labelToken
-    guard let labelToken = statementLabel ?? parent?.as(WhileStmtSyntax.self)?.labelToken, id == labelToken.id else {
+    guard let labelToken = target.parent?.as(LabeledStmtSyntax.self)?.labelToken, id == labelToken.id else {
       throw PlusCalSyntaxError.expectedLabel
     }
     guard label.text != labelToken.text else { return self }
-    guard !WhileStmtSyntax.statementKeywords.contains(label.text),
+    guard !StatementSyntax.statementKeywords.contains(label.text),
       !LabeledStmtSyntax.implicitLabels.contains(label.text)
     else {
       throw SyntaxError.reservedIdentifier(label.text)
@@ -216,7 +214,7 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     guard let statement = node.parent?.as(GotoStmtSyntax.self), statement.targetToken.id == id else {
       throw PlusCalSyntaxError.expectedGotoTarget
     }
-    guard !WhileStmtSyntax.statementKeywords.contains(destination.text) else {
+    guard !StatementSyntax.statementKeywords.contains(destination.text) else {
       throw SyntaxError.reservedIdentifier(destination.text)
     }
     let token = statement.targetToken

@@ -456,9 +456,11 @@ private enum Fixture: String {
   }
 
   private func pStyleTarget(_ algorithm: AlgorithmSyntax) throws -> (ExprSyntax, [SyntaxIdentifier]) {
-    guard algorithm.dialect == .p, let loop = algorithm.loop else { throw ControlError("Expected P-style while") }
+    guard algorithm.dialect == .p, let loop = algorithm.loop,
+      let label = algorithm.statements?.first?.as(LabeledStmtSyntax.self)
+    else { throw ControlError("Expected a labeled P-style while") }
     if self == .queens {
-      guard loop.label?.text == "nxtQ", case .with(let group)? = loop.statements.first,
+      guard label.label.text == "nxtQ", case .with(let group)? = loop.statements.first,
         group.bindings.map(\.name.text) == ["queens", "nxtQ", "cols", "exts"],
         group.bindings.compactMap(\.initializerOperator?.text) == [#"\in"#, "=", "=", "="],
         case .ifStatement(let branch)? = group.statements.first,
@@ -466,7 +468,7 @@ private enum Fixture: String {
       else { throw ControlError("Expected the four Queens bindings and both branches") }
       return (group.domain, group.bindings.compactMap(\.initialValue?.id))
     }
-    guard loop.label?.text == "L3", algorithm.definitionBlock?.definitions.map(\.nameToken?.text) == ["Corpus", "nil"],
+    guard label.label.text == "L3", algorithm.definitionBlock?.definitions.map(\.nameToken?.text) == ["Corpus", "nil"],
       loop.statements.count == 4, case .labeled(let head) = loop.statements[1], head.label.text == "L6",
       case .whileLoop(let inner) = head.statement,
       case .labeled(let first)? = inner.statements.first, first.label.text == "L7",
