@@ -54,7 +54,7 @@ private enum Workload {
     case .wide(let width):
       value = ConfigValueSyntax(elements: (0..<width).map { ConfigValueSyntax(integer: $0) })
     }
-    let binding = try ConstantBindingSyntax(name: IdentifierSyntax(validating: "Values"), value: value)
+    let binding = try ConstantBindingSyntax(name: ConfigNameSyntax(validating: "Values"), value: value)
     return try ConfigurationSyntax(directives: [
       DirectiveSyntax(.constant, bindings: [binding]),
       DirectiveSyntax(.invariant, values: [ConfigValueSyntax(identifier: "Safe")]),
@@ -169,7 +169,7 @@ struct ConfigurationBenchmarks {
 
     let set = ConfigValueSyntax(elements: [.init(integer: 1), .init(integer: 2)])
     do {
-      _ = try ConstantBindingSyntax(name: IdentifierSyntax(validating: "Values"), operation: .substitution, value: set)
+      _ = try ConstantBindingSyntax(name: ConfigNameSyntax(validating: "Values"), operation: .substitution, value: set)
       throw BenchmarkError(description: "Typed construction accepted a set as an override target")
     } catch ConfigurationSyntaxError.invalidSubstitution {
       return

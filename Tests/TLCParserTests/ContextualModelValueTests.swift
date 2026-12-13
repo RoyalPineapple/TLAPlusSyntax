@@ -17,7 +17,7 @@ import TLAPlusSyntax
   #expect(parsed.directives.last?.values.first?.literal?.text == "Safe")
 
   let word = try ConfigValueSyntax(modelValue: "NEXT")
-  let fresh = try ConstantBindingSyntax(name: IdentifierSyntax(validating: "Alias"), value: word)
+  let fresh = try ConstantBindingSyntax(name: ConfigNameSyntax(validating: "Alias"), value: word)
   let config = try ConfigurationSyntax(directives: [
     DirectiveSyntax(.constant, bindings: [fresh]),
     DirectiveSyntax(.invariant, values: [ConfigValueSyntax(identifier: "Safe")]),
@@ -63,7 +63,7 @@ import TLAPlusSyntax
   #expect(reread.directives.last?.values.first?.literal?.text == "Safe")
 
   let element = try ConfigValueSyntax(modelValue: "NEXT")
-  let fresh = try ConstantBindingSyntax(name: IdentifierSyntax(validating: "keys"), value: .init(elements: [element]))
+  let fresh = try ConstantBindingSyntax(name: ConfigNameSyntax(validating: "keys"), value: .init(elements: [element]))
   let rebuilt = try ConfigurationSyntax(directives: [
     DirectiveSyntax(.constant, bindings: [fresh]),
     DirectiveSyntax(.invariant, values: [ConfigValueSyntax(identifier: "Safe")]),
@@ -92,7 +92,7 @@ import TLAPlusSyntax
   #expect(reread.directives.first?.bindings.map(\.name.text) == ["Alias", "Other"])
 
   let firstBinding = try #require(adjacent.directives.first?.bindings.first)
-  let replacement = try ConstantBindingSyntax(name: IdentifierSyntax(validating: "Alias"),
+  let replacement = try ConstantBindingSyntax(name: ConfigNameSyntax(validating: "Alias"),
     value: ConfigValueSyntax(modelValue: "NEXT"))
   let bindingEdit = try adjacent.replacingBinding(firstBinding.id, with: replacement)
   #expect(bindingEdit.syntaxTextBytes == Array("CONSTANTS Alias = NEXT Other=0\nINVARIANT Safe".utf8))
@@ -171,7 +171,7 @@ func configContextualScalarRecoveryPreservesFollowingDirectivePayloads(
 
 @Test func configContextualModelValuesRetainOtherNameRestrictions() throws {
   let contextual = try ConfigValueSyntax(modelValue: "NEXT")
-  let name = try IdentifierSyntax(validating: "Alias")
+  let name = try ConfigNameSyntax(validating: "Alias")
   #expect(throws: ConfigurationSyntaxError.invalidIdentifier("NEXT")) {
     try ConfigValueSyntax(identifier: "NEXT")
   }

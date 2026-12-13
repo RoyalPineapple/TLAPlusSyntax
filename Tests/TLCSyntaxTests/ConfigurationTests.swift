@@ -5,10 +5,10 @@ import TLAPlusSyntax
 @Test func configConstructionPositionsDirectivesAndNestedValues() throws {
   let inner = ConfigValueSyntax(elements: [try ConfigValueSyntax(identifier: "Idle"), .init(boolean: false)])
   let values = ConfigValueSyntax(elements: [.init(integer: .min), inner, .init(string: "a\"b")])
-  let name = try IdentifierSyntax(validating: "Level")
+  let name = try ConfigNameSyntax(validating: "Level")
   let binding = try ConstantBindingSyntax(name: name, arguments: [.init(integer: 1)], value: values)
-  let override = try ConstantBindingSyntax(name: IdentifierSyntax(validating: "Root"), nameSuffix: [name],
-    operation: .substitution, module: IdentifierSyntax(validating: "Other"), spaceAfterModule: true,
+  let override = try ConstantBindingSyntax(name: ConfigNameSyntax(validating: "Root"), nameSuffix: [name],
+    operation: .substitution, module: "Other", spaceAfterModule: true,
     value: ConfigValueSyntax(identifier: "Definition"))
   let configuration = try ConfigurationSyntax(directives: [
     DirectiveSyntax(.specification, values: [ConfigValueSyntax(identifier: "Spec")]),
@@ -115,7 +115,7 @@ import TLAPlusSyntax
   #expect(throws: ConfigurationSyntaxError.invalidIdentifier("WF_name")) {
     try ConfigValueSyntax(identifier: "WF_name")
   }
-  let name = try IdentifierSyntax(validating: "X")
+  let name = try ConfigNameSyntax(validating: "X")
   #expect(throws: ConfigurationSyntaxError.invalidSubstitution) {
     try ConstantBindingSyntax(name: name, operation: .substitution, value: .init(integer: -1))
   }
