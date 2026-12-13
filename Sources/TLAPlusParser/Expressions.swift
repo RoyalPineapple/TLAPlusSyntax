@@ -164,8 +164,7 @@ extension Parser {
           let kind = currentExpressionGroup(allowingLambda: frames[index].canStartOperatorArgument)
         {
           if nestingLevel + index < maximumNestingLevel {
-            let isChoose = at(.keyword, "CHOOSE")
-            let isTemporalQuantifier = kind == .quantified && (at(.punctuation, "\\AA") || at(.punctuation, "\\EE"))
+            let quantifier = kind == .quantified ? currentToken.quantifier : nil
             let tupleOpening = kind == .tuple ? currentToken.tupleOpening : nil
             let open = consumeAnyToken()
             if kind.allowsEmptyContents, currentToken.column > frames[index].layoutColumn,
@@ -199,11 +198,11 @@ extension Parser {
               if kind == .letIn {
                 startLocalDefinitionOrBody(in: &frame)
               }
-              if kind == .quantified {
-                frame.quantifierAllowsMultipleBindings = !isChoose
+              if let quantifier {
+                frame.quantifierAllowsMultipleBindings = quantifier != .choose
                 parseQuantifierBinding(
-                  into: &frame, requiresDomain: false, allowsDomain: !isTemporalQuantifier,
-                  allowsUnboundedTuple: isChoose
+                  into: &frame, requiresDomain: false, allowsDomain: !quantifier.isTemporal,
+                  allowsUnboundedTuple: quantifier == .choose
                 )
               }
               if kind == .lambda {
@@ -787,9 +786,7 @@ extension Parser {
     if at(.keyword, "WF_") || at(.keyword, "SF_") { return .fairness }
     if at(.keyword, "LET") { return .letIn }
     if allowingLambda, at(.keyword, "LAMBDA") { return .lambda }
-    if at(.keyword, "CHOOSE") || at(.punctuation) && ["\\A", "\\E", "\\AA", "\\EE", "∀", "∃"].contains(currentToken.text) {
-      return .quantified
-    }
+    if currentToken.quantifier != nil { return .quantified }
     return nil
   }
 
@@ -869,7 +866,7 @@ extension Parser {
     }
 
     if !hasAbandonedParsing, currentToken.column > layoutColumn {
-      if at(.punctuation, "\\in") || at(.punctuation, "∈") {
+      if currentToken.isMembershipOperator {
         if !allowsDomain && !isTuple {
           diagnose("boundedTemporalQuantifier", "Temporal quantifiers take unbounded identifier lists.")
         }
@@ -880,7 +877,7 @@ extension Parser {
       }
     }
     if needsDomain {
-      binding.append(missingToken(.punctuation, "\\in"))
+      binding.append(missingToken(.punctuation, MembershipSpelling.ascii.rawValue))
     }
     return (binding, needsDomain)
   }
@@ -904,9 +901,7 @@ extension Parser {
     }
     guard at(.identifier), currentToken.column > frame.layoutColumn else { return }
     let membership = peek()
-    guard membership.tokenKind == .punctuation, membership.column > frame.layoutColumn,
-      membership.text == "\\in" || membership.text == "∈"
-    else { return }
+    guard membership.column > frame.layoutColumn, membership.isMembershipOperator else { return }
     let name = consumeAnyToken()
     frame.setPhase = .filterDomain([name, consumeAnyToken()])
   }
@@ -918,9 +913,8 @@ extension Parser {
       let separator = lookahead.next(), separator.tokenKind == .punctuation, separator.column > layoutColumn
     {
       if separator.isTupleClosing {
-        guard let membership = lookahead.next(), membership.tokenKind == .punctuation,
-          membership.column > layoutColumn, membership.text == "\\in" || membership.text == "∈"
-        else { return nil }
+        guard let membership = lookahead.next(),
+          membership.column > layoutColumn, membership.isMembershipOperator else { return nil }
         return lookahead
       }
       guard separator.text == "," else { return nil }
@@ -1036,13 +1030,10 @@ extension Parser {
     guard at(.identifier) else { return }
     let separator = peek()
     guard separator.tokenKind == .punctuation, separator.column > frame.layoutColumn else { return }
-    switch separator.text {
-    case "\\in", "∈":
+    if separator.isMembershipOperator
+      || (separator.text == "," && hasGroupedConstructorMembership(after: frame.layoutColumn))
+    {
       startFunctionConstructorBinding(in: &frame)
-    case "," where hasGroupedConstructorMembership(after: frame.layoutColumn):
-      startFunctionConstructorBinding(in: &frame)
-    default:
-      break
     }
   }
 
@@ -1053,7 +1044,7 @@ extension Parser {
       name.column > layoutColumn
     {
       let next = lookahead.peek()
-      if next.tokenKind == .punctuation, next.column > layoutColumn, next.text == "\\in" || next.text == "∈" {
+      if next.column > layoutColumn, next.isMembershipOperator {
         return true
       }
     }
@@ -1340,7 +1331,7 @@ extension Parser {
     if binder.tupleOpening != nil { return lookahead }
     let separator = lookahead.peek()
     guard binder.tokenKind == .identifier, separator.tokenKind == .punctuation,
-      ["\\in", "∈", ","].contains(separator.text)
+      separator.isMembershipOperator || separator.text == ","
     else { return nil }
     return lookahead
   }

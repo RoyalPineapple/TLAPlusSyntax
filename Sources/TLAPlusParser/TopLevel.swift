@@ -367,7 +367,7 @@ extension Parser {
     }
 
     fields.append(symbol)
-    if at(.punctuation, "\\in") || at(.punctuation, "∈") {
+    if currentToken.isMembershipOperator {
       if role != .constant {
         diagnose("invalidNewSymbolDomain", "Only a constant declaration can have a membership domain.")
       } else if symbol.kind == .operatorSignature {

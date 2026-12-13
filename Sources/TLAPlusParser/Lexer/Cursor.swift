@@ -384,7 +384,7 @@ extension Lexer.Cursor {
   private static let unicodePunctuation = Set(
     (ExprSyntax.Operator.spellings + ExprSyntax.PrefixOperator.spellings + ExprSyntax.PostfixOperator.spellings)
       .flatMap(\.unicodeScalars).filter { !$0.isASCII }
-  ).union("×∀∃≜«»→←↦".unicodeScalars)
+  ).union("×≜«»→←↦".unicodeScalars)
 }
 
 extension Lexer.Cursor {
