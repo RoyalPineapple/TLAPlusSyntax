@@ -34,6 +34,24 @@ extension QualifiedReferenceExprSyntax {
     try self.init(qualifier: Self.qualifierNode(qualifier), member: member.operator._syntaxNode.raw)
   }
 
+  /// Select a symbolic operator from its original token for use in a qualified reference.
+  public init(qualifier: IdentifierSyntax, member token: TokenSyntax) throws {
+    try self.init(qualifier: qualifier.node, validatingMember: token)
+  }
+
+  /// Select an operator through a positioned reference, application, or selector.
+  public init(qualifier: ExprSyntax, member token: TokenSyntax) throws {
+    try self.init(qualifier: Self.qualifierNode(qualifier), validatingMember: token)
+  }
+
+  private init(qualifier: RawSyntax, validatingMember token: TokenSyntax) throws {
+    guard token.presence == .present,
+      OperatorReferenceExprSyntax.acceptsStandaloneSymbol(token.spelling, kind: token.tokenKind)
+    else { throw SyntaxError.expectedOperatorName }
+    _ = try checkedExpressionTrivia(token.leadingTriviaPieces)
+    self.init(qualifier: qualifier, member: token._syntaxNode.raw)
+  }
+
   private static func qualifierNode(_ qualifier: ExprSyntax) throws -> RawSyntax {
     let base: RawSyntax
     if let reference = DeclReferenceExprSyntax(qualifier), reference.baseName.tokenKind == .identifier {

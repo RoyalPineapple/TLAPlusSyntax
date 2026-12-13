@@ -218,8 +218,10 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
       throw SyntaxError.reservedIdentifier(destination.text)
     }
     let token = statement.targetToken
+    let replacingGlyphWithASCII = IdentifierSyntax.isNumberSetIdentifier(token.text)
+      && !IdentifierSyntax.isNumberSetIdentifier(destination.text)
     return try self.replacingIdentifier(
-      token, with: destination, in: algorithm, separatingFromWords: token.tokenKind == .stringLiteral
+      token, with: destination, in: algorithm, separatingFromWords: token.tokenKind == .stringLiteral || replacingGlyphWithASCII
     )
   }
 
@@ -242,6 +244,9 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
         throw SyntaxError.staleOccurrence
       }
       target = Syntax(positioned)
+    }
+    if IdentifierSyntax.isNumberSetIdentifier(token.text) {
+      try target.checkTokenBoundaries(replacingWith: replacement, within: root.id)
     }
     guard let editedAlgorithm = root.replacingRawDescendant(target, with: replacement) else {
       throw SyntaxError.staleOccurrence
@@ -492,11 +497,12 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
   ) throws -> Self {
     guard !Self.containsRecoverySyntax(Syntax(expression)) else { throw PlusCalSyntaxError.incompleteAlgorithm }
     switch expression.expressionKind {
-    case .operatorReference, .lambda, .assumeProve, .previousFact, .proofStepReference:
+    case .operatorReference, .lambda, .assumeProve, .proofStepReference:
       throw SyntaxError.expectedExpression
     default:
       break
     }
+    guard !expression.containsPreviousFact else { throw SyntaxError.expectedExpression }
     guard allowingPreviousValue || !Self.containsUnscopedPreviousValue(expression) else {
       throw PlusCalSyntaxError.unscopedPreviousValue
     }

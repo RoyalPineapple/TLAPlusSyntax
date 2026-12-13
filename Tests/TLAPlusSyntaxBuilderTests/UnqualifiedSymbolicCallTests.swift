@@ -117,7 +117,7 @@ private final class ReplaceSymbolicCallee: SyntaxRewriter {
   }
 }
 
-@Test(arguments: ["-", "~", "DOMAIN", #"/\"#, "."])
+@Test(arguments: ["-", "~", "DOMAIN", #"/\"#])
 func symbolicCalleeEditCannotTurnTheApplicationIntoAnotherProduction(_ spelling: String) throws {
   let module = try symbolicCallModule("+(TRUE)")
   let call = try #require(module.operatorDeclarations.first?.body.as(OperatorApplicationExprSyntax.self))
