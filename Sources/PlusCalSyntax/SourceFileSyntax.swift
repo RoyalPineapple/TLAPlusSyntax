@@ -507,27 +507,43 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
       throw PlusCalSyntaxError.unscopedPreviousValue
     }
     let currentRaw = current._syntaxNode.raw
-    let protectedExpression = delimiter.map { groupEmbeddedExpression(expression.trimmed, protecting: $0) } ?? expression
+    let expressionForProtection: ExprSyntax
+    if case .junctionList = expression.expressionKind {
+      // Capture the first bullet's column before detaching a positioned expression.
+      expressionForProtection = ExprSyntax(node: try JunctionListExprSyntax.placingElement(expression, below: -2))
+    } else {
+      expressionForProtection = delimiter == nil ? expression : expression.trimmed
+    }
+    let protectedExpression =
+      delimiter.map { groupEmbeddedExpression(expressionForProtection, protecting: $0) } ?? expressionForProtection
     let checkFirstToken = separatingFromWord && currentRaw.leadingTrivia.isEmpty
     let checkLastToken = Self.adjacentFollowingWord(after: Syntax(current), in: algorithm) != nil
     let tokens = checkFirstToken || checkLastToken ? protectedExpression.tokens() : []
     let joinsPreviousWord = checkFirstToken && tokens.first.map(Self.isWordToken) == true
     let joinsFollowingWord = checkLastToken && tokens.last.map(Self.isWordToken) == true
-    let expression = joinsPreviousWord || joinsFollowingWord ? .parentheses(protectedExpression.trimmed) : protectedExpression
+    let expression: ExprSyntax
+    if joinsPreviousWord || joinsFollowingWord {
+      if case .junctionList = protectedExpression.expressionKind {
+        expression = .parentheses(protectedExpression)
+      } else {
+        expression = .parentheses(protectedExpression.trimmed)
+      }
+    } else {
+      expression = protectedExpression
+    }
     guard PlusCalExpressionBoundary.firstDelimiter(in: expression, afterIndexSeparator: afterIndexSeparator) == nil else {
       throw PlusCalSyntaxError.unexpectedExpressionDelimiter
     }
-    let newRaw = expression._syntaxNode.raw
-    let currentSpelling = current.syntaxTextBytes.dropFirst(currentRaw.leadingTrivia.count)
-    let newSpelling = expression.syntaxTextBytes.dropFirst(newRaw.leadingTrivia.count)
-    if currentSpelling.elementsEqual(newSpelling) { return self }
+    let replacement = expression._syntaxNode.raw.withExpressionTrivia(currentRaw.leadingTrivia)
+    let currentBytes = current.syntaxTextBytes
+    let replacementBytes = Syntax(root: replacement).syntaxTextBytes
+    if currentBytes == replacementBytes { return self }
     if !discardingInternalComments,
       current.tokens().dropFirst().contains(where: { $0.leadingTrivia.contains(40) || $0.leadingTrivia.contains(92) })
     {
       throw SyntaxError.wouldDiscardComments
     }
 
-    let replacement = newRaw.withLeadingTrivia(currentRaw.leadingTrivia)
     try current._syntaxNode.checkTokenBoundaries(replacingWith: replacement, within: algorithm.id)
     guard let editedAlgorithm = algorithm._syntaxNode.replacingRawDescendant(Syntax(current), with: replacement) else {
       throw SyntaxError.staleOccurrence
@@ -538,7 +554,7 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     return self.replacingAlgorithm(
       with: editedAlgorithm,
       editedNode: current,
-      byteDelta: newSpelling.count - currentSpelling.count
+      byteDelta: replacementBytes.count - currentBytes.count
     )
   }
 
