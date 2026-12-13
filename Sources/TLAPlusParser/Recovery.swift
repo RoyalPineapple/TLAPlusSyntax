@@ -31,6 +31,11 @@ extension Parser {
     return missingToken(kind, text)
   }
 
+  mutating func expect(_ punctuation: StructuralPunctuation, diagnostic code: String) -> RawSyntax {
+    if currentToken.isSpelled(punctuation) { return consumeAnyToken() }
+    return expect(.punctuation, punctuation.rawValue, diagnostic: code)
+  }
+
   mutating func expectIdentifier() -> RawSyntax {
     if at(.identifier) {
       if (try? IdentifierSyntax(validating: currentToken.text)) == nil {

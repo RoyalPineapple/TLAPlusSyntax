@@ -9,7 +9,7 @@ extension Parser {
     guard let symbol = lookahead.next(), symbol.tokenKind == .punctuation,
       ExprSyntax.Operator(spelling: symbol.text) != nil,
       lookahead.next()?.tokenKind == .identifier,
-      let equal = lookahead.next(), equal.tokenKind == .punctuation, equal.text == "=="
+      lookahead.next()?.isSpelled(.definingOperator) == true
     else { return false }
     return true
   }

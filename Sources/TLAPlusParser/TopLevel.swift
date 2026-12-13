@@ -409,7 +409,7 @@ extension Parser {
 
   private var nestedAssumeProveStart: NestedAssumeProveStart? {
     if atAssumeProveStart { return .bare }
-    guard at(.identifier), peek().text == "::" else { return nil }
+    guard at(.identifier), peek().isSpelled(.labelSeparator) else { return nil }
     var lookahead = lexemes
     _ = lookahead.next()
     guard let next = lookahead.next(), next.tokenKind == .keyword,
@@ -534,17 +534,13 @@ extension Parser {
   }
 
   var atProofListOperatorReference: Bool {
-    guard at(.punctuation) || at(.keyword) else { return false }
-    let spelling = currentToken.text
-    return OperatorSignatureSyntax.acceptsOperator(spelling, kind: currentToken.tokenKind, fixity: .infix)
-      || ExprSyntax.PrefixOperator(spelling: spelling) != nil
-      || ["-.", "^+", "^*", "^#", "'", "′"].contains(spelling)
+    OperatorReferenceExprSyntax.acceptsStandaloneSymbol(currentToken.spelling, kind: currentToken.tokenKind)
   }
 
   private func atStandaloneProofOperator(isDefinition: Bool) -> Bool {
     guard atProofListOperatorReference else { return false }
     // A standalone prefix expression in a fact still requires its operand.
-    if !isDefinition, ExprSyntax.PrefixOperator(spelling: currentToken.text) != nil { return false }
+    if !isDefinition, !ProofOperatorReferenceSyntax.canStandAloneAsFact(currentToken.text) { return false }
 
     // Prefix and junction operators can also start a full expression.
     var lookahead = self
@@ -559,7 +555,7 @@ extension Parser {
     let name = expectIdentifier()
     var fields = [name] + parseOperatorParameters(stoppingBefore: isTerminator)
     if hasAbandonedParsing { return RawSyntax(.unexpectedNodes, fields) }
-    fields.append(expect(.punctuation, "==", diagnostic: "missingDefiningOperator"))
+    fields.append(expect(.definingOperator, diagnostic: "missingDefiningOperator"))
     if at(.keyword, "INSTANCE") {
       return parseInstance(definitionHeader: fields, stoppingBefore: isTerminator)
     }
@@ -634,7 +630,7 @@ extension Parser {
       // Before a missing bracket the domain can look like a definition head.
       // Keep definition heads on a later line as recovery boundaries.
       let domain = parseSequenceExpression(stoppingBefore: {
-        isTerminator($0) || ($0.tokenKind == .punctuation && ($0.text == "," || $0.text == "]" || $0.text == "=="))
+        isTerminator($0) || $0.isSpelled(.definingOperator) || ($0.tokenKind == .punctuation && ($0.text == "," || $0.text == "]"))
       }, recoveringFunctionDomain: true)
       fields.append(RawSyntax(.quantifierBinding, binding.fields + [domain]))
       guard !hasAbandonedParsing, let comma = consume(if: .punctuation, ",") else { break }
@@ -644,7 +640,7 @@ extension Parser {
       fields += [missingToken(.punctuation, "]"), missingToken(.punctuation, "=="), RawSyntax(.expression(.missing), [])]
     } else {
       fields.append(expect(.punctuation, "]", diagnostic: "missingRightBracket"))
-      fields.append(expect(.punctuation, "==", diagnostic: "missingDefiningOperator"))
+      fields.append(expect(.definingOperator, diagnostic: "missingDefiningOperator"))
       fields.append(parseSequenceExpression(stoppingBefore: isTerminator))
     }
     return RawSyntax(.functionDeclaration, fields)
@@ -670,8 +666,7 @@ extension Parser {
 
   var atDefinitionStart: Bool {
     guard at(.identifier) else { return false }
-    let next = peek()
-    return next.tokenKind == .punctuation && next.text == "=="
+    return peek().isSpelled(.definingOperator)
   }
 
   private var atOperatorParameterList: Bool {
@@ -706,8 +701,7 @@ extension Parser {
       }
       guard let separator = lookahead.next(), separator.tokenKind == .punctuation else { return false }
       if separator.text == ")" {
-        let equal = lookahead.peek()
-        return equal.tokenKind == .punctuation && equal.text == "=="
+        return lookahead.peek().isSpelled(.definingOperator)
       }
       guard separator.text == "," else { return false }
     } while true
@@ -757,7 +751,7 @@ extension Parser {
     guard let level = lookahead.next(), level.leadingTrivia.isEmpty else { return false }
     let close = lookahead.peek()
     guard close.tokenKind == .punctuation, close.text == ">", close.leadingTrivia.isEmpty else { return false }
-    if level.tokenKind == .integer { return level.spelling.allSatisfy { (48...57).contains($0) } }
+    if level.tokenKind == .integer { return ProofStepReferenceExprSyntax.isDecimalSpelling(level.spelling) }
     return level.tokenKind == .punctuation && ["*", "+"].contains(level.text)
   }
 
@@ -766,7 +760,7 @@ extension Parser {
     var lookahead = lexemes
     _ = lookahead.next()
     guard let binder = lookahead.next() else { return false }
-    if binder.tokenKind == .punctuation, binder.text == "<<" { return true }
+    if binder.tupleOpening != nil { return true }
     guard binder.tokenKind == .identifier, let separator = lookahead.next() else { return false }
     return separator.tokenKind == .punctuation
       && (separator.text == "," || ExprSyntax.Operator(spelling: separator.text) == .member)

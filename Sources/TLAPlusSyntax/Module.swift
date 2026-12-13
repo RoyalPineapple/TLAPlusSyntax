@@ -55,8 +55,11 @@ extension TerminalProofSyntax {
     case omitted = "OMITTED"
   }
 
-  public init(_ conclusion: Conclusion) {
-    _syntaxNode = Syntax(root: RawSyntax(.terminalProof, [.leaf(conclusion.rawValue, .keyword)]))
+  /// Construct an `OBVIOUS` or `OMITTED` proof.
+  public init(_ conclusion: Conclusion, includesProof: Bool = false) {
+    var fields: [RawSyntax] = includesProof ? [.leaf("PROOF", .keyword)] : []
+    fields.append(.leaf(conclusion.rawValue, .keyword, space: includesProof ? " " : ""))
+    _syntaxNode = Syntax(root: RawSyntax(.terminalProof, fields))
   }
 }
 
@@ -414,7 +417,7 @@ extension OperatorSignatureSyntax {
       return kind == .punctuation
         && (ExprSyntax.Operator(spelling: spelling) != nil || cartesianProductSpellings.contains(spelling))
     case .postfix:
-      return kind == .punctuation && (spelling == "'" || ExprSyntax.PostfixOperator(rawValue: spelling) != nil)
+      return kind == .punctuation && (spelling == "'" || ExprSyntax.PostfixOperator(spelling: spelling) != nil)
     }
   }
 
