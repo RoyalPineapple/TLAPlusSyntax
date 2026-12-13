@@ -20,16 +20,12 @@ extension ExprSyntax {
       }
     }
 
+    private static let aliases = ["\\lnot": Self.not, "\\neg": Self.not, "¬": Self.not, "□": Self.always, "◇": Self.eventually]
+    package static let spellings = allCases.map(\.rawValue) + aliases.keys.sorted()
+
     package init?(spelling: String) {
-      switch spelling {
-      case "\\lnot", "\\neg", "¬": self = .not
-      case "□": self = .always
-      case "◇": self = .eventually
-      case "−": self = .negative
-      default:
-        guard let op = Self(rawValue: spelling) else { return nil }
-        self = op
-      }
+      guard let op = Self(rawValue: spelling) ?? Self.aliases[spelling] else { return nil }
+      self = op
     }
   }
 
