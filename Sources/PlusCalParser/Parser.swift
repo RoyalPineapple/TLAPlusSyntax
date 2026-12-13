@@ -855,7 +855,12 @@ public struct Parser {
 
   private mutating func parseGotoStmt(endKeywords: Set<String>) throws(ParseDiagnostic) -> RawSyntax {
     let keyword = consumeKeyword()
-    let target = try expectStatementIdentifier(code: "plusCal.invalidGotoTarget", message: "Expected a goto label.")
+    let target: RawSyntax
+    if tla.currentToken.tokenKind == .stringLiteral, GotoStmtSyntax.quotedTarget(from: tla.currentToken.text) != nil {
+      target = tla.consumeAnyToken()
+    } else {
+      target = try expectStatementIdentifier(code: "plusCal.invalidGotoTarget", message: "Expected a goto label.")
+    }
     var fields = [keyword, target]
     try finishStatement(&fields, endKeywords: endKeywords)
     return RawSyntax(.plusCalGotoStmt, fields)

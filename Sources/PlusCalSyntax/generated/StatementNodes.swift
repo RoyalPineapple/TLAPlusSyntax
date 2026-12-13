@@ -71,7 +71,7 @@ public struct GotoStmtSyntax: SyntaxProtocol {
     let children = node.children(viewMode: .all)
     guard (2...3).contains(children.count),
       let keyword = TokenSyntax(children[0]), keyword.tokenKind == .keyword, keyword.text == "goto",
-      identifier(children[1]) != nil,
+      Self.targetIdentifier(children[1]) != nil,
       children.count == 2 || punctuation(children[2], ";") != nil
     else { return nil }
     _syntaxNode = node._syntaxNode
@@ -84,7 +84,9 @@ public struct GotoStmtSyntax: SyntaxProtocol {
   }
 
   public var keyword: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
-  public var target: IdentifierSyntax { identifier(children(viewMode: .all)[1])! }
+  /// The destination identifier, excluding source quotes when present.
+  public var target: IdentifierSyntax { Self.targetIdentifier(children(viewMode: .all)[1])! }
+  /// The original identifier or string token, including its source spelling.
   public var targetToken: TokenSyntax { TokenSyntax(children(viewMode: .all)[1])! }
   public var trailingSemicolon: TokenSyntax? {
     let children = children(viewMode: .all)

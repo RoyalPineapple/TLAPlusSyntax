@@ -321,6 +321,36 @@ struct StatementBodyLayout {
   }
 }
 
+extension GotoStmtSyntax {
+  /// Construct a quoted label spelling. The target must be an ordinary PlusCal label identifier.
+  public init(quotedTarget target: IdentifierSyntax, trailingSemicolon: Bool = true) throws {
+    guard !WhileStmtSyntax.statementKeywords.contains(target.text) else {
+      throw SyntaxError.reservedIdentifier(target.text)
+    }
+    let spelling = "\"" + target.text + "\""
+    var fields: [RawSyntax] = [.leaf("goto", .keyword), .leaf(spelling, .stringLiteral, space: " ")]
+    if trailingSemicolon { fields.append(.leaf(";")) }
+    guard let statement = Self(Syntax(root: RawSyntax(.plusCalGotoStmt, fields))) else {
+      throw PlusCalSyntaxError.expectedGotoTarget
+    }
+    self = statement
+  }
+
+  static func targetIdentifier(_ node: Syntax) -> IdentifierSyntax? {
+    guard let token = TokenSyntax(node) else { return nil }
+    if token.tokenKind == .stringLiteral { return quotedTarget(from: token.text) }
+    return identifier(node)
+  }
+
+  package static func quotedTarget(from spelling: String) -> IdentifierSyntax? {
+    let bytes = spelling.utf8
+    guard bytes.count >= 2, bytes.first == 34, bytes.last == 34 else { return nil }
+    let name = String(decoding: bytes.dropFirst().dropLast(), as: UTF8.self)
+    guard !WhileStmtSyntax.statementKeywords.contains(name) else { return nil }
+    return try? IdentifierSyntax(validating: name)
+  }
+}
+
 /// A PlusCal `await` or `when` statement and its embedded TLA+ condition.
 public struct GuardStmtSyntax: SyntaxProtocol {
   public enum Keyword: String, Sendable {
