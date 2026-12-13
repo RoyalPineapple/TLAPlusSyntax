@@ -343,12 +343,16 @@ public struct Parser {
     var fields = [consumeKeyword()]
     if !isPStyle { fields.append(try expect("{", code: "plusCal.missingDefinitionBlockOpen")) }
     var definitions: [RawSyntax] = []
-    while !(isPStyle ? at("end", kind: .identifier) : at("}")), tla.currentToken.tokenKind != .endOfFile {
+    let ending = isPStyle ? "end" : "}"
+    let endingKind: TokenKind = isPStyle ? .identifier : .punctuation
+    while !at(ending, kind: endingKind), tla.currentToken.tokenKind != .endOfFile {
       let start = tla.currentToken.offset - tla.currentToken.leadingTrivia.count
       let unsupported = diagnostic(
-        "plusCal.unsupportedDefinition", "Expected a named TLA+ operator definition with an expression body."
+        "plusCal.unsupportedDefinition", "Expected a named TLA+ operator or indexed function definition."
       )
-      guard let definition = tla.parseEmbeddedOperatorDefinition(), definition.kind == .operatorDeclaration else {
+      guard let definition = tla.parseEmbeddedDefinition(stoppingBefore: ending, kind: endingKind),
+        definition.kind == .operatorDeclaration || definition.kind == .functionDeclaration
+      else {
         throw unsupported
       }
       diagnoseExpressionDelimiterIdentifiers(in: Syntax(root: definition, offset: start))
@@ -851,7 +855,12 @@ public struct Parser {
 
   private mutating func parseGotoStmt(endKeywords: Set<String>) throws(ParseDiagnostic) -> RawSyntax {
     let keyword = consumeKeyword()
-    let target = try expectStatementIdentifier(code: "plusCal.invalidGotoTarget", message: "Expected a goto label.")
+    let target: RawSyntax
+    if tla.currentToken.tokenKind == .stringLiteral, GotoStmtSyntax.quotedTarget(from: tla.currentToken.text) != nil {
+      target = tla.consumeAnyToken()
+    } else {
+      target = try expectStatementIdentifier(code: "plusCal.invalidGotoTarget", message: "Expected a goto label.")
+    }
     var fields = [keyword, target]
     try finishStatement(&fields, endKeywords: endKeywords)
     return RawSyntax(.plusCalGotoStmt, fields)
@@ -892,7 +901,7 @@ public struct Parser {
     while at("[") || at("[]") || at(".") {
       if at(".") {
         let period = tla.consumeAnyToken()
-        let field = try expectIdentifier(code: "plusCal.invalidAssignmentTarget")
+        let field = try expectAssignmentFieldName()
         components.append(RawSyntax(.plusCalAssignmentField, [period, field]))
       } else {
         components.append(try parseAssignmentIndex())
@@ -903,6 +912,17 @@ public struct Parser {
       return RawSyntax(.plusCalIndexedAssignmentTarget, [name] + first.children)
     }
     return RawSyntax(.plusCalAssignmentPath, [name] + components)
+  }
+
+  private mutating func expectAssignmentFieldName() throws(ParseDiagnostic) -> RawSyntax {
+    let field = tla.currentToken
+    guard field.tokenKind == .identifier || field.tokenKind == .keyword || at("_"),
+      let name = try? RecordFieldNameSyntax(validating: field.text), name.allowsExceptPath
+    else {
+      throw diagnostic("plusCal.invalidAssignmentTarget", "Expected a record field after '.'.")
+    }
+    _ = tla.consumeAnyToken()
+    return RawSyntax(RawTokenSyntax(kind: .identifier, spelling: field.spelling, leadingTrivia: field.leadingTrivia))
   }
 
   private mutating func parseAssignmentIndex() throws(ParseDiagnostic) -> RawSyntax {

@@ -60,7 +60,7 @@ extension Parser {
           continue
         }
         if frames[index].isParsingActionFrame,
-          hasAbandonedParsing || outdented || (!at(.punctuation, "<<") && !at(.punctuation, "("))
+          hasAbandonedParsing || outdented || !atDelimitedActionFrame
         {
           let subscriptExpression = parseActionFrameName(after: frames[index].layoutColumn)
           frames[index].appendOperand(subscriptExpression)
@@ -124,7 +124,9 @@ extension Parser {
           continue
         }
         if !hasAbandonedParsing, !atCallerTerminator,
-          atLabelStart(after: frames[index].layoutColumn, stoppingBefore: { usesCallerTerminator && isTerminator($0) })
+          let head = labelHead(
+            after: frames[index].layoutColumn, stoppingBefore: { usesCallerTerminator && isTerminator($0) }
+          )
         {
           guard nestingLevel + index < maximumNestingLevel else {
             abandonParsing("maximumNestingLevel", "Expression nesting exceeds the parser limit.")
@@ -132,10 +134,9 @@ extension Parser {
           }
           let start = currentToken.offset
           let range = start..<(start + currentToken.spelling.count)
-          let label = expectIdentifier()
-          let separator = consumeAnyToken()
+          let fields = parseLabelHead(head)
           var frame = ExpressionSequence(
-            group: .labeled, fields: [label, separator], layoutColumn: frames[index].layoutColumn,
+            group: .labeled, fields: fields, layoutColumn: frames[index].layoutColumn,
             inheritedPreviousValue: frames[index].allowsPreviousValue, usesCallerTerminator: usesCallerTerminator
           )
           frame.labelRange = range
@@ -238,7 +239,7 @@ extension Parser {
             continue
           }
         } else if at(.punctuation, "::") {
-          abandonParsing("unsupportedLabel", "Expected a bare identifier before '::'.")
+          abandonParsing("unsupportedLabel", "Expected a label name and optional identifier list before '::'.")
         } else if at(.punctuation, "!"), frames[index].hasQualifiedReferenceBase {
           let next = peek()
           let layoutColumn = frames[index].layoutColumn
@@ -583,6 +584,10 @@ extension Parser {
     return allowingOperatorArgument && followingTokenEndsExpression(stoppingBefore: isTerminator)
   }
 
+  private var atDelimitedActionFrame: Bool {
+    at(.punctuation) && ["(", "<<", "[", "{"].contains(currentToken.text)
+  }
+
   private mutating func parseActionFrameName(after layoutColumn: Int) -> RawSyntax {
     if !hasAbandonedParsing {
       if currentToken.column > layoutColumn, at(.identifier), !atExpressionDefinitionStart {
@@ -599,7 +604,7 @@ extension Parser {
         }
         return RawSyntax(.expression(.reference), [name])
       }
-      diagnoseMissing("missingActionFrameExpression", "Expected a name, tuple or parenthesized action subscript.")
+      diagnoseMissing("missingActionFrameExpression", "Expected a name or delimited expression for the action subscript.")
     }
     return RawSyntax(.expression(.missing), [])
   }
@@ -649,12 +654,54 @@ extension Parser {
     return expect(.punctuation, text, diagnostic: diagnostic)
   }
 
-  private func atLabelStart(after layoutColumn: Int, stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool) -> Bool {
-    if at(.punctuation, "::") { return true }
-    guard at(.identifier) else { return false }
-    let separator = peek()
-    return separator.tokenKind == .punctuation && separator.text == "::" && separator.column > layoutColumn
-      && !isTerminator(separator)
+  private enum LabelHead: Equatable {
+    case bare, parameterized
+  }
+
+  private func labelHead(after layoutColumn: Int, stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool) -> LabelHead? {
+    if at(.punctuation, "::") { return .bare }
+    guard at(.identifier) else { return nil }
+
+    func isLabelSeparator(_ token: Lexer.Lexeme) -> Bool {
+      token.tokenKind == .punctuation && token.text == "::" && token.column > layoutColumn && !isTerminator(token)
+    }
+
+    let next = peek()
+    if isLabelSeparator(next) { return .bare }
+    guard next.tokenKind == .punctuation, next.text == "(", next.column > layoutColumn else { return nil }
+
+    // The following :: distinguishes a label from a call. Scan only bare
+    // names and commas, leaving a nested call or expression to normal parsing.
+    var lookahead = lexemes
+    _ = lookahead.next()
+    var expectsName = true
+    while let token = lookahead.next(), token.column > layoutColumn {
+      if token.tokenKind == .identifier && expectsName {
+        expectsName = false
+      } else if token.tokenKind == .punctuation, token.text == "," {
+        expectsName = true
+      } else if token.tokenKind == .punctuation, token.text == ")" {
+        return isLabelSeparator(lookahead.peek()) ? .parameterized : nil
+      } else {
+        return nil
+      }
+    }
+    return nil
+  }
+
+  private mutating func parseLabelHead(_ head: LabelHead) -> [RawSyntax] {
+    var fields = [expectIdentifier()]
+    if head == .parameterized {
+      fields.append(consumeAnyToken())
+      repeat {
+        fields.append(expectIdentifier())
+        guard let comma = consume(if: .punctuation, ",") else { break }
+        fields.append(comma)
+      } while true
+      fields.append(consumeAnyToken())
+    }
+    fields.append(consumeAnyToken())
+    return fields
   }
 
   private func currentExpressionGroup(allowingLambda: Bool) -> ExprSyntax.Kind? {

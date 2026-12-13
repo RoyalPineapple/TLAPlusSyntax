@@ -42,7 +42,7 @@ import Testing
   let separateBrace = try BracedBodyTrivia(beforeOpeningBrace: .newline + .spaces(2),
     beforeEachItem: .newline + .spaces(4), beforeClosingBrace: .newline + .spaces(2))
   let budget = try OperatorDeclSyntax("Budget", body: .integer(4))
-  let define = try DefinitionBlockSyntax(definitions: [budget]).withBodyTrivia(separateBrace)
+  let define = try DefinitionBlockSyntax(definitions: DefinitionListSyntax([.operator(budget)])).withBodyTrivia(separateBrace)
   let leafName = try IdentifierSyntax(validating: "Leaf")
   let relayName = try IdentifierSyntax(validating: "Relay")
   let arg = try IdentifierSyntax(validating: "arg")

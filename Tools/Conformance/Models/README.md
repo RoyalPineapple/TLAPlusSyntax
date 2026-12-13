@@ -18,6 +18,8 @@ The script checks the JAR digest, invokes SANY separately on each temporary copy
 | ProofMissingDefinition | Syntax rejection at line 10 | A comma requires another definition before the terminator. |
 | IndexedLet | Accepted | Consecutive indexed local definitions, including a LET that starts with one. |
 | IndexedLetMissingBracket | Syntax rejection at line 6 | The indexed header omits its closing bracket. |
+| InvalidLocalInstance | Syntax rejection at line 2 | A bare INSTANCE cannot occupy a local definition slot. |
+| InvalidLocalInstanceWith | Syntax rejection at line 3 | WITH does not make a bare INSTANCE a local definition. |
 | NumberedProof | Accepted | Numbered assertions with BY and OBVIOUS subproofs followed by QED with typed step references. |
 | ProofMissingMarkerEnd | Syntax rejection at line 12 | The QED marker omits its closing angle bracket. |
 | ProofMissingQED | Syntax rejection at line 13 | The module terminator arrives before QED. |
@@ -29,6 +31,8 @@ The script checks the JAR digest, invokes SANY separately on each temporary copy
 | FairnessFrames | Accepted | Weak and strong fairness both take named and tuple frames. |
 | FairnessNamedBrackets | Syntax rejection at line 6 | A fairness action needs parentheses. |
 | FairnessTupleMissingParen | Syntax rejection at line 7 | The module terminator arrives before the closing parenthesis. |
+| DelimitedActionFrames | Accepted | Direct bracket and set frames in actions, boxed actions and fairness, including an index outside the completed action. |
+| DelimitedActionFrameMissingAction | Syntax rejection at line 3 | Fairness with a bracket frame still needs its parenthesized action. |
 | NestedProof | Accepted | Inner and outer QED steps cite facts at their own levels. |
 | NestedProofMissingInnerQed | Syntax rejection at line 6 | The outer QED arrives while the inner proof is open. |
 | AssumeNew | Accepted | A theorem introduces a bounded NEW symbol and a separate assumption before PROVE. |

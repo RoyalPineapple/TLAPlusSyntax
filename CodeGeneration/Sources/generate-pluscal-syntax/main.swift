@@ -47,9 +47,11 @@ for (name, keyword, operand) in statements {
   case .target:
     parameter = "target: IdentifierSyntax, "
     field = ", .leaf(target.text, .identifier, space: \" \")"
-    validation = ", identifier(children[1]) != nil"
+    validation = ", Self.targetIdentifier(children[1]) != nil"
     accessors = """
-      public var target: IdentifierSyntax { identifier(children(viewMode: .all)[1])! }
+      /// The destination identifier, excluding source quotes when present.
+      public var target: IdentifierSyntax { Self.targetIdentifier(children(viewMode: .all)[1])! }
+      /// The original identifier or string token, including its source spelling.
       public var targetToken: TokenSyntax { TokenSyntax(children(viewMode: .all)[1])! }
       """
   case .none:

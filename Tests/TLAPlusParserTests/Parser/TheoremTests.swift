@@ -92,11 +92,11 @@ import Testing
 @Test(arguments: [
   "<*>step. TRUE\n<*> QED", "<+>step. TRUE\n<*> QED",
 ])
-func parserDiagnosesUnsupportedTheoremProofs(_ proof: String) {
+func parserReadsRelativeTheoremProofs(_ proof: String) throws {
   let source = "---- MODULE Proofs ----\nTHEOREM T == TRUE\n\(proof)\n====\n"
   let file = Parser.parse(source: source)
-  #expect(throws: ParseDiagnostic.self) { try file.requireSingleCompleteModule() }
-  #expect(file.diagnostics.map(\.code) == ["unsupportedProof"])
+  let module = try file.requireSingleCompleteModule()
+  #expect(module.theoremDeclarations.first?.structuredProof?.steps.count == 2)
   #expect(file.tokens().flatMap { $0.leadingTrivia + $0.spelling } == Array(source.utf8))
 }
 

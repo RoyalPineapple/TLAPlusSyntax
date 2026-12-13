@@ -214,21 +214,39 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     guard !WhileStmtSyntax.statementKeywords.contains(destination.text) else {
       throw SyntaxError.reservedIdentifier(destination.text)
     }
-    return try self.replacingIdentifier(statement.targetToken, with: destination, in: algorithm)
+    let token = statement.targetToken
+    return try self.replacingIdentifier(
+      token, with: destination, in: algorithm, separatingFromWords: token.tokenKind == .stringLiteral
+    )
   }
 
-  private func replacingIdentifier(_ token: TokenSyntax, with identifier: IdentifierSyntax, in algorithm: AlgorithmSyntax) throws -> Self {
+  private func replacingIdentifier(
+    _ token: TokenSyntax, with identifier: IdentifierSyntax, in algorithm: AlgorithmSyntax, separatingFromWords: Bool = false
+  ) throws -> Self {
     guard token.text != identifier.text else { return self }
+    let leadingTrivia = separatingFromWords && token.leadingTrivia.isEmpty ? [UInt8(32)] : token.leadingTrivia
     let replacement = RawSyntax(
-      RawTokenSyntax(kind: .identifier, spelling: Array(identifier.text.utf8), leadingTrivia: token.leadingTrivia)
+      RawTokenSyntax(kind: .identifier, spelling: Array(identifier.text.utf8), leadingTrivia: leadingTrivia)
     )
-    guard let editedAlgorithm = algorithm._syntaxNode.replacingRawDescendant(Syntax(token), with: replacement) else {
+    var root = algorithm._syntaxNode
+    var target = Syntax(token)
+    if separatingFromWords, let following = Self.adjacentFollowingWord(after: target, in: algorithm) {
+      guard let separated = root.replacingRawDescendant(Syntax(following), with: following._syntaxNode.raw.prefixed(" "))
+      else { throw SyntaxError.staleOccurrence }
+      root = Syntax(root: separated, offset: algorithm.position.utf8Offset)
+      // Adding the separator after the original token leaves its occurrence position intact.
+      guard let positioned = root.tokens().first(where: { $0.position == token.position }) else {
+        throw SyntaxError.staleOccurrence
+      }
+      target = Syntax(positioned)
+    }
+    guard let editedAlgorithm = root.replacingRawDescendant(target, with: replacement) else {
       throw SyntaxError.staleOccurrence
     }
     return self.replacingAlgorithm(
       with: editedAlgorithm,
       editedNode: token,
-      byteDelta: identifier.text.utf8.count - token.spelling.count
+      byteDelta: Syntax(root: editedAlgorithm).totalLength.utf8Length - algorithm.totalLength.utf8Length
     )
   }
 
@@ -253,7 +271,7 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     )
   }
 
-  /// Replace the expression at one definition's `body` occurrence and invalidate any retained translation.
+  /// Replace a named operator or indexed function body and invalidate any retained translation.
   /// Use an identifier from this file revision. Leading trivia is preserved, and removing internal comments requires opting in.
   public func replacingDefinitionBody(
     _ id: SyntaxIdentifier, with body: ExprSyntax, discardingInternalComments: Bool = false
@@ -397,7 +415,7 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     let currentRaw = current._syntaxNode.raw
     let protectedExpression = delimiter.map { groupEmbeddedExpression(expression.trimmed, protecting: $0) } ?? expression
     let checkFirstToken = separatingFromWord && currentRaw.leadingTrivia.isEmpty
-    let checkLastToken = Self.hasAdjacentFollowingWord(after: Syntax(current), in: algorithm)
+    let checkLastToken = Self.adjacentFollowingWord(after: Syntax(current), in: algorithm) != nil
     let tokens = checkFirstToken || checkLastToken ? protectedExpression.tokens() : []
     let joinsPreviousWord = checkFirstToken && tokens.first.map(Self.isWordToken) == true
     let joinsFollowingWord = checkLastToken && tokens.last.map(Self.isWordToken) == true
@@ -443,22 +461,22 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     return false
   }
 
-  private static func hasAdjacentFollowingWord(after occurrence: Syntax, in algorithm: AlgorithmSyntax) -> Bool {
+  private static func adjacentFollowingWord(after occurrence: Syntax, in algorithm: AlgorithmSyntax) -> TokenSyntax? {
     var cursor = occurrence
     while cursor.id != algorithm.id, let parent = cursor.parent {
       let children = parent.children(viewMode: .sourceAccurate)
-      guard let offset = children.firstIndex(where: { $0.id == cursor.id }) else { return false }
+      guard let offset = children.firstIndex(where: { $0.id == cursor.id }) else { return nil }
       if var following = children.dropFirst(offset + 1).first(where: { $0.totalLength.utf8Length > 0 }) {
         while true {
-          if let token = TokenSyntax(following) { return token.leadingTrivia.isEmpty && Self.isWordToken(token) }
+          if let token = TokenSyntax(following) { return token.leadingTrivia.isEmpty && Self.isWordToken(token) ? token : nil }
           guard let child = following.children(viewMode: .sourceAccurate).first(where: { $0.totalLength.utf8Length > 0 })
-          else { return false }
+          else { return nil }
           following = child
         }
       }
       cursor = parent
     }
-    return false
+    return nil
   }
 
   private static func isWordToken(_ token: TokenSyntax) -> Bool {

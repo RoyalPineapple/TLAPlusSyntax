@@ -26,7 +26,20 @@ public struct ActionFrameExprSyntax: SyntaxProtocol {
 extension ExprSyntax.Kind {
   var isActionFrameSubscript: Bool {
     switch self {
-    case .reference, .qualifiedReference, .tuple, .parentheses: true
+    case .reference, .qualifiedReference, .tuple, .parentheses,
+      .recordLiteral, .recordSet, .functionConstructor, .functionSet, .except,
+      .setEnumeration, .setFilter, .setMap, .stutteringAction, .nonstutteringAction:
+      true
+    default:
+      false
+    }
+  }
+
+  func isActionFramePosition(_ index: Int) -> Bool {
+    switch self {
+    case .stutteringAction, .nonstutteringAction: index == 3
+    case .alwaysStuttering: index == 4
+    case .fairness: index == 1
     default: false
     }
   }

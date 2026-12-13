@@ -164,6 +164,7 @@ private func failureDetail(_ failure: Failure, family: String, source: Data?) ->
   if family == "proofSteps" {
     return "structured proof step"
   }
+  if failure.family == "missingProofQed" { return "missing QED" }
   if failure.family == "unsupportedProof" {
     if failure.token == "BY" || failure.token == "PROOF" && failure.followingToken?.text == "BY" {
       return "BY"

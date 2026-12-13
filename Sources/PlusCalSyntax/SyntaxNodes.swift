@@ -247,7 +247,7 @@ public struct AlgorithmSyntax: SyntaxProtocol {
   }
 }
 
-/// A PlusCal `define` block containing TLA+ operator definitions.
+/// A PlusCal `define` block containing named operators and indexed functions.
 public struct DefinitionBlockSyntax: SyntaxProtocol {
   public let _syntaxNode: Syntax
   public let keyword: TokenSyntax
@@ -293,10 +293,6 @@ public struct DefinitionBlockSyntax: SyntaxProtocol {
     self.definitions = definitions
   }
 
-  public init(definitions: [OperatorDeclSyntax], dialect: AlgorithmSyntax.Dialect = .c, trailingSemicolon: Bool = false) {
-    self.init(rawDefinitions: definitions.map(\.rawSyntax), dialect: dialect, trailingSemicolon: trailingSemicolon)
-  }
-
   public init(definitions: DefinitionListSyntax, dialect: AlgorithmSyntax.Dialect = .c, trailingSemicolon: Bool = false) {
     self.init(rawDefinitions: definitions._syntaxNode.raw.children, dialect: dialect, trailingSemicolon: trailingSemicolon)
   }
@@ -320,7 +316,7 @@ public struct DefinitionBlockSyntax: SyntaxProtocol {
   }
 }
 
-/// The positioned TLA+ operator definitions under a PlusCal `define` block.
+/// The positioned definitions of a PlusCal `define` block.
 public struct DefinitionListSyntax: SyntaxProtocol, RandomAccessCollection {
   public let _syntaxNode: Syntax
   private let elements: [DefinitionSyntax]
@@ -345,27 +341,48 @@ public struct DefinitionListSyntax: SyntaxProtocol, RandomAccessCollection {
   public subscript(index: Int) -> DefinitionSyntax { elements[index] }
 }
 
-/// A TLA+ operator definition occupying one position in a PlusCal definition list.
-public struct DefinitionSyntax: SyntaxProtocol {
-  public let _syntaxNode: Syntax
-  public let declaration: OperatorDeclSyntax
+/// A positioned TLA+ declaration embedded in a PlusCal definition block.
+public enum DefinitionSyntax: SyntaxProtocol {
+  case `operator`(OperatorDeclSyntax)
+  case function(FunctionDeclSyntax)
 
   public init?(_ node: some SyntaxProtocol) {
-    guard node.kind == .operatorDeclaration, let declaration = OperatorDeclSyntax(positioned: Syntax(node))
-    else { return nil }
-    self._syntaxNode = node._syntaxNode
-    self.declaration = declaration
+    if let definition = OperatorDeclSyntax(node) {
+      self = .operator(definition)
+    } else if let function = FunctionDeclSyntax(node) {
+      self = .function(function)
+    } else {
+      return nil
+    }
   }
 
-  public init(_ declaration: OperatorDeclSyntax) {
-    self = Self(Syntax(root: declaration.rawSyntax))!
+  public var _syntaxNode: Syntax {
+    switch self {
+    case .operator(let definition): definition._syntaxNode
+    case .function(let function): function._syntaxNode
+    }
   }
 
-  public var name: IdentifierSyntax { declaration.name }
-  public var nameToken: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
-  public var parameters: [IdentifierSyntax] { declaration.parameters }
-  public var parameterSignatures: [OperatorSignatureSyntax] { declaration.parameterSignatures }
-  public var body: ExprSyntax { declaration.body }
+  public var body: ExprSyntax {
+    switch self {
+    case .operator(let definition): definition.body
+    case .function(let function): function.body
+    }
+  }
+
+  public var name: IdentifierSyntax {
+    switch self {
+    case .operator(let definition): definition.name
+    case .function(let function): function.name
+    }
+  }
+
+  public var nameToken: TokenSyntax {
+    switch self {
+    case .operator(let definition): definition.nameToken
+    case .function(let function): function.nameToken
+    }
+  }
 }
 
 /// A shared declaration keyword followed by one or more initialized bindings.

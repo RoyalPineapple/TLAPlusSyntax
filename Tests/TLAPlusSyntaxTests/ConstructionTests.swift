@@ -163,7 +163,7 @@ import Testing
 
 @Test func buildsOrderedRecordAndFunctionUpdates() throws {
   let name = try IdentifierSyntax(validating: "a")
-  let field = try IdentifierSyntax(validating: "x")
+  let field = try RecordFieldNameSyntax(validating: "x")
   let path = try ExceptPathSyntax([.field(field), .index(.integer(1))])
   let update = ExceptUpdateSyntax(path: path, value: .add(PreviousValueExprSyntax().expression, .integer(1)))
   let second = try ExceptUpdateSyntax(path: ExceptPathSyntax([.index(.integer(2))]), value: .integer(0))
