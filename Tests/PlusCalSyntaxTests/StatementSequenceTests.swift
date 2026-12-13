@@ -28,20 +28,22 @@ private final class AssignmentValueVisitor: SyntaxVisitor {
           y := x + 1
         };
     """)
-  #expect(loop.assignments.kind == .plusCalStatementList)
-  #expect(loop.assignments.parent?.id == loop.id)
-  #expect(loop.assignments.children(viewMode: .all).map(\.id) == loop.assignments.map(\.id))
-  #expect(loop.assignments.allSatisfy { $0.parent?.id == loop.assignments.id })
-  #expect(loop.assignments.map(\.target.text) == ["x", "y"])
-  #expect(loop.assignments.map(\.targetToken.text) == ["x", "y"])
-  #expect(loop.assignments.map(\.assignmentOperator.text) == [":=", ":="])
-  #expect(loop.assignments.map(\.value.trimmedDescription) == ["2", "x + 1"])
-  #expect(loop.assignments.map(\.trailingSemicolon?.text) == [";", nil])
-  #expect(loop.assignment?.id == loop.assignments[0].id)
+  let statements = loop.statements
+  let assignments = statements.compactMap { $0.as(AssignmentStmtSyntax.self) }
+  #expect(statements.kind == .plusCalStatementList)
+  #expect(statements.parent?.id == loop.id)
+  #expect(statements.children(viewMode: .all).map(\.id) == statements.map(\.id))
+  #expect(assignments.allSatisfy { $0.parent?.id == statements.id })
+  #expect(assignments.map(\.target.text) == ["x", "y"])
+  #expect(assignments.map(\.targetToken.text) == ["x", "y"])
+  #expect(assignments.map(\.assignmentOperator.text) == [":=", ":="])
+  #expect(assignments.map(\.value.trimmedDescription) == ["2", "x + 1"])
+  #expect(assignments.map(\.trailingSemicolon?.text) == [";", nil])
+  #expect(assignments.map(\.id) == statements.map(\.id))
 
   let visitor = AssignmentValueVisitor()
   visitor.walk(loop)
-  #expect(visitor.values == loop.assignments.map(\.value.id))
+  #expect(visitor.values == assignments.map(\.value.id))
 }
 
 @Test func plusCalKeepsTheSingletonAssignmentBuilderAndRejectsAnEmptyBody() throws {
@@ -50,19 +52,24 @@ private final class AssignmentValueVisitor: SyntaxVisitor {
   let loop = WhileStmtSyntax(condition: .boolean(true), assignment: statement)
   #expect(statement.description == "x := 0;")
   #expect(loop.description == "while (TRUE) {\n      x := 0;\n    };")
-  #expect(loop.assignments.count == 1)
-  #expect(loop.assignment?.id == loop.assignments[0].id)
+  let statements = loop.statements
+  try #require(statements.count == 1)
+  let positioned = try #require(statements.first?.as(AssignmentStmtSyntax.self))
+  #expect(positioned.id == statements[0].id)
   #expect(throws: SyntaxError.emptyList) { try WhileStmtSyntax(condition: .boolean(true), assignments: []) }
 }
 
 @Test func plusCalPositionsRepeatedRawAssignmentsIndependently() throws {
   let x = try IdentifierSyntax(validating: "x")
   let assignment = AssignmentStmtSyntax(target: x, value: .integer(1))
-  let list = AssignmentStmtListSyntax([assignment, assignment])
-  #expect(list[0].id != list[1].id)
-  #expect(list[0].id != assignment.id)
-  #expect(list[0].endPosition == list[1].position)
-  #expect(list.node(at: list[1].targetToken.id)?.id == list[1].targetToken.id)
+  let statement = StatementSyntax.assignment(assignment)
+  let list = StatementListSyntax([statement, statement])
+  let first = try #require(list[0].as(AssignmentStmtSyntax.self))
+  let second = try #require(list[1].as(AssignmentStmtSyntax.self))
+  #expect(first.id != second.id)
+  #expect(first.id != assignment.id)
+  #expect(first.endPosition == second.position)
+  #expect(list.node(at: second.targetToken.id)?.id == second.targetToken.id)
 }
 
 @Test func plusCalEditsOneAssignmentValueAndRetainsTriviaAndTranslationBytes() throws {
@@ -103,7 +110,7 @@ private final class AssignmentValueVisitor: SyntaxVisitor {
   )
   let overlay = try file.requireSingleCompleteAlgorithm()
   let overlayLoop = try #require(overlay.loop)
-  let oldAssignments = overlayLoop.assignments
+  let oldAssignments = overlayLoop.statements.compactMap { $0.as(AssignmentStmtSyntax.self) }
   let oldValue = oldAssignments[1].value
   let same = try file.replacingAssignmentValue(oldValue.id, with: .integer(2))
   #expect(same.algorithm?.id == overlay.id)
@@ -112,7 +119,7 @@ private final class AssignmentValueVisitor: SyntaxVisitor {
   let changed = try file.replacingAssignmentValue(oldValue.id, with: .integer(123))
   let updated = try changed.requireSingleCompleteAlgorithm()
   let updatedLoop = try #require(updated.loop)
-  let assignments = updatedLoop.assignments
+  let assignments = updatedLoop.statements.compactMap { $0.as(AssignmentStmtSyntax.self) }
   let newValue = assignments[1].value
   let oldSpellingRange = oldValue.trimmedRange.lowerBound.utf8Offset..<oldValue.endPosition.utf8Offset
   var expected = source

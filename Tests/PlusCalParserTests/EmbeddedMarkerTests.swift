@@ -108,7 +108,7 @@ func plusCalStillRejectsTrailingTextOutsideADecorativeLine(_ suffix: String) thr
   let algorithm = try file.requireSingleCompleteAlgorithm()
   let algorithmLoop = try #require(algorithm.loop)
   #expect(algorithm.statements?.first?.id == algorithmLoop.id)
-  #expect(algorithmLoop.assignment?.value.expressionKind == .infix(.add))
+  #expect(algorithmLoop.statements.first?.as(AssignmentStmtSyntax.self)?.value.expressionKind == .infix(.add))
   #expect(algorithm.syntaxTextBytes == source)
 }
 

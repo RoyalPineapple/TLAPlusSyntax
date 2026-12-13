@@ -67,8 +67,8 @@ import Testing
   #expect(call.name.text == "Run")
   #expect(call.arguments.isEmpty)
   #expect(call.trailingSemicolon == nil)
-  #expect(loop.assignments.isEmpty)
-  #expect(loop.assignment == nil)
+  #expect(loop.statements.map(\.id) == [call.id])
+  #expect(loop.statements.allSatisfy { !$0.is(AssignmentStmtSyntax.self) })
   #expect(algorithm.syntaxTextBytes == Array(comment.utf8))
   #expect(file.syntaxTextBytes == source)
 }

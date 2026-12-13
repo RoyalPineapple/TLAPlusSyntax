@@ -19,7 +19,7 @@ import Testing
   #expect(statements.map(\.kind) == [.plusCalLabeledStmt, .plusCalSkipStmt])
   let label = try #require(statements.first?.as(LabeledStmtSyntax.self))
   let loop = try #require(label.statement.as(WhileStmtSyntax.self))
-  let assignment = try #require(loop.assignment)
+  let assignment = try #require(loop.statements.first?.as(AssignmentStmtSyntax.self))
   #expect(label.label.text == "Loop")
   #expect(!loop.isBraced)
   #expect(loop.leftBrace == nil)
@@ -38,7 +38,7 @@ import Testing
   let range = assignment.value.trimmedRange
   expected.replaceSubrange(range.lowerBound.utf8Offset..<range.upperBound.utf8Offset, with: "2".utf8)
   #expect(edited.syntaxTextBytes == expected)
-  #expect(editedLoop.assignment?.value.trimmedDescription == "2")
+  #expect(editedLoop.statements.first?.as(AssignmentStmtSyntax.self)?.value.trimmedDescription == "2")
 }
 
 @Test func plusCalBareLoopParticipatesInDanglingElseOwnership() throws {

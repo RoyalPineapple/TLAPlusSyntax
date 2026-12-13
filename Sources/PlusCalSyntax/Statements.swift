@@ -189,11 +189,6 @@ public enum StatementSyntax: SyntaxProtocol {
     }
     return owner.children(viewMode: .all).last.flatMap { punctuation($0, ";") }
   }
-
-  var assignmentNode: AssignmentStmtSyntax? {
-    guard case .assignment(let statement) = self else { return nil }
-    return statement
-  }
 }
 
 extension StatementListSyntax {

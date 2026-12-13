@@ -670,7 +670,7 @@ private enum Fixture: String {
       expectedIDs = [target.id, write.value.id]
     } else {
       guard let loop = algorithm.loop else { throw ControlError("Missing loop") }
-      let assignments = loop.assignments
+      let assignments = loop.statements.compactMap { $0.as(AssignmentStmtSyntax.self) }
       let targets = self == .sum ? ["sum", "n"] : (self == .highest ? ["h", "i"] : ["x"])
       guard assignments.map(\.target.text) == targets,
         let last = assignments.last
