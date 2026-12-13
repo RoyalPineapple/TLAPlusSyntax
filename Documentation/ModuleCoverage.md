@@ -48,6 +48,7 @@ The production names follow the [pinned RFC grammar, lines 94–303](https://git
 | Standalone action `[A]_v` and nonstuttering `<<A>>_v`, with a name, qualified reference or tuple subscript | Delimiters | `ActionFrameExprSyntax` | Bytes | Action, subscript and stuttering flag | Expr in action or tuple members | Missing action or subscript, shared expression depth limit | — |
 | Parenthesized subscripts in action frames, boxed actions and `WF_` or `SF_` fairness | Parentheses, delimiters and fairness keywords | `ActionFrameExprSyntax`, `ExprSyntax.alwaysStuttering`, `FairnessExprSyntax` | Bytes | `ParenthesizedExprSyntax` in the frame field | Expr inside the frame parentheses | Missing right parenthesis preserves the following definition, shared expression depth limit | ParenthesizedActionFrames SANY control and missing-closer negative |
 | Direct bracket and set subscripts in action frames, boxed actions and fairness | Bracket and brace delimiters | Existing action and fairness constructors | Bytes | Positioned bracket or set expression in the frame field | Expr inside the frame or replacement with another valid frame | Missing closer or fairness action | DelimitedActionFrames SANY controls |
+| Named-call and parameterized-qualified frames | Name, argument and qualifier tokens | Existing action and fairness constructors with named calls | Bytes | Positioned frame calls and separate fairness actions | Call arguments, names and action in their original roles | Missing call or action closer and extra groups | NamedFrameCalls SANY controls |
 
 ## Proofs
 
