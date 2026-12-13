@@ -343,12 +343,16 @@ public struct Parser {
     var fields = [consumeKeyword()]
     if !isPStyle { fields.append(try expect("{", code: "plusCal.missingDefinitionBlockOpen")) }
     var definitions: [RawSyntax] = []
-    while !(isPStyle ? at("end", kind: .identifier) : at("}")), tla.currentToken.tokenKind != .endOfFile {
+    let ending = isPStyle ? "end" : "}"
+    let endingKind: TokenKind = isPStyle ? .identifier : .punctuation
+    while !at(ending, kind: endingKind), tla.currentToken.tokenKind != .endOfFile {
       let start = tla.currentToken.offset - tla.currentToken.leadingTrivia.count
       let unsupported = diagnostic(
-        "plusCal.unsupportedDefinition", "Expected a named TLA+ operator definition with an expression body."
+        "plusCal.unsupportedDefinition", "Expected a named TLA+ operator or indexed function definition."
       )
-      guard let definition = tla.parseEmbeddedOperatorDefinition(), definition.kind == .operatorDeclaration else {
+      guard let definition = tla.parseEmbeddedDefinition(stoppingBefore: ending, kind: endingKind),
+        definition.kind == .operatorDeclaration || definition.kind == .functionDeclaration
+      else {
         throw unsupported
       }
       diagnoseExpressionDelimiterIdentifiers(in: Syntax(root: definition, offset: start))

@@ -18,7 +18,7 @@ import Testing
   let algorithm = try AlgorithmSyntax(
     name: try IdentifierSyntax(validating: "MacroExample"),
     variable: VariableDeclSyntax(name: x, initialValue: .integer(0)),
-    definitionBlock: DefinitionBlockSyntax(definitions: []),
+    definitionBlock: DefinitionBlockSyntax(definitions: DefinitionListSyntax([])),
     macros: [macro],
     loop: loop
   )

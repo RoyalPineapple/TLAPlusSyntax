@@ -24,7 +24,7 @@ import Testing
   ])
   let algorithm = try AlgorithmSyntax(
     name: IdentifierSyntax(validating: "Processes"), variable: VariableDeclSyntax(name: x, initialValue: .integer(0)),
-    definitionBlock: DefinitionBlockSyntax(definitions: []), processes: [workers, single]
+    definitionBlock: DefinitionBlockSyntax(definitions: DefinitionListSyntax([])), processes: [workers, single]
   )
   let overlay = try algorithm.embedded(in: ModuleSyntax(name: algorithm.name, declarations: [])).requireSingleCompleteAlgorithm()
   let processes = try #require(overlay.processes)
