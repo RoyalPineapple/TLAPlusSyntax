@@ -112,3 +112,138 @@ import Testing
   #expect(proof.steps.last?.isQed == true)
   #expect(file.tokens().flatMap { $0.leadingTrivia + $0.spelling } == Array(source.utf8))
 }
+
+@Test func proofDefineKeepsFixityDefinitionsOrderedAndPositioned() throws {
+  let source = [
+    "---- MODULE ProofFixity ----",
+    "EXTENDS Naturals",
+    "THEOREM T == TRUE",
+    "<1>definitions. DEFINE -. x == (* λ *) x",
+    "                x :> y == y",
+    "                x^+ == x",
+    "                Ready == TRUE",
+    "<1>. QED BY DEF Ready",
+    "Tail == TRUE",
+    "====",
+  ].joined(separator: "\r\n") + "\r\n"
+  let module = try Parser.parse(source: source).requireSingleCompleteModule()
+  let steps = try #require(module.theoremDeclarations.first?.structuredProof?.steps)
+  try #require(steps.count == 2)
+  let step = try #require(steps.first?.defineStep)
+  #expect(step.keyword?.text == "DEFINE")
+  let definitions = step.definitions
+  try #require(definitions.count == 4)
+  guard case .prefixDefinition(let prefix) = definitions[0],
+    case .infixDefinition(let infix) = definitions[1],
+    case .postfixDefinition(let postfix) = definitions[2],
+    case .definition(let ordinary) = definitions[3]
+  else {
+    Issue.record("Expected prefix, infix, postfix, and named definitions.")
+    return
+  }
+  #expect(prefix.operator.text == "-.")
+  #expect(prefix.parameter.text == "x")
+  #expect(prefix.body.tokens().first?.leadingTriviaPieces.contains(.blockComment("(* λ *)")) == true)
+  #expect(infix.operator.text == ":>")
+  #expect(infix.leftParameter.text == "x")
+  #expect(infix.rightParameter.text == "y")
+  #expect(postfix.operator.text == "^+")
+  #expect(postfix.parameter.text == "x")
+  #expect(ordinary.name.text == "Ready")
+  #expect(steps.last?.isQed == true)
+  #expect(module.operatorDeclarations.first?.name.text == "Tail")
+  #expect(module.syntaxTextBytes == Array(source.utf8))
+
+  let edited = try module.replacing(prefix.body.id, with: .boolean(true))
+  var expected = Array(source.utf8)
+  let bodyRange = prefix.body.trimmedRange
+  expected.replaceSubrange(bodyRange.lowerBound.utf8Offset..<bodyRange.upperBound.utf8Offset, with: "TRUE".utf8)
+  #expect(edited.syntaxTextBytes == expected)
+  let reparsed = try Parser.parse(source: edited.syntaxTextBytes).requireSingleCompleteModule()
+  guard case .prefixDefinition(let updated)? = reparsed.theoremDeclarations.first?.structuredProof?.steps.first?.defineStep?.definitions.first else {
+    Issue.record("Expected the first proof definition to retain its fixity.")
+    return
+  }
+  #expect(updated.body.expressionKind == .booleanLiteral)
+  #expect(updated.operator.text == "-.")
+}
+
+@Test(arguments: [
+  ("-. x == x", "-."),
+  ("x :> y == y", ":>"),
+  ("x^+ == x", "^+"),
+])
+func parserReadsImplicitFixityDefinitionSteps(_ definition: String, _ symbol: String) throws {
+  let source = """
+    ---- MODULE ImplicitFixity ----
+    THEOREM T == TRUE
+    <1>definitions. \(definition)
+    <1>. QED OBVIOUS
+    ====
+    """
+  let module = try Parser.parse(source: source).requireSingleCompleteModule()
+  let proof = try #require(module.theoremDeclarations.first?.structuredProof)
+  let step = try #require(proof.steps.first?.defineStep)
+  #expect(step.keyword == nil)
+  let declaration = try #require(step.definitions.first)
+  let token: TokenSyntax
+  switch declaration {
+  case .prefixDefinition(let prefix): token = prefix.operator
+  case .infixDefinition(let infix): token = infix.operator
+  case .postfixDefinition(let postfix): token = postfix.operator
+  default:
+    Issue.record("Expected a fixity definition.")
+    return
+  }
+  #expect(token.text == symbol)
+  #expect(proof.steps.last?.isQed == true)
+  #expect(module.syntaxTextBytes == Array(source.utf8))
+}
+
+@Test func fixityExpressionsWithoutDefiningOperatorRemainProofAssertions() throws {
+  let source = """
+    ---- MODULE FixityAssertions ----
+    THEOREM T == TRUE
+    <1>a. ~FALSE
+    <1>b. x :> y
+    <1>c. x^+
+    <1>. QED OBVIOUS
+    ====
+    """
+  let module = try Parser.parse(source: source).requireSingleCompleteModule()
+  let steps = try #require(module.theoremDeclarations.first?.structuredProof?.steps)
+  try #require(steps.count == 4)
+  #expect(steps.dropLast().allSatisfy { $0.defineStep == nil })
+  #expect(steps.dropLast().map { $0.statement?.expressionKind } == [.prefix(.not), .infix(.mapTo), .postfixOperator])
+  #expect(module.syntaxTextBytes == Array(source.utf8))
+}
+
+@Test func proofDefineRecoversMissingFixityBodyBeforeAnotherDefinition() throws {
+  let source = """
+    ---- MODULE RecoveredFixity ----
+    THEOREM T == TRUE
+    <1>definitions. DEFINE -. x ==
+                    x^+ == x
+    <1>assertion. TRUE
+    <1>. QED BY <1>assertion
+    Tail == TRUE
+    ====
+    """
+  let file = Parser.parse(source: source)
+  #expect(file.diagnostics.map(\.code) == ["missingExpression"])
+  #expect(throws: ParseDiagnostic.self) { try file.requireSingleCompleteModule() }
+  let steps = try #require(file.module?.theoremDeclarations.first?.structuredProof?.steps)
+  try #require(steps.count == 3)
+  let definitions = try #require(steps.first?.defineStep?.definitions)
+  try #require(definitions.count == 2)
+  guard case .prefixDefinition(let prefix) = definitions[0], case .postfixDefinition(let postfix) = definitions[1] else {
+    Issue.record("Expected both definitions to survive recovery.")
+    return
+  }
+  #expect(prefix.body.expressionKind == .missing)
+  #expect(postfix.body.trimmedDescription == "x")
+  #expect(steps[1].statement?.expressionKind == .booleanLiteral)
+  #expect(steps.last?.isQed == true)
+  #expect(file.module?.operatorDeclarations.first?.name.text == "Tail")
+  #expect(file.syntaxTextBytes == Array(source.utf8))
+}
