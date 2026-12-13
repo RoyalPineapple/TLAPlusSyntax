@@ -83,9 +83,27 @@ extension JunctionListExprSyntax {
 
   fileprivate static func isLineBreak(_ byte: UInt8) -> Bool { byte == 10 || byte == 13 }
 
-  fileprivate static func column(after bytes: some BidirectionalCollection<UInt8>) -> Int {
-    let line = bytes.lastIndex(where: isLineBreak).map { bytes[bytes.index(after: $0)...] } ?? bytes[...]
-    return line.reduce(into: 0) { column, byte in
+  /// Verify that moving a subtree has left each list's bullets aligned.
+  static func hasAlignedBullets(in root: Syntax) -> Bool {
+    var column = 0
+    var junctionColumns: [SyntaxIdentifier: Int] = [:]
+    for token in root.tokens() {
+      column = Self.column(after: token.leadingTrivia, startingAt: column)
+      if let parent = token.parent, case .expression(.junctionList) = parent.kind,
+        token._syntaxNode.layoutIndexInParent % 2 == 0,
+        let previous = junctionColumns.updateValue(column, forKey: parent.id), previous != column
+      {
+        return false
+      }
+      column = Self.column(after: token.spelling, startingAt: column)
+    }
+    return true
+  }
+
+  fileprivate static func column(after bytes: some BidirectionalCollection<UInt8>, startingAt start: Int = 0) -> Int {
+    let lastBreak = bytes.lastIndex(where: isLineBreak)
+    let line = lastBreak.map { bytes[bytes.index(after: $0)...] } ?? bytes[...]
+    return line.reduce(into: lastBreak == nil ? start : 0) { column, byte in
       if byte == 9 {
         column += 8 - column % 8
       } else if !(0x80...0xBF).contains(byte) {

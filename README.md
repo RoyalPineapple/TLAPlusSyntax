@@ -175,9 +175,15 @@ The [Reader](Examples/Reader) client inspects the typed guard and invariant, rec
 
 ### Rewriting expressions throughout a module
 
-`SyntaxRewriter` visits expressions in postorder, including those inside
-local definitions, functions and theorem statements. Return the original
-expression for nodes you want to keep. A no-op keeps the module's revision.
+`SyntaxRewriter` visits present tokens, expressions and supported definitions
+in postorder. The callbacks for ordinary, prefix, infix and postfix operator
+definitions and indexed functions see their updated children. This includes
+definitions inside `LET`. Returned replacements are never revisited.
+Return the original node to keep it. A no-op keeps the module's revision.
+
+A token callback can change the spelling within its role. It retains the
+target's leading trivia. Renaming a definition leaves references elsewhere
+untouched. [Token and definition controls](Tests/TLAPlusSyntaxBuilderTests/TokenAndDeclarationRewriteTests.swift)
 
 ```swift
 import TLAPlusParser
@@ -478,7 +484,7 @@ The script accepts `--java /path/to/java`. Each run keeps generated modules, CFG
 | Expressions | [Integer and real literals, strings, bindings, calls, operators, selectors and action syntax](Documentation/ExpressionCoverage.md) |
 | PlusCal | [C and P dialects, statement layouts, source edits and host comments](Documentation/PlusCalCoverage.md) |
 | TLC configurations | Positioned directives, constant assignments, substitutions, module qualifiers, signed numbers, strings, booleans and sets |
-| Syntax infrastructure | Raw layouts, typed expression and token views, UTF-8 positions and edits, tree-relative identity, traversal modes, expression rewriting |
+| Syntax infrastructure | Raw layouts, typed expression and token views, UTF-8 positions and edits, tree-relative identity, traversal modes, token, expression and definition rewriting |
 | Generation | Source file, recovery and expression views, a declaration collection and visitor/rewriter dispatch. Run `CodeGeneration/generate.sh` after changing the schema. |
 | Reading files | See the supported reader subset above. Unsupported syntax remains recoverable with diagnostics. |
 

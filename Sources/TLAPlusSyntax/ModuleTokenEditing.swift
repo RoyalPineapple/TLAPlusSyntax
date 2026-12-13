@@ -7,9 +7,7 @@ extension ModuleSyntax {
     guard id.rootId === self.id.rootId else { throw SyntaxError.staleOccurrence }
     guard let occurrence = node(at: id), let token = TokenSyntax(occurrence) else { throw ModuleAssemblyError.expectedToken }
     try checkSourceDiagnostics()
-    guard token.tokenKind == replacement.tokenKind, token.presence == .present, replacement.presence == .present,
-      Self.acceptsSpelling(of: replacement, replacing: token)
-    else { throw ModuleAssemblyError.invalidTokenReplacement }
+    guard Self.acceptsReplacement(replacement, for: token) else { throw ModuleAssemblyError.invalidTokenReplacement }
 
     let trivia = preservingLeadingTrivia ? token.leadingTrivia : replacement.leadingTrivia
     if !preservingLeadingTrivia, trivia != token.leadingTrivia {
@@ -41,6 +39,11 @@ extension ModuleSyntax {
     return module
   }
 
+  static func acceptsReplacement(_ replacement: TokenSyntax, for token: TokenSyntax) -> Bool {
+    token.tokenKind == replacement.tokenKind && token.presence == .present && replacement.presence == .present
+      && acceptsSpelling(of: replacement, replacing: token)
+  }
+
   private static func acceptsSpelling(of replacement: TokenSyntax, replacing token: TokenSyntax) -> Bool {
     if replacement.spelling == token.spelling { return true }
     switch token.tokenKind {
@@ -56,6 +59,11 @@ extension ModuleSyntax {
       let bytes = replacement.spelling
       guard let first = bytes.first else { return false }
       if first != 92 { return bytes.allSatisfy { (48...57).contains($0) } }
+      switch token.parent?.kind {
+      case .proofStepMarker, .expression(.proofStepReference), .expression(.subexpressionIndex), .expression(.realLiteral):
+        return false
+      default: break
+      }
       guard bytes.count >= 3 else { return false }
       let digits = bytes.dropFirst(2)
       switch bytes[1] {

@@ -792,7 +792,7 @@ let views = [
   (name: "ProofOperatorReferenceSyntax", kind: "proofOperatorReference"),
   (name: "QuantifierBindingSyntax", kind: "quantifierBinding"),
 ]
-let fixedLayouts = [
+let fixedDeclarationLayouts = [
   (name: "InfixOperatorDeclSyntax", kind: "infixOperatorDeclaration", fields: [
     ("leftParameter", "TokenSyntax"), ("`operator`", "TokenSyntax"), ("rightParameter", "TokenSyntax"),
     ("equalEqual", "TokenSyntax"), ("body", "ExprSyntax"),
@@ -803,6 +803,8 @@ let fixedLayouts = [
   (name: "PostfixOperatorDeclSyntax", kind: "postfixOperatorDeclaration", fields: [
     ("parameter", "TokenSyntax"), ("`operator`", "TokenSyntax"), ("equalEqual", "TokenSyntax"), ("body", "ExprSyntax"),
   ]),
+]
+let fixedLayouts = fixedDeclarationLayouts + [
   (name: "RecordFieldSyntax", kind: "recordField", fields: [
     ("name", "TokenSyntax"), ("separator", "TokenSyntax"), ("value", "ExprSyntax"),
   ]),
@@ -896,9 +898,12 @@ print(
       }
   }
 
-  /// Expression callbacks run once in postorder. Returned replacements are not revisited.
+  /// Rewrite callbacks run once in postorder. Returned replacements are not revisited.
   open class SyntaxRewriter {
       public init() {}
+
+      /// Replace a present token's spelling in its existing role. The original leading trivia is retained.
+      open func visit(_ node: TokenSyntax) -> TokenSyntax { node }
 
       open func visit(_ node: ExprSyntax) -> ExprSyntax { node }
   """
@@ -906,6 +911,17 @@ print(
 for type in expressionTypes {
   print("    open func visit(_ node: \(type)) -> ExprSyntax { visit(node.expression) }")
 }
+let rewrittenDeclarations = [operatorDeclarationView, functionDeclarationView] + fixedDeclarationLayouts.map {
+  (name: $0.name, kind: $0.kind)
+}
+for view in rewrittenDeclarations {
+  print("    open func visit(_ node: \(view.name)) -> \(view.name) { node }")
+}
+print("\n    func transformDeclaration(_ node: Syntax) -> Syntax {\n        switch node.kind {")
+for view in rewrittenDeclarations {
+  print("        case .\(view.kind): return \(view.name)(node).map { Syntax(visit($0)) } ?? node")
+}
+print("        default: return node\n        }\n    }")
 print("\n    func transform(_ node: ExprSyntax) -> ExprSyntax {")
 for type in expressionTypes {
   print("        if let typed = \(type)(node) { return visit(typed) }")
