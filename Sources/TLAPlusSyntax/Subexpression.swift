@@ -43,6 +43,8 @@ extension SubexpressionNavigationExprSyntax {
   public enum Selector: String, Sendable {
     case left = "<<"
     case right = ">>"
+    case unicodeLeft = "⟨"
+    case unicodeRight = "⟩"
     case atSign = "@"
   }
 
