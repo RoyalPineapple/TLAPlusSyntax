@@ -160,7 +160,21 @@ extension Parser {
     return nil
   }
 
-  mutating func parseDefinition(stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool = { _ in false }) -> RawSyntax? {
+  enum DefinitionTerminator {
+    case none
+    case embedded(TokenKind, String)
+    case letBody
+
+    func callAsFunction(_ token: Lexer.Lexeme) -> Bool {
+      switch self {
+      case .none: return false
+      case .embedded(let kind, let spelling): return token.tokenKind == kind && token.text == spelling
+      case .letBody: return token.text == "IN"
+      }
+    }
+  }
+
+  mutating func parseDefinition(stoppingBefore isTerminator: DefinitionTerminator = .none) -> RawSyntax? {
     guard !isTerminator(currentToken) else { return nil }
     if let definition = parseUnaryOperatorDefinition(stoppingBefore: isTerminator) { return definition }
     if let definition = parseInfixDefinition(stoppingBefore: isTerminator) { return definition }
@@ -171,7 +185,7 @@ extension Parser {
   }
 
   mutating func parseLocalDeclaration(
-    stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool = { _ in false }, inProofDefinition: Bool = false
+    stoppingBefore isTerminator: DefinitionTerminator = .none, inProofDefinition: Bool = false
   ) -> RawSyntax {
     let local = consumeAnyToken()
     if inProofDefinition, at(.keyword, "INSTANCE") {
@@ -190,19 +204,19 @@ extension Parser {
   }
 
   private mutating func parseAssumptionDeclaration(
-    stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool = { _ in false }
+    stoppingBefore isTerminator: DefinitionTerminator = .none
   ) -> RawSyntax {
     var fields = [consumeAnyToken()]
     if !isTerminator(currentToken), atDefinitionStart {
       fields.append(expectIdentifier())
       fields.append(consumeAnyToken())
     }
-    fields.append(parseSequenceExpression(stoppingBefore: isTerminator))
+    fields.append(parseSequenceExpression(stoppingBefore: .definition(isTerminator)))
     return RawSyntax(.assumptionDeclaration, fields)
   }
 
   mutating func parseRecursiveDeclaration(
-    after layoutColumn: Int = -1, stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool = { _ in false }
+    after layoutColumn: Int = -1, stoppingBefore isTerminator: DefinitionTerminator = .none
   ) -> RawSyntax {
     var fields = [consumeAnyToken()]
     repeat {
@@ -296,7 +310,7 @@ extension Parser {
       fields.append(consumeAnyToken())
       fields.append(
         parseSequenceExpression(
-          stoppingBefore: { nestingLevel > 0 && Self.isAssumeProveSeparator($0) }, nestingLevel: nestingLevel
+          stoppingBefore: nestingLevel > 0 ? .assumeProve : .none, nestingLevel: nestingLevel
         )
       )
     } else {
@@ -314,7 +328,7 @@ extension Parser {
     if at(.keyword, "NEW") || newProofSymbolQualifier != nil {
       return parseNewProofSymbol(nestingLevel: nestingLevel)
     }
-    return parseSequenceExpression(stoppingBefore: Self.isAssumeProveSeparator, nestingLevel: nestingLevel)
+    return parseSequenceExpression(stoppingBefore: .assumeProve, nestingLevel: nestingLevel)
   }
 
   private enum NewProofSymbolRole: Equatable {
@@ -374,7 +388,7 @@ extension Parser {
         diagnose("invalidNewSymbolDomain", "An operator signature cannot have a membership domain.")
       }
       fields.append(consumeAnyToken())
-      fields.append(parseSequenceExpression(stoppingBefore: Self.isAssumeProveSeparator, nestingLevel: nestingLevel))
+      fields.append(parseSequenceExpression(stoppingBefore: .assumeProve, nestingLevel: nestingLevel))
     }
     return RawSyntax(.newProofSymbol, fields)
   }
@@ -426,7 +440,7 @@ extension Parser {
     return .labeled
   }
 
-  private static func isAssumeProveSeparator(_ token: Lexer.Lexeme) -> Bool {
+  static func isAssumeProveSeparator(_ token: Lexer.Lexeme) -> Bool {
     token.tokenKind == .punctuation && token.text == ","
       || token.tokenKind == .keyword && (token.text == "PROVE" || token.text == "[]PROVE")
   }
@@ -521,10 +535,10 @@ extension Parser {
     if atStandaloneProofOperator(isDefinition: isDefinition) {
       return RawSyntax(.proofOperatorReference, [consumeAnyToken()])
     }
-    return parseSequenceExpression(stoppingBefore: Self.isProofListSeparator, allowingProofOperators: true)
+    return parseSequenceExpression(stoppingBefore: .proofList, allowingProofOperators: true)
   }
 
-  private static func isProofListSeparator(_ token: Lexer.Lexeme) -> Bool {
+  static func isProofListSeparator(_ token: Lexer.Lexeme) -> Bool {
     token.tokenKind == .punctuation && token.text == "," || isProofDefinitionKeyword(token)
   }
 
@@ -558,7 +572,7 @@ extension Parser {
   }
 
   private mutating func parseOperatorDefinition(
-    stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool = { _ in false }
+    stoppingBefore isTerminator: DefinitionTerminator = .none
   ) -> RawSyntax {
     let name = expectIdentifier()
     var fields = [name] + parseOperatorParameters(stoppingBefore: isTerminator)
@@ -567,14 +581,14 @@ extension Parser {
     if at(.keyword, "INSTANCE") {
       return parseInstance(definitionHeader: fields, stoppingBefore: isTerminator)
     }
-    fields.append(parseSequenceExpression(stoppingBefore: isTerminator))
+    fields.append(parseSequenceExpression(stoppingBefore: .definition(isTerminator)))
     return RawSyntax(.operatorDeclaration, fields)
   }
 
   /// Reuse selected module declarations inside a bounded embedded language region.
   package mutating func parseEmbeddedDefinition(stoppingBefore spelling: String, kind: TokenKind) -> RawSyntax? {
     guard !hasAbandonedParsing else { return nil }
-    let isTerminator = { (token: Lexer.Lexeme) in token.tokenKind == kind && token.text == spelling }
+    let isTerminator = DefinitionTerminator.embedded(kind, spelling)
     if at(.keyword, "RECURSIVE") { return parseRecursiveDeclaration(stoppingBefore: isTerminator) }
     if atAssumptionKeyword { return parseAssumptionDeclaration(stoppingBefore: isTerminator) }
     if at(.keyword, "LOCAL") { return parseLocalDeclaration(stoppingBefore: isTerminator) }
@@ -608,7 +622,7 @@ extension Parser {
 
   /// Parse the parenthesized fields shared by module and LET operator definitions.
   mutating func parseOperatorParameters(
-    stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool = { _ in false }
+    stoppingBefore isTerminator: DefinitionTerminator = .none
   ) -> [RawSyntax] {
     guard let open = consume(if: .punctuation, "(") else { return [] }
     var fields = [open]
@@ -630,16 +644,14 @@ extension Parser {
   }
 
   private mutating func parseFunctionDefinition(
-    stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool = { _ in false }
+    stoppingBefore isTerminator: DefinitionTerminator = .none
   ) -> RawSyntax {
     var fields = [expectIdentifier(), consumeAnyToken()]
     repeat {
       let binding = parseBindingPrefix(after: -1, allowsMultipleNames: true, requiresDomain: true)
       // Before a missing bracket the domain can look like a definition head.
       // Keep definition heads on a later line as recovery boundaries.
-      let domain = parseSequenceExpression(stoppingBefore: {
-        isTerminator($0) || $0.isSpelled(.definingOperator) || ($0.tokenKind == .punctuation && ($0.text == "," || $0.text == "]"))
-      }, recoveringFunctionDomain: true)
+      let domain = parseSequenceExpression(stoppingBefore: .functionDomain(isTerminator), recoveringFunctionDomain: true)
       fields.append(RawSyntax(.quantifierBinding, binding.fields + [domain]))
       guard !hasAbandonedParsing, let comma = consume(if: .punctuation, ",") else { break }
       fields.append(comma)
@@ -649,7 +661,7 @@ extension Parser {
     } else {
       fields.append(expect(.punctuation, "]", diagnostic: "missingRightBracket"))
       fields.append(expect(.definingOperator, diagnostic: "missingDefiningOperator"))
-      fields.append(parseSequenceExpression(stoppingBefore: isTerminator))
+      fields.append(parseSequenceExpression(stoppingBefore: .definition(isTerminator)))
     }
     return RawSyntax(.functionDeclaration, fields)
   }

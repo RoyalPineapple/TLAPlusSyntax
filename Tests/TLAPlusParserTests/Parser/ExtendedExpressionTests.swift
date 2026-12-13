@@ -118,7 +118,7 @@ func parserRejectsOperatorApplicationsWithOtherCallees(_ expression: String) thr
 
 @Test func parserDoesNotConsumeCallerCloserWhenIndexCloserIsMissing() {
   var parser = Parser(Array("f[x)".utf8))
-  let expression = parser.parseSequenceExpression(stoppingBefore: { $0.text == ")" })
+  let expression = parser.parseSequenceExpression(stoppingBefore: .embedded([")"]))
   #expect(expression.kind == .expression(.functionEvaluation))
   #expect(parser.currentToken.text == ")")
   #expect(parser.diagnostics.first?.code == "missingRightBracket")

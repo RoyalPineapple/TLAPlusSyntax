@@ -2,24 +2,24 @@ import TLAPlusSyntax
 
 extension Parser {
   mutating func parseInstance(
-    definitionHeader: [RawSyntax], stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool = { _ in false }
+    definitionHeader: [RawSyntax], stoppingBefore isTerminator: DefinitionTerminator = .none
   ) -> RawSyntax {
     RawSyntax(.instanceDeclaration, definitionHeader + parseInstantiation(stoppingBefore: isTerminator))
   }
 
-  mutating func parseInstance(stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool = { _ in false }) -> RawSyntax {
+  mutating func parseInstance(stoppingBefore isTerminator: DefinitionTerminator = .none) -> RawSyntax {
     RawSyntax(.unnamedInstanceDeclaration, parseInstantiation(stoppingBefore: isTerminator))
   }
 
   /// The instantiation fields are shared by bare instances and named module definitions.
-  private mutating func parseInstantiation(stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool) -> [RawSyntax] {
+  private mutating func parseInstantiation(stoppingBefore isTerminator: DefinitionTerminator) -> [RawSyntax] {
     var fields = parseInstantiationHeader(stoppingBefore: isTerminator)
     if let keyword = consume(if: .keyword, "WITH") {
       fields.append(keyword)
       repeat {
         let header = parseInstanceSubstitutionHeader(stoppingBefore: isTerminator)
         let value = parseSequenceExpression(
-          stoppingBefore: { $0.text == "," || isTerminator($0) }, allowingOperatorArgument: true
+          stoppingBefore: .substitution(isTerminator), allowingOperatorArgument: true
         )
         fields.append(RawSyntax(.substitution, header + [value]))
         guard !hasAbandonedParsing, let comma = consume(if: .punctuation, ",") else { break }
@@ -30,7 +30,7 @@ extension Parser {
   }
 
   mutating func parseInstantiationHeader(
-    stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool = { _ in false }
+    stoppingBefore isTerminator: DefinitionTerminator = .none
   ) -> [RawSyntax] {
     let keyword = consumeAnyToken()
     if isTerminator(currentToken) || atSubstitutionClauseWithoutModule {
@@ -50,7 +50,7 @@ extension Parser {
   }
 
   mutating func parseInstanceSubstitutionHeader(
-    stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool = { _ in false }
+    stoppingBefore isTerminator: DefinitionTerminator = .none
   ) -> [RawSyntax] {
     let target: RawSyntax
     if isTerminator(currentToken) || atDefinitionStart || atParameterizedDefinitionStart || atIndexedLocalDefinitionStart
