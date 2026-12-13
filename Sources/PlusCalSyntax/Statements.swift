@@ -190,30 +190,7 @@ public enum StatementSyntax: SyntaxProtocol {
   }
 }
 
-/// The positioned statements in a braced PlusCal body.
-public struct StatementListSyntax: SyntaxProtocol, RandomAccessCollection {
-  public let _syntaxNode: Syntax
-  private let elements: [StatementSyntax]
-
-  public init?(_ node: some SyntaxProtocol) {
-    guard node.kind == .plusCalStatementList else { return nil }
-    var elements: [StatementSyntax] = []
-    for child in node.children(viewMode: .all) {
-      guard let statement = StatementSyntax(child) else { return nil }
-      elements.append(statement)
-    }
-    self._syntaxNode = node._syntaxNode
-    self.elements = elements
-  }
-
-  public init(_ elements: [StatementSyntax]) {
-    self = Self(Syntax(root: RawSyntax(.plusCalStatementList, elements.map { $0._syntaxNode.raw })))!
-  }
-
-  public var startIndex: Int { elements.startIndex }
-  public var endIndex: Int { elements.endIndex }
-  public subscript(index: Int) -> StatementSyntax { elements[index] }
-
+extension StatementListSyntax {
   // Inspect the body slot without recursively casting the statements inside it.
   static func isNonemptyLayout(_ node: Syntax) -> Bool {
     node.kind == .plusCalStatementList && !node.raw.children.isEmpty

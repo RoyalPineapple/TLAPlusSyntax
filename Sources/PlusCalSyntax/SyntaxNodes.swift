@@ -316,31 +316,6 @@ public struct DefinitionBlockSyntax: SyntaxProtocol {
   }
 }
 
-/// The positioned definitions of a PlusCal `define` block.
-public struct DefinitionListSyntax: SyntaxProtocol, RandomAccessCollection {
-  public let _syntaxNode: Syntax
-  private let elements: [DefinitionSyntax]
-
-  public init?(_ node: some SyntaxProtocol) {
-    guard node.kind == .plusCalDefinitionList else { return nil }
-    var elements: [DefinitionSyntax] = []
-    for child in node.children(viewMode: .all) {
-      guard let definition = DefinitionSyntax(child) else { return nil }
-      elements.append(definition)
-    }
-    self._syntaxNode = node._syntaxNode
-    self.elements = elements
-  }
-
-  public init(_ elements: [DefinitionSyntax]) {
-    self = Self(Syntax(root: RawSyntax(.plusCalDefinitionList, elements.map { $0._syntaxNode.raw })))!
-  }
-
-  public var startIndex: Int { elements.startIndex }
-  public var endIndex: Int { elements.endIndex }
-  public subscript(index: Int) -> DefinitionSyntax { elements[index] }
-}
-
 /// A positioned TLA+ declaration embedded in a PlusCal definition block.
 public enum DefinitionSyntax: SyntaxProtocol {
   case `operator`(OperatorDeclSyntax)
@@ -457,30 +432,7 @@ public struct VariableDeclSyntax: SyntaxProtocol {
   public var initialValue: ExprSyntax? { bindings[0].initialValue }
 }
 
-/// The positioned collection of bindings under one declaration keyword.
-public struct VariableBindingListSyntax: SyntaxProtocol, RandomAccessCollection {
-  public let _syntaxNode: Syntax
-  private let elements: [VariableBindingSyntax]
-
-  public init?(_ node: some SyntaxProtocol) {
-    guard node.kind == .plusCalVariableBindingList else { return nil }
-    var elements: [VariableBindingSyntax] = []
-    for child in node.children(viewMode: .all) {
-      guard let binding = VariableBindingSyntax(child) else { return nil }
-      elements.append(binding)
-    }
-    self._syntaxNode = node._syntaxNode
-    self.elements = elements
-  }
-
-  public init(_ elements: [VariableBindingSyntax]) {
-    self = Self(Syntax(root: RawSyntax(.plusCalVariableBindingList, elements.map { $0._syntaxNode.raw })))!
-  }
-
-  public var startIndex: Int { elements.startIndex }
-  public var endIndex: Int { elements.endIndex }
-  public subscript(index: Int) -> VariableBindingSyntax { elements[index] }
-
+extension VariableBindingListSyntax {
   static func formattedBindings(
     _ bindings: [VariableBindingSyntax], firstPrefix: String, terminatingSemicolon: Bool = false
   ) -> RawSyntax {
