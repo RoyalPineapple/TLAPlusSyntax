@@ -194,7 +194,9 @@ extension Parser {
           }
           continue
         }
-        if !hasAbandonedParsing, !atCallerTerminator, let prefix = currentPrefixOperator {
+        if !hasAbandonedParsing, !atCallerTerminator, let prefix = currentPrefixOperator,
+          unaryOperatorDefinitionKind != .prefixOperatorDeclaration
+        {
           let token = consumeAnyToken()
           frames[index].appendOperator(.prefix(prefix), token)
           continue
@@ -246,6 +248,11 @@ extension Parser {
           } else if !atSuffixBoundary, at(.integer), currentToken.spelling.allSatisfy({ (48...57).contains($0) }) {
             let indexToken = consumeAnyToken()
             frames[index].appendOperand(RawSyntax(.expression(.subexpressionIndex), [base, bang, indexToken]))
+          } else if !atLayoutBoundary, at(.punctuation),
+            SubexpressionNavigationExprSyntax.Selector(rawValue: currentToken.text) != nil
+          {
+            let selector = consumeAnyToken()
+            frames[index].appendOperand(RawSyntax(.expression(.subexpressionNavigation), [base, bang, selector]))
           } else if !atLayoutBoundary, let colon = consume(if: .punctuation, ":") {
             // After a bang the colon is the selector, including inside a PICK bound.
             frames[index].appendOperand(RawSyntax(.expression(.subexpressionColon), [base, bang, colon]))
@@ -931,21 +938,11 @@ extension Parser {
     return false
   }
 
-  private func lookaheadRecordFieldName() -> (name: RecordFieldNameSyntax, following: Lexer.Lexeme, isCompound: Bool)? {
-    guard at(.identifier) || at(.keyword) || at(.punctuation, "_") || at(.punctuation, "[]") || at(.punctuation, "@")
+  private func lookaheadRecordFieldName() -> (name: RecordFieldNameSyntax, following: Lexer.Lexeme)? {
+    guard at(.identifier) || at(.keyword) || at(.punctuation, "_") || at(.punctuation, "@"),
+      let name = try? RecordFieldNameSyntax(validating: currentToken.text)
     else { return nil }
-    let text = currentToken.text
-    let next = peek()
-    // The pinned grammar lexes the adjacent boxed proof keywords as one token.
-    if text == "[]", next.leadingTrivia.isEmpty, next.text == "ASSUME" || next.text == "PROVE",
-      let name = try? RecordFieldNameSyntax(validating: text + next.text)
-    {
-      var lookahead = lexemes
-      _ = lookahead.next()
-      return (name, lookahead.peek(), true)
-    }
-    guard let name = try? RecordFieldNameSyntax(validating: text) else { return nil }
-    return (name, next, false)
+    return (name, peek())
   }
 
   private mutating func expectFieldName(after layoutColumn: Int, role: FieldNameRole) -> RawSyntax {
@@ -959,12 +956,8 @@ extension Parser {
       diagnose("invalidExceptFieldName", "'@' cannot name a field in an EXCEPT path.")
     }
     let leadingTrivia = currentToken.leadingTrivia
-    var spelling = currentToken.spelling
+    let spelling = currentToken.spelling
     _ = consumeAnyToken()
-    if field.isCompound {
-      spelling += currentToken.spelling
-      _ = consumeAnyToken()
-    }
     return RawSyntax(RawTokenSyntax(kind: .identifier, spelling: spelling, leadingTrivia: leadingTrivia))
   }
 
@@ -1152,12 +1145,14 @@ extension Parser {
   }
 
   private var atExpressionDefinitionStart: Bool {
-    atDefinitionStart || atParameterizedDefinitionStart || atInfixDefinitionStart || atIndexedLocalDefinitionStart
+    atDefinitionStart || atParameterizedDefinitionStart || atInfixDefinitionStart
+      || unaryOperatorDefinitionKind != nil || atIndexedLocalDefinitionStart
   }
 
   private func currentLocalDefinitionKind() -> SyntaxKind? {
     if atDefinitionStart || atParameterizedDefinitionStart { return .operatorDeclaration }
     if atInfixDefinitionStart { return .infixOperatorDeclaration }
+    if let unary = unaryOperatorDefinitionKind { return unary }
     // After LET or a completed definition, a binding head suffices for recovery.
     if lookaheadPastIndexedBindingName() != nil {
       return .functionDeclaration
@@ -1230,10 +1225,17 @@ extension Parser {
   }
 
   private mutating func startLocalDefinition(_ kind: SyntaxKind, in frame: inout ExpressionSequence) {
-    if kind == .infixOperatorDeclaration {
+    switch kind {
+    case .infixOperatorDeclaration:
       frame.localDefinitionHeader = consumeInfixDefinitionHead()
       frame.localDefinition = .body(kind)
       return
+    case .prefixOperatorDeclaration, .postfixOperatorDeclaration:
+      frame.localDefinitionHeader = consumeUnaryDefinitionHead()
+      frame.localDefinition = .body(kind)
+      return
+    default:
+      break
     }
     let name = expectIdentifier()
     if kind == .functionDeclaration {
@@ -1481,6 +1483,8 @@ private struct ExpressionSequence {
       || operands.last?.kind == .expression(.subexpressionIndex)
       || operands.last?.kind == .expression(.subexpressionApplication)
       || operands.last?.kind == .expression(.subexpressionColon)
+      || operands.last?.kind == .expression(.subexpressionNavigation)
+      || operands.last?.kind == .expression(.proofStepReference)
   }
 
   /// SANY requires the label to annotate a subexpression that would have

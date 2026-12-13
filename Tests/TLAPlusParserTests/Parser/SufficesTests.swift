@@ -71,7 +71,7 @@ import Testing
   #expect(file.tokens().flatMap { $0.leadingTrivia + $0.spelling } == Array(source.utf8))
 }
 
-@Test func parserDiagnosesBoxedAssumeProveAfterSuffices() {
+@Test func parserReadsBoxedAssumeProveAfterSuffices() throws {
   let source = """
     ---- MODULE BoxedSuffices ----
     THEOREM T == TRUE
@@ -80,7 +80,9 @@ import Testing
     ====
     """
   let file = Parser.parse(source: source)
-  #expect(throws: ParseDiagnostic.self) { try file.requireSingleCompleteModule() }
-  #expect(file.diagnostics.map(\.code) == ["unsupportedAssumeProve"])
+  let module = try file.requireSingleCompleteModule()
+  let premise = try #require(module.theoremDeclarations.first?.structuredProof?.steps.first?.suffices?.statement.as(AssumeProveExprSyntax.self))
+  #expect(premise.assumptionKeyword.tokenKind == .keyword)
+  #expect(premise.proveKeyword.tokenKind == .keyword)
   #expect(file.tokens().flatMap { $0.leadingTrivia + $0.spelling } == Array(source.utf8))
 }

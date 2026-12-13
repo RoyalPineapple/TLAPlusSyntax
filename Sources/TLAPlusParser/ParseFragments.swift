@@ -130,7 +130,7 @@ extension FragmentParseResult where Value == ExprSyntax {
     ]
 
     // Compare lexer partitions. Parser-level tokens can have contextual
-    // kinds or span more than one lexeme, such as a field named []ASSUME.
+    // kinds, such as a field named []ASSUME.
     var joined = Lexer.tokenize(parts.flatMap { $0 })
     for part in parts {
       var separate = Lexer.tokenize(part)

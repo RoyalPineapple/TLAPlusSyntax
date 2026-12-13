@@ -5,7 +5,7 @@ package enum FixedPunctuation {
     let spellings = #"""
       = == => =< =| # ## ' ^ ^^ ^+ ^* ^# ~ ~> - -- -. -| -|- -+-> ---> -> * ** + ++
       < <= <: <=> <> << <- > >= >> >>_ . .. ... | || |- |= |-> |} & && $ $$ ?? % %% @ @@
-      ! !! : :: :> := ::= ( (+) (-) (.) (/) (\X) ) [ [] ] ]_ { {| } , ;
+      ! !! : :: :> := ::= ( (+) (-) (.) (/) (\X) ) [ [] []ASSUME []PROVE ] ]_ { {| } , ;
       / // /\ /= \ \/ \A \AA \E \EE \X \approx \asymp \bigcirc \bullet \cap \cdot \circ
       \cong \cup \div \doteq \equiv \geq \gg \in \intersect \land \leq \ll \lnot \lor
       \neg \notin \o \odot \ominus \oplus \oslash \otimes \prec \preceq \propto \sim

@@ -1,28 +1,37 @@
 import TLAPlusSyntax
 
 extension Parser {
-  /// Only standalone prefix spellings can introduce an operator definition.
-  /// In particular unary minus is declared with "-." and used as "-".
-  mutating func parseUnaryOperatorDefinition() -> RawSyntax? {
-    var lookahead = lexemes
-    guard let second = lookahead.next(), let equal = lookahead.next(),
-      equal.tokenKind == .punctuation, equal.text == "=="
-    else { return nil }
+  /// Require a complete definition head, since each unary symbol can also
+  /// occur in an expression.
+  var unaryOperatorDefinitionKind: SyntaxKind? {
+    let hasPrefixHead = at(.punctuation, "-.")
+      || ((at(.punctuation) || at(.keyword)) && currentToken.text != "-"
+        && ExprSyntax.PrefixOperator(spelling: currentToken.text) != nil)
+    let hasPostfixHead = at(.identifier)
+    guard hasPrefixHead || hasPostfixHead else { return nil }
 
+    var lookahead = lexemes
+    guard let second = lookahead.next() else { return nil }
     let kind: SyntaxKind
-    if at(.identifier), second.tokenKind == .punctuation, Self.isPostfixOperator(second.text) {
+    if hasPostfixHead, second.tokenKind == .punctuation, Self.isPostfixOperator(second.text) {
       kind = .postfixOperatorDeclaration
-    } else if second.tokenKind == .identifier,
-      at(.punctuation, "-.") || (currentToken.text != "-" && ExprSyntax.PrefixOperator(spelling: currentToken.text) != nil)
-    {
+    } else if hasPrefixHead, second.tokenKind == .identifier {
       kind = .prefixOperatorDeclaration
     } else {
       return nil
     }
-    let first = consumeAnyToken()
-    let secondField = consumeAnyToken()
-    let definingToken = consumeAnyToken()
-    return RawSyntax(kind, [first, secondField, definingToken, parseSequenceExpression()])
+    guard let equal = lookahead.next(), equal.tokenKind == .punctuation, equal.text == "==" else { return nil }
+    return kind
+  }
+
+  mutating func consumeUnaryDefinitionHead() -> [RawSyntax] {
+    [consumeAnyToken(), consumeAnyToken(), consumeAnyToken()]
+  }
+
+  mutating func parseUnaryOperatorDefinition() -> RawSyntax? {
+    guard let kind = unaryOperatorDefinitionKind else { return nil }
+    let head = consumeUnaryDefinitionHead()
+    return RawSyntax(kind, head + [parseSequenceExpression()])
   }
 
   static func isPostfixOperator(_ text: String) -> Bool {
