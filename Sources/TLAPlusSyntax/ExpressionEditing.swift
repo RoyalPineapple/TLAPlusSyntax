@@ -67,7 +67,8 @@ extension ExprSyntax {
   func groupedForReplacement(in parent: Syntax?, at index: Int, within root: SyntaxIdentifier? = nil) -> Self? {
     let grouped: Self
     if let parent, case .expression(let kind) = parent.kind {
-      if kind.isActionFramePosition(index), !expressionKind.isActionFrameSubscript { return nil }
+      if kind.isActionFramePosition(index), !isActionFrameSubscript { return nil }
+      if isInsideNamedActionFrame(in: parent, at: index), !isNamedActionFrame { return nil }
       if index == 0 {
         let acceptsBase = kind == .operatorApplication ? isOperatorApplicationBase : kind.acceptsBase(expressionKind)
         guard acceptsBase else { return nil }
@@ -99,6 +100,19 @@ extension ExprSyntax {
     }
     return grouped
   }
+}
+
+/// Walk only callee and qualifier edges. Each call's arguments have their own grammar.
+private func isInsideNamedActionFrame(in parent: Syntax, at index: Int) -> Bool {
+  var owner = parent
+  var childIndex = index
+  while childIndex == 0, owner.kind == .expression(.operatorApplication) || owner.kind == .expression(.qualifiedReference) {
+    childIndex = owner.layoutIndexInParent
+    guard let enclosing = owner.parent, case .expression(let kind) = enclosing.kind else { return false }
+    if kind.isActionFramePosition(childIndex) { return true }
+    owner = enclosing
+  }
+  return false
 }
 
 extension RawSyntax {
