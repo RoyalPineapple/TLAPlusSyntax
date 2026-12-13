@@ -1,6 +1,6 @@
-# Grammar, fidelity and parser decision
+# Grammar and source fidelity
 
-The [source map of reference implementations](References.md) pins the grammar, SANY operator table and stack, junction-list logic, SwiftSyntax generator, PlusCal translator and existing Tree-sitter grammar. Use them to resolve the cases below. This specification describes behavior before choosing a storage optimization or parser engine.
+The [source map of reference implementations](References.md) pins the grammar, SANY operator table and stack, junction-list logic, SwiftSyntax generator, PlusCal translator and existing Tree-sitter grammar. Use them to resolve the cases below. See the [coverage inventories](Coverage.md) for the grammar supported by the beta.
 
 ## Tree contract
 
@@ -22,7 +22,7 @@ Assign trivia consistently. For the first implementation attach inter-token triv
 
 ## First reader grammar
 
-These are implementation slices. This sketch is deliberately narrower than the language grammar.
+This historical sketch illustrates the first reader. The [expression](ExpressionCoverage.md) and [module](ModuleCoverage.md) inventories describe current support.
 
 ```text
 file         := prefix module suffix EOF
@@ -76,19 +76,8 @@ Start with these distinctions.
 - A procedure argument containing a tuple or set versus multiple arguments. Preserve `call`, `return` and `goto` control.
 - Optional generated translation and checksums. Retain intact regions verbatim. Expose a stale status on changes affecting translation. Only a trusted external operation may reestablish freshness.
 
-## Parser comparison before expansion
+## Independent parser comparison
 
-The production reader will follow SwiftParser. The second grammar is an independent comparison for the same inputs.
+The production reader follows SwiftParser. The [development comparison](../Tools/Conformance/README.md) projects native and Tree-sitter results onto the same named nodes and fields for fixed inputs. Compare original bytes and positions independently. SANY can reject a syntactically valid fixture because it contains undeclared names.
 
-Run the following small experiment once. Measure effort and correctness using identical immutable inputs. No runtime dependency choice is implied by this experiment.
-
-| Exercise | Native path | Tree-sitter path |
-|---|---|---|
-| Parse | Implement the first grammar and diagnostics in Swift | Use the pinned grammar with its compatible C runtime in a separate host package |
-| Adapt | Emit common typed views directly | Map syntax nodes and gaps between them to the same storage. Keep missing and error nodes. |
-| Compare | Project to corpus node names and fields | Use exactly the same projection contract |
-| Measure | Clean build, import cost, parse time, tree memory, release at depth | Include runtime and adapter costs, compilation on macOS and Linux, and C dependency disclosure |
-
-Start with Counter, its guard edit and three malformed variants. Add official modules, number, prefix, postfix, infix, junction and EXCEPT tests, then C/P PlusCal samples. Give each case one status among correct structure, expected rejection, unsupported, wrong tree, recovery mismatch, tool disagreement and harness error. Byte fidelity is a separate assertion. A positive syntax test can contain undeclared names. SANY's semantic rejection of such a file does not contradict a valid syntax result.
-
-**Acceptance rule.** Require exact bytes, the expected trees on advertised syntax, and the expected diagnostics on malformed controls. Investigate disagreements first against SwiftParser’s implementation strategy, then the pinned TLA+ reference grammar and SANY behavior. Keep the comparison tool outside the library. Revisit incremental parsing only after a full parse gives the expected tree.
+Keep a reduced fixture for any discrepancy. Compare the expected tree, syntax diagnostics and bytes against the pinned grammar. Check incremental results against a complete native parse of the edited source. Keep all reference tools outside the library.

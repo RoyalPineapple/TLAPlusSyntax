@@ -28,7 +28,7 @@ host libraries.
 The Examples job checks exact printing, coordinates, traversal and edits
 of parsed source. Fresh typed construction with authored layout has its
 own reparse and shape checks. Separate SANY runs assess acceptance of
-the actual bytes. [Coverage](Coverage.md), [0.0.6 development evidence](Handoff.md#evidence-at-the-006-baseline)
+the actual bytes. [Coverage](Coverage.md), [historical reconstruction results](Handoff.md#historical-records)
 
 ## Lexical and construction boundaries
 

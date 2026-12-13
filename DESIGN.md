@@ -2,23 +2,22 @@
 
 **Architecture and design for the independent Swift package**
 
-**Project rule.** Follow SwiftSyntax first. Port its components directly where practical. Keep naming, initialization, traversal, layout and parser conventions familiar to Swift contributors. Document a deviation only when the TLA+ grammar or a concrete implementation constraint requires one. The [port policy](Documentation/SwiftSyntax.md) supersedes earlier implementation options below. See [README](README.md) for what runs today.
+**Project rule.** Follow SwiftSyntax first. Port its components directly where practical. Keep naming, initialization, traversal, layout and parser conventions familiar to Swift contributors. Document a deviation only when the TLA+ grammar or a concrete implementation constraint requires one. See the [port policy](Documentation/SwiftSyntax.md) and [implementation review](Documentation/ArchitectureReview.md).
 
 Build, inspect, transform and reproduce TLA+ source from Swift. Give PlusCal its own statement grammar, share TLA+ expressions, and treat TLC configuration as a separate document. A compiler author should be able to work with SwiftSyntax and TLAPlusSyntax in a single Swift function without converting a subtree to a string to pass it to the next function.
 
-The examples below use the public package. [Delivery plan](Documentation/Plan.md) gives the build order, [language engineering](Documentation/Grammar.md) specifies parsing and printing, [integration](Documentation/Integration.md) works through a real consumer, and [references](Documentation/References.md) identifies source files to study before writing anything.
+The examples below use the public package. The [maintenance plan](Documentation/Plan.md) defines the release policy, [language engineering](Documentation/Grammar.md) specifies parsing and printing, [integration](Documentation/Integration.md) works through a real consumer, and [references](Documentation/References.md) identifies source files to study before writing anything.
 
 ## 1. Decisions
 
 | Question | Decision | Rationale |
 |---|---|---|
 | What is the primary product? | A source-accurate, immutable syntax tree with typed construction and inspection. | Generators, parsers and editors must be able to exchange the same nodes. |
-| How do we get value quickly? | Deliver a small module that can be built, inspected, locally edited, parsed and checked independently before broadening the grammar. | A renderer alone makes the hard problems of lossless editing and precedence easy to defer. |
 | Which language owns meaning? | The calling compiler owns its typed IR. TLA+ tools resolve and check TLA+. | An identifier token carries spelling. Its meaning depends on its lexical and module environments. |
 | What do we borrow? | Port the corresponding SwiftSyntax components at a recorded revision. | Use the same interfaces and source organization with independent release scheduling. |
 | What runs in a client? | Pure Swift construction, storage and printing. Parsers and builders are separate products. Java tools run only in development checks. | A model exporter should never have to install Java or a Swift compiler plugin just to print a tree. |
 | How do we parse? | Port SwiftParser infrastructure and compare against Tree-sitter on identical fixtures. | Keep the production architecture aligned with SwiftSyntax. Use the independent grammar for differential testing. |
-| Do we support PlusCal? | Yes, from the storage and source-map design onward. Start with C-syntax generation, retain both dialects, add typed parsing for both. | PlusCal is embedded in a TLA+ comment but contains TLA+ expressions. Both views must share source positions. |
+| Do we support PlusCal? | Both C-style and P-style algorithms have typed construction and parsing. | PlusCal is embedded in a TLA+ comment but contains TLA+ expressions. Both views must share source positions. |
 | Where does CFG fit? | A sibling syntax module with a dedicated grammar. | TLC command values, overrides, and selections differ from TLA+ definitions. |
 | What validates output? | Published syntax cases, independent reference tools, immutable sample modules and discriminating changes. | A parse/print round trip alone can preserve any string while understanding nothing. |
 
@@ -153,30 +152,9 @@ Diagnostics carry a stable code, severity, primary span, optional related spans 
 
 ## 5. Generate the repetitive code
 
-Study SwiftSyntax's [schema, templates and validation tests](Documentation/References.md). Build a small development-only generator. Start with a layout node, a collection and a choice. Validate these before generating hundreds of declarations.
+The [development generators](CodeGeneration/Sources) produce typed layouts, accessors, collections and traversal dispatch. The [implementation review](Documentation/ArchitectureReview.md) identifies which nodes are generated. Keep grammar choices, such as operator precedence and junction alignment, explicit in the parser.
 
-```swift
-Layout(.ifThenElseExpr, base: .expr, children: [
-    .token("ifKeyword", .ifKeyword),
-    .node("condition", .expr),
-    .token("thenKeyword", .thenKeyword),
-    .node("thenExpression", .expr),
-    .token("elseKeyword", .elseKeyword),
-    .node("elseExpression", .expr)
-])
-```
-
-One record supplies node kinds, allowed children, spelling conveniences, optionality, documentation, field names for diagnostics, accessors, replacements, casting, visitor and rewriter dispatch, structural validation, builder overloads and fixtures. List nodes specify separator ownership, minimum arity and trailing separator policy. A choice explicitly enumerates alternatives. Generate Swift code into version control so a package consumer never runs the generator. Check deterministic regeneration in a separate job.
-
-The grammar and the schema solve different problems. A parser consumes tokens and decides between ambiguous productions. The schema describes the resulting tree. Generate token and operator tables from reviewed data, keep grammar decisions explicit, and do not assume a declarative node table is a parser.
-
-### Construction order
-
-- Build the minimal schema and one generated node end to end. Keep the handwritten bootstrap small enough to delete in one change.
-- Generate expression and declaration wrappers, list builders and visitors. Handwrite the layout-sensitive printer and precedence resolver.
-- Add regions for PlusCal and translation markers. Generate statement wrappers with the same machinery.
-- Add configuration nodes with dedicated token choices.
-- Consider a shared general-purpose generator only after two real languages exercise it.
+Commit the generated Swift files alongside their schema changes. Run `CodeGeneration/generate.sh --check` to verify reproducibility. Package consumers compile the checked-in source.
 
 ## 6. Visitor and rewrite contract
 
@@ -197,4 +175,4 @@ translation stale. [Module rewriting](README.md#rewriting-expressions-throughout
 
 A TLA+ tool can adopt just the reader, rely on the printer, generate a specification, inspect a translated algorithm, or build editor features. A Swift compiler can keep syntax outside its type checker and keep its Swift-only application runtime small. An external Swift project should be able to compile the minimal example without a checkout of any particular modeling framework.
 
-The first serious adoption decision belongs after a typed refinement edit, a PlusCal translation, and a lossless parser comparison. Keep the package independent even if a future consumer decides against integrating it.
+[SwiftTLA](Documentation/Integration.md#swifttla-adoption) consumes the published package. All seven products remain independent of that client.
