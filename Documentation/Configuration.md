@@ -64,6 +64,14 @@ The following directive retains its comments in the new revision.
 directive's leading trivia before the next directive or EOF. Removing an
 internal comment requires opting in.
 
+Use `appendingBinding(_:to:leadingTrivia:)` with a `CONSTANT` or
+`CONSTANTS` directive's ID to add to that occurrence, including an empty
+section. The appended binding can retain its written trivia or receive an
+explicit prefix. For a binding with neither, the default is a space before
+the first binding and an indented line before later bindings using the
+file's first line ending (LF for a single-line input). A compact following
+directive gets one separating space if needed to keep its keyword intact.
+
 For exact composition, pass positioned directives to
 `ConfigurationSyntax(reusing:endOfFileToken:)`. Each directive keeps its
 written bytes and leading trivia, and the supplied EOF token keeps the
