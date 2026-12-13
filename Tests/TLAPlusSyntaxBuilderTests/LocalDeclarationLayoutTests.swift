@@ -8,7 +8,7 @@ import Testing
   let n = try IdentifierSyntax(validating: "N")
   let instance = UnnamedInstanceDeclSyntax(module: base, substitutions: [SubstitutionSyntax(n, value: .integer(1))])
   let boundary: Trivia = [.tabs(1), .blockComment("(* λ (* inner *) *)"), .spaces(2)]
-  let local = try LocalDeclSyntax(declaration: .unnamedInstance(instance), declarationTrivia: boundary)
+  let local = try LocalDeclSyntax(declaration: .unnamedInstance(instance), declarationTrivia: boundary).validatingLayout()
   let expected = "LOCAL\t(* λ (* inner *) *)  INSTANCE Base WITH N <- 1"
   #expect(local.syntaxTextBytes == Array(expected.utf8))
   #expect(local.declarationNode.tokens().first?.leadingTrivia == boundary.syntaxTextBytes)
@@ -16,10 +16,10 @@ import Testing
   #expect(child.parent?.id == local.id)
   #expect(child.substitutions.map(\.name.text) == ["N"])
 
-  let declaration = try #require(local.declaration)
-  #expect(DeclListSyntax([.local(declaration)]).syntaxTextBytes == local.syntaxTextBytes)
-  #expect(DeclListSyntax([.local(.unnamedInstance(instance))]).description == "LOCAL INSTANCE Base WITH N <- 1")
-  let module = try ModuleSyntax(name: "Scoped") { DeclSyntax.local(declaration) }
+  #expect(DeclListSyntax([.local(local)]).syntaxTextBytes == local.syntaxTextBytes)
+  let canonical = try LocalDeclSyntax(declaration: .unnamedInstance(instance))
+  #expect(canonical.description == "LOCAL INSTANCE Base WITH N <- 1")
+  let module = try ModuleSyntax(name: "Scoped") { local }
   let read = try Parser.parse(source: module.syntaxTextBytes).requireSingleCompleteModule()
   #expect(read.syntaxTextBytes == module.syntaxTextBytes)
   #expect(read.localDeclarations.first?.trimmedDescription == expected)
@@ -33,9 +33,10 @@ import Testing
   #expect(originalBody.bullets.count == 2)
 
   #expect(throws: ParseDiagnostic.self) {
-    try LocalDeclSyntax(declaration: .definition(definition), declarationTrivia: .space)
+    try LocalDeclSyntax(declaration: .definition(definition)).validatingLayout()
   }
   let local = try LocalDeclSyntax(declaration: .definition(definition), declarationTrivia: .carriageReturnLineFeed)
+    .validatingLayout()
   #expect(local.syntaxTextBytes == Array(("LOCAL\r\n" + source).utf8))
   let localDefinition = try #require(local.declarationNode.as(OperatorDeclSyntax.self))
   #expect(localDefinition.nameToken.leadingTrivia == Array("\r\n(* authored λ *) ".utf8))
@@ -53,12 +54,9 @@ import Testing
   #expect(throws: ModuleAssemblyError.expectedDeclaration) {
     try LocalDeclSyntax(declaration: .assumption(AssumptionDeclSyntax(statement: .boolean(true))), declarationTrivia: .space)
   }
-  #expect(throws: ModuleAssemblyError.expectedDeclaration) {
-    try LocalDeclSyntax(declaration: .local(.definition(definition)), declarationTrivia: .space)
-  }
+  let local = try LocalDeclSyntax(declaration: .definition(definition))
+  #expect(throws: ModuleAssemblyError.expectedDeclaration) { try LocalDeclSyntax(declaration: .local(local)) }
 
   let recovered = try #require(Parser.parseOperatorDefinition(source: "Broken ==").syntax)
-  #expect(throws: ParseDiagnostic.self) {
-    try LocalDeclSyntax(declaration: .definition(recovered), declarationTrivia: .space)
-  }
+  #expect(throws: ModuleAssemblyError.expectedDeclaration) { try LocalDeclSyntax(declaration: .definition(recovered)) }
 }

@@ -15,7 +15,7 @@ import TLAPlusSyntax
   let members = Array(module.declarations)
   try #require(members.count == 4)
   guard case .infixDefinition(let ordering) = members[1],
-    case .local(.infixDefinition(let local)) = members[2]
+    case .local(let localWrapper) = members[2], case .infixDefinition(let local) = localWrapper.declaration
   else { Issue.record("Expected two infix definitions"); return }
   #expect(ordering.leftParameter.text == "x")
   #expect(ordering.operator.text == #"\prec"#)

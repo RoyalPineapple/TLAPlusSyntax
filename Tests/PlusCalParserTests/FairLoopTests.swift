@@ -28,8 +28,9 @@ func plusCalKeepsTheFairMarkerAndSumSequenceLoop(_ markerSpace: String) throws {
   let loop = try #require(algorithm.loop)
   #expect(algorithm.statements?.first?.as(LabeledStmtSyntax.self)?.label.text == "a")
   #expect(loop.condition.trimmedDescription == "n =< Len(seq)")
-  #expect(loop.assignments.map(\.target.text) == ["sum", "n"])
-  #expect(loop.assignments.map(\.value.trimmedDescription) == ["sum + seq[n]", "n+1"])
+  let assignments = loop.statements.compactMap { $0.as(AssignmentStmtSyntax.self) }
+  #expect(assignments.map(\.target.text) == ["sum", "n"])
+  #expect(assignments.map(\.value.trimmedDescription) == ["sum + seq[n]", "n+1"])
   #expect(algorithm.syntaxTextBytes == Array(comment.utf8))
   #expect(file.syntaxTextBytes == source)
 }

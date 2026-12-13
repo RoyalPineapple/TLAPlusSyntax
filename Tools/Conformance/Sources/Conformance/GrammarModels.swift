@@ -315,7 +315,7 @@ private func hasInfixDefinitions(_ module: ModuleSyntax) -> Bool {
   let declarations = module.declarations
   guard declarations.count == 4,
     case .infixDefinition(let definition) = declarations[1],
-    case .local(.infixDefinition(let local)) = declarations[2],
+    case .local(let localWrapper) = declarations[2], case .infixDefinition(let local) = localWrapper.declaration,
     let example = module.operatorDeclarations.first(where: { $0.name.text == "Example" })
   else { return false }
   return definition.leftParameter.text == "x" && definition.operator.text == "\\prec"
@@ -551,7 +551,7 @@ private func hasPostfixDefinitions(_ module: ModuleSyntax) -> Bool {
   guard declarations.count == 4,
     case .postfixDefinition(let plus) = declarations[0],
     case .postfixDefinition(let star) = declarations[1],
-    case .local(.postfixDefinition(let sharp)) = declarations[2],
+    case .local(let localWrapper) = declarations[2], case .postfixDefinition(let sharp) = localWrapper.declaration,
     let values = module.operatorDeclarations.first?.body, values.expressionKind == .tuple, values.operands.count == 3
   else { return false }
   let operators = ["^+", "^*", "^#"]

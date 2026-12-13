@@ -186,8 +186,9 @@ func inspect(_ bytes: [UInt8], record: inout FileRecord) -> [UInt8]? {
 private func isSeparatorWrapper(_ module: ModuleSyntax) -> Bool {
   if case .some(.extends) = module.declarations.first,
     module.declarations.dropFirst().allSatisfy({ declaration in
-      switch declaration {
-      case .definition, .function, .local(.definition), .local(.function):
+      let member = if case .local(let local) = declaration { local.declaration } else { declaration }
+      switch member {
+      case .definition, .function:
         return true
       default:
         return false
@@ -229,7 +230,7 @@ private func editWrapper(_ module: ModuleSyntax, source: [UInt8], record: inout 
     var expected = source
     expected.insert(contentsOf: "\n----\n".utf8, at: offset)
 
-    let changed = try module.appending(.separator(TokenSyntax(.delimiter, text: "----")))
+    let changed = try insertingSeparator(in: module)
     let edited = changed.syntaxTextBytes
     guard edited == expected, changed.tokens().flatMap({ $0.leadingTrivia + $0.spelling }) == expected,
       changed.id != module.id, changed.node(at: closing.id) == nil,

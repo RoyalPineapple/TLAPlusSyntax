@@ -17,6 +17,11 @@ func localDeclarationsRetainTheirAuthoredWrapperWhenComposed(_ definition: Strin
   let local = try #require(nested.localDeclarations.first)
   #expect(local.syntaxTextBytes == expected)
   let declaration = try #require(nested.declarations.first)
+  guard case .local(let positioned) = declaration else {
+    Issue.record("Expected the declaration list to retain the LOCAL wrapper.")
+    return
+  }
+  #expect(positioned.id == local.id)
 
   let composed = DeclListSyntax([declaration])
   #expect(composed.syntaxTextBytes == expected)
@@ -31,11 +36,33 @@ func localDeclarationsRetainTheirAuthoredWrapperWhenComposed(_ definition: Strin
 
 @Test func detachedInstancesUseCanonicalLocalSpacingAcrossRepeatedComposition() throws {
   let instance = UnnamedInstanceDeclSyntax(module: try IdentifierSyntax(validating: "Base"))
-  let local = DeclListSyntax([.local(.unnamedInstance(instance))])
+  let local = try DeclListSyntax([.local(LocalDeclSyntax(declaration: .unnamedInstance(instance)))])
   #expect(local.description == "LOCAL INSTANCE Base")
   #expect(DeclListSyntax(Array(local)).syntaxTextBytes == local.syntaxTextBytes)
 
   let positioned = try #require(local.positionedElements.first?.as(LocalDeclSyntax.self))
-  let bare = try #require(positioned.declaration)
+  let bare = positioned.declaration
   #expect(DeclListSyntax([bare]).description == " INSTANCE Base")
+}
+
+@Test func typedLocalConstructionRetainsInteriorTriviaAndChecksTheChildRole() throws {
+  let definition = try Parser.parseOperatorDefinition(source: "Apply(x, (* parameter λ *) y) == (* body π *) x")
+    .requireCompleteSyntax()
+  let local = try LocalDeclSyntax(declaration: .definition(definition), declarationTrivia: .tab)
+  #expect(local.syntaxTextBytes == Array(("LOCAL\t" + definition.description).utf8))
+  let module = try ModuleSyntax(name: "Scoped") { local }
+  let reread = try Parser.parse(source: module.syntaxTextBytes).requireSingleCompleteModule()
+  let wrapped = try #require(reread.localDeclarations.first)
+  #expect(wrapped.trimmedDescription == local.description)
+  #expect(wrapped.declarationNode.parent?.id == wrapped.id)
+
+  let name = try IdentifierSyntax(validating: "x")
+  #expect(throws: ModuleAssemblyError.expectedDeclaration) {
+    try LocalDeclSyntax(declaration: .variables(VariablesDeclSyntax([name])))
+  }
+  let malformed = Parser.parseOperatorDefinition(source: "Broken ==")
+  let recovered = try #require(malformed.syntax)
+  #expect(throws: ModuleAssemblyError.expectedDeclaration) {
+    try LocalDeclSyntax(declaration: .definition(recovered))
+  }
 }

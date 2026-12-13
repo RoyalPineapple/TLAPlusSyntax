@@ -70,7 +70,7 @@ private func require(_ condition: Bool, _ description: String) throws {
   if !condition { throw Failure(description) }
 }
 
-private func run(_ command: [String], in directory: URL, log: String) throws -> Data {
+private func run(_ command: [String], in directory: URL, log: String, timeout: Int = 120) throws -> Data {
   let output = directory.appendingPathComponent(log + ".log")
   try Data().write(to: output)
   let handle = try FileHandle(forWritingTo: output)
@@ -85,7 +85,7 @@ private func run(_ command: [String], in directory: URL, log: String) throws -> 
   let exited = DispatchSemaphore(value: 0)
   child.terminationHandler = { _ in exited.signal() }
   try child.run()
-  let timedOut = exited.wait(timeout: .now() + 120) == .timedOut
+  let timedOut = exited.wait(timeout: .now() + .seconds(timeout)) == .timedOut
   if timedOut { child.terminate() }
   child.waitUntilExit()
   let result = CommandResult(command: command, exit: child.terminationStatus, timedOut: timedOut)
@@ -276,7 +276,7 @@ private func main(_ arguments: [String]) throws {
   let java = [javaPath] + javaArguments + ["-Xmx512m", "-XX:+UseParallelGC", "-cp", jar.path]
   let build = ["swift", "build", "--package-path", root.appendingPathComponent("Examples/PlusCalCounter").path,
     "-c", "release", "--jobs", "2"]
-  _ = try run(build, in: evidence, log: "build")
+  _ = try run(build, in: evidence, log: "build", timeout: 300)
   let location = try text(run(build + ["--show-bin-path"], in: evidence, log: "bin"))
   guard let bin = location.split(whereSeparator: \.isNewline).last else {
     throw Failure("SwiftPM did not report the PlusCalCounter executable directory")

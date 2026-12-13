@@ -36,14 +36,14 @@ private let counterComment = """
 
   let loop = try #require(algorithm.loop)
   let label = try #require(algorithm.statements?.first?.as(LabeledStmtSyntax.self))
+  let assignment = try #require(loop.statements.first?.as(AssignmentStmtSyntax.self))
   #expect(label.label.text == "Advance")
-  #expect(loop.assignment?.target.text == "count")
+  #expect(assignment.target.text == "count")
   #expect(loop.condition.expressionKind == .infix(.lessThan))
-  #expect(loop.assignment?.value.expressionKind == .infix(.add))
+  #expect(assignment.value.expressionKind == .infix(.add))
   let labelToken = label.labelToken
   #expect(input[byteRange(labelToken.trimmedRange)].elementsEqual("Advance".utf8))
   #expect(input[byteRange(loop.condition.trimmedRange)].elementsEqual("count < 3".utf8))
-  let assignment = try #require(loop.assignment)
   #expect(input[byteRange(assignment.value.trimmedRange)].elementsEqual("count + 1".utf8))
 }
 
@@ -66,8 +66,9 @@ private let counterComment = """
   #expect(algorithm.statements?.first?.id == loop.id)
   #expect(loop.tokens().first?.text == "while")
   #expect(loop.condition.expressionKind == .infix(.lessThan))
-  #expect(loop.assignment?.target.text == "count")
-  #expect(loop.assignment?.value.expressionKind == .infix(.add))
+  let assignment = try #require(loop.statements.first?.as(AssignmentStmtSyntax.self))
+  #expect(assignment.target.text == "count")
+  #expect(assignment.value.expressionKind == .infix(.add))
   #expect(file.algorithmRange == prefix.utf8.count..<(prefix.utf8.count + comment.utf8.count))
   #expect(algorithm.syntaxTextBytes == Array(comment.utf8))
   #expect(file.syntaxTextBytes == source)
@@ -94,7 +95,7 @@ private let counterComment = """
   let algorithmLoop = try #require(algorithm.loop)
   let condition = try #require(algorithmLoop.condition.as(InfixOperatorExprSyntax.self))
   #expect(condition.leftOperand.expressionKind == .parentheses)
-  #expect(algorithmLoop.assignment?.value.expressionKind == .stringLiteral)
+  #expect(algorithmLoop.statements.first?.as(AssignmentStmtSyntax.self)?.value.expressionKind == .stringLiteral)
   #expect(file.syntaxTextBytes == input)
 }
 

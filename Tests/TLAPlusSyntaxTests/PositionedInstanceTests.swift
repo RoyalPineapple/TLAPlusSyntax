@@ -13,7 +13,8 @@ import TLAPlusSyntax
   #expect(Set(named.substitutions.map(\.id)).count == 2)
   #expect(named.substitutions.first?.parent?.id == named.id)
 
-  let module = try ModuleSyntax(name: IdentifierSyntax(validating: "Assembly"), declarations: [.local(.instance(named)), .unnamedInstance(bare)])
+  let wrapper = try LocalDeclSyntax(declaration: .instance(named))
+  let module = try ModuleSyntax(name: IdentifierSyntax(validating: "Assembly"), declarations: [.local(wrapper), .unnamedInstance(bare)])
   #expect(module.description == "---- MODULE Assembly ----\nLOCAL Math == INSTANCE Arithmetic WITH n <- 2, n <- 2\nINSTANCE Arithmetic WITH n <- 2\n====\n")
   let local = try #require(module.localDeclarations.first)
   let anchored = try #require(InstanceDeclSyntax(local.declarationNode))

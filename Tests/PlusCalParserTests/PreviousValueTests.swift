@@ -15,7 +15,8 @@ import Testing
     """#
   let file = Parser.parse(source: Array(source.utf8))
   let algorithm = try file.requireSingleCompleteAlgorithm()
-  let writes = try #require(algorithm.loop?.assignments)
+  let statements = try #require(algorithm.loop?.statements)
+  let writes = statements.compactMap { $0.as(AssignmentStmtSyntax.self) }
   let base = try #require(writes.first?.value.operands.first)
   #expect(base.expressionKind == .infix(.union))
   let previous = try #require(base.operands.first?.as(PreviousValueExprSyntax.self))

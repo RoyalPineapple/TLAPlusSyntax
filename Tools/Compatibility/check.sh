@@ -3,11 +3,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 host="$(swiftc -print-target-info | python3 -c 'import json, sys; print(json.load(sys.stdin)["paths"]["runtimeResourcePath"] + "/host")')"
-# CI has just tested this checkout in Release. Building only the parser
-# target again can trigger a full recompilation with another build plan.
+# After Release tests, reuse their built products. A standalone invocation
+# builds the library products before compiling the external client.
 case "$#" in
   0)
-    swift build -c release --target PlusCalParser
+    swift build -c release
     bin="$(swift build -c release --show-bin-path)"
     ;;
   2)
@@ -18,7 +18,7 @@ case "$#" in
 esac
 # Swift Build emits a module directory and a single object per target.
 # SwiftPM's native layout puts per-file objects beside a Modules directory.
-targets=(TLAPlusSyntax TLAPlusParser PlusCalSyntax PlusCalParser)
+targets=(TLAPlusSyntax TLAPlusParser TLAPlusSyntaxBuilder PlusCalSyntax PlusCalParser TLCSyntax TLCParser)
 objects=()
 if [[ -f "$bin/PlusCalParser.o" ]]; then
   modules=$bin
