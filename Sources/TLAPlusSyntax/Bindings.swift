@@ -228,7 +228,7 @@ extension BuiltinSetExprSyntax {
 extension SetFilterExprSyntax {
   public init(name: IdentifierSyntax, domain: ExprSyntax, predicate: ExprSyntax) throws {
     let binding = try QuantifierBindingSyntax(names: [name], domain: domain)
-    self.init(binding: binding, predicate: predicate, colonTrivia: [32], predicateTrivia: [32] + predicate.node.leadingTrivia)
+    try self.init(binding: binding, predicate: predicate)
   }
 
   /// Construct a set filter with explicit trivia before the colon and predicate.
@@ -237,6 +237,23 @@ extension SetFilterExprSyntax {
     name: IdentifierSyntax, domain: ExprSyntax, predicate: ExprSyntax,
     colonTrivia: Trivia, predicateTrivia: Trivia = .space
   ) throws {
+    let binding = try QuantifierBindingSyntax(names: [name], domain: domain)
+    try self.init(binding: binding, predicate: predicate, colonTrivia: colonTrivia, predicateTrivia: predicateTrivia)
+  }
+
+  /// Construct a set filter over one name or a nonempty tuple of names.
+  /// The binding retains its punctuation and comments and must include a domain.
+  /// A multi-item domain junction starts on its own line so its bullets stay aligned.
+  public init(
+    binding: QuantifierBindingSyntax, predicate: ExprSyntax, colonTrivia: Trivia = .space, predicateTrivia: Trivia = .space
+  ) throws {
+    let names = binding.names
+    guard let domain = binding.domain, !names.isEmpty, binding.isTuple || names.count == 1,
+      names.allSatisfy({ (try? IdentifierSyntax(validating: $0.text)) != nil }),
+      binding.children(viewMode: .all).compactMap({ TokenSyntax($0) }).allSatisfy({ $0.presence == .present }),
+      domain.hasCompleteExpressionSyntax, domain.expressionKind != .lambda, domain.expressionKind != .operatorReference
+    else { throw SyntaxError.invalidQuantifierBindings }
+    _ = try checkedExpressionTrivia(Trivia(bytes: binding._syntaxNode.raw.leadingTrivia))
     let beforeColon = try checkedExpressionTrivia(colonTrivia)
     let afterColon = predicateTrivia.syntaxTextBytes + predicate.node.leadingTrivia
     guard ModuleSyntax.acceptsLeadingTrivia(afterColon) else { throw SyntaxError.invalidTrivia }
@@ -250,15 +267,19 @@ extension SetFilterExprSyntax {
       default: break
       }
     }
-    let binding = try QuantifierBindingSyntax(names: [name], domain: domain)
-    self.init(binding: binding, predicate: predicate, colonTrivia: beforeColon, predicateTrivia: afterColon)
-  }
-
-  private init(binding: QuantifierBindingSyntax, predicate: ExprSyntax, colonTrivia: [UInt8], predicateTrivia: [UInt8]) {
-    expression = ExprSyntax(node: RawSyntax(.expression(.setFilter), [
-      .leaf("{"), binding._syntaxNode.raw, .leaf(":").withLeadingTrivia(colonTrivia),
-      predicate.node.withLeadingTrivia(predicateTrivia), .leaf("}"),
+    guard predicate.hasCompleteExpressionSyntax,
+      predicate.expressionKind != .lambda, predicate.expressionKind != .operatorReference
+    else { throw SyntaxError.expectedExpression }
+    var placedBinding = binding._syntaxNode.raw
+    if case .junctionList = domain.expressionKind, domain.node.children.count > 2 {
+      placedBinding.children[placedBinding.children.count - 1] = try JunctionListExprSyntax.placingElement(domain, below: -2)
+    }
+    let filter = ExprSyntax(node: RawSyntax(.expression(.setFilter), [
+      .leaf("{"), placedBinding, .leaf(":").withLeadingTrivia(beforeColon),
+      predicate.node.withLeadingTrivia(afterColon), .leaf("}"),
     ]))
+    guard JunctionListExprSyntax.hasAlignedBullets(in: filter._syntaxNode) else { throw SyntaxError.invalidIndentation }
+    expression = filter
   }
 }
 

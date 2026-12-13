@@ -35,12 +35,12 @@ extension OperatorReferenceExprSyntax {
     acceptsReferenceSymbol(spelling, kind: kind) || (kind == .punctuation && isCartesianSpelling(spelling))
   }
 
-  package static func acceptsUnqualifiedCallee(_ spelling: [UInt8], kind: TokenKind) -> Bool {
+  package static func acceptsUnqualifiedHead(_ spelling: [UInt8], kind: TokenKind) -> Bool {
     guard kind == .punctuation, !alignedJunctionSpellings.contains(spelling), acceptsStandaloneSymbol(spelling, kind: kind) else {
       return false
     }
     // The expression grammar consumes ordinary prefix operators before
-    // looking for nonfix applications. Standalone minus is spelled '-.'.
+    // looking for nonfix applications or selectors. Standalone minus is spelled '-.'.
     return ExprSyntax.PrefixOperator(spelling: String(decoding: spelling, as: UTF8.self)) == nil
   }
 

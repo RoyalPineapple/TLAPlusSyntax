@@ -109,8 +109,12 @@ extension Parser {
           continue
         }
         if !hasAbandonedParsing, !atCallerTerminator,
-          atUnqualifiedSymbolicCall(after: frames[index].layoutColumn, stoppingBefore: { usesCallerTerminator && isTerminator($0) })
+          atUnqualifiedSymbolicHead(after: frames[index].layoutColumn, stoppingBefore: { usesCallerTerminator && isTerminator($0) })
         {
+          if peek().text == "!" {
+            frames[index].appendOperand(RawSyntax(.expression(.operatorReference), [consumeAnyToken()]))
+            continue
+          }
           guard nestingLevel + index < maximumNestingLevel else {
             abandonParsing("maximumNestingLevel", "Expression nesting exceeds the parser limit.")
             continue
@@ -582,14 +586,15 @@ extension Parser {
     !atProofStepStart && OperatorReferenceExprSyntax.acceptsReferenceSymbol(currentToken.spelling, kind: currentToken.tokenKind)
   }
 
-  private func atUnqualifiedSymbolicCall(
+  private func atUnqualifiedSymbolicHead(
     after layoutColumn: Int, stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool
   ) -> Bool {
-    guard OperatorReferenceExprSyntax.acceptsUnqualifiedCallee(currentToken.spelling, kind: currentToken.tokenKind) else {
+    guard OperatorReferenceExprSyntax.acceptsUnqualifiedHead(currentToken.spelling, kind: currentToken.tokenKind) else {
       return false
     }
-    let open = peek()
-    return open.column > layoutColumn && open.tokenKind == .punctuation && open.text == "(" && !isTerminator(open)
+    let next = peek()
+    return next.column > layoutColumn && next.tokenKind == .punctuation
+      && (next.text == "(" || next.text == "!") && !isTerminator(next)
   }
 
   private func followingTokenEndsExpression(stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool) -> Bool {
@@ -1630,6 +1635,7 @@ private struct ExpressionSequence {
 
   var hasQualifiedReferenceBase: Bool {
     hasOperatorApplicationBase || operands.last?.kind == .expression(.operatorApplication)
+      || operands.last?.kind == .expression(.operatorReference)
       || operands.last?.kind == .expression(.subexpressionIndex)
       || operands.last?.kind == .expression(.subexpressionApplication)
       || operands.last?.kind == .expression(.subexpressionColon)

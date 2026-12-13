@@ -25,8 +25,20 @@ extension PostfixOperatorExprSyntax {
 
 extension PostfixOperatorDeclSyntax {
   public init(parameter: IdentifierSyntax, operator op: ExprSyntax.PostfixOperator, body: ExprSyntax) {
+    self.init(parameter: parameter, operatorSpelling: op.rawValue, body: body)
+  }
+
+  /// Construct a postfix definition with its written spelling, including prime.
+  public init(parameter: IdentifierSyntax, validatingOperator spelling: String, body: ExprSyntax) throws {
+    guard OperatorSignatureSyntax.acceptsOperator(spelling, kind: .punctuation, fixity: .postfix),
+      OperatorReferenceExprSyntax.acceptsStandaloneSymbol(Array(spelling.utf8), kind: .punctuation)
+    else { throw SyntaxError.expectedOperatorName }
+    self.init(parameter: parameter, operatorSpelling: spelling, body: body)
+  }
+
+  private init(parameter: IdentifierSyntax, operatorSpelling: String, body: ExprSyntax) {
     _syntaxNode = Syntax(root: RawSyntax(.postfixOperatorDeclaration, [
-      parameter.node, .leaf(op.rawValue), .leaf("==", space: " "), body.node.prefixed(" "),
+      parameter.node, .leaf(operatorSpelling), .leaf("==", space: " "), body.node.prefixed(" "),
     ]))
   }
 }
