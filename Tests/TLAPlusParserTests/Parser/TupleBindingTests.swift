@@ -2,19 +2,21 @@ import TLAPlusParser
 import TLAPlusSyntax
 import Testing
 
-@Test func parserReadsTupleBindingsInQuantifiersSetsAndFunctionConstructors() throws {
+@Test(arguments: ["<<", "⟨"])
+func parserReadsTupleBindingsInQuantifiersSetsAndFunctionConstructors(_ opening: String) throws {
+  let closing = opening == "<<" ? ">>" : "⟩"
   let source = #"""
     ---- MODULE TupleBindings ----
     EXTENDS Naturals
-    Pairs == {<<1, 2>>}
-    Bound == \A <<x, y>> \in Pairs, z \in Nat : x + y = z
-    Choice == CHOOSE <<x, y>> ∈ Pairs : x < y
-    Unbounded == CHOOSE <<x, y>> : x = y
-    Filter == {<<x, y>> \in Nat \X Nat : x > 0}
-    Mapped == {x + y : <<x, y>> \in Pairs}
-    Built == [<<x, y>> \in Pairs |-> x + y]
-    Elements == {<<x, y>> \in Pairs}
-    Action == [<<x, y>> \in Pairs]_state
+    Pairs == {\#(opening)1, 2\#(closing)}
+    Bound == \A \#(opening)x, y\#(closing) \in Pairs, z \in Nat : x + y = z
+    Choice == CHOOSE \#(opening)x, y\#(closing) ∈ Pairs : x < y
+    Unbounded == CHOOSE \#(opening)x, y\#(closing) : x = y
+    Filter == {\#(opening)x, y\#(closing) \in Nat \X Nat : x > 0}
+    Mapped == {x + y : \#(opening)x, y\#(closing) \in Pairs}
+    Built == [\#(opening)x, y\#(closing) \in Pairs |-> x + y]
+    Elements == {\#(opening)x, y\#(closing) \in Pairs}
+    Action == [\#(opening)x, y\#(closing) \in Pairs]_state
     ====
     """#
   let module = try Parser.parse(source: source).requireSingleCompleteModule()
@@ -43,18 +45,20 @@ import Testing
   #expect(module.syntaxTextBytes == Array(source.utf8))
 }
 
-@Test func parserSharesTupleBindingsAcrossModuleLocalAndProofDefinitions() throws {
+@Test(arguments: ["<<", "⟨"])
+func parserSharesTupleBindingsAcrossModuleLocalAndProofDefinitions(_ opening: String) throws {
+  let closing = opening == "<<" ? ">>" : "⟩"
   let source = #"""
     ---- MODULE ScopedTuples ----
     EXTENDS Naturals
-    Pairs == {<<1, 2>>}
-    F[<<x, y>> \in Pairs, z ∈ Nat] == x + y + z
-    Read == LET G[<<u, v>> \in Pairs] == u IN G[<<1, 2>>]
+    Pairs == {\#(opening)1, 2\#(closing)}
+    F[\#(opening)x, y\#(closing) \in Pairs, z ∈ Nat] == x + y + z
+    Read == LET G[\#(opening)u, v\#(closing) \in Pairs] == u IN G[\#(opening)1, 2\#(closing)]
     THEOREM T == TRUE
-    <1>a. TAKE <<x, y>> \in Pairs
-    <1>b. PICK <<p, q>> \in Pairs : p = q
+    <1>a. TAKE \#(opening)x, y\#(closing) \in Pairs
+    <1>b. PICK \#(opening)p, q\#(closing) \in Pairs : p = q
       OBVIOUS
-    <1>c. DEFINE H[<<a, b>> \in Pairs] == a
+    <1>c. DEFINE H[\#(opening)a, b\#(closing) \in Pairs] == a
     <1>. QED OBVIOUS
     ====
     """#
@@ -78,10 +82,12 @@ import Testing
   #expect(module.syntaxTextBytes == Array(source.utf8))
 }
 
-@Test func parserRecoversMissingTupleBinderEndBeforeMembershipAndFollowingDefinition() throws {
+@Test(arguments: ["<<", "⟨"])
+func parserRecoversMissingTupleBinderEndBeforeMembershipAndFollowingDefinition(_ opening: String) throws {
+  let closing = opening == "<<" ? ">>" : "⟩"
   let source = #"""
     ---- MODULE RecoveredTuple ----
-    Value == \A <<x, y \in Pairs : TRUE
+    Value == \A \#(opening)x, y \in Pairs : TRUE
     Following == TRUE
     ====
     """#
@@ -91,9 +97,10 @@ import Testing
   let definitions = try #require(file.module?.operatorDeclarations)
   try #require(definitions.map(\.name.text) == ["Value", "Following"])
   let value = try #require(definitions[0].body.as(QuantifiedExprSyntax.self))
+  #expect(value.bindings.first?.isTuple == true)
   #expect(value.bindings.first?.names.map(\.text) == ["x", "y"])
   #expect(value.bindings.first?.domain?.trimmedDescription == "Pairs")
-  #expect(file.tokens(viewMode: .all).filter { $0.presence == .missing }.map(\.text) == [">>"])
+  #expect(file.tokens(viewMode: .all).filter { $0.presence == .missing }.map(\.text) == [closing])
   #expect(file.syntaxTextBytes == Array(source.utf8))
 }
 

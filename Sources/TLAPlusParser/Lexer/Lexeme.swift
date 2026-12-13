@@ -35,5 +35,17 @@ extension Lexer {
     func startsModuleHeader(followedBy keyword: Self) -> Bool {
       tokenKind == .delimiter && spelling.first == 45 && keyword.tokenKind == .keyword && keyword.text == "MODULE"
     }
+
+    var tupleOpening: TupleDelimiter? {
+      tokenKind == .punctuation ? TupleDelimiter(rawValue: text) : nil
+    }
+
+    var isTupleClosing: Bool {
+      tokenKind == .punctuation && TupleDelimiter.isClosing(text)
+    }
+
+    var isTupleActionClosing: Bool {
+      tokenKind == .punctuation && TupleDelimiter.isActionClosing(text)
+    }
   }
 }

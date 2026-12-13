@@ -760,7 +760,7 @@ extension Parser {
     var lookahead = lexemes
     _ = lookahead.next()
     guard let binder = lookahead.next() else { return false }
-    if binder.tokenKind == .punctuation, binder.text == "<<" { return true }
+    if binder.tupleOpening != nil { return true }
     guard binder.tokenKind == .identifier, let separator = lookahead.next() else { return false }
     return separator.tokenKind == .punctuation
       && (separator.text == "," || ExprSyntax.Operator(spelling: separator.text) == .member)
