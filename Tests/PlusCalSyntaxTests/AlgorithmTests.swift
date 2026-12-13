@@ -168,7 +168,7 @@ private func makeCounterAlgorithm(initialValue: ExprSyntax = .integer(0)) throws
     """
   #expect(algorithm.description == expectedComment)
   #expect(loop.tokens().first?.text == "while")
-  let module = try ModuleSyntax(name: algorithm.name, declarations: [])
+  let module = try ModuleSyntax(name: ModuleNameSyntax(algorithm.name), declarations: [])
   let file = algorithm.embedded(in: module)
   let overlay = try file.requireSingleCompleteAlgorithm()
   let overlayLoop = try #require(overlay.loop)

@@ -6,12 +6,12 @@ import TLAPlusSyntax
 func generatedModulePreservesHeaderMarkersDependenciesAndFinalTrivia(lineBreak: String, hasFinalNewline: Bool) throws {
   let newline = Trivia(bytes: Array(lineBreak.utf8))
   let finalTrivia: Trivia = hasFinalNewline ? newline : []
-  let name = try IdentifierSyntax(validating: "Assembly")
+  let name = try ModuleNameSyntax(validating: "Assembly")
   let dependencyOrder = ["Integers", "Sequences", "FiniteSets", "TLC", "Util"]
-  let imports = try dependencyOrder.map { try IdentifierSyntax(validating: $0) }
+  let imports = try dependencyOrder.map { try ModuleNameSyntax(validating: $0) }
   let base = try IdentifierSyntax(validating: "Base")
   let extra = try IdentifierSyntax(validating: "Extra")
-  let arithmetic = try IdentifierSyntax(validating: "Arithmetic")
+  let arithmetic = try ModuleNameSyntax(validating: "Arithmetic")
   let instance = try InstanceDeclSyntax("Math", module: arithmetic, substitutions: [
     SubstitutionSyntax(base, value: .integer(2)), SubstitutionSyntax(extra, value: .integer(5)),
   ])
@@ -41,7 +41,7 @@ func generatedModulePreservesHeaderMarkersDependenciesAndFinalTrivia(lineBreak: 
   #expect(parsed.syntaxTextBytes == built.syntaxTextBytes)
   #expect(parsed.extendsDeclaration?.names.map(\.text) == dependencyOrder)
   let target = try #require(parsed.extendsDeclaration?.nameTokens.dropFirst().first)
-  let changed = try parsed.replacingImport(target.id, with: IdentifierSyntax(validating: "Bags"))
+  let changed = try parsed.replacingImport(target.id, with: ModuleNameSyntax(validating: "Bags"))
   var changedBytes = Array(expected.utf8)
   changedBytes.replaceSubrange(target.positionAfterSkippingLeadingTrivia.utf8Offset..<target.endPosition.utf8Offset,
     with: "Bags".utf8)
@@ -51,7 +51,7 @@ func generatedModulePreservesHeaderMarkersDependenciesAndFinalTrivia(lineBreak: 
 }
 
 @Test func explicitInsertionKeepsExistingFooterTrivia() throws {
-  let module = try ModuleSyntax(name: IdentifierSyntax(validating: "Compact"), declarations: DeclListSyntax([]),
+  let module = try ModuleSyntax(name: ModuleNameSyntax(validating: "Compact"), declarations: DeclListSyntax([]),
     beforeTerminator: .space, afterTerminator: [])
   let value = try OperatorDeclSyntax("Value", body: .integer(0))
   let edited = try module.inserting(.definition(value), at: 0, leadingTrivia: .newline)
@@ -63,7 +63,7 @@ func generatedModulePreservesHeaderMarkersDependenciesAndFinalTrivia(lineBreak: 
 func exactModuleAssemblyKeepsEmptyAndBlankBodies(lineBreak: String, hasBlankLine: Bool) throws {
   let newline = Trivia(bytes: Array(lineBreak.utf8))
   let body: Trivia = hasBlankLine ? newline + newline : newline
-  let module = try ModuleSyntax(name: IdentifierSyntax(validating: "Empty"), declarations: DeclListSyntax([]),
+  let module = try ModuleSyntax(name: ModuleNameSyntax(validating: "Empty"), declarations: DeclListSyntax([]),
     beforeTerminator: body, afterTerminator: [])
   #expect(module.syntaxTextBytes == Array(("---- MODULE Empty ----" + body.description + "====").utf8))
   let parsed = try Parser.parse(source: module.syntaxTextBytes).requireSingleCompleteModule()

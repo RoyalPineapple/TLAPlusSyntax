@@ -23,7 +23,7 @@ import Testing
       }
     } *)
     """)
-  let module = try ModuleSyntax(name: name, declarations: [])
+  let module = try ModuleSyntax(name: ModuleNameSyntax(name), declarations: [])
   let file = algorithm.embedded(in: module)
   let overlay = try file.requireSingleCompleteAlgorithm()
   let body = try #require(overlay.statements)
@@ -65,7 +65,7 @@ import Testing
   #expect(conditional.trailingSemicolon?.parent?.kind == .plusCalSkipStmt)
 
   let algorithm = try AlgorithmSyntax(name: name, variable: VariableDeclSyntax(name: x), statements: [.ifStatement(conditional)])
-  let file = algorithm.embedded(in: try ModuleSyntax(name: name, declarations: []))
+  let file = algorithm.embedded(in: try ModuleSyntax(name: ModuleNameSyntax(name), declarations: []))
   let overlay = try file.requireSingleCompleteAlgorithm()
   let original = try #require(overlay.statements?.first?.as(IfStmtSyntax.self))
   let changed = try file.replacingIfCondition(original.condition.id, with: .boolean(false))

@@ -17,7 +17,7 @@ func checkedOperatorSpellingsRoundTripInArgumentAndSubstitutionRoles(_ spelling:
 
   let substitution = try SubstitutionSyntax(operator: symbol, value: symbol.expression)
   let module = try ModuleSyntax(name: "SymbolicSpellings") {
-    UnnamedInstanceDeclSyntax(module: try IdentifierSyntax(validating: "Target"), substitutions: [substitution])
+    UnnamedInstanceDeclSyntax(module: try ModuleNameSyntax(validating: "Target"), substitutions: [substitution])
   }
   let reread = try Parser.parse(source: module.syntaxTextBytes).requireSingleCompleteModule()
   let binding = try #require(reread.unnamedInstances.first?.substitutions.first)

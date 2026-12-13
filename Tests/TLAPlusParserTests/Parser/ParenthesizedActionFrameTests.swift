@@ -63,7 +63,7 @@ import Testing
 }
 
 @Test func actionFrameBuildersRoundTripParenthesizedSubscripts() throws {
-  let td = try InstanceDeclSyntax("TD", module: IdentifierSyntax(validating: "Termination"), substitutions: [])
+  let td = try InstanceDeclSyntax("TD", module: ModuleNameSyntax(validating: "Termination"), substitutions: [])
   let action = td.reference(to: try IdentifierSyntax(validating: "Next"))
   let frame = ExprSyntax.parentheses(td.reference(to: try IdentifierSyntax(validating: "vars")))
   let step = try ActionFrameExprSyntax(action: action, frame: frame, allowsStuttering: true)

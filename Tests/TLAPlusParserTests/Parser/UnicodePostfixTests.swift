@@ -65,9 +65,9 @@ private final class PostfixAliasVisitor: SyntaxVisitor {
   let constants = try ConstantsDeclSyntax(signatures: [signature], spelling: .constant)
   let symbol = try OperatorReferenceExprSyntax(validatingSpelling: "⁺")
   let substitution = try SubstitutionSyntax(operator: symbol, value: symbol.expression)
-  let instance = try InstanceDeclSyntax("View", module: IdentifierSyntax(validating: "Base"), substitutions: [substitution])
+  let instance = try InstanceDeclSyntax("View", module: ModuleNameSyntax(validating: "Base"), substitutions: [substitution])
   let built = try ModuleSyntax(
-    name: IdentifierSyntax(validating: "SymbolicPostfix"), declarations: [.constants(constants), .instance(instance)]
+    name: ModuleNameSyntax(validating: "SymbolicPostfix"), declarations: [.constants(constants), .instance(instance)]
   )
   let parsed = try Parser.parse(source: built.syntaxTextBytes).requireSingleCompleteModule()
   #expect(parsed.syntaxTextBytes == built.syntaxTextBytes)

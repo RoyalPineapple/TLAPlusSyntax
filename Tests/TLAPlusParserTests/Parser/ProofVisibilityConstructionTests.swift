@@ -31,7 +31,7 @@ private final class VisibilityConstructionVisitor: SyntaxVisitor {
   let moduleHide = try UseOrHideDeclSyntax(.hide, body: .init(definitions: [.expression(.reference(bodyName))]))
 
   let fact = try ProofStepReferenceExprSyntax(level: "1", name: "fact")
-  let instance = UnnamedInstanceDeclSyntax(module: naturals, substitutions: [
+  let instance = UnnamedInstanceDeclSyntax(module: ModuleNameSyntax(naturals), substitutions: [
     .init(input, value: .integer(1)), .init(other, value: fact.expression),
   ])
   let steps = [

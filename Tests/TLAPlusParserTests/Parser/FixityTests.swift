@@ -46,7 +46,7 @@ func constructsPostfixDefinitionAndGroupedUse(_ op: ExprSyntax.PostfixOperator) 
   let parameter = try IdentifierSyntax(validating: "item")
   let definition = PostfixOperatorDeclSyntax(parameter: parameter, operator: op, body: .reference(parameter))
   let applied = PostfixOperatorExprSyntax(operand: .add(.integer(1), .integer(2)), operator: op)
-  let module = try ModuleSyntax(name: IdentifierSyntax(validating: "Constructed"), declarations: [
+  let module = try ModuleSyntax(name: ModuleNameSyntax(validating: "Constructed"), declarations: [
     .postfixDefinition(definition), .definition(try OperatorDeclSyntax("Value", body: applied.expression)),
   ])
   #expect(definition.description == "item\(op.rawValue) == item")
@@ -115,7 +115,7 @@ func constructsPositionedInfixDefinition(_ op: ExprSyntax.Operator) throws {
   let left = try IdentifierSyntax(validating: "a")
   let right = try IdentifierSyntax(validating: "b")
   let definition = InfixOperatorDeclSyntax(leftParameter: left, operator: op, rightParameter: right, body: .reference(left))
-  let module = try ModuleSyntax(name: IdentifierSyntax(validating: "Declared"), declarations: [.infixDefinition(definition)])
+  let module = try ModuleSyntax(name: ModuleNameSyntax(validating: "Declared"), declarations: [.infixDefinition(definition)])
   let parsed = try Parser.parse(source: module.syntaxTextBytes).requireSingleCompleteModule()
   guard case .infixDefinition(let head)? = parsed.declarations.first else {
     Issue.record("Expected an infix declaration")
@@ -136,7 +136,7 @@ func constructsPositionedInfixDefinition(_ op: ExprSyntax.Operator) throws {
 func constructsPositionedPrefixDefinition(_ op: ExprSyntax.PrefixOperator) throws {
   let parameter = try IdentifierSyntax(validating: "a")
   let definition = PrefixOperatorDeclSyntax(operator: op, parameter: parameter, body: .reference(parameter))
-  let module = try ModuleSyntax(name: IdentifierSyntax(validating: "Declared"), declarations: [.prefixDefinition(definition)])
+  let module = try ModuleSyntax(name: ModuleNameSyntax(validating: "Declared"), declarations: [.prefixDefinition(definition)])
   let parsed = try Parser.parse(source: module.syntaxTextBytes).requireSingleCompleteModule()
   guard case .prefixDefinition(let head)? = parsed.declarations.first else {
     Issue.record("Expected a prefix declaration")

@@ -13,7 +13,7 @@ import Testing
   let begin = try #require(algorithm.beginKeyword)
   let end = try #require(algorithm.endKeyword)
   let compact = try withoutTrivia(before: [begin.id, end.id], in: algorithm)
-  let module = try ModuleSyntax(name: name, declarations: [])
+  let module = try ModuleSyntax(name: ModuleNameSyntax(name), declarations: [])
   let file = compact.embedded(in: module)
   #expect(file.description.contains("variables x = (0)begin"))
   #expect(file.description.contains("x := (0)end algorithm"))
@@ -33,7 +33,7 @@ import Testing
   let algorithm = try AlgorithmSyntax(name: name, statements: [.assertStatement(assertion)], dialect: .p)
   let end = try #require(algorithm.endKeyword)
   let compact = try withoutTrivia(before: [end.id], in: algorithm)
-  let file = compact.embedded(in: try ModuleSyntax(name: name, declarations: []))
+  let file = compact.embedded(in: try ModuleSyntax(name: ModuleNameSyntax(name), declarations: []))
   let positioned = try #require(file.algorithm?.statements?.first?.as(AssertStmtSyntax.self))
   let changed = try file.replacingAssertCondition(positioned.condition.id, with: .boolean(false))
   #expect(changed.description.contains("assert (FALSE)end algorithm"))
@@ -56,7 +56,7 @@ import Testing
   let algorithm = try AlgorithmSyntax(name: name, variable: variables, statements: [
     .assignment(plain), .assignment(indexed), .assignment(path), .assertStatement(assertion), .guardStatement(guardStatement), .call(call),
   ])
-  let file = algorithm.embedded(in: try ModuleSyntax(name: name, declarations: []))
+  let file = algorithm.embedded(in: try ModuleSyntax(name: ModuleNameSyntax(name), declarations: []))
   let overlay = try file.requireSingleCompleteAlgorithm()
   let statements = try #require(overlay.statements)
   let variableOccurrence = try #require(overlay.variable?.initialValue)

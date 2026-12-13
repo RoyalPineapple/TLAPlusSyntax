@@ -1,5 +1,5 @@
 extension ExtendsDeclSyntax {
-  public init(_ name: String) throws { try self.init(names: [IdentifierSyntax(validating: name)]) }
+  public init(_ name: String) throws { try self.init(names: [ModuleNameSyntax(validating: name)]) }
 }
 
 public struct AssumptionDeclSyntax: SyntaxProtocol {
@@ -221,7 +221,7 @@ public enum ModuleBuilder {
 }
 
 public struct ModuleSyntax: SyntaxProtocol {
-  public let name: IdentifierSyntax
+  public let name: ModuleNameSyntax
   public let declarations: DeclListSyntax
   public let _syntaxNode: Syntax
 
@@ -229,8 +229,8 @@ public struct ModuleSyntax: SyntaxProtocol {
     guard node._syntaxNode.kind == .module else { return nil }
     let children = node.children(viewMode: .all)
     guard children.count == 6 || (children.count == 7 && children[6].kind == .token(.endOfFile)),
-      children[4].kind == .declarationList, let spelling = TokenSyntax(children[2])?.text,
-      let name = try? IdentifierSyntax(validating: spelling)
+      children[4].kind == .declarationList, let token = TokenSyntax(children[2]),
+      let name = ModuleNameSyntax(token)
     else { return nil }
     self.name = name
     guard let declarations = DeclListSyntax(children[4]) else { return nil }
@@ -239,10 +239,10 @@ public struct ModuleSyntax: SyntaxProtocol {
   }
 
   public init(name: String, @ModuleBuilder _ body: () throws -> [DeclSyntax]) throws {
-    try self.init(name: IdentifierSyntax(validating: name), declarations: body())
+    try self.init(name: ModuleNameSyntax(validating: name), declarations: body())
   }
 
-  public init(name: IdentifierSyntax, declarations: [DeclSyntax]) throws {
+  public init(name: ModuleNameSyntax, declarations: [DeclSyntax]) throws {
     var nodes: [RawSyntax] = [
       .leaf("----", .delimiter), .leaf("MODULE", .keyword, space: " "),
       name.node.prefixed(" "), .leaf("----", .delimiter, space: " "),

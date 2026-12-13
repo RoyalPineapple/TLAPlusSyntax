@@ -34,7 +34,7 @@ import TLAPlusSyntax
   #expect(constants.description == "CONSTANTS Count")
   #expect(assumption.description == "ASSUME Bound == TRUE")
   #expect(definition.description == "Check(Count) == Count")
-  let module = try ModuleSyntax(name: IdentifierSyntax(validating: "Constructed"),
+  let module = try ModuleSyntax(name: ModuleNameSyntax(validating: "Constructed"),
     declarations: [.constants(constants), .assumption(assumption), .definition(definition)])
   #expect(module.description == "---- MODULE Constructed ----\nCONSTANTS Count\nASSUME Bound == TRUE\n\nCheck(Count) == Count\n====\n")
   _ = try Parser.parse(source: module.syntaxTextBytes).requireSingleCompleteModule()

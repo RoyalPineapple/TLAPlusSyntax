@@ -136,7 +136,7 @@ func plusCalProjectsAndEditsMixedDefinitionBlockDeclarations(_ dialect: Algorith
 @Test(arguments: [AlgorithmSyntax.Dialect.c, .p])
 func plusCalConstructsABlockFromMixedTypedTLAPlusDeclarations(_ dialect: AlgorithmSyntax.Dialect) throws {
   let name = try IdentifierSyntax(validating: "Extended")
-  let module = try IdentifierSyntax(validating: "Auxiliary")
+  let module = try ModuleNameSyntax(validating: "Auxiliary")
   let argument = try IdentifierSyntax(validating: "Arg")
   let recursive = try RecursiveDeclSyntax([OperatorSignatureSyntax(name: name, arity: 1)])
   let binding = SubstitutionSyntax(argument, value: .integer(1))

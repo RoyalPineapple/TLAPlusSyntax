@@ -26,7 +26,7 @@ extension Parser {
       switch scanner.scanDocumentBoundary() {
       case .module(let start):
         if start > offset {
-          children.append(extramodularText(source[offset..<start]))
+          children.append(.extramodularText(source[offset..<start]))
         }
         foundModule = true
         // Even a byte-identical module can be hidden by a newly opened comment.
@@ -54,7 +54,7 @@ extension Parser {
         offset = parser.currentToken.offset - parser.currentToken.leadingTrivia.count
       case .endOfFile(let triviaStart, let diagnostics):
         if triviaStart > offset {
-          children.append(extramodularText(source[offset..<triviaStart]))
+          children.append(.extramodularText(source[offset..<triviaStart]))
         }
         issues.append(contentsOf: diagnostics)
         if !foundModule {
@@ -68,9 +68,5 @@ extension Parser {
         return SourceFileSyntax(children: children, diagnostics: issues)
       }
     }
-  }
-
-  private static func extramodularText(_ bytes: ArraySlice<UInt8>) -> RawSyntax {
-    RawSyntax(.extramodularText, [RawSyntax(RawTokenSyntax(kind: .extramodularText, spelling: Array(bytes)))])
   }
 }

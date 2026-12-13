@@ -13,7 +13,7 @@ private final class QualifiedCalls: SyntaxVisitor {
 
 @Test func typedQualifiedOperatorsAssembleCheckedArithmetic() throws {
   let math = try IdentifierSyntax(validating: "Math")
-  let integers = try IdentifierSyntax(validating: "Integers")
+  let integers = try ModuleNameSyntax(validating: "Integers")
   let a = try IdentifierSyntax(validating: "A")
   let b = try IdentifierSyntax(validating: "B")
   let low = try IdentifierSyntax(validating: "Low")

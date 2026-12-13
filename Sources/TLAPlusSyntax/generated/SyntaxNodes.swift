@@ -34,13 +34,13 @@ public struct DeclListSyntax: SyntaxProtocol, RandomAccessCollection {
 
 public struct ExtendsDeclSyntax: SyntaxProtocol {
   public let _syntaxNode: Syntax
-  public let names: [IdentifierSyntax]
+  public let names: [ModuleNameSyntax]
 
   public init?(_ node: some SyntaxProtocol) {
     guard node.kind == .extendsDeclaration else { return nil }
     let fields = node.children(viewMode: .all)
     guard fields.count >= 2, fields.count.isMultiple(of: 2), fields.first?.kind == .token(.keyword) else { return nil }
-    var identifiers: [IdentifierSyntax] = []
+    var identifiers: [ModuleNameSyntax] = []
     for (index, field) in fields.enumerated().dropFirst() {
       guard let token = TokenSyntax(field) else { return nil }
       if index.isMultiple(of: 2) {
@@ -48,7 +48,7 @@ public struct ExtendsDeclSyntax: SyntaxProtocol {
       } else {
         guard token.tokenKind == .identifier else { return nil }
         if token.presence == .present {
-          guard let name = try? IdentifierSyntax(validating: token.text) else { return nil }
+          guard let name = try? ModuleNameSyntax(validating: token.text) else { return nil }
           identifiers.append(name)
         }
       }
@@ -58,7 +58,7 @@ public struct ExtendsDeclSyntax: SyntaxProtocol {
     names = identifiers
   }
 
-  public init(names: [IdentifierSyntax]) throws {
+  public init(names: [ModuleNameSyntax]) throws {
     guard !names.isEmpty else { throw SyntaxError.emptyList }
     var fields: [RawSyntax] = [.leaf("EXTENDS", .keyword)]
     for (index, name) in names.enumerated() {

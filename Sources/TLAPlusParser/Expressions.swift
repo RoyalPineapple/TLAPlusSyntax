@@ -1399,7 +1399,10 @@ extension Parser {
         : expect(.definingOperator, diagnostic: "missingDefiningOperator")
       frame.localDefinitionHeader = [name] + parameters + [equals]
       if !hasAbandonedParsing, at(.keyword, "INSTANCE") {
-        frame.localDefinitionHeader.append(contentsOf: parseInstantiationHeader())
+        let inClosesLet = inClosesLetAfterInstanceKeyword()
+        frame.localDefinitionHeader.append(contentsOf: parseInstantiationHeader(
+          stoppingBefore: { $0.text == "IN" && inClosesLet }
+        ))
         if let keyword = consume(if: .keyword, "WITH") {
           frame.localDefinitionHeader.append(keyword)
           let header = parseInstanceSubstitutionHeader()
@@ -1411,6 +1414,17 @@ extension Parser {
         frame.localDefinition = .body(kind)
       }
     }
+  }
+
+  private func inClosesLetAfterInstanceKeyword() -> Bool {
+    guard peek().text == "IN" else { return false }
+    var following = self
+    _ = following.consumeAnyToken()  // INSTANCE
+    _ = following.consumeAnyToken()  // IN
+    // IN can itself name an instance. A clause, another declaration, or the
+    // actual IN delimiter must then follow before the LET body.
+    return !following.at(.keyword, "WITH") && !following.at(.keyword, "IN")
+      && !following.at(.keyword, "RECURSIVE") && !following.atExpressionDefinitionStart
   }
 
   private mutating func startLocalFunctionBinding(in frame: inout ExpressionSequence) {

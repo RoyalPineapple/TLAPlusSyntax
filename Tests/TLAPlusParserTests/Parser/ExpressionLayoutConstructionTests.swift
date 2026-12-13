@@ -45,7 +45,7 @@ import Testing
   #expect(cases.description == "CASE (x = -9) -> TRUE [] OTHER -> FALSE")
   let module = try ModuleSyntax(name: "Grouping") {
     try ExtendsDeclSyntax(names: [
-      IdentifierSyntax(validating: "Integers"), IdentifierSyntax(validating: "Sequences"),
+      ModuleNameSyntax(validating: "Integers"), ModuleNameSyntax(validating: "Sequences"),
     ])
     try OperatorDeclSyntax("Shape", parameters: [x], body: equality)
     try OperatorDeclSyntax("Members", parameters: [x], body: quantifier.expression)

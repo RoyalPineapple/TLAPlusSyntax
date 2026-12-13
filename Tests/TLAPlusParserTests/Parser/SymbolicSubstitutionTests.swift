@@ -35,7 +35,7 @@ import Testing
   let prefix = OperatorReferenceExprSyntax(prefixOperator: .negative)
   let postfix = OperatorReferenceExprSyntax(postfixOperator: .caretPlus)
   let authored = TokenSyntax(.punctuation, text: "⊕", leadingTrivia: Array("(* λ *) ".utf8))
-  let targetModule = try IdentifierSyntax(validating: "Target")
+  let targetModule = try ModuleNameSyntax(validating: "Target")
   let instance = try InstanceDeclSyntax("Named", module: targetModule, substitutions: [
     SubstitutionSyntax(operator: prefix, value: prefix.expression),
     SubstitutionSyntax(operator: infix, value: infix.expression),
@@ -76,7 +76,7 @@ func symbolicSubstitutionPreservesKeywordAndCartesianSpellings(_ spelling: Strin
   let kind: TokenKind = spelling == "DOMAIN" ? .keyword : .punctuation
   let token = TokenSyntax(kind, text: spelling)
   let binding = try SubstitutionSyntax(operator: token, value: .boolean(true))
-  let target = try IdentifierSyntax(validating: "Target")
+  let target = try ModuleNameSyntax(validating: "Target")
   let module = try ModuleSyntax(name: "SymbolicWith") { UnnamedInstanceDeclSyntax(module: target, substitutions: [binding]) }
   let reread = try Parser.parse(source: module.syntaxTextBytes).requireSingleCompleteModule()
   let name = try #require(reread.unnamedInstances.first?.substitutions.first?.name)

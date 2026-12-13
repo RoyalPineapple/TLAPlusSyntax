@@ -157,6 +157,59 @@ module_benchmark_bin=$(swift build --package-path Tools/Benchmarks -c release --
 The process peak includes parsing, reassembly, editing and all verification.
 Report local observations alongside the input byte and node counts.
 
+## Retained document heap on macOS
+
+```sh
+swift build --package-path Tools/Benchmarks -c release --product DocumentBenchmarks
+document_benchmark_bin="$(swift build --package-path Tools/Benchmarks -c release --show-bin-path)/DocumentBenchmarks"
+"$document_benchmark_bin" --retained-memory 5
+
+generated_module=/absolute/path/to/generated-module.tla
+retained_dir=$(mktemp -d)
+for run in 1 2 3 4 5; do
+  "$document_benchmark_bin" --retained-memory 5 "$generated_module" > "$retained_dir/run-$run.csv"
+done
+```
+
+Each process checks documents with 1,000 and 10,000 definitions spread over
+four modules. A supplied generated file adds a real workload to the same
+run. Before taking samples, the benchmark verifies exact input bytes, clean
+diagnostics and positioned module and declaration counts. Synthetic counts
+have independent expected values. The first lifetime sample for each input
+warms up the parser and is omitted from the CSV.
+
+On macOS, `malloc_zone_statistics(NULL, ...)` sums the registered malloc
+zones. This benchmark records the `size_in_use` field at three points
+while the input byte buffer stays alive. The held reading follows the
+parse and its autorelease pool drain. The after reading follows return from
+the function that alone held the syntax document. A weak reference checks
+that the benchmark's holder has been released. The readings include other
+live process allocations and allocator rounding. Runtime caches and other
+process activity can affect the residual. Peak RSS separately measures the
+resident pages reached during the process. [Apple allocator implementation](https://github.com/apple-oss-distributions/libmalloc/blob/main/src/malloc.c#L3339-L3357)
+
+The CSV reports raw before, held and after bytes. It also reports signed
+held minus before, held minus after, and after minus before deltas. Compare
+per-workload medians and the observed residuals across fresh processes on
+the same OS, architecture, toolchain and allocator configuration. There
+are no pass/fail thresholds for resource measurements. This mode reports
+an explicit unsupported error on other platforms. Existing benchmark
+modes and the peak RSS checker retain their current schemas.
+
+Run the same lifetime measurement around fresh typed syntax construction.
+
+```sh
+swift build --package-path Tools/Benchmarks -c release --product SyntaxBenchmarks
+syntax_benchmark_bin="$(swift build --package-path Tools/Benchmarks -c release --show-bin-path)/SyntaxBenchmarks"
+"$syntax_benchmark_bin" --retained-memory 5
+```
+
+This mode uses the existing nested-parentheses and wide-declaration
+workloads at 1,000 and 10,000 elements. A preflight checks independently
+expected output bytes, token counts and expression counts. It releases that
+fixture before the measured samples. Each sample constructs and releases
+one typed module. Run fresh processes as above to compare medians.
+
 ## Same-machine regression budgets
 
 Build the two revisions in separate directories. In each checkout, run the
