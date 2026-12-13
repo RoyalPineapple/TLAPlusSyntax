@@ -18,17 +18,17 @@ func plusCalReadsAdjacentOperatorDefinitions(_ separator: String, _ lastDefiniti
   let algorithm = try file.requireSingleCompleteAlgorithm()
   let block = try #require(algorithm.definitionBlock)
   let definitions = Array(block.definitions)
-  try #require(definitions.map(\.nameToken.text) == ["Pair", "Pick", "Limit"])
-  #expect(definitions.map(\.body.expressionKind) == [.tuple, .conditional, .integer])
+  try #require(definitions.map(\.nameToken?.text) == ["Pair", "Pick", "Limit"])
+  #expect(definitions.map(\.body?.expressionKind) == [.tuple, .conditional, .integer])
   let pickOperator = try #require(definitions[1].as(OperatorDeclSyntax.self))
   #expect(pickOperator.parameters.map(\.text) == ["a", "b"])
-  #expect(definitions[1].body.trimmedDescription == "IF a < b THEN {a, b} ELSE {b, a}")
+  #expect(definitions[1].body?.trimmedDescription == "IF a < b THEN {a, b} ELSE {b, a}")
   #expect(Set(definitions.map(\.id)).count == definitions.count)
   #expect(block.keyword.text == "define")
   #expect(block.leftBrace?.text == "{")
   #expect(block.rightBrace?.text == "}")
   #expect(block.trailingSemicolon?.text == (separator.isEmpty ? nil : separator))
-  let pick = definitions[1].nameToken
+  let pick = try #require(definitions[1].nameToken)
   #expect(pick.trimmedRange.lowerBound.utf8Offset == (preamble + blockStart + first + trivia).utf8.count)
   #expect(pick.leadingTrivia == Array(trivia.utf8))
   let algorithmLoop = try #require(algorithm.loop)
@@ -36,7 +36,7 @@ func plusCalReadsAdjacentOperatorDefinitions(_ separator: String, _ lastDefiniti
   #expect(algorithm.syntaxTextBytes == Array(comment.utf8))
   #expect(file.syntaxTextBytes == source)
 
-  let limit = definitions[2].body
+  let limit = try #require(definitions[2].body)
   let edited = try file.replacingDefinitionBody(limit.id, with: .integer(12))
   var expected = source
   let range = limit.trimmedRange
@@ -44,7 +44,7 @@ func plusCalReadsAdjacentOperatorDefinitions(_ separator: String, _ lastDefiniti
   #expect(edited.syntaxTextBytes == expected)
   let reread = PlusCalParser.Parser.parse(source: edited.syntaxTextBytes)
   let rereadAlgorithm = try reread.requireSingleCompleteAlgorithm()
-  #expect(rereadAlgorithm.definitionBlock?.definitions.last?.body.trimmedDescription == "12")
+  #expect(rereadAlgorithm.definitionBlock?.definitions.last?.body?.trimmedDescription == "12")
   let rereadAlgorithmLoop = try #require(rereadAlgorithm.loop)
   #expect(rereadAlgorithmLoop.position.utf8Offset == algorithmLoop.position.utf8Offset + 1)
 }
@@ -80,11 +80,12 @@ func plusCalReadsAdjacentOperatorDefinitions(_ separator: String, _ lastDefiniti
   let algorithm = try #require(file.algorithm)
   let block = try #require(algorithm.definitionBlock)
   let definitions = Array(block.definitions)
-  try #require(definitions.map(\.nameToken.text) == ["Missing", "Pick"])
-  #expect(definitions.map(\.body.expressionKind) == [.missing, .conditional])
+  try #require(definitions.map(\.nameToken?.text) == ["Missing", "Pick"])
+  #expect(definitions.map(\.body?.expressionKind) == [.missing, .conditional])
   let algorithmLoop = try #require(algorithm.loop)
   #expect(algorithmLoop.assignment?.value.expressionKind == .operatorApplication)
-  let nextDefinition = definitions[1].nameToken.position.utf8Offset
+  let nextName = try #require(definitions[1].nameToken)
+  let nextDefinition = nextName.position.utf8Offset
   #expect(file.diagnostics.map(\.code) == ["missingExpression"])
   #expect(file.diagnostics.first?.range == nextDefinition..<nextDefinition)
   #expect(algorithm.syntaxTextBytes == source)
@@ -92,7 +93,7 @@ func plusCalReadsAdjacentOperatorDefinitions(_ separator: String, _ lastDefiniti
   #expect(throws: ParseDiagnostic.self) { try file.requireSingleCompleteAlgorithm() }
 }
 
-@Test(arguments: [("INSTANCE Naturals", "INSTANCE"), ("Alias == INSTANCE Naturals", "Alias")])
+@Test(arguments: [("LOCAL ASSUME TRUE", "LOCAL"), ("LOCAL RECURSIVE F(_)", "LOCAL"), ("CONSTANT d", "CONSTANT")])
 func plusCalReportsUnsupportedDefineMembers(_ member: String, _ offendingToken: String) throws {
   let source = Array("""
     (* --algorithm Unsupported {

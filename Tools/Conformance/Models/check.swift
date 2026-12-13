@@ -235,6 +235,9 @@ private func main(_ arguments: [String]) throws {
     ("SymbolicDefineC", .accepted),
     ("SymbolicDefineP", .accepted),
     ("BadSymbolicDefineHead", .syntaxError(line: 14)),
+    ("ExtendedDefineC", .accepted),
+    ("ExtendedDefineP", .accepted),
+    ("BadLocalAssumeDefine", .syntaxError(line: 14)),
   ]
   let fixtures = modules.map { (module: $0.module, expected: $0.expected, translate: false) }
     + algorithms.map { (module: $0.module, expected: $0.expected, translate: true) }

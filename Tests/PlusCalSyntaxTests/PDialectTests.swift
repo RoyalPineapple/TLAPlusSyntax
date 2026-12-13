@@ -21,7 +21,7 @@ import Testing
   #expect(define.rightBrace == nil)
   #expect(define.endKeyword?.text == "end")
   #expect(define.endDefineKeyword?.text == "define")
-  #expect(define.definitions.first?.nameToken.text == "Top")
+  #expect(define.definitions.first?.nameToken?.text == "Top")
   #expect(define.trailingSemicolon?.text == ";")
 
   let loop = try #require(overlay.loop)

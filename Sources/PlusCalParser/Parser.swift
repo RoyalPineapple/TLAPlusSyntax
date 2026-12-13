@@ -354,7 +354,7 @@ public struct Parser {
     while !at(ending, kind: endingKind), tla.currentToken.tokenKind != .endOfFile {
       let start = tla.currentToken.offset - tla.currentToken.leadingTrivia.count
       let unsupported = diagnostic(
-        "plusCal.unsupportedDefinition", "Expected a TLA+ operator or indexed function definition."
+        "plusCal.unsupportedDefinition", "Expected a supported TLA+ declaration in the definition block."
       )
       guard let raw = tla.parseEmbeddedDefinition(stoppingBefore: ending, kind: endingKind),
         let definition = DefinitionSyntax(Syntax(root: raw, offset: start))

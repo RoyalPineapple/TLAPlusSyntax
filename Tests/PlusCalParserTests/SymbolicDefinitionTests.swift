@@ -63,7 +63,7 @@ func plusCalProjectsAndEditsThreeSymbolicDefinitionRoles(_ dialect: AlgorithmSyn
   #expect(definitions.map(\.kind) == [
     .operatorDeclaration, .prefixOperatorDeclaration, .infixOperatorDeclaration, .postfixOperatorDeclaration, .functionDeclaration,
   ])
-  #expect(definitions.map(\.nameToken.text) == ["Limit", "-.", #"\prec"#, "^+", "Table"])
+  #expect(definitions.map(\.nameToken?.text) == ["Limit", "-.", #"\prec"#, "^+", "Table"])
   #expect(definitions.map(\.id) == definitions.children(viewMode: .all).map(\.id))
   #expect(definitions.allSatisfy { $0.parent?.id == definitions.id })
   #expect(prefix.parameter.text == "x")
@@ -82,24 +82,25 @@ func plusCalProjectsAndEditsThreeSymbolicDefinitionRoles(_ dialect: AlgorithmSyn
   #expect(visitor.completed == symbolicIDs)
 
   for index in 1...3 {
-    let member = definitions[index]
+    let name = try #require(definitions[index].nameToken)
+    let body = try #require(definitions[index].body)
     #expect(throws: PlusCalSyntaxError.expectedDefinitionBody) {
-      try file.replacingDefinitionBody(member.nameToken.id, with: .integer(22))
+      try file.replacingDefinitionBody(name.id, with: .integer(22))
     }
-    let edited = try file.replacingDefinitionBody(member.body.id, with: .integer(22))
-    let range = member.body.trimmedRange
+    let edited = try file.replacingDefinitionBody(body.id, with: .integer(22))
+    let range = body.trimmedRange
     var expected = bytes
     expected.replaceSubrange(range.lowerBound.utf8Offset..<range.upperBound.utf8Offset, with: "22".utf8)
     #expect(edited.syntaxTextBytes == expected)
     #expect(edited.translationStatus == .stale)
     #expect(throws: SyntaxError.staleOccurrence) {
-      try edited.replacingDefinitionBody(member.body.id, with: .integer(23))
+      try edited.replacingDefinitionBody(body.id, with: .integer(23))
     }
     let parsed = try PlusCalParser.Parser.parse(source: edited.syntaxTextBytes).requireSingleCompleteAlgorithm()
     let updated = try #require(parsed.definitionBlock?.definitions)
     #expect(updated.map(\.kind) == definitions.map(\.kind))
-    #expect(updated.map(\.nameToken.text) == definitions.map(\.nameToken.text))
-    #expect(updated[index].body.trimmedDescription == "22")
+    #expect(updated.map(\.nameToken?.text) == definitions.map(\.nameToken?.text))
+    #expect(updated[index].body?.trimmedDescription == "22")
   }
 }
 
@@ -122,7 +123,7 @@ func plusCalConstructsSymbolicDefinitionsByReusingTLAPlusDeclarations(_ dialect:
   #expect(parsed.syntaxTextBytes == algorithm.syntaxTextBytes)
   #expect(definitions.map(\.kind) == list.map(\.kind))
   #expect(definitions.map(\.trimmedDescription) == ["-. x == x", #"x \prec y == y"#, "y^+ == y"])
-  #expect(definitions.map(\.nameToken.text) == ["-.", #"\prec"#, "^+"])
+  #expect(definitions.map(\.nameToken?.text) == ["-.", #"\prec"#, "^+"])
 }
 
 @Test(arguments: [AlgorithmSyntax.Dialect.c, .p])
@@ -132,7 +133,7 @@ func plusCalRecoversMissingSymbolicBodiesAtDefinitionAndBlockBoundaries(_ dialec
   let file = PlusCalParser.Parser.parse(source: source)
   let definitions = try #require(file.algorithm?.definitionBlock?.definitions)
   #expect(definitions.map(\.kind) == [.prefixOperatorDeclaration, .infixOperatorDeclaration, .postfixOperatorDeclaration])
-  #expect(definitions.map(\.body.expressionKind) == [.missing, .missing, .missing])
+  #expect(definitions.map(\.body?.expressionKind) == [.missing, .missing, .missing])
   #expect(file.diagnostics.map(\.code) == Array(repeating: "missingExpression", count: 3))
   #expect(file.algorithm?.statements?.first?.kind == .plusCalSkipStmt)
   #expect(file.syntaxTextBytes == source)

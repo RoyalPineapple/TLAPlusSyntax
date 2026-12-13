@@ -247,7 +247,7 @@ public struct AlgorithmSyntax: SyntaxProtocol {
   }
 }
 
-/// A PlusCal `define` block containing TLA+ operators and indexed functions.
+/// A PlusCal `define` block containing ordered TLA+ declarations.
 public struct DefinitionBlockSyntax: SyntaxProtocol {
   public let _syntaxNode: Syntax
   public let keyword: TokenSyntax
@@ -323,6 +323,11 @@ public enum DefinitionSyntax: SyntaxProtocol {
   case prefix(PrefixOperatorDeclSyntax)
   case postfix(PostfixOperatorDeclSyntax)
   case infix(InfixOperatorDeclSyntax)
+  case local(LocalDeclSyntax)
+  case recursive(RecursiveDeclSyntax)
+  case assumption(AssumptionDeclSyntax)
+  case instance(InstanceDeclSyntax)
+  case unnamedInstance(UnnamedInstanceDeclSyntax)
 
   public init?(_ node: some SyntaxProtocol) {
     switch node.kind {
@@ -341,6 +346,23 @@ public enum DefinitionSyntax: SyntaxProtocol {
     case .infixOperatorDeclaration:
       guard let definition = InfixOperatorDeclSyntax(node) else { return nil }
       self = .infix(definition)
+    case .localDeclaration:
+      guard let declaration = LocalDeclSyntax(node), declaration.declarationNode.kind != .localDeclaration,
+        declaration.declaration?.positionedLocalDefinition != nil
+      else { return nil }
+      self = .local(declaration)
+    case .recursiveDeclaration:
+      guard let declaration = RecursiveDeclSyntax(node) else { return nil }
+      self = .recursive(declaration)
+    case .assumptionDeclaration:
+      guard let declaration = AssumptionDeclSyntax(node) else { return nil }
+      self = .assumption(declaration)
+    case .instanceDeclaration:
+      guard let declaration = InstanceDeclSyntax(node) else { return nil }
+      self = .instance(declaration)
+    case .unnamedInstanceDeclaration:
+      guard let declaration = UnnamedInstanceDeclSyntax(node) else { return nil }
+      self = .unnamedInstance(declaration)
     default:
       return nil
     }
@@ -353,27 +375,39 @@ public enum DefinitionSyntax: SyntaxProtocol {
     case .prefix(let definition): definition._syntaxNode
     case .postfix(let definition): definition._syntaxNode
     case .infix(let definition): definition._syntaxNode
+    case .local(let declaration): declaration._syntaxNode
+    case .recursive(let declaration): declaration._syntaxNode
+    case .assumption(let declaration): declaration._syntaxNode
+    case .instance(let declaration): declaration._syntaxNode
+    case .unnamedInstance(let declaration): declaration._syntaxNode
     }
   }
 
-  public var body: ExprSyntax {
+  /// The body of an operator or indexed function definition, including a LOCAL definition.
+  public var body: ExprSyntax? {
     switch self {
     case .operator(let definition): definition.body
     case .function(let definition): definition.body
     case .prefix(let definition): definition.body
     case .postfix(let definition): definition.body
     case .infix(let definition): definition.body
+    case .local(let declaration): Self(declaration.declarationNode)?.body
+    case .recursive, .assumption, .instance, .unnamedInstance: nil
     }
   }
 
-  /// The original identifier or operator symbol at the definition head.
-  public var nameToken: TokenSyntax {
+  /// The original identifier or operator symbol for a declaration with one name.
+  public var nameToken: TokenSyntax? {
     switch self {
     case .operator(let definition): definition.nameToken
     case .function(let definition): definition.nameToken
     case .prefix(let definition): definition.operator
     case .postfix(let definition): definition.operator
     case .infix(let definition): definition.operator
+    case .local(let declaration): Self(declaration.declarationNode)?.nameToken
+    case .assumption(let declaration): declaration.nameToken
+    case .instance(let declaration): declaration.nameToken
+    case .recursive, .unnamedInstance: nil
     }
   }
 }
