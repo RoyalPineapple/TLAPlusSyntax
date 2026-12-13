@@ -3,13 +3,16 @@ import TLAPlusSyntax
 extension SyntaxRewriter {
   /// Rewrite a module and check that each applied replacement preserves the
   /// comment bytes, order and multiplicity of the previous and supplied
-  /// expressions. Reusing an existing occurrence only requires one copy.
+  /// nodes. Reusing an existing occurrence only requires one copy.
   /// Throws if a replacement cannot occupy its original role or the resulting
   /// module does not strictly reparse with the emitted layout.
   public func rewriteChecked(_ root: ModuleSyntax) throws -> ModuleSyntax {
     let rewritten = try rewriteModule(root, onUnseparatedTokens: { throw ModuleAssemblyError.unseparatedTokens }) {
       previous, supplied, placed in
-      guard let placed else { throw SyntaxError.expectedOperatorName }
+      guard let placed else {
+        if TokenSyntax(previous) != nil { throw ModuleAssemblyError.invalidTokenReplacement }
+        throw SyntaxError.expectedOperatorName
+      }
       let existing = commentedTokens(in: previous)
       let suppliedTokens = commentedTokens(in: supplied)
       guard !existing.isEmpty || !suppliedTokens.isEmpty else { return }
