@@ -20,7 +20,7 @@ extension Parser {
     } else {
       return nil
     }
-    guard let equal = lookahead.next(), equal.tokenKind == .punctuation, equal.text == "==" else { return nil }
+    guard lookahead.next()?.isSpelled(.definingOperator) == true else { return nil }
     return kind
   }
 

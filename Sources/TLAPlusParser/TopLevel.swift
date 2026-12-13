@@ -409,7 +409,7 @@ extension Parser {
 
   private var nestedAssumeProveStart: NestedAssumeProveStart? {
     if atAssumeProveStart { return .bare }
-    guard at(.identifier), peek().text == "::" else { return nil }
+    guard at(.identifier), peek().isSpelled(.labelSeparator) else { return nil }
     var lookahead = lexemes
     _ = lookahead.next()
     guard let next = lookahead.next(), next.tokenKind == .keyword,
@@ -555,7 +555,7 @@ extension Parser {
     let name = expectIdentifier()
     var fields = [name] + parseOperatorParameters(stoppingBefore: isTerminator)
     if hasAbandonedParsing { return RawSyntax(.unexpectedNodes, fields) }
-    fields.append(expect(.punctuation, "==", diagnostic: "missingDefiningOperator"))
+    fields.append(expect(.definingOperator, diagnostic: "missingDefiningOperator"))
     if at(.keyword, "INSTANCE") {
       return parseInstance(definitionHeader: fields, stoppingBefore: isTerminator)
     }
@@ -630,7 +630,7 @@ extension Parser {
       // Before a missing bracket the domain can look like a definition head.
       // Keep definition heads on a later line as recovery boundaries.
       let domain = parseSequenceExpression(stoppingBefore: {
-        isTerminator($0) || ($0.tokenKind == .punctuation && ($0.text == "," || $0.text == "]" || $0.text == "=="))
+        isTerminator($0) || $0.isSpelled(.definingOperator) || ($0.tokenKind == .punctuation && ($0.text == "," || $0.text == "]"))
       }, recoveringFunctionDomain: true)
       fields.append(RawSyntax(.quantifierBinding, binding.fields + [domain]))
       guard !hasAbandonedParsing, let comma = consume(if: .punctuation, ",") else { break }
@@ -640,7 +640,7 @@ extension Parser {
       fields += [missingToken(.punctuation, "]"), missingToken(.punctuation, "=="), RawSyntax(.expression(.missing), [])]
     } else {
       fields.append(expect(.punctuation, "]", diagnostic: "missingRightBracket"))
-      fields.append(expect(.punctuation, "==", diagnostic: "missingDefiningOperator"))
+      fields.append(expect(.definingOperator, diagnostic: "missingDefiningOperator"))
       fields.append(parseSequenceExpression(stoppingBefore: isTerminator))
     }
     return RawSyntax(.functionDeclaration, fields)
@@ -666,8 +666,7 @@ extension Parser {
 
   var atDefinitionStart: Bool {
     guard at(.identifier) else { return false }
-    let next = peek()
-    return next.tokenKind == .punctuation && next.text == "=="
+    return peek().isSpelled(.definingOperator)
   }
 
   private var atOperatorParameterList: Bool {
@@ -702,8 +701,7 @@ extension Parser {
       }
       guard let separator = lookahead.next(), separator.tokenKind == .punctuation else { return false }
       if separator.text == ")" {
-        let equal = lookahead.peek()
-        return equal.tokenKind == .punctuation && equal.text == "=="
+        return lookahead.peek().isSpelled(.definingOperator)
       }
       guard separator.text == "," else { return false }
     } while true

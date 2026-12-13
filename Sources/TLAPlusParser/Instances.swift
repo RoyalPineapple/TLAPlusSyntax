@@ -54,7 +54,7 @@ extension Parser {
     } else {
       target = expectIdentifier()
     }
-    let arrow = expect(.punctuation, "<-", diagnostic: "missingSubstitutionArrow")
+    let arrow = expect(.substitutionArrow, diagnostic: "missingSubstitutionArrow")
     return [target, arrow]
   }
 }

@@ -28,6 +28,10 @@ extension Lexer {
 
     package var text: String { String(decoding: self.spelling, as: UTF8.self) }
 
+    func isSpelled(_ punctuation: StructuralPunctuation) -> Bool {
+      punctuation.matches(tokenKind, text)
+    }
+
     func startsModuleHeader(followedBy keyword: Self) -> Bool {
       tokenKind == .delimiter && spelling.first == 45 && keyword.tokenKind == .keyword && keyword.text == "MODULE"
     }

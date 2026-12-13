@@ -28,4 +28,8 @@ public struct TokenSyntax: SyntaxProtocol {
   public var tokenKind: TokenKind { token.kind }
   public var presence: SourcePresence { token.presence }
   public var leadingTrivia: [UInt8] { token.leadingTrivia }
+
+  package func isSpelled(_ punctuation: StructuralPunctuation) -> Bool {
+    punctuation.matches(tokenKind, text)
+  }
 }

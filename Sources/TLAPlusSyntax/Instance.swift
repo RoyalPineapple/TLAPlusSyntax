@@ -10,7 +10,7 @@ public struct SubstitutionSyntax: SyntaxProtocol {
     let fields = node.children(viewMode: .all)
     guard fields.count == 3, let target = TokenSyntax(fields[0]),
       isInstanceName(fields[0]) || OperatorReferenceExprSyntax.acceptsStandaloneSymbol(target.spelling, kind: target.tokenKind),
-      TokenSyntax(fields[1])?.text == "<-", ExprSyntax(fields[2]) != nil
+      TokenSyntax(fields[1])?.isSpelled(.substitutionArrow) == true, ExprSyntax(fields[2]) != nil
     else { return nil }
     _syntaxNode = node._syntaxNode
   }
