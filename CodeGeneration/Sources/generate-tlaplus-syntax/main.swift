@@ -824,12 +824,14 @@ let declarationViews: [(name: String, kind: String)] = identifierDeclarations.ma
   ]
 let positionedViews = views + declarationViews + fixedLayouts.map { (name: $0.name, kind: $0.kind) } + [
   (name: "ExceptPathSyntax", kind: "exceptPath"),
+  (name: "SubstitutionSyntax", kind: "substitution"),
 ]
 
 let expressionTypes =
   applications.map(\.name) + simpleExpressions.map(\.name) + layouts.map(\.name) + [
     "InfixOperatorExprSyntax", "IntegerLiteralExprSyntax", "JunctionListExprSyntax", "PrefixOperatorExprSyntax",
     "LetInExprSyntax", "ExceptExprSyntax", "SetEnumerationExprSyntax", "QuantifiedExprSyntax", "RecordExprSyntax", "SetMapExprSyntax", "CartesianProductExprSyntax", "CaseExprSyntax", "LambdaExprSyntax", "ActionFrameExprSyntax", "FairnessExprSyntax", "SubexpressionApplicationExprSyntax",
+    "AssumeProveExprSyntax",
   ]
 print(
   """

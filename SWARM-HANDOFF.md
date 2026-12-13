@@ -1,4 +1,8 @@
-# TLAPlusSyntax · coordinator handoff
+# TLAPlusSyntax · original coordinator handoff
+
+This records the 12 December 2026 startup assignments and evidence.
+Use the [project handoff](Documentation/Handoff.md) and
+[release plan](Documentation/Plan.md) for current integration guidance.
 
 **Working directory** — `/Users/alex/Development/TLAPlusSyntax`  
 **Starting point** — 12 December 2026, local construction prototype through step 05  
@@ -14,7 +18,9 @@ The owner's overriding direction is to make the package immediately familiar to 
 
 ## Protect the starting point
 
-At handoff, `main` has **no commits**, all project files are untracked, and there is no remote. A new clone or a worktree from HEAD will not contain this project. Check again before assigning work.
+At the original handoff, `main` had no commits, the project files
+were untracked and no remote was configured. The inventory commands
+below were used to establish the starting point.
 
 ```sh
 cd /Users/alex/Development/TLAPlusSyntax

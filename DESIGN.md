@@ -1,12 +1,12 @@
 # TLAPlusSyntax
 
-**Independent Swift package · 12 December 2026**
+**Architecture and design for the independent Swift package**
 
 **Project rule.** Follow SwiftSyntax first. Port its components directly where practical. Keep naming, initialization, traversal, layout and parser conventions familiar to Swift contributors. Document a deviation only when the TLA+ grammar or a concrete implementation constraint requires one. The [port policy](Documentation/SwiftSyntax.md) supersedes earlier implementation options below. See [README](README.md) for what runs today.
 
 Build, inspect, transform and reproduce TLA+ source from Swift. Give PlusCal its own statement grammar, share TLA+ expressions, and treat TLC configuration as a separate document. A compiler author should be able to work with SwiftSyntax and TLAPlusSyntax in a single Swift function without converting a subtree to a string to pass it to the next function.
 
-This is a design document. Code snippets describe the desired interface. [Delivery plan](Documentation/Plan.md) gives the build order, [language engineering](Documentation/Grammar.md) specifies parsing and printing, [integration](Documentation/Integration.md) works through a real consumer, and [references](Documentation/References.md) identifies source files to study before writing anything.
+The examples below use the public package. [Delivery plan](Documentation/Plan.md) gives the build order, [language engineering](Documentation/Grammar.md) specifies parsing and printing, [integration](Documentation/Integration.md) works through a real consumer, and [references](Documentation/References.md) identifies source files to study before writing anything.
 
 ## 1. Decisions
 
@@ -26,30 +26,26 @@ This is a design document. Code snippets describe the desired interface. [Delive
 
 ## 2. Package boundaries
 
-Introduce each target only when there is a consumer. Arrows below point from a client to its dependency. The core stays usable without the parser.
-
-```text
-TLAPlusSyntaxBuilder → TLAPlusParser → TLAPlusSyntax
-PlusCalParser        → PlusCalSyntax → TLAPlusSyntax
-                     → TLAPlusParser
-TLCConfigParser      → TLCConfigSyntax → TLAPlusSyntax
-
-Tools/GenerateSyntax      separate development package
-Tools/Conformance         optional reference tool runner
-Examples/SwiftBridge      optional client importing both syntax families
-```
+The seven library products each expose one target. The three syntax
+products support construction, traversal and printing without a parser.
+[Package manifest](Package.swift)
 
 | Target | Direct project dependencies | Responsibility |
 |---|---|---|
 | `TLAPlusSyntax` | none | Byte storage, token/trivia, positions, diagnostics, expression and module nodes, traversal, structural builders, exact printing |
 | `TLAPlusParser` | TLAPlusSyntax | Lexer, layout, expression and module parsing, recovery, strict entry points |
-| `TLAPlusSyntaxBuilder` | TLAPlusSyntax, TLAPlusParser | Parsed templates with typed interpolation and checking |
+| `TLAPlusSyntaxBuilder` | TLAPlusSyntax, TLAPlusParser | Typed expression templates, authored layout and checked edits |
 | `PlusCalSyntax` | TLAPlusSyntax | Algorithms, statement nodes, labels, processes, typed algorithm-to-comment embedding |
-| `PlusCalParser` | PlusCalSyntax, TLAPlusParser | C/P dialect parsing, embedded expression handoff, region discovery |
-| `TLCConfigSyntax` | TLAPlusSyntax | Config tokens, values and directives using common source utilities |
-| `TLCConfigParser` | TLCConfigSyntax | Independent CFG lexer, parsing and recovery |
+| `PlusCalParser` | PlusCalSyntax, TLAPlusParser, TLAPlusSyntax | C/P dialect parsing, embedded expression handoff, region discovery |
+| `TLCSyntax` | TLAPlusSyntax | Configuration tokens, values, bindings and directives |
+| `TLCParser` | TLCSyntax, TLAPlusParser, TLAPlusSyntax | Configuration parsing and recovery with the shared lexer |
 
-Keep SwiftSyntax out of the top-level runtime manifest. A separate development package can import SwiftSyntaxBuilder to generate Swift source and test interoperability. No circular imports. A TLA+ module can retain a PlusCal region without importing PlusCalSyntax. The latter provides an extension to open that region as an algorithm or install a built algorithm. CFG does not depend on PlusCal.
+`CodeGeneration/` maintains generated sources. The development checks
+under `Tools/Conformance/` run reference tools and
+`Tools/Compatibility/` compiles the client that imports SwiftSyntax
+alongside this package. TLA+ keeps the original algorithm comment as
+trivia. PlusCal opens it as a positioned overlay or builds one typed
+comment for TLA+ assembly. [PlusCal comment and module assembly](Documentation/PlusCalAssembly.md)
 
 ## 3. The public experience
 
@@ -76,20 +72,28 @@ let counter = try ModuleSyntax(name: "Counter") {
 let output = counter.description
 ```
 
-Dynamic names must be validated. The sketch uses static strings for known names. Schema constructors enforce token categories and child counts. Construction of an invalid identifier reports the offending spelling and an offset. A string value constructor escapes contents exactly once. Numeric literal spelling survives parsing even when the value exceeds a machine integer. Negative numbers are syntax with unary negation. No implicit Swift Int64 arithmetic belongs in the generic library.
+The constructor validates dynamic names and the static names in the example. Schema constructors enforce token categories and child counts. Construction of an invalid identifier reports the offending spelling and an offset. A string value constructor escapes contents exactly once. Numeric literal spelling survives parsing even when the value exceeds a machine integer. Negative numbers are syntax with unary negation. No implicit Swift Int64 arithmetic belongs in the generic library.
 
 ### Parse and inspect an existing file
 
 ```swift
-let result = TLAPlusParser.parse(source: text)
-for diagnostic in result.diagnostics { display(diagnostic) }
+import TLAPlusParser
+import TLAPlusSyntax
+
+let result = TLAPlusParser.Parser.parse(source: text)
+for diagnostic in result.diagnostics { print(diagnostic.range, diagnostic.message) }
 let module = try result.requireSingleCompleteModule()
 for op in module.operatorDeclarations {
     print(op.name.text, op.body.kind, op.body.trimmedRange)
 }
 ```
 
-`parse` returns a source file even when errors are present. Strict clients must request completeness. A file can contain a preamble, trailing text, nested modules and comments. Querying the root's declarations only visits its immediate members. Walking descendants is explicit. Unsupported syntax has a source span and an incomplete status. Passthrough must never promote unsupported syntax to complete support.
+`parse(source:)` returns a source file even when errors are present.
+Check completeness before treating a single module as fully parsed. Use
+`parseDocument(source:)` for a file with surrounding prose or sibling
+modules. A module's declaration list contains its direct members, and a
+visitor can descend into nested members. Recovery retains unsupported
+source with diagnostics. [Reading and editing](README.md#reading-and-editing)
 
 ### Transform and render
 
@@ -176,9 +180,18 @@ The grammar and the schema solve different problems. A parser consumes tokens an
 
 ## 6. Visitor and rewrite contract
 
-Offer a SwiftSyntax-style visitor with `visitChildren` and `skipChildren`, typed callbacks, a balanced post-visit callback and early cancellation. Implement walking as an explicit stack of frames. Rewriters return new nodes, reuse unchanged storage and provide a choice about descending into replacements. A token rewrite must distinguish an operator declaration, a binding occurrence, a string literal and a comment. A generic visitor sees the algorithm comment once. An opt-in composite walker opens its PlusCal overlay without double-counting the original bytes.
+`SyntaxVisitor` uses iterative source-order traversal with typed
+`visit` and `visitPost` callbacks. `skipChildren` keeps the matching
+post-visit. Walk an explicitly opened algorithm with
+`PlusCalSyntaxVisitor`, and a configuration with `TLCSyntaxVisitor`.
 
-Rewriting is transactional. Validate document IDs, edit bounds, token boundaries and non-overlap before applying any edit. When a name is substituted, the caller owns scope and capture checks. When an embedded algorithm changes, the previous translated section becomes stale. No API should quietly attach the old translation to the new algorithm as a validated artifact.
+`SyntaxRewriter` applies expression callbacks in postorder and reuses
+unchanged storage. Its module overload retains the original revision for
+a no-op. Use the builder's `rewriteChecked(_:)` for checked grafts,
+comment preservation and module layout validation. Occurrence edits
+validate the target against the current tree. The caller owns name binding
+and capture checks. Editing an embedded algorithm marks the retained
+translation stale. [Module rewriting](README.md#rewriting-expressions-throughout-a-module)
 
 ## 7. Why this is worth building independently
 
