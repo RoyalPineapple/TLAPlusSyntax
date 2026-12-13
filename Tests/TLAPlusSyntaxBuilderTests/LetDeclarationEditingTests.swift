@@ -110,7 +110,7 @@ import Testing
 }
 
 @Test func letConstructionAndInsertionRejectBareInstances() throws {
-  let target = try IdentifierSyntax(validating: "M")
+  let target = try ModuleNameSyntax(validating: "M")
   let member = try OperatorDeclSyntax("Keep", body: .boolean(true))
   let local = try LetInExprSyntax(declarations: [.definition(member)], body: .boolean(true))
   let module = try ModuleSyntax(name: "LocalInsert") {

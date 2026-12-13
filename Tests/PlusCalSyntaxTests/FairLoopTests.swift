@@ -19,7 +19,7 @@ import Testing
   children[1] = .leaf("--fair\t algorithm", .keyword, space: "\r\n  ")
   let raw = RawSyntax(.plusCalAlgorithm, children)
   let positioned = try #require(AlgorithmSyntax(Syntax(root: raw)))
-  let module = try ModuleSyntax(name: name, declarations: [])
+  let module = try ModuleSyntax(name: ModuleNameSyntax(name), declarations: [])
   let embedded = try positioned.embedded(in: module).requireSingleCompleteAlgorithm()
   #expect(embedded.isFair)
   #expect(embedded.marker.spelling == Array("--fair\t algorithm".utf8))
@@ -46,7 +46,7 @@ import Testing
   let algorithm = try AlgorithmSyntax(
     name: name, variable: VariableDeclSyntax(name: x, initialValue: .integer(0)), isFair: true, processes: [process]
   )
-  let file = algorithm.embedded(in: try ModuleSyntax(name: name, declarations: []))
+  let file = algorithm.embedded(in: try ModuleSyntax(name: ModuleNameSyntax(name), declarations: []))
   let overlay = try file.requireSingleCompleteAlgorithm()
   let body = try #require(overlay.processes?.first?.statements)
   let labeled = try #require(body[0].as(LabeledStmtSyntax.self))

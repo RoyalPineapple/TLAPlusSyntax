@@ -6,7 +6,7 @@ import Testing
   let parameter = try IdentifierSyntax(validating: "x")
   let head = try PostfixOperatorDeclSyntax(parameter: parameter, validatingOperator: "'", body: .reference(parameter))
   let value = try OperatorDeclSyntax("Value", body: .prime(.reference(parameter)))
-  let module = try ModuleSyntax(name: IdentifierSyntax(validating: "Primes"),
+  let module = try ModuleSyntax(name: ModuleNameSyntax(validating: "Primes"),
     declarations: [.postfixDefinition(head), .definition(value)])
   let expected = "---- MODULE Primes ----\nx' == x\n\nValue == x'\n====\n"
   #expect(module.syntaxTextBytes == Array(expected.utf8))

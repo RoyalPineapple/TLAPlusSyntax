@@ -23,7 +23,7 @@ import Testing
 
   let name = try IdentifierSyntax(validating: "Declaration")
   let loop = WhileStmtSyntax(condition: .boolean(true), assignment: AssignmentStmtSyntax(target: x, value: .integer(0)))
-  let module = try ModuleSyntax(name: name, declarations: [])
+  let module = try ModuleSyntax(name: ModuleNameSyntax(name), declarations: [])
   let algorithm = AlgorithmSyntax(name: name, variable: declaration, loop: loop)
   let file = algorithm.embedded(in: module)
   let overlay = try file.requireSingleCompleteAlgorithm()

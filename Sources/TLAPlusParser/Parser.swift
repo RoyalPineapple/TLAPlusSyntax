@@ -36,14 +36,14 @@ public struct Parser {
   }
 
   /// Consumes the current token and advances the lexer.
-  package mutating func consumeAnyToken() -> RawSyntax {
+  package mutating func consumeAnyToken(as kind: TokenKind? = nil) -> RawSyntax {
     let token = currentToken
     diagnostics.append(contentsOf: token.diagnostics.prefix(maximumDiagnosticCount - diagnostics.count))
     if token.tokenKind != .endOfFile, let next = lexemes.next() {
       currentToken = next
     }
     return RawSyntax(
-      RawTokenSyntax(kind: token.tokenKind, spelling: token.spelling, leadingTrivia: token.leadingTrivia)
+      RawTokenSyntax(kind: kind ?? token.tokenKind, spelling: token.spelling, leadingTrivia: token.leadingTrivia)
     )
   }
 

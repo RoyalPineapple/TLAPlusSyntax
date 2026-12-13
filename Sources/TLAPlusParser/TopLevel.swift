@@ -108,7 +108,7 @@ extension Parser {
   private mutating func parseModuleHeader() -> ModuleFrame {
     let openingDashes = expectDelimiter(startingWith: 45, spelling: "----", code: "missingModuleOpening")
     let moduleKeyword = expect(.keyword, "MODULE", diagnostic: "missingModuleKeyword")
-    let name = expectIdentifier()
+    let name = expectModuleName()
     let closingDashes = expectDelimiter(startingWith: 45, spelling: "----", code: "missingModuleHeaderEnd")
     var module = ModuleFrame(header: [openingDashes, moduleKeyword, name, closingDashes])
     if at(.keyword, "EXTENDS") {
@@ -657,13 +657,20 @@ extension Parser {
   private mutating func parseIdentifierList(_ kind: SyntaxKind) -> RawSyntax {
     var fields = [consumeAnyToken()]
     repeat {
-      if atDeclarationListDefinitionStart {
+      // A prefix keyword like DOMAIN can name an import before the next
+      // operator declaration. Its unclassified token can resemble a unary head.
+      if atDeclarationListDefinitionStart && !(kind == .extendsDeclaration && at(.keyword) && atModuleName) {
         diagnoseMissing("missingIdentifier", "Expected an identifier in the declaration list.")
         fields.append(missingToken(.identifier))
         break
       }
       let previous = currentToken
-      let item = kind == .constantsDeclaration ? parseOperatorDeclaration() : expectIdentifier()
+      let item: RawSyntax
+      switch kind {
+      case .extendsDeclaration: item = expectModuleName(preservingFollowingDeclaration: true)
+      case .constantsDeclaration: item = parseOperatorDeclaration()
+      default: item = expectIdentifier()
+      }
       fields.append(item)
       if let comma = consume(if: .punctuation, ",") {
         fields.append(comma)
@@ -671,16 +678,28 @@ extension Parser {
         // Recover between plain names on a single line. Leave even an
         // incomplete parameterized or indexed head for the enclosing parser.
         guard kind == .variablesDeclaration || kind == .extendsDeclaration,
-          previous.tokenKind == .identifier, previous.offset < currentToken.offset,
+          previous.offset < currentToken.offset,
           at(.identifier), !currentToken.leadingTrivia.contains(where: { $0 == 10 || $0 == 13 }),
           !atOperatorParameterList, peek().text != "[", !atDeclarationListDefinitionStart,
-          (try? IdentifierSyntax(validating: previous.text)) != nil,
+          (kind == .extendsDeclaration || (try? IdentifierSyntax(validating: previous.text)) != nil),
           (try? IdentifierSyntax(validating: currentToken.text)) != nil
         else { break }
         fields.append(expect(.punctuation, ",", diagnostic: "missingComma"))
       }
     } while true
     return RawSyntax(kind, fields)
+  }
+
+  var atFollowingDeclarationList: Bool {
+    guard at(.keyword, "VARIABLE") || at(.keyword, "VARIABLES") || atConstantsKeyword,
+      currentToken.leadingTrivia.contains(where: { $0 == 10 || $0 == 13 }),
+      peek().tokenKind == .identifier
+    else { return false }
+    var following = self
+    _ = following.consumeAnyToken()
+    // A name followed by a definition head still fills the module-name slot.
+    return (try? IdentifierSyntax(validating: following.currentToken.text)) != nil
+      && !following.atDeclarationListDefinitionStart
   }
 
   private var atDeclarationListDefinitionStart: Bool {

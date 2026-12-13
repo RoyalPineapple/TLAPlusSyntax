@@ -30,7 +30,7 @@ import Testing
 
 @Test func plusCalPositionsAnElseIfChainAndKeepsItsTerminatorOnTheLastConditional() throws {
   let algorithm = try makeConditionalAlgorithm()
-  let module = try ModuleSyntax(name: algorithm.name, declarations: [])
+  let module = try ModuleSyntax(name: ModuleNameSyntax(algorithm.name), declarations: [])
   let file = algorithm.embedded(in: module)
   let overlay = try file.requireSingleCompleteAlgorithm()
   let outer = try processConditional(overlay)

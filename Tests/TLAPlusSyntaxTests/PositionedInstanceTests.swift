@@ -2,7 +2,7 @@ import Testing
 import TLAPlusSyntax
 
 @Test func typedInstanceConstructionRetainsCanonicalBytesAndAnchorsBindings() throws {
-  let base = try IdentifierSyntax(validating: "Arithmetic")
+  let base = try ModuleNameSyntax(validating: "Arithmetic")
   let operand = try IdentifierSyntax(validating: "n")
   let binding = SubstitutionSyntax(operand, value: .integer(2))
   let named = try InstanceDeclSyntax("Math", module: base, substitutions: [binding, binding])
@@ -14,7 +14,7 @@ import TLAPlusSyntax
   #expect(named.substitutions.first?.parent?.id == named.id)
 
   let wrapper = try LocalDeclSyntax(declaration: .instance(named))
-  let module = try ModuleSyntax(name: IdentifierSyntax(validating: "Assembly"), declarations: [.local(wrapper), .unnamedInstance(bare)])
+  let module = try ModuleSyntax(name: ModuleNameSyntax(validating: "Assembly"), declarations: [.local(wrapper), .unnamedInstance(bare)])
   #expect(module.description == "---- MODULE Assembly ----\nLOCAL Math == INSTANCE Arithmetic WITH n <- 2, n <- 2\nINSTANCE Arithmetic WITH n <- 2\n====\n")
   let local = try #require(module.localDeclarations.first)
   let anchored = try #require(InstanceDeclSyntax(local.declarationNode))

@@ -47,6 +47,28 @@ extension Parser {
     return missingToken(.identifier)
   }
 
+  mutating func expectModuleName(preservingFollowingDeclaration: Bool = false) -> RawSyntax {
+    if preservingFollowingDeclaration, atFollowingDeclarationList {
+      diagnoseMissing("missingIdentifier", "Expected a module name.")
+      return missingToken(.identifier)
+    }
+    if atModuleName {
+      return consumeAnyToken(as: .identifier)
+    }
+    if at(.identifier) {
+      diagnose("invalidIdentifier", "Invalid module name.")
+      return consumeAnyToken()
+    }
+    diagnoseMissing("missingIdentifier", "Expected a module name.")
+    return missingToken(.identifier)
+  }
+
+  var atModuleName: Bool {
+    let kind = currentToken.tokenKind
+    guard kind == .identifier || kind == .keyword else { return false }
+    return (try? ModuleNameSyntax(validating: currentToken.text)) != nil
+  }
+
   mutating func diagnoseMissing(_ code: String, _ message: String) {
     let offset = currentToken.offset - currentToken.leadingTrivia.count
     recordDiagnostic(ParseDiagnostic(code: code, message: message, range: offset..<offset))

@@ -15,7 +15,7 @@ import Testing
   let algorithm = try AlgorithmSyntax(name: name, procedures: [procedure],
     statements: [.call(CallStmtSyntax(name: helper, arguments: [.integer(2)], trailingSemicolon: false)),
       .skip(SkipStmtSyntax(trailingSemicolon: false))], dialect: .p, terminatingSemicolon: false)
-  let file = algorithm.embedded(in: try ModuleSyntax(name: name, declarations: []))
+  let file = algorithm.embedded(in: try ModuleSyntax(name: ModuleNameSyntax(name), declarations: []))
   let overlay = try file.requireSingleCompleteAlgorithm()
   #expect(overlay.dialect == .p)
   #expect(overlay.variable == nil)
@@ -63,7 +63,7 @@ import Testing
   let conditional = try IfStmtSyntax(condition: .boolean(true), thenStatements: [.call(CallStmtSyntax(name: helper))],
     elseStatements: [.skip(SkipStmtSyntax())], thenSemicolon: true)
   let algorithm = try AlgorithmSyntax(name: name, procedures: [procedure], statements: [.ifStatement(conditional)])
-  let file = algorithm.embedded(in: try ModuleSyntax(name: name, declarations: []))
+  let file = algorithm.embedded(in: try ModuleSyntax(name: ModuleNameSyntax(name), declarations: []))
   let overlay = try file.requireSingleCompleteAlgorithm()
   #expect(overlay.dialect == .c)
   #expect(overlay.variable == nil)

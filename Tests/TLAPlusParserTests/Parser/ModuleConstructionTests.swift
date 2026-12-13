@@ -47,7 +47,7 @@ import Testing
   let binding = try QuantifierBindingSyntax(names: [x], domain: .reference(s))
   let predicate = try QuantifiedExprSyntax(.universal, bindings: [binding], body: .equal(.reference(x), .reference(x)))
   let module = try ModuleSyntax(name: "Quantified") {
-    try UnnamedInstanceDeclSyntax(module: IdentifierSyntax(validating: "Naturals"))
+    try UnnamedInstanceDeclSyntax(module: ModuleNameSyntax(validating: "Naturals"))
     try OperatorDeclSyntax("All", parameters: [s], body: predicate.expression)
   }
   let read = try Parser.parse(source: module.syntaxTextBytes).requireSingleCompleteModule()
@@ -148,7 +148,7 @@ import Testing
   let op = try LambdaExprSyntax(parameters: [x], body: .reference(x))
   let module = try ModuleSyntax(name: "Wrapper") {
     try InstanceDeclSyntax("Named", parameterSignatures: [OperatorSignatureSyntax(name: x, arity: 0)],
-      module: IdentifierSyntax(validating: "Base"), substitutions: [SubstitutionSyntax(f, value: op.expression)])
+      module: ModuleNameSyntax(validating: "Base"), substitutions: [SubstitutionSyntax(f, value: op.expression)])
   }
   let read = try Parser.parse(source: module.syntaxTextBytes).requireSingleCompleteModule()
   guard case .instance(let instance) = read.declarations.first else {

@@ -283,14 +283,14 @@ Use the syntax product alone to build a module with comments and edit its import
 ```swift
 import TLAPlusSyntax
 
-let name = try IdentifierSyntax(validating: "Counter")
-let naturals = try IdentifierSyntax(validating: "Naturals")
+let name = try ModuleNameSyntax(validating: "Counter")
+let naturals = try ModuleNameSyntax(validating: "Naturals")
 let declarations = try DeclListSyntax([.extends(ExtendsDeclSyntax(names: [naturals]))])
 let module = try ModuleSyntax(
   name: name, declarations: declarations,
   leadingTrivia: [.lineComment("\\* A counter"), .newlines(2)]
 )
-let edited = try module.appendingImport(IdentifierSyntax(validating: "Sequences"))
+let edited = try module.appendingImport(ModuleNameSyntax(validating: "Sequences"))
 print(edited.description)
 ```
 
@@ -340,7 +340,7 @@ a keyword.
 let target = try OperatorReferenceExprSyntax(validatingSpelling: #"\prec"#)
 let binding = try SubstitutionSyntax(operator: target, value: target.expression)
 let instance = try InstanceDeclSyntax(
-  "Order", module: IdentifierSyntax(validating: "Base"), substitutions: [binding]
+  "Order", module: ModuleNameSyntax(validating: "Base"), substitutions: [binding]
 )
 ```
 
@@ -363,7 +363,7 @@ let declarations = try existing.requireCompleteSyntax()
 let algorithm = try AlgorithmSyntax(name: name, statements: [.skip(SkipStmtSyntax())])
 let comment = try algorithm.commentTrivia()
 let prelude = try OperatorDeclSyntax("Before", body: .integer(0))
-var module = try ModuleSyntax(name: name, declarations: DeclListSyntax([.definition(prelude)]))
+var module = try ModuleSyntax(name: ModuleNameSyntax(name), declarations: DeclListSyntax([.definition(prelude)]))
 for (index, declaration) in declarations.positionedElements.enumerated() {
   module = try module.inserting(declaration, at: module.declarations.count,
     leadingTrivia: index == 0 ? .newline : [])

@@ -23,7 +23,7 @@ import Testing
     statements: [.ifStatement(conditional)], trailingSemicolon: true)
   let algorithm = try AlgorithmSyntax(name: name, variable: VariableDeclSyntax(name: x), definitionBlock: definition,
     macros: [macro], processes: [process], dialect: .p)
-  let module = try ModuleSyntax(name: name, declarations: [])
+  let module = try ModuleSyntax(name: ModuleNameSyntax(name), declarations: [])
   let file = algorithm.embedded(in: module)
   let overlay = try file.requireSingleCompleteAlgorithm()
   #expect(overlay.dialect == .p)
@@ -70,7 +70,7 @@ import Testing
     AssignmentStmtSyntax(target: path, value: .integer(3)), AssignmentStmtSyntax(target: y, value: .integer(4)))
   let algorithm = try AlgorithmSyntax(name: name, variable: VariableDeclSyntax(name: x),
     statements: [.multipleAssignment(multiple)])
-  let file = algorithm.embedded(in: try ModuleSyntax(name: name, declarations: []))
+  let file = algorithm.embedded(in: try ModuleSyntax(name: ModuleNameSyntax(name), declarations: []))
   let statement = try #require(file.algorithm?.statements?.first?.as(MultipleAssignmentStmtSyntax.self))
   #expect(statement.trimmedDescription == "x[1, 2].value := 3 || y := 4;")
   #expect(statement.assignmentSeparators.map(\.text) == ["||"])

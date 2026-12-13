@@ -43,7 +43,7 @@ func constructsAndEditsAnInfixDefinitionWithItsExactOperatorSpelling(_ spelling:
   let y = try IdentifierSyntax(validating: "y")
   let definition = try InfixOperatorDeclSyntax(leftParameter: x, validatingOperator: spelling, rightParameter: y, body: .reference(x))
   #expect(definition.trimmedDescription == "x \(spelling) y == x")
-  let module = try ModuleSyntax(name: IdentifierSyntax(validating: "BuiltHeads"), declarations: [.infixDefinition(definition)])
+  let module = try ModuleSyntax(name: ModuleNameSyntax(validating: "BuiltHeads"), declarations: [.infixDefinition(definition)])
   let read = try Parser.parse(source: module.syntaxTextBytes).requireSingleCompleteModule()
   #expect(read.syntaxTextBytes == module.syntaxTextBytes)
   guard case .infixDefinition(let head)? = read.declarations.first else {

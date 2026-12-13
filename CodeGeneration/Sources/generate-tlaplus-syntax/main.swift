@@ -30,9 +30,9 @@ let layouts = [
 ]
 
 let lists = [(name: "DeclListSyntax", element: "DeclSyntax", kind: "declarationList")]
-let identifierDeclarations: [(name: String, kind: String, keyword: String, argument: String, alternate: String?)] = [
-  (name: "ExtendsDeclSyntax", kind: "extendsDeclaration", keyword: "EXTENDS", argument: "names", alternate: nil),
-  (name: "VariablesDeclSyntax", kind: "variablesDeclaration", keyword: "VARIABLES", argument: "_ names", alternate: "VARIABLE"),
+let identifierDeclarations: [(name: String, kind: String, keyword: String, argument: String, value: String, alternate: String?)] = [
+  (name: "ExtendsDeclSyntax", kind: "extendsDeclaration", keyword: "EXTENDS", argument: "names", value: "ModuleNameSyntax", alternate: nil),
+  (name: "VariablesDeclSyntax", kind: "variablesDeclaration", keyword: "VARIABLES", argument: "_ names", value: "IdentifierSyntax", alternate: "VARIABLE"),
 ]
 enum SignatureFields {
   case wrapped
@@ -106,12 +106,12 @@ for declaration in identifierDeclarations {
     """
 
 
-        public init(\(declaration.argument): [IdentifierSyntax]) throws {
+        public init(\(declaration.argument): [\(declaration.value)]) throws {
             try self.init(names, spelling: .\(declaration.keyword.lowercased()))
         }
     """
   } ?? ""
-  let constructorArguments = "\(declaration.argument): [IdentifierSyntax]"
+  let constructorArguments = "\(declaration.argument): [\(declaration.value)]"
     + (declaration.alternate == nil ? "" : ", spelling: Spelling")
   let keyword = declaration.alternate == nil ? "\"\(declaration.keyword)\"" : "spelling.rawValue"
   print(
@@ -119,13 +119,13 @@ for declaration in identifierDeclarations {
 
     public struct \(declaration.name): SyntaxProtocol {
         public let _syntaxNode: Syntax
-        public let names: [IdentifierSyntax]\(spellingMembers)
+        public let names: [\(declaration.value)]\(spellingMembers)
 
         public init?(_ node: some SyntaxProtocol) {
             guard node.kind == .\(declaration.kind) else { return nil }
             let fields = node.children(viewMode: .all)
             guard fields.count >= 2, fields.count.isMultiple(of: 2), fields.first?.kind == .token(.keyword)\(keywordValidation) else { return nil }
-            var identifiers: [IdentifierSyntax] = []
+            var identifiers: [\(declaration.value)] = []
             for (index, field) in fields.enumerated().dropFirst() {
                 guard let token = TokenSyntax(field) else { return nil }
                 if index.isMultiple(of: 2) {
@@ -133,7 +133,7 @@ for declaration in identifierDeclarations {
                 } else {
                     guard token.tokenKind == .identifier else { return nil }
                     if token.presence == .present {
-                        guard let name = try? IdentifierSyntax(validating: token.text) else { return nil }
+                        guard let name = try? \(declaration.value)(validating: token.text) else { return nil }
                         identifiers.append(name)
                     }
                 }

@@ -4,7 +4,7 @@ import TLAPlusSyntaxBuilder
 import Testing
 
 @Test func checkedLocalConstructionKeepsQualifierTriviaThroughTypedComposition() throws {
-  let base = try IdentifierSyntax(validating: "Base")
+  let base = try ModuleNameSyntax(validating: "Base")
   let n = try IdentifierSyntax(validating: "N")
   let instance = UnnamedInstanceDeclSyntax(module: base, substitutions: [SubstitutionSyntax(n, value: .integer(1))])
   let boundary: Trivia = [.tabs(1), .blockComment("(* λ (* inner *) *)"), .spaces(2)]

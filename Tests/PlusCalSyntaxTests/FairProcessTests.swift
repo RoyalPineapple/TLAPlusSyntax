@@ -21,7 +21,7 @@ import Testing
   )
   let algorithm = try AlgorithmSyntax(name: name, variable: VariableDeclSyntax(name: x, initialValue: .integer(0)),
     processes: [strong, weak])
-  let module = try ModuleSyntax(name: name, declarations: [])
+  let module = try ModuleSyntax(name: ModuleNameSyntax(name), declarations: [])
   let overlay = try algorithm.embedded(in: module).requireSingleCompleteAlgorithm()
   let processes = try #require(overlay.processes)
   #expect(!overlay.isFair)
@@ -151,7 +151,7 @@ func plusCalEditsMembershipDomainsWithoutMergingTokens(_ hasSpace: Bool) throws 
   let process = try ProcessDeclSyntax(name: IdentifierSyntax(validating: "p"), bindingOperator: .equals,
     domain: .integer(0), localVariables: locals, statements: [.labeled(label)])
   let algorithm = try AlgorithmSyntax(name: name, variable: variables, processes: [process])
-  let file = algorithm.embedded(in: try ModuleSyntax(name: name, declarations: []))
+  let file = algorithm.embedded(in: try ModuleSyntax(name: ModuleNameSyntax(name), declarations: []))
 
   let original = try file.requireSingleCompleteAlgorithm()
   let globalValue = try #require(original.variable?.initialValue)

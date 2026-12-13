@@ -21,10 +21,13 @@ public struct IdentifierSyntax: Hashable, Sendable {
   public let text: String
 
   public init(validating text: String) throws {
-    if Self.isNumberSetIdentifier(text) {
-      self.text = text
-      return
-    }
+    try Self.validateNameSpelling(text)
+    guard !text.hasPrefix("WF_"), !text.hasPrefix("SF_"), !Self.reserved.contains(text) else { throw SyntaxError.reservedIdentifier(text) }
+    self.text = text
+  }
+
+  static func validateNameSpelling(_ text: String) throws {
+    if isNumberSetIdentifier(text) { return }
     var hasLetter = false
     for (offset, byte) in text.utf8.enumerated() {
       switch byte {
@@ -34,8 +37,6 @@ public struct IdentifierSyntax: Hashable, Sendable {
       }
     }
     guard hasLetter else { throw SyntaxError.invalidIdentifier(text, utf8Offset: 0) }
-    guard !text.hasPrefix("WF_"), !text.hasPrefix("SF_"), !Self.reserved.contains(text) else { throw SyntaxError.reservedIdentifier(text) }
-    self.text = text
   }
 
   package static let numberSetGlyphs = Set("ℕℤℝ".unicodeScalars)
