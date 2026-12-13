@@ -9,22 +9,25 @@ extension TupleExprSyntax {
 
   /// Construct a tuple with exact closing trivia and optional per-element prefixes.
   /// Each supplied prefix precedes the element's existing leading trivia.
+  /// An inline junction may need an additional line break to keep its bullets aligned.
   public init(
     elements: [ExprSyntax], openingDelimiter: TupleDelimiter = .ascii, closingDelimiter: TupleDelimiter? = nil,
     closingTrivia: Trivia, elementTrivia: [Trivia]? = nil
   ) throws {
-    let leadingTrivia = try elementTrivia.map { prefixes in
+    let explicitPrefixes = try elementTrivia.map { prefixes in
       guard elements.count == prefixes.count else { throw SyntaxError.invalidTrivia }
       return try zip(elements, prefixes).map { element, prefix in
         let raw = element.node
         guard element.expressionKind != .missing, raw.byteLength > raw.leadingTrivia.count else {
           throw SyntaxError.expectedExpression
         }
-        return try checkedExpressionTrivia(Trivia(bytes: prefix.syntaxTextBytes + raw.leadingTrivia))
+        let bytes = prefix.syntaxTextBytes
+        _ = try checkedExpressionTrivia(Trivia(bytes: bytes + raw.leadingTrivia))
+        return bytes
       }
     }
     self.init(elements: elements, opening: openingDelimiter, closing: closingDelimiter ?? openingDelimiter,
-      closingTrivia: try checkedExpressionTrivia(closingTrivia), elementTrivia: leadingTrivia)
+      closingTrivia: try checkedExpressionTrivia(closingTrivia), elementTrivia: explicitPrefixes)
   }
 
   private init(
@@ -34,8 +37,11 @@ extension TupleExprSyntax {
     var items: [RawSyntax] = [.leaf(opening.rawValue)]
     for (index, element) in elements.enumerated() {
       if index > 0 { items.append(.leaf(",")) }
-      if let elementTrivia {
-        items.append(element.node.withLeadingTrivia(elementTrivia[index]))
+      let prefix = elementTrivia?[index]
+      if let placed = JunctionListExprSyntax.placingInlineJunction(element, after: prefix ?? []) {
+        items.append(placed)
+      } else if let prefix {
+        items.append(element.node.withLeadingTrivia(prefix + element.node.leadingTrivia))
       } else {
         items.append(element.node.prefixed(index == 0 ? "" : " "))
       }

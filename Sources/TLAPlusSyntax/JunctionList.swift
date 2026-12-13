@@ -49,19 +49,43 @@ extension JunctionListExprSyntax {
   package static func placingElement(_ element: some SyntaxProtocol, below indentation: Int) throws -> RawSyntax {
     let tokens = element.tokens()
     guard let first = tokens.first else { throw SyntaxError.expectedExpression }
-    let firstStartsLine = first.leadingTrivia.contains(where: isLineBreak)
     let multiline = tokens.contains { $0.leadingTrivia.contains(where: isLineBreak) }
     let isJunction = if case .expression(.junctionList) = element.kind { true } else { false }
     guard isJunction || multiline else { return element._syntaxNode.raw.prefixed(" ") }
 
-    let originalColumn: Int
-    if firstStartsLine {
-      originalColumn = column(after: first.leadingTrivia)
-    } else {
-      let root = element.root
-      let start = first.positionAfterSkippingLeadingTrivia.utf8Offset - root.position.utf8Offset
-      originalColumn = column(after: root.syntaxTextBytes.prefix(start))
+    return aligning(element._syntaxNode.raw, tokens: tokens, first: first,
+      originalColumn: sourceColumn(of: first), below: indentation)
+  }
+
+  /// Move a multi-item inline junction onto its own aligned line.
+  /// A supplied prefix can place it there without an added line break.
+  static func placingInlineJunction(_ element: ExprSyntax, after prefix: [UInt8]) -> RawSyntax? {
+    guard case .junctionList = element.expressionKind, element.node.children.count > 2,
+      !element.node.leadingTrivia.contains(where: isLineBreak)
+    else { return nil }
+    let tokens = element.tokens()
+    guard let first = tokens.first else { return nil }
+    let originalColumn = sourceColumn(of: first)
+    let combined = prefix + first.leadingTrivia
+    if combined.contains(where: isLineBreak), column(after: combined) == originalColumn {
+      return element.node.withLeadingTrivia(combined)
     }
+
+    let placed = aligning(element.node, tokens: tokens, first: first, originalColumn: originalColumn, below: -2)
+    return placed.withLeadingTrivia(prefix + placed.leadingTrivia)
+  }
+
+  private static func sourceColumn(of token: TokenSyntax) -> Int {
+    if token.leadingTrivia.contains(where: isLineBreak) { return column(after: token.leadingTrivia) }
+    let root = token.root
+    let start = token.positionAfterSkippingLeadingTrivia.utf8Offset - root.position.utf8Offset
+    return column(after: root.syntaxTextBytes.prefix(start))
+  }
+
+  private static func aligning(
+    _ raw: RawSyntax, tokens: [TokenSyntax], first: TokenSyntax, originalColumn: Int, below indentation: Int
+  ) -> RawSyntax {
+    let firstStartsLine = first.leadingTrivia.contains(where: isLineBreak)
     let smallestColumn = tokens.dropFirst().reduce(originalColumn) { smallest, token in
       guard token.leadingTrivia.contains(where: isLineBreak) else { return smallest }
       return min(smallest, column(after: token.leadingTrivia))
@@ -72,13 +96,13 @@ extension JunctionListExprSyntax {
       shift = ((shift + 7) / 8) * 8
     }
     let padding = [UInt8](repeating: 32, count: shift)
-    if firstStartsLine, padding.isEmpty { return element._syntaxNode.raw }
+    if firstStartsLine, padding.isEmpty { return raw }
     let firstTrivia = if firstStartsLine {
       first.leadingTrivia + padding
     } else {
       [10] + first.leadingTrivia + [UInt8](repeating: 32, count: originalColumn - column(after: first.leadingTrivia) + shift)
     }
-    return shiftingLines(in: element._syntaxNode.raw, padding: padding, firstTrivia: firstTrivia)
+    return shiftingLines(in: raw, padding: padding, firstTrivia: firstTrivia)
   }
 
   fileprivate static func isLineBreak(_ byte: UInt8) -> Bool { byte == 10 || byte == 13 }
