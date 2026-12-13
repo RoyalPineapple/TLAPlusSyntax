@@ -78,7 +78,8 @@ func diagnosticsInsertAnExplicitClosingDelimiterAtItsBytePosition(
   ("X == (1]\nY == 3", ["missingRightParen", "unexpectedModuleMember"]),
   ("X == (\nY == 3", ["missingExpression", "missingRightParen"]),
   ("X == [name |-> 1\nY == 3", ["missingRightBracket"]),
-  ("X == <<1\nY == 3", ["missingRightAngle"]),
+  ("X == <<(1\nY == 3", ["missingRightParen", "missingRightAngle"]),
+  ("X == <<1]\nY == 3", ["missingRightAngle", "unexpectedModuleMember"]),
   ("X == <<(1, /\\ TRUE\n           /\\ FALSE >>", ["missingRightParen"]),
 ])
 func diagnosticsLeaveOtherAndAmbiguousRecoveriesWithoutEdits(_ body: String, _ codes: [String]) {
