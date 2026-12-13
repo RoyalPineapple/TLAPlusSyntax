@@ -161,3 +161,19 @@ func fragmentEditKeepsOperatorArgumentAtSafeCompactSeams(_ source: String, _ exp
   #expect(updated.leftOperand.as(MemberAccessExprSyntax.self)?.name.text == "[]ASSUME")
   #expect(updated.rightOperand.expressionKind == .integer)
 }
+
+@Test func moduleEditsRejectDiagnosedExpressionsAndKeepCleanSiblings() throws {
+  let source = "---- MODULE M ----\r\nValue == (* keep *) 1\r\n===="
+  let module = try Parser.parse(source: source).requireSingleCompleteModule()
+  let target = try #require(module.operatorDeclarations.first?.body)
+  let fragment = Parser.parseExpression(source: #"<< "bad\q", 7 >>"#)
+  let tuple = try #require(fragment.syntax?.as(TupleExprSyntax.self))
+  let issue = try #require(fragment.diagnostics.first)
+  #expect(issue.code == "lexer.invalidStringEscape")
+  let bad = try #require(tuple.elements.first)
+  let good = try #require(tuple.elements.last)
+  #expect(throws: issue) { try module.replacing(target.id, with: bad) }
+  let changed = try module.replacing(target.id, with: good)
+  #expect(changed.description == "---- MODULE M ----\r\nValue == (* keep *) 7\r\n====")
+  _ = try Parser.parse(source: changed.syntaxTextBytes).requireSingleCompleteModule()
+}

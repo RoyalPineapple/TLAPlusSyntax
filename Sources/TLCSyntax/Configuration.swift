@@ -325,9 +325,7 @@ public struct ConfigurationSyntax: SyntaxProtocol {
   }
 
   static func isCompleteSubtree(_ syntax: some SyntaxProtocol) -> Bool {
-    let range = syntax.position.utf8Offset..<syntax.endPosition.utf8Offset
-    return !syntax._syntaxNode.parseDiagnostics.contains(where: { $0.range.overlaps(range) })
-      && !Self.containsRecovery(in: syntax)
+    syntax._syntaxNode.overlappingParseDiagnostic == nil && !Self.containsRecovery(in: syntax)
   }
 
   private func replacingOccurrence(

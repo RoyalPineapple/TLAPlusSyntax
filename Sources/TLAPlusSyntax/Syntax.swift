@@ -105,6 +105,14 @@ public struct Syntax: SyntaxProtocol {
   public var _syntaxNode: Syntax { self }
   package var raw: RawSyntax { data.raw }
   package var parseDiagnostics: [ParseDiagnostic] { arena.diagnostics }
+
+  /// The first diagnostic overlapping this occurrence's source bytes.
+  package var overlappingParseDiagnostic: ParseDiagnostic? {
+    guard !arena.diagnostics.isEmpty else { return nil }
+    let sourceRange = position.utf8Offset..<endPosition.utf8Offset
+    return arena.diagnostics.first { $0.range.overlaps(sourceRange) }
+  }
+
   var absoluteInfo: AbsoluteSyntaxInfo { data.absoluteInfo }
   var layoutIndexInParent: Int { absoluteInfo.layoutIndexInParent }
 
