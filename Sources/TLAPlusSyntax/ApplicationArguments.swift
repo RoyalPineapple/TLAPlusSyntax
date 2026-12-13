@@ -55,6 +55,33 @@ extension OperatorApplicationExprSyntax {
   }
 }
 
+extension SubexpressionApplicationExprSyntax {
+  public var commas: [TokenSyntax] { argumentCommas(self) }
+
+  public init(base: ExprSyntax, arguments: [ExprSyntax]) throws {
+    let open = RawSyntax.leaf("(")
+    let close = arguments.count == 1 ? RawSyntax.leaf(")") : nil
+    let layout = arguments.enumerated().map { index, argument in
+      let needsSpace = index > 0 || argument.node.joinsPunctuation(after: open, before: close)
+      return ApplicationArgument(argument, leadingTrivia: needsSpace ? .space : [])
+    }
+    try self.init(base: base, argumentList: layout)
+  }
+
+  /// The opening trivia sits between the exclamation mark and the left parenthesis.
+  public init(
+    base: ExprSyntax, argumentList: [ApplicationArgument],
+    openingTrivia: Trivia = [], closingTrivia: Trivia = []
+  ) throws {
+    guard base.isSubexpressionSelectorBase else { throw SyntaxError.expectedOperatorName }
+    guard argumentList.allSatisfy({ $0.expression.hasCompleteExpressionSyntax }) else { throw SyntaxError.expectedExpression }
+    expression = try constructApplication(
+      kind: .subexpressionApplication, base: base, arguments: argumentList,
+      openingTrivia: openingTrivia, closingTrivia: closingTrivia
+    )
+  }
+}
+
 extension FunctionEvaluationExprSyntax {
   public var leftSquare: TokenSyntax { TokenSyntax(children(viewMode: .all)[1])! }
   public var rightSquare: TokenSyntax { TokenSyntax(children(viewMode: .all).last!)! }
@@ -99,17 +126,20 @@ private func constructApplication(
 ) throws -> ExprSyntax {
   guard let last = arguments.last else { throw SyntaxError.emptyList }
   guard last.commaTrivia.syntaxTextBytes.isEmpty else { throw SyntaxError.invalidTrivia }
-  let isCall = kind == .operatorApplication
-  let open = RawSyntax.leaf(isCall ? "(" : "[").withLeadingTrivia(try checkedExpressionTrivia(openingTrivia))
-  let close = RawSyntax.leaf(isCall ? ")" : "]").withLeadingTrivia(try checkedExpressionTrivia(closingTrivia))
-  var fields = [base.node, open]
+  let isSelector = kind == .subexpressionApplication
+  let usesParentheses = kind == .operatorApplication || isSelector
+  let open = RawSyntax.leaf(usesParentheses ? "(" : "[").withLeadingTrivia(try checkedExpressionTrivia(openingTrivia))
+  let close = RawSyntax.leaf(usesParentheses ? ")" : "]").withLeadingTrivia(try checkedExpressionTrivia(closingTrivia))
+  var fields = [base.node]
+  if isSelector { fields.append(.leaf("!")) }
+  fields.append(open)
   for (index, argument) in arguments.enumerated() {
     let node = argument.expression.node
     guard node.byteLength > node.leadingTrivia.count else { throw SyntaxError.expectedExpression }
     let trivia = argument.leadingTrivia.syntaxTextBytes + node.leadingTrivia
     guard ModuleSyntax.acceptsLeadingTrivia(trivia) else { throw SyntaxError.invalidTrivia }
     let placed = node.withLeadingTrivia(trivia)
-    if isCall, index == 0, placed.joinsPunctuation(after: open, before: arguments.count == 1 ? close : nil) {
+    if usesParentheses, index == 0, placed.joinsPunctuation(after: open, before: arguments.count == 1 ? close : nil) {
       throw SyntaxError.invalidTrivia
     }
     if index > 0 {
@@ -119,7 +149,7 @@ private func constructApplication(
     fields.append(placed)
   }
   fields.append(close)
-  if isCall || grouping != .byPrecedence || base.expressionKind != .prime
+  if !isSelector, usesParentheses || grouping != .byPrecedence || base.expressionKind != .prime
     || !ExprSyntax.hasCompleteSingleLineLayout(fields)
   {
     fields[0] = base.groupedAsCallee.node
