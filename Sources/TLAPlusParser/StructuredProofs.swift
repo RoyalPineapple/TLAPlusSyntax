@@ -238,7 +238,7 @@ extension Parser {
     return Self.isContiguousProofDots(lookahead.peek())
   }
 
-  /// A dotted marker starts the next step. A contiguous, undotted name can be a BY fact.
+  /// A dotted marker starts the next step. A contiguous level and undotted name reference a step.
   var atProofStepReference: Bool {
     guard atProofStepStart, peek().text != "+" else { return false }
     var lookahead = lexemes
@@ -249,7 +249,7 @@ extension Parser {
   }
 
   mutating func parseProofStepReference() -> RawSyntax {
-    RawSyntax(.proofStepReference, [consumeAnyToken(), consumeAnyToken(), consumeAnyToken(), consumeAnyToken()])
+    RawSyntax(.expression(.proofStepReference), [consumeAnyToken(), consumeAnyToken(), consumeAnyToken(), consumeAnyToken()])
   }
 
   private static func isContiguousProofName(_ token: Lexer.Lexeme) -> Bool {

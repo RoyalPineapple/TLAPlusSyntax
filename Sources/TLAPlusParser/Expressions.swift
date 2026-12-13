@@ -26,6 +26,7 @@ extension Parser {
     allowingPreviousFact: Bool = false,
     allowingPreviousValue: Bool = false,
     allowingProofStepReferences: Bool = false,
+    allowingProofOperators: Bool = false,
     recoveringFunctionDomain: Bool = false,
     nestingLevel: Int = 0
   ) -> RawSyntax {
@@ -56,7 +57,7 @@ extension Parser {
 
       if frames[index].expectsOperand {
         if allowingProofStepReferences, !hasAbandonedParsing, !atCallerTerminator, !outdented, atProofStepReference {
-          frames[index].appendOperand(RawSyntax(.expression(.proofStepReference), [parseProofStepReference()]))
+          frames[index].appendOperand(parseProofStepReference())
           continue
         }
         if frames[index].isParsingActionFrame,
@@ -279,10 +280,12 @@ extension Parser {
             if atSuffixBoundary || atDefinitionBoundary {
               diagnoseMissing("missingIdentifier", "Expected a qualified member name.")
               member = missingToken(.identifier)
-            } else if atQualifiedOperatorMember(
-              after: layoutColumn, allowingOperatorArgument: frames[index].canStartOperatorArgument,
-              stoppingBefore: { usesCallerTerminator && isTerminator($0) }
-            ) {
+            } else if (allowingProofOperators && atProofListOperatorReference)
+              || atQualifiedOperatorMember(
+                after: layoutColumn, allowingOperatorArgument: frames[index].canStartOperatorArgument,
+                stoppingBefore: { usesCallerTerminator && isTerminator($0) }
+              )
+            {
               member = consumeAnyToken()
             } else {
               member = expectIdentifier()

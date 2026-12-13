@@ -494,10 +494,15 @@ public struct ProofStepReferenceExprSyntax: SyntaxProtocol {
   public init?(_ node: some SyntaxProtocol) {
     guard let expression = ExprSyntax(node), expression.expressionKind == .proofStepReference else { return nil }
     let children = node.children(viewMode: .all)
-    guard children.count == 1, children[0].is(ProofStepReferenceSyntax.self) else { return nil }
+    guard children.count == 4, children[0].is(TokenSyntax.self), children[1].is(TokenSyntax.self),
+      children[2].is(TokenSyntax.self), children[3].is(TokenSyntax.self)
+    else { return nil }
     self.expression = expression
   }
-  public var reference: ProofStepReferenceSyntax { ProofStepReferenceSyntax(children(viewMode: .all)[0])! }
+  public var leftAngle: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+  public var level: TokenSyntax { TokenSyntax(children(viewMode: .all)[1])! }
+  public var rightAngle: TokenSyntax { TokenSyntax(children(viewMode: .all)[2])! }
+  public var name: TokenSyntax { TokenSyntax(children(viewMode: .all)[3])! }
 }
 
 public struct PreviousFactExprSyntax: SyntaxProtocol {
@@ -964,8 +969,6 @@ open class SyntaxVisitor {
   open func visitPost(_ node: ProofStepSyntax) {}
   open func visit(_ node: ProofStepMarkerSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
   open func visitPost(_ node: ProofStepMarkerSyntax) {}
-  open func visit(_ node: ProofStepReferenceSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
-  open func visitPost(_ node: ProofStepReferenceSyntax) {}
   open func visit(_ node: ProofQedSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
   open func visitPost(_ node: ProofQedSyntax) {}
   open func visit(_ node: ExceptIndexSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
@@ -1041,7 +1044,6 @@ open class SyntaxVisitor {
     case .structuredProof: return StructuredProofSyntax(node).map { visit($0) } ?? .visitChildren
     case .proofStep: return ProofStepSyntax(node).map { visit($0) } ?? .visitChildren
     case .proofStepMarker: return ProofStepMarkerSyntax(node).map { visit($0) } ?? .visitChildren
-    case .proofStepReference: return ProofStepReferenceSyntax(node).map { visit($0) } ?? .visitChildren
     case .proofQed: return ProofQedSyntax(node).map { visit($0) } ?? .visitChildren
     case .exceptIndex: return ExceptIndexSyntax(node).map { visit($0) } ?? .visitChildren
     case .proofSuffices: return SufficesProofStepSyntax(node).map { visit($0) } ?? .visitChildren
@@ -1088,7 +1090,6 @@ open class SyntaxVisitor {
     case .structuredProof: if let typed = StructuredProofSyntax(node) { visitPost(typed) }
     case .proofStep: if let typed = ProofStepSyntax(node) { visitPost(typed) }
     case .proofStepMarker: if let typed = ProofStepMarkerSyntax(node) { visitPost(typed) }
-    case .proofStepReference: if let typed = ProofStepReferenceSyntax(node) { visitPost(typed) }
     case .proofQed: if let typed = ProofQedSyntax(node) { visitPost(typed) }
     case .exceptIndex: if let typed = ExceptIndexSyntax(node) { visitPost(typed) }
     case .proofSuffices: if let typed = SufficesProofStepSyntax(node) { visitPost(typed) }
@@ -1459,15 +1460,6 @@ public struct ProofStepMarkerSyntax: SyntaxProtocol {
 
   public init?(_ node: some SyntaxProtocol) {
     guard node.kind == .proofStepMarker else { return nil }
-    self._syntaxNode = node._syntaxNode
-  }
-}
-
-public struct ProofStepReferenceSyntax: SyntaxProtocol {
-  public let _syntaxNode: Syntax
-
-  public init?(_ node: some SyntaxProtocol) {
-    guard node.kind == .proofStepReference else { return nil }
     self._syntaxNode = node._syntaxNode
   }
 }
