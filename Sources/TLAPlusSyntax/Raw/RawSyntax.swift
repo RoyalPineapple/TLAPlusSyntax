@@ -97,3 +97,11 @@ package struct RawSyntax: Sendable {
     return result
   }
 }
+
+extension TokenSyntax {
+  /// The slot that stores this token, which can be shared by rebuilt syntax.
+  package var rawStorageSlot: (layout: ObjectIdentifier, index: Int)? {
+    guard let arena = parent?.raw.arena else { return nil }
+    return (ObjectIdentifier(arena), _syntaxNode.layoutIndexInParent)
+  }
+}
