@@ -63,7 +63,7 @@ public struct ConfigurationSyntax: SyntaxProtocol {
       }
       let raw = directive._syntaxNode.raw
       guard Self.acceptsDirectiveTrivia(raw.leadingTrivia, atFileStart: index == 0),
-        !raw.leadingTrivia.isEmpty || !Self.mergesWithDirectiveKeyword(previous)
+        !raw.leadingTrivia.isEmpty || !Self.mergesWithFollowingWord(previous)
       else { throw SyntaxError.invalidTrivia }
       fields.append(raw)
       previous = directive.tokens().last
@@ -167,6 +167,46 @@ public struct ConfigurationSyntax: SyntaxProtocol {
     return try replacingOccurrence(occurrence, with: binding, discardingInternalComments: discardingInternalComments)
   }
 
+  /// Append a binding to the selected `CONSTANT` or `CONSTANTS` occurrence.
+  /// An explicit prefix is prepended to the binding's existing trivia. With
+  /// neither, use a space for the first binding or an indented line for later
+  /// bindings. Insert a space before a following directive if its keyword
+  /// would merge with the new binding's final token.
+  public func appendingBinding(
+    _ binding: ConstantBindingSyntax, to id: SyntaxIdentifier, leadingTrivia: Trivia? = nil
+  ) throws -> Self {
+    let (occurrence, index) = try directiveOccurrence(at: id, allowingEOF: false)
+    guard let directive = DirectiveSyntax(occurrence), directive.directiveKind.isConstantList else {
+      throw ConfigurationSyntaxError.invalidDirectivePayload
+    }
+    try requireCompleteReplacement(binding)
+
+    let incoming = binding._syntaxNode.raw
+    let prefix: [UInt8]
+    if let leadingTrivia {
+      prefix = leadingTrivia.syntaxTextBytes
+    } else if !incoming.leadingTrivia.isEmpty {
+      prefix = []
+    } else if directive.bindings.isEmpty {
+      prefix = [32]
+    } else {
+      prefix = (Self.firstLineEnding(in: syntaxTextBytes) ?? [10]) + [32, 32]
+    }
+    let insertedLeading = prefix + incoming.leadingTrivia
+    guard Self.acceptsDirectiveTrivia(insertedLeading, atFileStart: false),
+      !insertedLeading.isEmpty || !Self.mergesWithFollowingWord(occurrence.tokens().last)
+    else { throw SyntaxError.invalidTrivia }
+
+    var fields = _syntaxNode.raw.children
+    var editedDirective = occurrence.raw.children
+    editedDirective.append(incoming.withLeadingTrivia(insertedLeading))
+    fields[index] = RawSyntax(.tlcDirective, editedDirective)
+    if needsFollowingSpace(after: occurrence, with: binding) {
+      fields[index + 1] = fields[index + 1].prefixed(" ")
+    }
+    return Self(Syntax(root: RawSyntax(.tlcConfiguration, fields), offset: position.utf8Offset))!
+  }
+
   /// Replace one top-level directive, retaining the leading trivia of the occurrence.
   /// Internal comments on the original occurrence require explicit permission to discard.
   public func replacingDirective(
@@ -202,7 +242,7 @@ public struct ConfigurationSyntax: SyntaxProtocol {
     }
 
     if index > 0, insertedLeading.isEmpty,
-      Self.mergesWithDirectiveKeyword(children(viewMode: .all)[index - 1].tokens().last)
+      Self.mergesWithFollowingWord(children(viewMode: .all)[index - 1].tokens().last)
     {
       throw SyntaxError.invalidTrivia
     }
@@ -263,7 +303,7 @@ public struct ConfigurationSyntax: SyntaxProtocol {
     })
   }
 
-  private static func mergesWithDirectiveKeyword(_ previous: TokenSyntax?) -> Bool {
+  private static func mergesWithFollowingWord(_ previous: TokenSyntax?) -> Bool {
     guard let previous, Self.isWordToken(previous.tokenKind) else { return false }
     // The lexer already splits fairness prefixes from following word bytes.
     return previous.text != "WF_" && previous.text != "SF_"
@@ -321,7 +361,7 @@ public struct ConfigurationSyntax: SyntaxProtocol {
     guard let byte = syntaxTextBytes.dropFirst(nextIndex).first else { return false }
     switch byte {
     case 48...57, 65...90, 95, 97...122:
-      return replacement.tokens().last.map { Self.isWordToken($0.tokenKind) } ?? false
+      return Self.mergesWithFollowingWord(replacement.tokens().last)
     default: return false
     }
   }
