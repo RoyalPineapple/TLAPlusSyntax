@@ -468,30 +468,3 @@ extension ProofUseBodySyntax {
   public var facts: [Syntax] { factList?.children(viewMode: .all).filter { TokenSyntax($0) == nil } ?? [] }
   public var definitions: [Syntax] { definitionList?.children(viewMode: .all).filter { TokenSyntax($0) == nil } ?? [] }
 }
-extension DeclListSyntax {
-  /// Return a new collection while preserving the original member layouts and trivia.
-  public func appending(_ declaration: DeclSyntax) throws -> Self {
-    guard let result = Self(Syntax(root: try appendingRaw(declaration))) else { throw SyntaxError.incompleteModule }
-    return result
-  }
-
-  fileprivate func appendingRaw(_ declaration: DeclSyntax) throws -> RawSyntax {
-    if case .extends = declaration, !isEmpty { throw SyntaxError.misplacedExtends }
-    var list = _syntaxNode.raw
-    list.children.append(declaration.node.prefixed("\n"))
-    return list
-  }
-}
-
-extension ModuleSyntax {
-  /// Insert a member before the closing delimiter, retaining all original
-  /// trivia. As in SwiftSyntax's SyntaxCollection.appending, reuse the old
-  /// children in a new list layout and give the result a fresh identity.
-  public func appending(_ declaration: DeclSyntax) throws -> ModuleSyntax {
-    var module = _syntaxNode.raw
-    module.children[4] = try declarations.appendingRaw(declaration)
-    module.children[5] = module.children[5].prefixed("\n")
-    guard let result = ModuleSyntax(Syntax(root: module)) else { throw SyntaxError.incompleteModule }
-    return result
-  }
-}
