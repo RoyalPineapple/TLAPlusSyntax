@@ -276,18 +276,20 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     )
   }
 
-  /// Replace a TLA+ definition body and invalidate any retained translation.
+  /// Replace a TLA+ operator or indexed function body and invalidate any retained translation.
   /// Use an identifier from this file revision. Leading trivia is preserved, and removing internal comments requires opting in.
   public func replacingDefinitionBody(
     _ id: SyntaxIdentifier, with body: ExprSyntax, discardingInternalComments: Bool = false
   ) throws -> Self {
     let algorithm = try self.requireSingleCompleteAlgorithm()
-    guard let definition = algorithm.definitionBlock?.definitions.first(where: { $0.body.id == id }) else {
-      guard self.root.node(at: id) != nil else { throw SyntaxError.staleOccurrence }
-      throw PlusCalSyntaxError.expectedDefinitionBody
-    }
+    guard let target = self.root.node(at: id) else { throw SyntaxError.staleOccurrence }
+    let declaration = target.parent
+    let member = declaration?.parent?.kind == .localDeclaration ? declaration?.parent : declaration
+    guard member?.parent?.kind == .plusCalDefinitionList, let definitionBody = member?.as(DefinitionSyntax.self)?.body,
+      definitionBody.id == id
+    else { throw PlusCalSyntaxError.expectedDefinitionBody }
     return try self.replacingExpression(
-      definition.body, with: body, in: algorithm, discardingInternalComments: discardingInternalComments
+      definitionBody, with: body, in: algorithm, discardingInternalComments: discardingInternalComments
     )
   }
 
