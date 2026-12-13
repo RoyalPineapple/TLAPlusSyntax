@@ -854,11 +854,13 @@ print(
       open func visitPost(_ node: ExprSyntax) {}
   """
 )
-for view in positionedViews {
+// The walker carries these eager collection views through enter and exit.
+let walkerViews = ["ModuleSyntax", "DeclListSyntax"]
+for name in positionedViews.map(\.name) + walkerViews {
   print(
     """
-        open func visit(_ node: \(view.name)) -> SyntaxVisitorContinueKind { .visitChildren }
-        open func visitPost(_ node: \(view.name)) {}
+        open func visit(_ node: \(name)) -> SyntaxVisitorContinueKind { .visitChildren }
+        open func visitPost(_ node: \(name)) {}
     """
   )
 }

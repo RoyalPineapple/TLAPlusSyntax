@@ -72,6 +72,13 @@ struct ModuleBenchmarks {
   static func main() {
     do {
       let arguments = Array(CommandLine.arguments.dropFirst())
+      if arguments.first == "--module-visitor" {
+        guard arguments.count <= 3,
+          let samples = Int(arguments.dropFirst().first ?? "3"), samples > 0
+        else { throw BenchmarkError(description: "Usage: ModuleBenchmarks --module-visitor [samples] [module-path]") }
+        try runModuleVisitor(samples: samples, file: arguments.dropFirst(2).first)
+        return
+      }
       if arguments.first == "--positioned-declarations" {
         guard arguments.count <= 2, let samples = Int(arguments.dropFirst().first ?? "3"), samples > 0 else {
           throw BenchmarkError(description: "Usage: ModuleBenchmarks --positioned-declarations [positive-sample-count]")
