@@ -7,7 +7,7 @@ import Testing
   let x = try IdentifierSyntax(validating: "x")
   let local = try VariableDeclSyntax(bindings: [VariableBindingSyntax(name: x, initialValue: .integer(0))],
     terminatingSemicolon: false)
-  let definition = DefinitionBlockSyntax(definitions: [try OperatorDeclSyntax("Limit", body: .integer(3))], dialect: .p)
+  let definition = DefinitionBlockSyntax(definitions: DefinitionListSyntax([.operator(try OperatorDeclSyntax("Limit", body: .integer(3)))]), dialect: .p)
   let macro = try MacroDeclSyntax(name: IdentifierSyntax(validating: "Reset"), parameters: [x],
     statements: [.assignment(AssignmentStmtSyntax(target: x, value: .integer(0)))], dialect: .p)
   let call = MacroCallStmtSyntax(name: macro.name, arguments: [.reference(x)])

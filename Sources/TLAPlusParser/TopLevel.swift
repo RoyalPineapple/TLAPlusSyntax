@@ -545,7 +545,9 @@ extension Parser {
     return lookahead.atProofUseBodyBoundary || Self.isProofListSeparator(next)
   }
 
-  private mutating func parseOperatorDefinition() -> RawSyntax {
+  private mutating func parseOperatorDefinition(
+    stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool = { _ in false }
+  ) -> RawSyntax {
     let name = expectIdentifier()
     var fields = [name] + parseOperatorParameters()
     if hasAbandonedParsing { return RawSyntax(.unexpectedNodes, fields) }
@@ -553,14 +555,17 @@ extension Parser {
     if at(.keyword, "INSTANCE") {
       return parseInstance(definitionHeader: fields)
     }
-    fields.append(parseSequenceExpression())
+    fields.append(parseSequenceExpression(stoppingBefore: isTerminator))
     return RawSyntax(.operatorDeclaration, fields)
   }
 
-  /// Reuse the module definition grammar inside a bounded embedded language region.
-  package mutating func parseEmbeddedOperatorDefinition() -> RawSyntax? {
-    guard !hasAbandonedParsing, atDefinitionStart || atOperatorParameterList else { return nil }
-    return parseOperatorDefinition()
+  /// Reuse named and indexed module definitions inside a bounded embedded language region.
+  package mutating func parseEmbeddedDefinition(stoppingBefore spelling: String, kind: TokenKind) -> RawSyntax? {
+    guard !hasAbandonedParsing else { return nil }
+    let terminatesDefinition = { (token: Lexer.Lexeme) in token.tokenKind == kind && token.text == spelling }
+    if atFunctionDefinitionStart { return parseFunctionDefinition(stoppingBefore: terminatesDefinition) }
+    guard atDefinitionStart || atOperatorParameterList else { return nil }
+    return parseOperatorDefinition(stoppingBefore: terminatesDefinition)
   }
 
   mutating func parseFragmentOperatorDefinition() -> RawSyntax? {
@@ -609,14 +614,16 @@ extension Parser {
     return fields
   }
 
-  private mutating func parseFunctionDefinition() -> RawSyntax {
+  private mutating func parseFunctionDefinition(
+    stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool = { _ in false }
+  ) -> RawSyntax {
     var fields = [expectIdentifier(), consumeAnyToken()]
     repeat {
       let binding = parseBindingPrefix(after: -1, allowsMultipleNames: true, requiresDomain: true)
       // Before a missing bracket the domain can look like a definition head.
       // Keep definition heads on a later line as recovery boundaries.
       let domain = parseSequenceExpression(stoppingBefore: {
-        $0.tokenKind == .punctuation && ($0.text == "," || $0.text == "]" || $0.text == "==")
+        isTerminator($0) || ($0.tokenKind == .punctuation && ($0.text == "," || $0.text == "]" || $0.text == "=="))
       }, recoveringFunctionDomain: true)
       fields.append(RawSyntax(.quantifierBinding, binding.fields + [domain]))
       guard !hasAbandonedParsing, let comma = consume(if: .punctuation, ",") else { break }
@@ -627,7 +634,7 @@ extension Parser {
     } else {
       fields.append(expect(.punctuation, "]", diagnostic: "missingRightBracket"))
       fields.append(expect(.punctuation, "==", diagnostic: "missingDefiningOperator"))
-      fields.append(parseSequenceExpression())
+      fields.append(parseSequenceExpression(stoppingBefore: isTerminator))
     }
     return RawSyntax(.functionDeclaration, fields)
   }
