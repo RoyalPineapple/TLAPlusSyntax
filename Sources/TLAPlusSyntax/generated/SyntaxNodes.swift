@@ -1015,6 +1015,10 @@ open class SyntaxVisitor {
   open func visitPost(_ node: ExceptPathSyntax) {}
   open func visit(_ node: SubstitutionSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
   open func visitPost(_ node: SubstitutionSyntax) {}
+  open func visit(_ node: ModuleSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: ModuleSyntax) {}
+  open func visit(_ node: DeclListSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: DeclListSyntax) {}
 
   func enter(_ node: Syntax) -> SyntaxVisitorContinueKind {
     switch node.kind {
@@ -1295,9 +1299,12 @@ open class SyntaxVisitor {
   }
 }
 
-/// Expression callbacks run once in postorder. Returned replacements are not revisited.
+/// Rewrite callbacks run once in postorder. Returned replacements are not revisited.
 open class SyntaxRewriter {
   public init() {}
+
+  /// Replace a present token's spelling in its existing role. The original leading trivia is retained.
+  open func visit(_ node: TokenSyntax) -> TokenSyntax { node }
 
   open func visit(_ node: ExprSyntax) -> ExprSyntax { node }
   open func visit(_ node: FunctionEvaluationExprSyntax) -> ExprSyntax { visit(node.expression) }
@@ -1342,6 +1349,22 @@ open class SyntaxRewriter {
   open func visit(_ node: FairnessExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: SubexpressionApplicationExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: AssumeProveExprSyntax) -> ExprSyntax { visit(node.expression) }
+  open func visit(_ node: OperatorDeclSyntax) -> OperatorDeclSyntax { node }
+  open func visit(_ node: FunctionDeclSyntax) -> FunctionDeclSyntax { node }
+  open func visit(_ node: InfixOperatorDeclSyntax) -> InfixOperatorDeclSyntax { node }
+  open func visit(_ node: PrefixOperatorDeclSyntax) -> PrefixOperatorDeclSyntax { node }
+  open func visit(_ node: PostfixOperatorDeclSyntax) -> PostfixOperatorDeclSyntax { node }
+
+  func transformDeclaration(_ node: Syntax) -> Syntax {
+    switch node.kind {
+    case .operatorDeclaration: return OperatorDeclSyntax(node).map { Syntax(visit($0)) } ?? node
+    case .functionDeclaration: return FunctionDeclSyntax(node).map { Syntax(visit($0)) } ?? node
+    case .infixOperatorDeclaration: return InfixOperatorDeclSyntax(node).map { Syntax(visit($0)) } ?? node
+    case .prefixOperatorDeclaration: return PrefixOperatorDeclSyntax(node).map { Syntax(visit($0)) } ?? node
+    case .postfixOperatorDeclaration: return PostfixOperatorDeclSyntax(node).map { Syntax(visit($0)) } ?? node
+    default: return node
+    }
+  }
 
   func transform(_ node: ExprSyntax) -> ExprSyntax {
     if let typed = FunctionEvaluationExprSyntax(node) { return visit(typed) }

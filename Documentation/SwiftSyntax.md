@@ -91,7 +91,7 @@ Generated switches call the typed visit and post-visit methods. The walker
 uses positioned children directly. The declaration list separately caches
 decoded members for collection access.
 
-The expression rewriter follows SwiftSyntax's generated SyntaxRewriter pattern of rebuilding changed paths. Its explicit stack visits local declaration bodies as well as direct operands. An unchanged rewrite preserves the original positioned root. The generated function evaluation and operator application views adapt the called-expression and argument layouts of SyntaxSupport/ExprNodes.swift, using explicit TLA+ separators.
+The token, expression and definition rewriter follows SwiftSyntax's generated SyntaxRewriter pattern of rebuilding changed paths. Its explicit stack visits local declaration bodies as well as direct operands. An unchanged rewrite preserves the original positioned root. The generated function evaluation and operator application views adapt the called-expression and argument layouts of SyntaxSupport/ExprNodes.swift, using explicit TLA+ separators.
 
 ## Expression construction and trivia
 
