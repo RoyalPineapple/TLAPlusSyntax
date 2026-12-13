@@ -29,7 +29,7 @@ extension ProofStepSyntax {
     marker: ProofStepMarkerSyntax, statement: ExprSyntax,
     proof: ProofSyntax? = nil
   ) throws {
-    try requireAssertion(statement)
+    try requireAssertion(statement, allowsLeadingPreviousFact: true)
     try self.init(marker: marker, payload: placeProofComponent(statement), proof: proof)
   }
 
@@ -143,6 +143,24 @@ extension ProofStepMarkerSyntax {
   }
 }
 
+extension PreviousFactExprSyntax {
+  /// Construct the leading `@` of a numbered assertion with a preceding step.
+  public init() {
+    expression = ExprSyntax(node: RawSyntax(.expression(.previousFact), [.leaf("@")]))
+  }
+}
+
+extension ExprSyntax {
+  package var containsPreviousFact: Bool {
+    var pending = [node]
+    while let child = pending.popLast() {
+      if child.kind == .expression(.previousFact) { return true }
+      pending.append(contentsOf: child.children)
+    }
+    return false
+  }
+}
+
 extension ProofStepReferenceExprSyntax {
   /// Construct a reference for use in a numbered proof. Keep the written
   /// decimal level or `*` and the contextual proof name as separate tokens.
@@ -251,17 +269,17 @@ func onProofLine(_ raw: RawSyntax) -> RawSyntax {
   return raw.prefixed("\n")
 }
 
-func requireAssertion(_ statement: ExprSyntax) throws {
+func requireAssertion(_ statement: ExprSyntax, allowsLeadingPreviousFact: Bool = false) throws {
   if statement.expressionKind == .assumeProve {
     try requireCompleteProofSyntax(statement._syntaxNode)
   } else {
-    try requireProofExpression(statement)
+    try requireProofExpression(statement, allowsLeadingPreviousFact: allowsLeadingPreviousFact)
   }
 }
 
 private func checkProofStepOrder(_ steps: [ProofStepSyntax]) throws {
-  guard let last = steps.last else { throw SyntaxError.emptyList }
-  guard last.isQed, !steps.dropLast().contains(where: { $0.isQed }),
+  guard let first = steps.first, let last = steps.last else { throw SyntaxError.emptyList }
+  guard first.statement?.tokens().first?.text != "@", last.isQed, !steps.dropLast().contains(where: { $0.isQed }),
     !steps.dropFirst().contains(where: { $0.marker.level.text == "+" })
   else { throw SyntaxError.invalidProofLayout }
 }
@@ -271,9 +289,7 @@ func checkProofLevels(_ root: StructuredProofSyntax) throws {
   while let (proof, parent) = pending.popLast() {
     let steps = proof.steps
     try checkProofStepOrder(steps)
-    guard let first = steps.first, first.statement?.tokens().first?.text != "@" else {
-      throw SyntaxError.invalidProofLayout
-    }
+    let first = steps[0]
     let written = first.marker.level.text
     let level: Int
     if let explicit = Int(written) {

@@ -492,11 +492,12 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
   ) throws -> Self {
     guard !Self.containsRecoverySyntax(Syntax(expression)) else { throw PlusCalSyntaxError.incompleteAlgorithm }
     switch expression.expressionKind {
-    case .operatorReference, .lambda, .assumeProve, .previousFact, .proofStepReference:
+    case .operatorReference, .lambda, .assumeProve, .proofStepReference:
       throw SyntaxError.expectedExpression
     default:
       break
     }
+    guard !expression.containsPreviousFact else { throw SyntaxError.expectedExpression }
     guard allowingPreviousValue || !Self.containsUnscopedPreviousValue(expression) else {
       throw PlusCalSyntaxError.unscopedPreviousValue
     }

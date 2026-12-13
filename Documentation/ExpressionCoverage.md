@@ -63,7 +63,7 @@ The inventory follows the RFC's expression alternatives and their supporting pro
 | Primitive set names `BOOLEAN`, `STRING` | Keywords | Yes | Bytes | `BuiltinSetExprSyntax` | Expression | Expression recovery | SANY SetModels |
 | Number set names `Nat`, `Int`, `Real` | Identifiers; glyphs absent | Reference | Bytes | `DeclReferenceExprSyntax` | Reference expression | Unexpected scalar for glyph variants | — |
 | Previous value `@` | Yes | Yes | Bytes | `PreviousValueExprSyntax` inside replacement values | Expression | Rejects use outside the scoped value | RFC EXCEPT and nested updates |
-| Previous fact `@` at the start of an ordinary numbered assertion after a preceding step | Yes | Retain parsed previous-fact expression | Bytes | `PreviousFactExprSyntax` | Expression in the assertion | Diagnoses the first-step and unscoped operand forms | PreviousFact SANY control and two semantic negatives |
+| Previous fact `@` at the start of an ordinary numbered assertion after a preceding step | Yes | `PreviousFactExprSyntax()` in a typed numbered assertion | Bytes | `PreviousFactExprSyntax` | Expression in the assertion | Diagnoses the first-step and unscoped operand forms | PreviousFact SANY control and two semantic negatives |
 
 Bounded declarations also appear in function-definition heads and proof `TAKE` and `PICK`. Multiple bounds preserve their own separators, and tuple names remain grouped by their angle delimiters. The reader follows the RFC's nonempty identifier tuple grammar and rejects a tuple in unbounded ordinary or temporal quantifiers. [RFC supporting productions](https://github.com/tlaplus/rfcs/blob/f917f9c83769b99253d04f089fd40a3d9efd1beb/language_standard/grammar/TLAPlus2Grammar.tla#L120-L219) · [RFC quantified expressions](https://github.com/tlaplus/rfcs/blob/f917f9c83769b99253d04f089fd40a3d9efd1beb/language_standard/grammar/TLAPlus2Grammar.tla#L323-L347).
 
@@ -112,6 +112,15 @@ The pinned TLA+ tools v1.7.4 JAR loads prefix `DOMAIN`, `SUBSET` and `UNION` at 
 The native run in `.build/w27.log` covers tuple binders, mixed constructors, multi-index `EXCEPT`, qualified symbols, proof references, parenthesized frames, infix parameters and local infix definitions. The SANY results in `.build/w29-models.log` cover positive and malformed grouped definitions, tuples, mixed constructors, multi-index `EXCEPT` and unary operator definitions. Native tests exercise byte-preserving recovery and edits in binding domains, indexes, frame subscripts and local bodies. [SANY control contract](../Tools/Conformance/Models/README.md) · [Module and proof evidence](ModuleCoverage.md) · [Qualified symbol tests](../Tests/TLAPlusParserTests/Parser/QualifiedSymbolicOperatorTests.swift) · [Local infix definition tests](../Tests/TLAPlusParserTests/Parser/LocalInfixDefinitionTests.swift) · [Infix parameter tests](../Tests/TLAPlusParserTests/Parser/InfixOperatorParameterTests.swift).
 
 The conformance corpus preserves earlier bracket, set, CASE, indexed LET, lambda and temporal controls. The historical Examples surveys report complete native syntax trees and identify the first diagnostic for each incomplete file. [Reader harness](../Tools/Conformance/README.md) · [Broader reader coverage](Coverage.md).
+
+In native numbered proofs, a previous-fact `@` starts an ordinary assertion
+that follows another step in the same proof. The v1.7.4 syntax-only pass
+accepts the first-step, right-operand and preceding-non-infix reductions.
+Its semantic pass reports an undefined `@` for each. The newer pinned SANY
+source likewise assigns prior-fact meaning during semantic processing to
+the direct left operand of an infix assertion after another infix assertion.
+`EXCEPT` updates and supported PlusCal assignments use `PreviousValueExprSyntax`
+in their respective scopes. [SANY numbered assertion processing](https://github.com/tlaplus/tlaplus/blob/308bdb6df1b3f4e3cea97d274c9624d41c70d884/tlatools/org.lamport.tlatools/src/tla2sany/semantic/Generator.java#L5694-L5769) · [Native construction and nested scopes](../Tests/TLAPlusParserTests/Parser/PreviousFactConstructionTests.swift)
 
 ## String literal construction
 
