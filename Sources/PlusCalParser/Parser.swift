@@ -901,7 +901,7 @@ public struct Parser {
     while at("[") || at("[]") || at(".") {
       if at(".") {
         let period = tla.consumeAnyToken()
-        let field = try expectIdentifier(code: "plusCal.invalidAssignmentTarget")
+        let field = try expectAssignmentFieldName()
         components.append(RawSyntax(.plusCalAssignmentField, [period, field]))
       } else {
         components.append(try parseAssignmentIndex())
@@ -912,6 +912,17 @@ public struct Parser {
       return RawSyntax(.plusCalIndexedAssignmentTarget, [name] + first.children)
     }
     return RawSyntax(.plusCalAssignmentPath, [name] + components)
+  }
+
+  private mutating func expectAssignmentFieldName() throws(ParseDiagnostic) -> RawSyntax {
+    let field = tla.currentToken
+    guard field.tokenKind == .identifier || field.tokenKind == .keyword || at("_"),
+      let name = try? RecordFieldNameSyntax(validating: field.text), name.allowsExceptPath
+    else {
+      throw diagnostic("plusCal.invalidAssignmentTarget", "Expected a record field after '.'.")
+    }
+    _ = tla.consumeAnyToken()
+    return RawSyntax(RawTokenSyntax(kind: .identifier, spelling: field.spelling, leadingTrivia: field.leadingTrivia))
   }
 
   private mutating func parseAssignmentIndex() throws(ParseDiagnostic) -> RawSyntax {

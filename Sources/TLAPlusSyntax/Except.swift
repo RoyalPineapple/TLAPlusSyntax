@@ -30,8 +30,7 @@ public struct ExceptPathSyntax: SyntaxProtocol {
 
 extension ExceptPathSyntax {
   public enum Component: Sendable {
-    case field(IdentifierSyntax)
-    case contextualField(RecordFieldNameSyntax)
+    case field(RecordFieldNameSyntax)
     case index(ExprSyntax)
     /// Multiple arguments in one pair of brackets.
     case indices([ExprSyntax])
@@ -44,9 +43,6 @@ extension ExceptPathSyntax {
       let indices: [ExprSyntax]
       switch component {
       case .field(let name):
-        fields.append(RawSyntax(.exceptField, [.leaf("."), name.node]))
-        continue
-      case .contextualField(let name):
         guard name.allowsExceptPath else { throw SyntaxError.invalidRecordFieldPosition(name.text) }
         fields.append(RawSyntax(.exceptField, [.leaf("."), name.node]))
         continue
