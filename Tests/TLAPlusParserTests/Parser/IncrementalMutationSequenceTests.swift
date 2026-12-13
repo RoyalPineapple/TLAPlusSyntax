@@ -142,3 +142,47 @@ func incrementalInvalidUTF8AndCRLFMutationsMatchFullDiagnostics(_ reuseDeclarati
   let keep = try #require(healed.modules.first?.operatorDeclarations.last)
   #expect(keep.nameToken.leadingTrivia == [13])
 }
+
+@Test func incrementalUnicodeInfixHeadConsumesAPreviouslyReusableDeclarationName() throws {
+  let prefix = "---- MODULE Ownership ----\r\nGuard == TRUE\r\n"
+  let between = "\r\n(* keep λ with this token *)\r\n"
+  let source = prefix + "Seed == 0" + between + "ℕ ≜ ⟨ℤ, ℝ⟩\r\nKeep == TRUE\r\n====\r\n"
+  var sequence = IncrementalSequence(source, reuseDeclarations: true)
+  let original = try #require(sequence.tree.modules.first?.operatorDeclarations)
+  try #require(original.map(\.name.text) == ["Guard", "Seed", "ℕ", "Keep"])
+
+  // The byte-identical suffix begins with a name that now belongs to the infix head.
+  let joined = try sequence.apply(.init("Seed == 0", "x ×"))
+  let module = try #require(joined.modules.first)
+  #expect(joined.diagnostics.isEmpty)
+  #expect(module.operatorDeclarations.map(\.name.text) == ["Guard", "Keep"])
+  #expect(sequence.reused.map(\.id) == [original[3].id])
+  let infix = try #require(module.declarations.positionedElements.compactMap { $0.as(InfixOperatorDeclSyntax.self) }.first)
+  #expect(infix.operator.text == "×")
+  #expect(infix.equalEqual.text == "≜")
+  #expect(infix.rightParameter.text == "ℕ")
+  #expect(infix.rightParameter.parent?.id == infix.id)
+  #expect(infix.rightParameter.leadingTrivia == Array(between.utf8))
+  #expect(infix.rightParameter.positionAfterSkippingLeadingTrivia.utf8Offset == (prefix + "x ×" + between).utf8.count)
+  #expect(infix.body.expressionKind == .tuple)
+  #expect(infix.body.operands.map(\.trimmedDescription) == ["ℤ", "ℝ"])
+
+  let damaged = try sequence.apply(.init("⟩", ""))
+  #expect(damaged.diagnostics.map(\.code) == ["missingRightAngle"])
+  #expect(damaged.tokens(viewMode: .all).filter { $0.presence == .missing }.map(\.text) == ["⟩"])
+  #expect(damaged.modules.first?.operatorDeclarations.map(\.name.text) == ["Guard", "Keep"])
+  #expect(sequence.reused.isEmpty)
+
+  let repaired = try sequence.apply(.init("ℝ\r\n", "ℝ⟩\r\n"))
+  #expect(repaired.diagnostics.isEmpty)
+  #expect(repaired.syntaxTextBytes == joined.syntaxTextBytes)
+  let repairedKeep = try #require(repaired.modules.first?.operatorDeclarations.last)
+
+  let split = try sequence.apply(.init("x ×", "Seed == 0"))
+  #expect(split.diagnostics.isEmpty)
+  #expect(split.syntaxTextBytes == Array(source.utf8))
+  let splitDeclarations = try #require(split.modules.first?.operatorDeclarations)
+  #expect(splitDeclarations.map(\.name.text) == original.map(\.name.text))
+  #expect(splitDeclarations.first(where: { $0.name.text == "ℕ" })?.nameToken.leadingTrivia == Array(between.utf8))
+  #expect(sequence.reused.map(\.id) == [repairedKeep.id])
+}
