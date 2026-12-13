@@ -15,10 +15,27 @@ public struct ActionFrameExprSyntax: SyntaxProtocol {
   }
 
   public init(action: ExprSyntax, frame: ExprSyntax, allowsStuttering: Bool) throws {
+    if allowsStuttering {
+      try self.init(action: action, frame: frame, kind: .stutteringAction, opening: "[", closing: "]_")
+    } else {
+      try self.init(action: action, frame: frame, openingDelimiter: .ascii)
+    }
+  }
+
+  /// Constructs a nonstuttering action with explicit angle delimiter spellings.
+  /// The closing delimiter uses the same spelling family as the opener by default.
+  public init(
+    action: ExprSyntax, frame: ExprSyntax, openingDelimiter: TupleDelimiter, closingDelimiter: TupleDelimiter? = nil
+  ) throws {
+    let closing = closingDelimiter ?? openingDelimiter
+    try self.init(action: action, frame: frame, kind: .nonstutteringAction,
+      opening: openingDelimiter.rawValue, closing: closing.actionClosingSpelling)
+  }
+
+  private init(action: ExprSyntax, frame: ExprSyntax, kind: ExprSyntax.Kind, opening: String, closing: String) throws {
     guard frame.isActionFrameSubscript else { throw SyntaxError.invalidActionFrame }
-    let kind: ExprSyntax.Kind = allowsStuttering ? .stutteringAction : .nonstutteringAction
     expression = ExprSyntax(node: RawSyntax(.expression(kind), [
-      .leaf(allowsStuttering ? "[" : "<<"), action.node, .leaf(allowsStuttering ? "]_" : ">>_"), frame.node,
+      .leaf(opening), action.node, .leaf(closing), frame.node,
     ]))
   }
 }

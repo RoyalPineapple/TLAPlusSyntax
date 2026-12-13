@@ -70,7 +70,7 @@ public enum MembershipSpelling: String, Sendable, CaseIterable {
   case unicode = "∈"
 }
 
-/// A spelling family for a tuple's opening or closing token.
+/// A spelling family for angle delimiters in tuples and nonstuttering actions.
 public enum TupleDelimiter: String, Sendable {
   /// The raw value is the opening token's spelling.
   case ascii = "<<"
@@ -82,7 +82,9 @@ public enum TupleDelimiter: String, Sendable {
     spelling == ">>" || spelling == "⟩"
   }
 
+  var actionClosingSpelling: String { self == .ascii ? ">>_" : "⟩_" }
+
   package static func isActionClosing(_ spelling: String) -> Bool {
-    spelling == ">>_" || spelling == "⟩_"
+    spelling == Self.ascii.actionClosingSpelling || spelling == Self.unicode.actionClosingSpelling
   }
 }
