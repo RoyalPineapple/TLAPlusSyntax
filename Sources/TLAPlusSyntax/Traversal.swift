@@ -124,6 +124,8 @@ extension SyntaxRewriter {
     let rootID = root.id
     var pending: [Step<Syntax>] = [.enter(root)]
     var results: [RewriteResult] = []
+    // Each leave step finishes its sibling checks before another can use this buffer.
+    var changedIndices: [Int] = []
     var junctionSensitiveEnds: Set<Int>?
     var rejectedBoundary = false
     while let step = pending.popLast() {
@@ -168,7 +170,7 @@ extension SyntaxRewriter {
       case .leave(let original):
         var raw = original.raw
         var children = raw.children
-        var changedIndices: [Int] = []
+        changedIndices.removeAll(keepingCapacity: true)
         var checksEnclosingSeams = false
         for index in children.indices.reversed() {
           let result = results.removeLast()
@@ -197,7 +199,7 @@ extension SyntaxRewriter {
           changedIndices.append(index)
           checksEnclosingSeams = checksEnclosingSeams || result.checksEnclosingSeams
         }
-        if checksEnclosingSeams, !changedIndices.allSatisfy({ index in
+        if checksEnclosingSeams, children.count > 1, !changedIndices.allSatisfy({ index in
           original.preservesTokenBoundaries(of: children[index], replacing: index, among: children, within: original.id)
         }) {
           try onUnseparatedTokens()
