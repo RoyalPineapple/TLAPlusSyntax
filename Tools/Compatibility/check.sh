@@ -3,18 +3,35 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 host="$(swiftc -print-target-info | python3 -c 'import json, sys; print(json.load(sys.stdin)["paths"]["runtimeResourcePath"] + "/host")')"
-swift build -c release --target TLAPlusParser
-bin="$(swift build -c release --show-bin-path)"
+# CI has just tested this checkout in Release. Building only the parser
+# target again can trigger a full recompilation with another build plan.
+case "$#" in
+  0)
+    swift build -c release --target PlusCalParser
+    bin="$(swift build -c release --show-bin-path)"
+    ;;
+  2)
+    [[ "$1" == "--built-products" && -d "$2" ]] || { echo "Expected --built-products DIRECTORY" >&2; exit 2; }
+    bin="$2"
+    ;;
+  *) echo "Usage: $0 [--built-products DIRECTORY]" >&2; exit 2 ;;
+esac
 # Swift Build emits a module directory and a single object per target.
 # SwiftPM's native layout puts per-file objects beside a Modules directory.
-if [[ -f "$bin/TLAPlusParser.o" && -f "$bin/TLAPlusSyntax.o" ]]; then
+targets=(TLAPlusSyntax TLAPlusParser PlusCalSyntax PlusCalParser)
+objects=()
+if [[ -f "$bin/PlusCalParser.o" ]]; then
   modules=$bin
-  objects=("$bin/TLAPlusParser.o" "$bin/TLAPlusSyntax.o")
+  for target in "${targets[@]}"; do
+    objects+=("$bin/$target.o")
+  done
 else
   modules="$bin/Modules"
-  objects=("$bin"/TLAPlus{Parser,Syntax}.build/*.swift.o)
+  for target in "${targets[@]}"; do
+    objects+=("$bin/$target.build/"*.swift.o)
+  done
 fi
-swiftc -I "$host" -L "$host" -Xlinker -rpath -Xlinker "$host" \
+swiftc -swift-version 6 -I "$host" -L "$host" -Xlinker -rpath -Xlinker "$host" \
   -I "$modules" "${objects[@]}" \
   Tools/Compatibility/SiblingImports.swift -o "$bin/SiblingImports"
 "$bin/SiblingImports"

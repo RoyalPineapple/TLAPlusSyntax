@@ -1,20 +1,138 @@
 extension StructuredProofSyntax {
+  /// Assemble a proof from complete steps, with a single QED at the end.
+  /// Level relationships that depend on the enclosing proof are checked when the proof is attached to a theorem.
+  public init(steps: [ProofStepSyntax], includesProof: Bool = false) throws {
+    try checkProofStepOrder(steps)
+    var fields: [RawSyntax] = includesProof ? [.leaf("PROOF", .keyword)] : []
+    for step in steps {
+      try requireCompleteProofSyntax(step._syntaxNode)
+      fields.append(onProofLine(step._syntaxNode.raw))
+    }
+    _syntaxNode = Syntax(root: RawSyntax(.structuredProof, fields))
+  }
+
+  public var proofKeyword: TokenSyntax? {
+    guard let first = children(viewMode: .all).first, let token = TokenSyntax(first), token.text == "PROOF" else {
+      return nil
+    }
+    return token
+  }
+
   public var steps: [ProofStepSyntax] {
     children(viewMode: .all).compactMap { ProofStepSyntax($0) }
   }
 }
 
 extension ProofStepSyntax {
+  /// Construct a numbered assertion with an optional attached proof.
+  public init(
+    marker: ProofStepMarkerSyntax, statement: ExprSyntax,
+    proof: TerminalProofSyntax? = nil, structuredProof: StructuredProofSyntax? = nil
+  ) throws {
+    try requireAssertion(statement)
+    try self.init(marker: marker, payload: placeProofComponent(statement), proof: proof, structuredProof: structuredProof)
+  }
+
+  /// Construct the QED step that ends a numbered proof.
+  public init(
+    qed marker: ProofStepMarkerSyntax, proof: TerminalProofSyntax? = nil, structuredProof: StructuredProofSyntax? = nil
+  ) throws {
+    let payload = RawSyntax(.proofQed, [.leaf("QED", .keyword, space: " ")])
+    try self.init(marker: marker, payload: payload, proof: proof, structuredProof: structuredProof)
+  }
+
+  init(
+    marker: ProofStepMarkerSyntax, payload: some SyntaxProtocol,
+    proof: TerminalProofSyntax? = nil, structuredProof: StructuredProofSyntax? = nil
+  ) throws {
+    try requireCompleteProofSyntax(payload._syntaxNode)
+    let raw = payload._syntaxNode.raw
+    try self.init(
+      marker: marker, payload: raw.leadingTrivia.isEmpty ? raw.prefixed(" ") : raw,
+      proof: proof, structuredProof: structuredProof
+    )
+  }
+
+  private init(
+    marker: ProofStepMarkerSyntax, payload: RawSyntax, proof: TerminalProofSyntax?, structuredProof: StructuredProofSyntax?
+  ) throws {
+    guard proof == nil || structuredProof == nil else { throw SyntaxError.invalidProofLayout }
+    if proof != nil || structuredProof != nil {
+      switch payload.kind {
+      case .expression, .proofQed, .proofCase, .proofSuffices, .proofPick: break
+      default: throw SyntaxError.invalidProofLayout
+      }
+    }
+    try requireCompleteProofSyntax(marker._syntaxNode)
+    var fields = [marker._syntaxNode.raw, payload]
+    if let proof {
+      try requireCompleteProofSyntax(proof._syntaxNode)
+      let raw = proof._syntaxNode.raw
+      fields.append(raw.leadingTrivia.isEmpty ? raw.prefixed(" ") : raw)
+    }
+    if let structuredProof { fields.append(onProofLine(structuredProof._syntaxNode.raw)) }
+    _syntaxNode = Syntax(root: RawSyntax(.proofStep, fields))
+  }
+
   public var marker: ProofStepMarkerSyntax { ProofStepMarkerSyntax(children(viewMode: .all)[0])! }
   public var statement: ExprSyntax? { ExprSyntax(children(viewMode: .all)[1]) }
-  public var isQed: Bool { children(viewMode: .all)[1].kind == .proofQed }
+  public var qed: ProofQedSyntax? { ProofQedSyntax(children(viewMode: .all)[1]) }
+  public var isQed: Bool { qed != nil }
   public var terminalProof: TerminalProofSyntax? {
     children(viewMode: .all).last.flatMap { TerminalProofSyntax($0) }
   }
 }
 
 extension ProofStepMarkerSyntax {
+  public enum AnonymousSuffix: String, Sendable {
+    case star = "*"
+    case hyphen = "-"
+  }
+
+  /// Construct a marker with its written decimal level, `*`, or `+`.
+  /// Proof names are contextual, so a number or a keyword can be used as a name.
+  public init(
+    level: String, name: String? = nil, anonymousSuffix: AnonymousSuffix? = nil, dots: String = ".",
+    leadingTrivia: Trivia = []
+  ) throws {
+    let relative = level == "*" || level == "+"
+    guard relative || (ProofStepReferenceExprSyntax.isDecimalSpelling(Array(level.utf8)) && Int(level) != nil) else {
+      throw SyntaxError.invalidNumeral(level)
+    }
+    let dot: UInt8 = 46
+    guard name == nil || anonymousSuffix == nil, dots.utf8.allSatisfy({ $0 == dot }) else {
+      throw SyntaxError.invalidProofLayout
+    }
+    let open = RawSyntax.leaf("<").withLeadingTrivia(try checkedExpressionTrivia(leadingTrivia))
+    var fields = [open, .leaf(level, relative ? .punctuation : .integer), .leaf(">")]
+    if let name { fields.append(try proofNameToken(name)) }
+    if let anonymousSuffix { fields.append(.leaf(anonymousSuffix.rawValue)) }
+
+    // Use the ordinary lexer's longest dot token first. The parser consumes each contiguous dot token as part of the marker.
+    let punctuations = FixedPunctuation.spellingsByFirstByte[dot, default: []].filter { spelling in
+      spelling.allSatisfy { $0 == dot }
+    }
+    var remaining = dots.utf8.count
+    while remaining > 0 {
+      let count = punctuations.first(where: { $0.count <= remaining })?.count ?? 1
+      fields.append(.leaf(String(repeating: ".", count: count)))
+      remaining -= count
+    }
+    _syntaxNode = Syntax(root: RawSyntax(.proofStepMarker, fields))
+  }
+
+  public var leftAngle: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
   public var level: TokenSyntax { TokenSyntax(children(viewMode: .all)[1])! }
+  public var rightAngle: TokenSyntax { TokenSyntax(children(viewMode: .all)[2])! }
+
+  public var dots: [TokenSyntax] {
+    children(viewMode: .all).dropFirst(3).compactMap { node in
+      guard let token = TokenSyntax(node), token.tokenKind == .punctuation, !token.spelling.isEmpty,
+        token.spelling.allSatisfy({ $0 == 46 })
+      else { return nil }
+      return token
+    }
+  }
 
   /// The optional adjacent `*` or `-` that marks an anonymous proof step.
   public var anonymousSuffix: TokenSyntax? {
@@ -38,17 +156,11 @@ extension ProofStepReferenceExprSyntax {
     let levelBytes = Array(level.utf8)
     guard level == "*" || Self.isDecimalSpelling(levelBytes) else { throw SyntaxError.invalidNumeral(level) }
 
-    let nameBytes = Array(name.utf8)
-    guard !nameBytes.isEmpty else { throw SyntaxError.invalidIdentifier(name, utf8Offset: 0) }
-    if let invalid = nameBytes.firstIndex(where: { !Self.isNameByte($0) }) {
-      throw SyntaxError.invalidIdentifier(name, utf8Offset: invalid)
-    }
-
     expression = ExprSyntax(node: RawSyntax(.expression(.proofStepReference), [
       .leaf("<"),
       RawSyntax(RawTokenSyntax(kind: level == "*" ? .punctuation : .integer, spelling: levelBytes)),
       .leaf(">"),
-      RawSyntax(RawTokenSyntax(kind: Self.nameTokenKind(nameBytes), spelling: nameBytes)),
+      try proofNameToken(name),
     ]))
   }
 
@@ -131,4 +243,82 @@ extension ProofStepSyntax {
 extension HaveProofStepSyntax {
   public var keyword: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
   public var statement: ExprSyntax { ExprSyntax(children(viewMode: .all)[1])! }
+}
+
+extension TheoremDeclSyntax {
+  /// Construct a theorem with a numbered proof and validate its layout in that context.
+  public init(
+    _ kind: Kind = .theorem, name: IdentifierSyntax? = nil, statement: ExprSyntax, structuredProof: StructuredProofSyntax
+  ) throws {
+    try requireAssertion(statement)
+    try requireCompleteProofSyntax(structuredProof._syntaxNode)
+    try checkProofLevels(structuredProof)
+    let header = Self(kind, name: name, statement: statement)
+    var raw = header._syntaxNode.raw
+    raw.children.append(onProofLine(structuredProof._syntaxNode.raw))
+    self = Self(Syntax(root: raw))!
+  }
+}
+
+extension ProofQedSyntax {
+  public var keyword: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
+}
+
+private func proofNameToken(_ name: String) throws -> RawSyntax {
+  let bytes = Array(name.utf8)
+  guard !bytes.isEmpty else { throw SyntaxError.invalidIdentifier(name, utf8Offset: 0) }
+  if let invalid = bytes.firstIndex(where: { !ProofStepReferenceExprSyntax.isNameByte($0) }) {
+    throw SyntaxError.invalidIdentifier(name, utf8Offset: invalid)
+  }
+  return RawSyntax(RawTokenSyntax(kind: ProofStepReferenceExprSyntax.nameTokenKind(bytes), spelling: bytes))
+}
+
+private func onProofLine(_ raw: RawSyntax) -> RawSyntax {
+  if raw.leadingTrivia.contains(where: { $0 == 10 || $0 == 13 }) { return raw }
+  return raw.prefixed("\n")
+}
+
+func requireAssertion(_ statement: ExprSyntax) throws {
+  if statement.expressionKind == .assumeProve {
+    try requireCompleteProofSyntax(statement._syntaxNode)
+  } else {
+    try requireProofExpression(statement)
+  }
+}
+
+private func checkProofStepOrder(_ steps: [ProofStepSyntax]) throws {
+  guard let last = steps.last else { throw SyntaxError.emptyList }
+  guard last.isQed, !steps.dropLast().contains(where: { $0.isQed }),
+    !steps.dropFirst().contains(where: { $0.marker.level.text == "+" })
+  else { throw SyntaxError.invalidProofLayout }
+}
+
+private func checkProofLevels(_ root: StructuredProofSyntax) throws {
+  var pending: [(proof: StructuredProofSyntax, parent: Int?)] = [(root, nil)]
+  while let (proof, parent) = pending.popLast() {
+    let steps = proof.steps
+    try checkProofStepOrder(steps)
+    guard let first = steps.first, first.statement?.tokens().first?.text != "@" else {
+      throw SyntaxError.invalidProofLayout
+    }
+    let written = first.marker.level.text
+    let level: Int
+    if let explicit = Int(written) {
+      level = explicit
+    } else {
+      guard written == "+" || written == "*" && (parent == nil || proof.proofKeyword != nil),
+        parent != Int.max
+      else { throw SyntaxError.invalidProofLayout }
+      level = parent.map { $0 + 1 } ?? 0
+    }
+
+    if let parent, level <= parent { throw SyntaxError.invalidProofLayout }
+    for step in steps {
+      let written = step.marker.level.text
+      guard written == "*" || (written == "+" && step.id == first.id) || Int(written) == level else {
+        throw SyntaxError.invalidProofLayout
+      }
+      if let child = step.structuredProof { pending.append((child, level)) }
+    }
+  }
 }

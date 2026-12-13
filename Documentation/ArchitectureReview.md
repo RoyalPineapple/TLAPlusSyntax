@@ -3,11 +3,14 @@
 This review describes the implementation in this checkout against pinned SwiftSyntax sources.
 [SwiftSyntax at 51d9b4a7](https://github.com/swiftlang/swift-syntax/tree/51d9b4a7d007e6e63c95ab1ce9e34c3cced6ffee), [Source map](SwiftSyntax.md)
 
-The development import check compiles an external program with TLAPlusSyntax,
-TLAPlusParser, SwiftSyntax and SwiftParser. Module qualification resolves the
-shared names `Parser` and `SourceFileSyntax`. The macOS and Ubuntu jobs use
-the compiler host libraries. The library products use their own Swift
-implementations. [Import check](../Tools/Compatibility/check.sh)
+The development compatibility check compiles a standalone program using
+SwiftSyntax, SwiftParser and the public TLA+ and PlusCal products. Qualified
+parser, file and token types coexist in one process. The client edits one
+occurrence in each language, checks UTF-8 token ranges and exact printing,
+and strictly reparses the edited syntax. Its PlusCal fixture also checks the
+contextual field name `DOMAIN` and the order of mixed `define` entries. The
+macOS and Ubuntu jobs use the compiler host libraries.
+[Compatibility check](../Tools/Compatibility/check.sh)
 
 | Upstream location | Current implementation and constraint | Port decision |
 |---|---|---|
