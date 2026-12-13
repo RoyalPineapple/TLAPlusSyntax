@@ -67,6 +67,7 @@ extension ExprSyntax {
   func groupedForReplacement(in parent: Syntax?, at index: Int, within root: SyntaxIdentifier? = nil) -> Self? {
     let grouped: Self
     if let parent, case .expression(let kind) = parent.kind {
+      if kind.isActionFramePosition(index), !expressionKind.isActionFrameSubscript { return nil }
       if index == 0 {
         let acceptsBase = kind == .operatorApplication ? isOperatorApplicationBase : kind.acceptsBase(expressionKind)
         guard acceptsBase else { return nil }

@@ -150,12 +150,18 @@ import Testing
   _ = try Parser.parse(source: changed.syntaxTextBytes).requireSingleCompleteModule()
 }
 
-@Test func parserDiagnosesBareLocalInstances() {
-  let source = "---- MODULE InvalidLocalInstance ----\nValue == LET INSTANCE M IN TRUE\n====\n"
-  let file = Parser.parse(source: source)
-  #expect(throws: ParseDiagnostic.self) { try file.requireSingleCompleteModule() }
-  #expect(file.diagnostics.map(\.code) == ["unsupportedLetDefinition"])
-  #expect(file.syntaxTextBytes == Array(source.utf8))
+@Test(arguments: ["", " WITH Input <- TRUE"])
+func parserDiagnosesBareLocalInstances(_ substitutions: String) throws {
+  for preceding in ["", "Keep == TRUE "] {
+    let source = "---- MODULE InvalidLocalInstance ----\nValue == LET " + preceding
+      + "INSTANCE M" + substitutions + " IN TRUE\n====\n"
+    let file = Parser.parse(source: source)
+    #expect(throws: ParseDiagnostic.self) { try file.requireSingleCompleteModule() }
+    #expect(file.diagnostics.map(\.code) == ["unsupportedLetDefinition"])
+    let diagnostic = try #require(file.diagnostics.first)
+    #expect(Array(source.utf8)[diagnostic.range].elementsEqual("INSTANCE".utf8))
+    #expect(file.syntaxTextBytes == Array(source.utf8))
+  }
 }
 
 @Test func parserBoundsNestedLocalInstanceSubstitutionExpressions() {

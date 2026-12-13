@@ -60,7 +60,7 @@ extension Parser {
           continue
         }
         if frames[index].isParsingActionFrame,
-          hasAbandonedParsing || outdented || (!at(.punctuation, "<<") && !at(.punctuation, "("))
+          hasAbandonedParsing || outdented || !atDelimitedActionFrame
         {
           let subscriptExpression = parseActionFrameName(after: frames[index].layoutColumn)
           frames[index].appendOperand(subscriptExpression)
@@ -584,6 +584,10 @@ extension Parser {
     return allowingOperatorArgument && followingTokenEndsExpression(stoppingBefore: isTerminator)
   }
 
+  private var atDelimitedActionFrame: Bool {
+    at(.punctuation) && ["(", "<<", "[", "{"].contains(currentToken.text)
+  }
+
   private mutating func parseActionFrameName(after layoutColumn: Int) -> RawSyntax {
     if !hasAbandonedParsing {
       if currentToken.column > layoutColumn, at(.identifier), !atExpressionDefinitionStart {
@@ -600,7 +604,7 @@ extension Parser {
         }
         return RawSyntax(.expression(.reference), [name])
       }
-      diagnoseMissing("missingActionFrameExpression", "Expected a name, tuple or parenthesized action subscript.")
+      diagnoseMissing("missingActionFrameExpression", "Expected a name or delimited expression for the action subscript.")
     }
     return RawSyntax(.expression(.missing), [])
   }
