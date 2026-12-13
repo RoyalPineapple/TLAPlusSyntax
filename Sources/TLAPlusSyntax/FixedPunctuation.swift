@@ -10,7 +10,7 @@ package enum FixedPunctuation {
       \cong \cup \div \doteq \equiv \geq \gg \in \intersect \land \leq \ll \lnot \lor
       \neg \notin \o \odot \ominus \oplus \oslash \otimes \prec \preceq \propto \sim
       \simeq \sqcap \sqcup \sqsubset \sqsubseteq \sqsupset \sqsupseteq \star
-      \subset \subseteq \succ \succeq \supset \supseteq \times \union \uplus \wr
+      \subset \subseteq \succ \succeq \supset \supseteq \times \union \uplus \wr ⟨ ⟩ ⟩_
       """#.split(whereSeparator: \.isWhitespace).map { Array($0.utf8) }
     return Dictionary(grouping: spellings, by: { $0[0] }).mapValues { bucket in
       bucket.sorted { $0.count > $1.count }
@@ -59,5 +59,20 @@ package enum BasedNaturalPrefix {
     case .octal: return (48...55).contains(digit)
     case .hexadecimal: return (48...57).contains(digit) || (65...70).contains(digit) || (97...102).contains(digit)
     }
+  }
+}
+
+package enum TupleDelimiter: String {
+  case ascii = "<<"
+  case unicode = "⟨"
+
+  package var closingSpelling: String { self == .ascii ? ">>" : "⟩" }
+
+  package static func isClosing(_ spelling: String) -> Bool {
+    spelling == ">>" || spelling == "⟩"
+  }
+
+  package static func isActionClosing(_ spelling: String) -> Bool {
+    spelling == ">>_" || spelling == "⟩_"
   }
 }
