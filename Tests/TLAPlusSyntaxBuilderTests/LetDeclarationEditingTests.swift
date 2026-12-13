@@ -108,3 +108,23 @@ import Testing
   expected.insert(contentsOf: Array(" (* prefix *) ".utf8) + helper.syntaxTextBytes, at: first.position.utf8Offset)
   #expect(edited.syntaxTextBytes == expected)
 }
+
+@Test func letConstructionAndInsertionRejectBareInstances() throws {
+  let target = try IdentifierSyntax(validating: "M")
+  let member = try OperatorDeclSyntax("Keep", body: .boolean(true))
+  let local = try LetInExprSyntax(declarations: [.definition(member)], body: .boolean(true))
+  let module = try ModuleSyntax(name: "LocalInsert") {
+    try OperatorDeclSyntax("Value", body: local.expression)
+  }
+  let actual = try #require(module.operatorDeclarations.first?.body.as(LetInExprSyntax.self)?.positionedDeclarations.first)
+  let input = try IdentifierSyntax(validating: "Input")
+  for substitutions in [[], [SubstitutionSyntax(input, value: .boolean(true))]] {
+    let bare = DeclSyntax.unnamedInstance(UnnamedInstanceDeclSyntax(module: target, substitutions: substitutions))
+    #expect(throws: SyntaxError.invalidLetDeclaration) {
+      try LetInExprSyntax(declarations: [bare], body: .boolean(true))
+    }
+    #expect(throws: SyntaxError.invalidLetDeclaration) {
+      try module.insertingLetDeclaration(bare, before: actual.id)
+    }
+  }
+}
