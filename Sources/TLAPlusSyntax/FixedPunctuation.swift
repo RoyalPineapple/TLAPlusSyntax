@@ -31,12 +31,11 @@ package enum StructuralPunctuation: String {
 
   package func matches(_ kind: TokenKind, _ text: String) -> Bool {
     guard kind == .punctuation else { return false }
-    let alternate = switch self {
-    case .definingOperator: "≜"
-    case .substitutionArrow: "←"
-    case .labelSeparator: "∷"
+    return switch self {
+    case .definingOperator: text == rawValue || text == "≜"
+    case .substitutionArrow: text == rawValue || text == "←"
+    case .labelSeparator: LabeledExprSyntax.Separator(rawValue: text) != nil
     }
-    return text == rawValue || text == alternate
   }
 }
 
