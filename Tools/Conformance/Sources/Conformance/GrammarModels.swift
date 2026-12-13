@@ -50,8 +50,11 @@ func checkGrammarModels() -> Int {
     ("ProofWitness", .typed("WITNESS lists and membership", hasProofWitness)),
     ("ProofWitnessMissingTerm", .rejected("missingExpression")),
     ("ProofWitnessWithSubproof", .rejected("unexpectedStepProof")),
+    ("ProofMarkerSpellings", .typed("anonymous proof markers and contextual step names", hasProofMarkerSpellings)),
+    ("ProofMarkerAnonymousReference", .rejected("missingProofUseBody")),
     ("ProofHave", .typed("numbered HAVE step", hasProofHave)),
     ("ProofHaveMissingExpression", .rejected("missingExpression")),
+    ("ProofHaveWithSubproof", .rejected("unexpectedStepProof")),
     ("ProofBareInstance", .typed("numbered bare INSTANCE step", hasProofBareInstance)),
     ("ProofBareInstanceMissingModule", .rejected("missingIdentifier")),
     ("GroupedFunction", .typed("grouped indexed function bindings", hasGroupedFunction)),
@@ -395,6 +398,23 @@ private func hasProofWitness(_ module: ModuleSyntax) -> Bool {
 
 private func hasNoAttachedProof(_ step: ProofStepSyntax) -> Bool {
   step.terminalProof == nil && step.structuredProof == nil
+}
+
+private func hasProofMarkerSpellings(_ module: ModuleSyntax) -> Bool {
+  guard let steps = module.theoremDeclarations.first?.structuredProof?.steps, steps.count == 9,
+    let clauses = steps.last?.terminalProof?.useBody,
+    let compact = steps[3].statement?.as(InfixOperatorExprSyntax.self),
+    let separated = steps[4].statement?.as(InfixOperatorExprSyntax.self),
+    case .definition(let named)? = steps[5].defineStep?.definitions.first,
+    case .prefixDefinition(let prefix)? = steps[6].defineStep?.definitions.first
+  else { return false }
+  return steps[0...4].map { $0.marker.anonymousSuffix?.text } == ["*", "-", "-", "-", nil]
+    && compact.leftOperand.expressionKind == .integer
+    && separated.leftOperand.expressionKind == .prefix(.negative)
+    && named.name.text == "x"
+    && prefix.operator.text == "-."
+    && steps[7].marker.name?.text == "1_2"
+    && hasStepReference(clauses, level: "1", name: "1_2")
 }
 
 private func hasProofHave(_ module: ModuleSyntax) -> Bool {

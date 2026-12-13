@@ -21,13 +21,22 @@ private struct ConformanceError: Error, CustomStringConvertible {
 
 private enum Expectation {
   case accepted
-  case syntaxError(line: Int, diagnostic: String? = nil)
+  case syntaxAccepted
+  case syntaxError(line: Int, diagnostic: String? = nil, syntaxOnly: Bool = false)
   case precedenceConflict(line: Int, left: String, right: String)
 
   var label: String {
     switch self {
     case .accepted: "accepted"
+    case .syntaxAccepted: "syntax acceptance"
     case .syntaxError, .precedenceConflict: "syntax rejection"
+    }
+  }
+
+  var sanyArguments: [String] {
+    switch self {
+    case .syntaxAccepted, .syntaxError(_, _, true): ["-S"]
+    default: []
     }
   }
 
@@ -44,7 +53,11 @@ private enum Expectation {
       return result.exit == 0 && semantic && !parseError && !lines.contains {
         $0.hasPrefix("Semantic errors:") || $0.hasPrefix("*** Errors:") || $0.hasPrefix("Fatal errors")
       }
-    case .syntaxError(let line, let diagnostic):
+    case .syntaxAccepted:
+      return result.exit == 0 && !semantic && !parseError
+        && lines.contains { $0.hasPrefix("Parsing file ") && $0.hasSuffix("/\(module).tla") }
+        && !lines.contains { $0.hasPrefix("Fatal errors") }
+    case .syntaxError(let line, let diagnostic, _):
       guard syntaxRejected else { return false }
       if let diagnostic {
         return lines.contains {
@@ -147,6 +160,8 @@ private func main(_ arguments: [String]) throws {
     ("NumberedUseHide", .accepted),
     ("RootLevelTwo", .accepted),
     ("RelativeProofLevels", .accepted),
+    ("ProofMarkerSpellings", .syntaxAccepted),
+    ("ProofMarkerAnonymousReference", .syntaxError(line: 4, syntaxOnly: true)),
     ("ProofHideOnly", .syntaxError(line: 7)),
     ("ProofUseMissingFact", .syntaxError(line: 8)),
     ("ProofUseWithSubproof", .syntaxError(line: 7, diagnostic: "proof of step that does not take a proof.")),
@@ -180,6 +195,7 @@ private func main(_ arguments: [String]) throws {
     ("ProofWitnessWithSubproof", .syntaxError(line: 5, diagnostic: "proof of step that does not take a proof.")),
     ("ProofHave", .accepted),
     ("ProofHaveMissingExpression", .syntaxError(line: 5)),
+    ("ProofHaveWithSubproof", .syntaxError(line: 3, diagnostic: "proof of step that does not take a proof.", syntaxOnly: true)),
     ("ProofBareInstance", .accepted),
     ("ProofBareInstanceMissingModule", .syntaxError(line: 5)),
     ("GroupedFunction", .accepted),
@@ -224,8 +240,8 @@ private func main(_ arguments: [String]) throws {
       let destination = directory.appendingPathComponent(name)
       try files.copyItem(at: fixtureDirectory.appendingPathComponent(name), to: destination)
       let java = [javaPath] + javaArguments + [
-        "-Djava.io.tmpdir=\(directory.path)", "-cp", jar.path, "tla2sany.SANY", name,
-      ]
+        "-Djava.io.tmpdir=\(directory.path)", "-cp", jar.path, "tla2sany.SANY",
+      ] + expected.sanyArguments + [name]
       let result = try run(java, in: directory)
       guard expected.matches(result, module: module) else {
         throw ConformanceError("Expected \(expected.label), SANY exited \(result.exit).\n\(result.output)")
