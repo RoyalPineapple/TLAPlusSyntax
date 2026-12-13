@@ -31,6 +31,28 @@ The budget allows a **20%** increase in median wall time, matching the relative 
 
 The [0.1.0 release](https://github.com/RoyalPineapple/TLAPlusSyntax/releases/tag/0.1.0) recorded 85.5 s for a clean Release build and 57.1 s for 0.0.8 on one arm64 Mac with Swift 6.4.2. These single observations motivated the budget. Use a fresh paired comparison for a decision. If the budget is exceeded, repeat under quiet conditions, then profile the slower build before changing the implementation. Keep the original result and record any accepted cost with the release evidence.
 
+### Investigating parser build time
+
+In 0.1.0, passing a different closure for each expression boundary caused Swift 6.4.2 to specialize the entire expression loop repeatedly. Most of the extra time went into the Swift optimizer's release-hoisting passes. The parser now passes the stopping rule as a value. Keep the rule shared between the current token and lookahead, and mask the caller's boundary inside nested groups.
+
+If build time regresses, collect a separate compiler profile on each revision. For example, from a clean checkout with a Swift toolchain that supports SIL pass timing, run
+
+```sh
+profile=$(mktemp -d)
+mkdir "$profile/stats"
+swift build -c release -j 4 --target TLAPlusSyntax --scratch-path "$profile/build"
+bin=$(swift build -c release --scratch-path "$profile/build" --show-bin-path)
+find Sources/TLAPlusParser -name '*.swift' | sort > "$profile/sources"
+swiftc -swift-version 6 -package-name tlaplussyntax -I "$bin" -I "$bin/Modules" \
+  -parse-as-library -module-name TLAPlusParser -O -whole-module-optimization \
+  -emit-sil -o "$profile/parser.sil" @"$profile/sources" \
+  -stats-output-dir "$profile/stats" -Xllvm -sil-print-pass-time \
+  -Xllvm -sil-min-pass-time=3 > "$profile/passes.log" 2>&1
+grep 'parseSequenceExpression' "$profile/passes.log" | swift demangle
+```
+
+Compare the parser frontend's SIL optimization time in the statistics files. Look for repeated expensive passes on specializations of the same function. The log threshold is in milliseconds. Use uninstrumented builds for the budget comparison and check parsing throughput separately.
+
 ## Positioned parent measurements
 
 Medians of three Release samples on arm64 macOS 27.3 with Apple Swift 6.4.2.
