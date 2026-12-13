@@ -17,8 +17,8 @@ def require(condition, reason):
         raise RuntimeError(reason)
 
 
-def run(directory, label, cmd, expected=0):
-    p = subprocess.run(cmd, cwd=directory, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120)
+def run(directory, label, cmd, expected=0, *, timeout=120):
+    p = subprocess.run(cmd, cwd=directory, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout)
     (directory / (label + ".log")).write_bytes(p.stdout)
     (directory / (label + ".json")).write_text(json.dumps({"command": cmd, "exit": p.returncode}))
     require(p.returncode == expected, f"{label} exited {p.returncode}, expected {expected} in {directory}")
@@ -39,14 +39,14 @@ def main():
     run(evidence, "java", [args.java, "-version"])
     run(evidence, "swift", ["swift", "--version"])
     package = ["swift", "build", "--package-path", str(ROOT / "Examples/Counter"), "-c", "release"]
-    run(evidence, "build", package)
+    run(evidence, "build", package, timeout=300)
     exe = str(Path(run(evidence, "bin", package + ["--show-bin-path"]).splitlines()[-1]) / "Counter")
     original = run(evidence, "baseline-output", [exe])
     edited = run(evidence, "edited-output", [exe, "--change-guard"])
     require(original.count("count < 3") == 1 and edited == original.replace("count < 3", "count < 4"),
             "The guard must be the sole edit")
     reader_package = ["swift", "build", "--package-path", str(ROOT / "Examples/Reader"), "-c", "release"]
-    run(evidence, "reader-build", reader_package)
+    run(evidence, "reader-build", reader_package, timeout=300)
     reader = Path(run(evidence, "reader-bin", reader_package + ["--show-bin-path"]).splitlines()[-1]) / "Reader"
     reader_input = evidence / "baseline-output.log"
     outputs = [evidence / mode / "Counter.tla" for mode in ("reader", "reader-mutation")]
