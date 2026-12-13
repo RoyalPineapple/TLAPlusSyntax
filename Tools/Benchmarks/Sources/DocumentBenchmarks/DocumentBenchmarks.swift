@@ -17,25 +17,47 @@ struct DocumentBenchmarks {
       let original = (0..<count).map { "---- MODULE M\($0) ----\n\(definitions)\n====" }.joined(separator: "\n")
       let previous = Parser.parseDocumentIncrementally(source: original)
       let modules = previous.tree.modules
-      precondition(modules.count == count && previous.tree.diagnostics.isEmpty)
-      let target = modules[count / 2].operatorDeclarations[0].body.endPosition
+      let targetIndex = count / 2
+      let originalBytes = Array(original.utf8)
+      guard modules.count == count, previous.tree.diagnostics.isEmpty, previous.tree.syntaxTextBytes == originalBytes,
+        let body = modules[targetIndex].operatorDeclarations.first?.body, body.expressionKind == .integer,
+        body.trimmedDescription == "1"
+      else { throw DocumentBenchmarkFailure(description: "Unexpected edit target in the \(count)-module document") }
+      let target = body.endPosition
       let edit = SourceEdit(range: target..<target, replacement: "0")
-      var source = Array(original.utf8)
+      var source = originalBytes
       source.insert(contentsOf: edit.replacementBytes, at: target.utf8Offset)
+      let expectedReuse = modules.enumerated().compactMap { $0.offset == targetIndex ? nil : $0.element.id }
       for sample in 0...5 {
-        var reused = 0
+        var reused: [SyntaxIdentifier] = []
+        reused.reserveCapacity(expectedReuse.count)
         let transition = IncrementalParseTransition(previousIncrementalParseResult: previous, edits: ConcurrentEdits(edit)) {
-          _ in reused += 1
+          reused.append($0.id)
         }
         let full = { Parser.parseDocument(source: source) }
         let incremental = { Parser.parseDocumentIncrementally(source: source, parseTransition: transition).tree }
-        let (first, elapsed1) = measure(sample.isMultiple(of: 2) ? full : incremental)
-        let (second, elapsed2) = measure(sample.isMultiple(of: 2) ? incremental : full)
-        precondition(first.diagnostics.isEmpty && second.diagnostics.isEmpty && reused == count - 1)
-        precondition(first.syntaxTextBytes == source && second.syntaxTextBytes == source)
+        let fullFirst = sample.isMultiple(of: 2)
+        let (first, elapsed1) = measure(fullFirst ? full : incremental)
+        let (second, elapsed2) = measure(fullFirst ? incremental : full)
+        let (clean, updated) = fullFirst ? (first, second) : (second, first)
+        let context = "\(count)-module document sample \(sample)"
+        guard clean.diagnostics.isEmpty, clean.syntaxTextBytes == source else {
+          throw DocumentBenchmarkFailure(description: "\(context) clean parse did not produce the edited document")
+        }
+        if sample == 0 {
+          let cleanModules = clean.modules
+          guard cleanModules.count == count,
+            let edited = cleanModules[targetIndex].operatorDeclarations.first?.body,
+            edited.expressionKind == .integer, edited.trimmedDescription == "10"
+          else { throw DocumentBenchmarkFailure(description: "\(context) clean parse did not contain the expected integer edit") }
+        }
+        guard reused == expectedReuse else {
+          throw DocumentBenchmarkFailure(description: "\(context) reused different occurrences than the unchanged outer modules")
+        }
+        try verifyPositionedDocument(updated, against: clean, source: source, context: context)
         if sample != 0 {
-          let times = sample.isMultiple(of: 2) ? (elapsed1, elapsed2) : (elapsed2, elapsed1)
-          print("\(count),10000,\(reused),\(sample),\(times.0),\(times.1)")
+          let times = fullFirst ? (elapsed1, elapsed2) : (elapsed2, elapsed1)
+          print("\(count),10000,\(reused.count),\(sample),\(times.0),\(times.1)")
         }
       }
     }
