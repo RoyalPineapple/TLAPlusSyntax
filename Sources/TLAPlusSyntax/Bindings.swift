@@ -59,10 +59,9 @@ public struct PrefixOperatorExprSyntax: SyntaxProtocol {
     let kind = ExprSyntax.Kind.prefix(op)
     let keyword = IdentifierSyntax.reserved.contains(op.rawValue)
     let spelling = RawSyntax.leaf(op.rawValue, keyword ? .keyword : .punctuation)
-    let space = keyword || operand.expressionKind == .prefix(.negative) ? " " : ""
-    expression = ExprSyntax(
-      node: RawSyntax(.expression(kind), [spelling, operand.grouped(under: kind, grouping: grouping).node.prefixed(space)])
-    )
+    let grouped = operand.grouped(under: kind, grouping: grouping).node
+    let body = keyword || operand.expressionKind == .prefix(.negative) ? grouped.prefixed(" ") : grouped.separatedAfter(spelling)
+    expression = ExprSyntax(node: RawSyntax(.expression(kind), [spelling, body]))
   }
 
   public var `operator`: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }

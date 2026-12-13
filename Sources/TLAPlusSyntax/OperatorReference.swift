@@ -23,6 +23,32 @@ extension OperatorReferenceExprSyntax {
     spellings.contains(bytes)
   }
 
+  /// A symbol in a declaration or substitution role excludes member-access punctuation.
+  package static func acceptsStandaloneSymbol(_ spelling: [UInt8], kind: TokenKind) -> Bool {
+    guard (kind == .keyword || kind == .punctuation), spelling != [UInt8(ascii: ".")],
+      acceptsSpelling(spelling) || isCartesianSpelling(spelling)
+    else { return false }
+    let text = String(decoding: spelling, as: UTF8.self)
+    let expectedKind: TokenKind = IdentifierSyntax.reserved.contains(text) ? .keyword : .punctuation
+    return kind == expectedKind
+  }
+
+  package static func acceptsUnqualifiedCallee(_ spelling: [UInt8], kind: TokenKind) -> Bool {
+    guard kind == .punctuation, !alignedJunctionSpellings.contains(spelling), acceptsStandaloneSymbol(spelling, kind: kind) else {
+      return false
+    }
+    // The expression grammar consumes ordinary prefix operators before
+    // looking for nonfix applications. Standalone minus is spelled '-.'.
+    return ExprSyntax.PrefixOperator(spelling: String(decoding: spelling, as: UTF8.self)) == nil
+  }
+
+  package static func isCartesianSpelling(_ spelling: [UInt8]) -> Bool {
+    cartesianSpellings.contains(spelling)
+  }
+
+  private static let cartesianSpellings = Set(["\\X", "\\times", "×"].map { Array($0.utf8) })
+  private static let alignedJunctionSpellings = Set(["/\\", "\\/", "∧", "∨"].map { Array($0.utf8) })
+
   // Match the exact lexemes. Swift String equality also accepts canonically
   // equivalent spellings such as an equals sign followed by a combining slash.
   private static let spellings = Set((

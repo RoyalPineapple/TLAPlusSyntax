@@ -232,11 +232,11 @@ public struct Parser {
     } else {
       let bodyOpen = try expect("{", code: "plusCal.unsupportedStatement")
       let statements = try parseStatementList(isSequentialBody: true)
-      let bodyClose = try expect("}", code: "plusCal.unsupportedStatement")
+      let bodyClose = try expectClosingStatementBrace(code: "plusCal.unsupportedStatement")
       body = [bodyOpen, Self.foldingSingleWhileLabel(in: statements), bodyClose]
     }
     let end = tla.currentToken.offset + tla.currentToken.spelling.count
-    let close = try expect("}")
+    let close = try expectClosingStatementBrace()
     fields.append(contentsOf: body)
     fields.append(close)
     return (fields, end)
@@ -485,7 +485,7 @@ public struct Parser {
     } else {
       fields.append(try expect("{", code: openingBraceCode ?? code))
       fields.append(try parseStatementList(isMacroBody: isMacroBody))
-      fields.append(try expect("}", code: code))
+      fields.append(try expectClosingStatementBrace(code: code))
     }
     if at(";") { fields.append(tla.consumeAnyToken()) }
     return fields
@@ -513,8 +513,7 @@ public struct Parser {
     let leftParen = try expect("(")
     let condition = try parseExpression(stoppingBefore: [")"])
     let rightParen = try expect(")")
-    let open = try expect("{", code: code)
-    return [whileKeyword, leftParen, condition, rightParen, open]
+    return [whileKeyword, leftParen, condition, rightParen]
   }
 
   private struct StatementFrame {
@@ -580,7 +579,11 @@ public struct Parser {
       if atBlockEnd || tla.currentToken.tokenKind == .endOfFile
         || (isBareBody && (!statements.isEmpty || atStatementEndKeyword(in: endKeywords)))
       {
-        guard !statements.isEmpty else {
+        let atIncompleteStandaloneBlock = frames.last?.kind == .plusCalBlockStmt
+          && tla.currentToken.tokenKind == .endOfFile
+        let atEmptyPElse = isPStyle && atBlockEnd && frames.last?.kind == .plusCalIfStmt
+          && frames.last?.alternative == .branch
+        guard !statements.isEmpty || atIncompleteStandaloneBlock || atEmptyPElse else {
           if frames.last?.choice != nil {
             throw diagnostic("plusCal.invalidEitherClause", "Expected a statement in the either clause.")
           }
@@ -591,7 +594,7 @@ public struct Parser {
         if var choice = frame.choice {
           choice.clauseHeader.append(body)
           if choice.isBraced {
-            choice.clauseHeader.append(try expect("}", code: code))
+            choice.clauseHeader.append(try expectClosingStatementBrace(code: code))
             if atSemicolonBeforeKeyword("or") { choice.clauseHeader.append(tla.consumeAnyToken()) }
           }
           choice.clauses.append(RawSyntax(.plusCalEitherClause, choice.clauseHeader))
@@ -644,7 +647,7 @@ public struct Parser {
           continue
         }
         frame.header.append(body)
-        if frame.isBraced { frame.header.append(try expect("}", code: code)) }
+        if frame.isBraced { frame.header.append(try expectClosingStatementBrace(code: code)) }
         if frame.kind == .plusCalIfStmt, frame.alternative == .none, frame.isBraced,
           atSemicolonBeforeKeyword("else")
         {
@@ -704,7 +707,7 @@ public struct Parser {
           var choice = StatementFrame.Choice(clauseHeader: [], isBraced: false)
           startEitherClause(in: &choice)
           frame.choice = choice
-        } else if !isPStyle && kind == .plusCalWhileStmt {
+        } else if kind == .plusCalBlockStmt {
           frame.isBraced = true
         } else if !isPStyle {
           startStatementBody(in: &frame)
@@ -752,6 +755,7 @@ public struct Parser {
   }
 
   private mutating func parseNestedStatementHeader(allowsWhile: Bool) throws(ParseDiagnostic) -> (SyntaxKind, [RawSyntax])? {
+    if dialect == .c, at("{") { return (.plusCalBlockStmt, [tla.consumeAnyToken()]) }
     guard tla.currentToken.tokenKind == .identifier else { return nil }
     switch tla.currentToken.text {
     case "with": return (.plusCalWithStmt, try parseWithHeader())
@@ -1022,11 +1026,21 @@ public struct Parser {
   private mutating func finishStatement(_ fields: inout [RawSyntax], endKeywords: Set<String>) throws(ParseDiagnostic) {
     if at(";") {
       fields.append(tla.consumeAnyToken())
-    } else if !at("}"), tla.currentToken.tokenKind != .endOfFile,
+    } else if !at("}"), !(dialect == .c && at("{")), tla.currentToken.tokenKind != .endOfFile,
       !atStatementEndKeyword(in: endKeywords)
     {
       throw diagnostic("plusCal.missingStatementSeparator", "Expected ';' before the next statement.")
     }
+  }
+
+  private mutating func expectClosingStatementBrace(
+    code: String = "plusCal.unexpectedToken"
+  ) throws(ParseDiagnostic) -> RawSyntax {
+    if tla.currentToken.tokenKind == .endOfFile {
+      recordDiagnostic(diagnostic("plusCal.missingRightBrace", "Expected '}' before the end of the algorithm comment."))
+      return RawSyntax(RawTokenSyntax(kind: .punctuation, spelling: [125], presence: .missing))
+    }
+    return try expect("}", code: code)
   }
 
   private func atStatementEndKeyword(in endKeywords: Set<String>) -> Bool {

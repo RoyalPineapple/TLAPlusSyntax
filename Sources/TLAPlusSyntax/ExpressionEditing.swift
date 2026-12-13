@@ -67,7 +67,10 @@ extension ExprSyntax {
   func groupedForReplacement(in parent: Syntax?, at index: Int, within root: SyntaxIdentifier? = nil) -> Self? {
     let grouped: Self
     if let parent, case .expression(let kind) = parent.kind {
-      guard index != 0 || kind.acceptsBase(expressionKind) else { return nil }
+      if index == 0 {
+        let acceptsBase = kind == .operatorApplication ? isOperatorApplicationBase : kind.acceptsBase(expressionKind)
+        guard acceptsBase else { return nil }
+      }
       grouped = self.grouped(under: kind, at: index)
     } else if parent?.kind == .caseArm {
       grouped = self.grouped(under: .caseExpression)
@@ -94,6 +97,23 @@ extension ExprSyntax {
       owner = ancestor.parent
     }
     return grouped
+  }
+}
+
+extension RawSyntax {
+  func separatedAfter(_ prefix: Self, before suffix: Self? = nil) -> Self {
+    joinsPunctuation(after: prefix, before: suffix) ? prefixed(" ") : self
+  }
+
+  func joinsPunctuation(after prefix: Self, before suffix: Self? = nil) -> Bool {
+    guard leadingTrivia.isEmpty, let token = prefix.token, token.kind == .punctuation,
+      let initial = token.spelling.first, let longest = FixedPunctuation.spellingsByFirstByte[initial]?.first,
+      longest.count > token.spelling.count
+    else { return false }
+    let nodes = suffix.map { [self, $0] } ?? [self]
+    var right: [RawTokenSyntax] = []
+    appendBoundaryTokens(in: nodes[...], fromStart: true, to: &right, limit: longest.count - token.spelling.count)
+    return hasJoinedPunctuation(left: [token], right: right)
   }
 }
 

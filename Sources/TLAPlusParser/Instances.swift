@@ -31,9 +31,13 @@ extension Parser {
 
   mutating func parseInstanceSubstitutionHeader() -> [RawSyntax] {
     let target: RawSyntax
-    if atDefinitionStart || atParameterizedDefinitionStart || atIndexedLocalDefinitionStart {
+    if atDefinitionStart || atParameterizedDefinitionStart || atIndexedLocalDefinitionStart
+      || atInfixDefinitionStart || unaryOperatorDefinitionKind != nil
+    {
       diagnoseMissing("missingIdentifier", "Expected a substitution target.")
       target = missingToken(.identifier)
+    } else if OperatorReferenceExprSyntax.acceptsStandaloneSymbol(currentToken.spelling, kind: currentToken.tokenKind) {
+      target = consumeAnyToken()
     } else {
       target = expectIdentifier()
     }

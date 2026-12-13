@@ -4,9 +4,9 @@ extension Parser {
   /// Require a complete definition head, since each unary symbol can also
   /// occur in an expression.
   var unaryOperatorDefinitionKind: SyntaxKind? {
-    let hasPrefixHead = at(.punctuation, "-.")
-      || ((at(.punctuation) || at(.keyword)) && currentToken.text != "-"
-        && ExprSyntax.PrefixOperator(spelling: currentToken.text) != nil)
+    let hasPrefixHead = OperatorSignatureSyntax.acceptsOperator(
+      currentToken.text, kind: currentToken.tokenKind, fixity: .prefix
+    )
     let hasPostfixHead = at(.identifier)
     guard hasPrefixHead || hasPostfixHead else { return nil }
 
@@ -35,6 +35,6 @@ extension Parser {
   }
 
   static func isPostfixOperator(_ text: String) -> Bool {
-    text == "'" || ExprSyntax.PostfixOperator(rawValue: text) != nil
+    OperatorSignatureSyntax.acceptsOperator(text, kind: .punctuation, fixity: .postfix)
   }
 }

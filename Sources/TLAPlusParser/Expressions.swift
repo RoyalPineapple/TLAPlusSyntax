@@ -109,6 +109,21 @@ extension Parser {
           continue
         }
         if !hasAbandonedParsing, !atCallerTerminator,
+          atUnqualifiedSymbolicCall(after: frames[index].layoutColumn, stoppingBefore: { usesCallerTerminator && isTerminator($0) })
+        {
+          guard nestingLevel + index < maximumNestingLevel else {
+            abandonParsing("maximumNestingLevel", "Expression nesting exceeds the parser limit.")
+            continue
+          }
+          let callee = RawSyntax(.expression(.operatorReference), [consumeAnyToken()])
+          let open = consumeAnyToken()
+          frames.append(ExpressionSequence(
+            group: .operatorApplication, fields: [callee, open], layoutColumn: frames[index].layoutColumn,
+            inheritedPreviousValue: frames[index].allowsPreviousValue
+          ))
+          continue
+        }
+        if !hasAbandonedParsing, !atCallerTerminator,
           atLabelStart(after: frames[index].layoutColumn, stoppingBefore: { usesCallerTerminator && isTerminator($0) })
         {
           guard nestingLevel + index < maximumNestingLevel else {
@@ -276,7 +291,11 @@ extension Parser {
           continue
         } else if at(.punctuation, ".") {
           if frames[index].endsInInteger, peek().tokenKind == .integer {
-            abandonParsing("unsupportedExpression", "Real numbers are outside the supported grammar.")
+            let whole = frames[index].takeOperand().children[0]
+            let dot = consumeAnyToken()
+            let fraction = consumeAnyToken()
+            frames[index].appendOperand(RawSyntax(.expression(.realLiteral), [whole, dot, fraction]))
+            continue
           } else {
             let base = frames[index].takeOperand()
             let dot = consumeAnyToken()
@@ -532,6 +551,16 @@ extension Parser {
     guard at(.punctuation) || at(.keyword) else { return false }
     return currentInfixOperator != nil || currentPrefixOperator != nil
       || [".", "-.", "^+", "^*", "^#", "'", "′"].contains(currentToken.text)
+  }
+
+  private func atUnqualifiedSymbolicCall(
+    after layoutColumn: Int, stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool
+  ) -> Bool {
+    guard OperatorReferenceExprSyntax.acceptsUnqualifiedCallee(currentToken.spelling, kind: currentToken.tokenKind) else {
+      return false
+    }
+    let open = peek()
+    return open.column > layoutColumn && open.tokenKind == .punctuation && open.text == "(" && !isTerminator(open)
   }
 
   private func followingTokenEndsExpression(stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool) -> Bool {
@@ -1325,7 +1354,7 @@ extension Parser {
 
   private var currentSequenceInfixOperator: SequenceOperator? {
     if let op = currentInfixOperator { return .infix(op) }
-    guard at(.punctuation), ["\\X", "\\times", "×"].contains(currentToken.text) else { return nil }
+    guard at(.punctuation), OperatorReferenceExprSyntax.isCartesianSpelling(currentToken.spelling) else { return nil }
     return .cartesianProduct
   }
 }

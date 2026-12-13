@@ -187,15 +187,10 @@ extension Parser {
     var fields = [consumeAnyToken()]
     repeat {
       if currentToken.column <= layoutColumn || atDefinitionStart || atParameterizedDefinitionStart
-        || atFunctionDefinitionStart
+        || atFunctionDefinitionStart || atInfixDefinitionStart || unaryOperatorDefinitionKind != nil
       {
         diagnoseMissing("missingIdentifier", "Expected a name in the RECURSIVE declaration.")
         fields.append(RawSyntax(.operatorSignature, [missingToken(.identifier)]))
-        break
-      }
-      if atSymbolicOperatorDeclaration {
-        fields.append(RawSyntax(.operatorSignature, [missingToken(.identifier)]))
-        abandonParsing("unsupportedDeclaration", "Symbolic RECURSIVE signatures are outside the supported grammar.")
         break
       }
       fields.append(parseOperatorDeclaration(wrappingBareName: true))
@@ -206,6 +201,7 @@ extension Parser {
   }
 
   private mutating func parseOperatorDeclaration(wrappingBareName: Bool = false) -> RawSyntax {
+    if let symbolic = parseSymbolicOperatorSignature() { return symbolic }
     let name = expectIdentifier()
     guard let open = consume(if: .punctuation, "(") else {
       return wrappingBareName ? RawSyntax(.operatorSignature, [name]) : name
@@ -339,7 +335,7 @@ extension Parser {
       symbol = missingToken(.identifier)
     } else {
       let start = currentToken.offset
-      symbol = parseSymbolicProofSignature() ?? parseOperatorDeclaration()
+      symbol = parseOperatorDeclaration()
       if role == .variable && symbol.kind == .operatorSignature {
         recordDiagnostic(
           ParseDiagnostic(
@@ -363,25 +359,34 @@ extension Parser {
     return RawSyntax(.newProofSymbol, fields)
   }
 
-  private mutating func parseSymbolicProofSignature() -> RawSyntax? {
-    if let left = consume(if: .punctuation, "_") {
-      let spelling = currentToken.text
-      if at(.punctuation), Self.isPostfixOperator(spelling) {
-        return RawSyntax(.operatorSignature, [left, consumeAnyToken()])
-      }
-      if at(.punctuation), ExprSyntax.Operator(spelling: spelling) != nil || ["\\X", "\\times", "×"].contains(spelling) {
-        let op = consumeAnyToken()
-        return RawSyntax(.operatorSignature, [left, op, expect(.punctuation, "_", diagnostic: "missingOperatorPlaceholder")])
-      }
-      diagnoseMissing("missingProofSymbolOperator", "Expected an infix or postfix operator after '_'.")
+  private mutating func parseSymbolicOperatorSignature() -> RawSyntax? {
+    switch Self.symbolicSignatureFixity(currentToken, followedBy: peek()) {
+    case .prefix:
+      let op = consumeAnyToken()
+      return RawSyntax(.operatorSignature, [op, expect(.punctuation, "_", diagnostic: "missingOperatorPlaceholder")])
+    case .infix:
+      let left = consumeAnyToken()
+      let op = consumeAnyToken()
+      return RawSyntax(.operatorSignature, [left, op, expect(.punctuation, "_", diagnostic: "missingOperatorPlaceholder")])
+    case .postfix:
+      return RawSyntax(.operatorSignature, [consumeAnyToken(), consumeAnyToken()])
+    case nil:
+      guard let left = consume(if: .punctuation, "_") else { return nil }
+      diagnoseMissing("missingSymbolicOperator", "Expected an infix or postfix operator after '_'.")
       return RawSyntax(.operatorSignature, [left, missingToken(.punctuation)])
     }
+  }
 
-    guard at(.punctuation) || at(.keyword) else { return nil }
-    let spelling = currentToken.text
-    guard spelling == "-." || spelling != "-" && ExprSyntax.PrefixOperator(spelling: spelling) != nil else { return nil }
-    let op = consumeAnyToken()
-    return RawSyntax(.operatorSignature, [op, expect(.punctuation, "_", diagnostic: "missingOperatorPlaceholder")])
+  private static func symbolicSignatureFixity(_ first: Lexer.Lexeme, followedBy next: Lexer.Lexeme)
+    -> OperatorSignatureSyntax.Fixity?
+  {
+    if first.tokenKind == .punctuation, first.text == "_" {
+      if OperatorSignatureSyntax.acceptsOperator(next.text, kind: next.tokenKind, fixity: .postfix) { return .postfix }
+      if OperatorSignatureSyntax.acceptsOperator(next.text, kind: next.tokenKind, fixity: .infix) { return .infix }
+    } else if OperatorSignatureSyntax.acceptsOperator(first.text, kind: first.tokenKind, fixity: .prefix) {
+      return .prefix
+    }
+    return nil
   }
 
   var atAssumeProveStart: Bool {
@@ -590,24 +595,13 @@ extension Parser {
     repeat {
       // A definition on the next line is a recovery boundary for the parameter list.
       if currentToken.leadingTrivia.contains(where: { $0 == 10 || $0 == 13 }),
-        atDefinitionStart || atParameterizedDefinitionStart
+        atDefinitionStart || atParameterizedDefinitionStart || atInfixDefinitionStart || unaryOperatorDefinitionKind != nil
       {
         diagnoseMissing("missingIdentifier", "Expected an operator parameter.")
         fields.append(missingToken(.identifier))
         break
       }
-      if at(.punctuation, "_"), Self.isInfixOperatorParameterSymbol(peek()) {
-        let left = consumeAnyToken()
-        let symbol = consumeAnyToken()
-        let right = expect(.punctuation, "_", diagnostic: "missingOperatorPlaceholder")
-        fields.append(RawSyntax(.operatorSignature, [left, symbol, right]))
-      } else {
-        if atSymbolicOperatorDeclaration {
-          abandonParsing("unsupportedDeclaration", "Expected a named or infix operator parameter.")
-          return fields
-        }
-        fields.append(parseOperatorDeclaration())
-      }
+      fields.append(parseOperatorDeclaration())
       guard let comma = consume(if: .punctuation, ",") else { break }
       fields.append(comma)
     } while true
@@ -641,13 +635,11 @@ extension Parser {
   private mutating func parseIdentifierList(_ kind: SyntaxKind) -> RawSyntax {
     var fields = [consumeAnyToken()]
     repeat {
-      if atDefinitionStart || atParameterizedDefinitionStart || atFunctionDefinitionStart {
+      if atDefinitionStart || atParameterizedDefinitionStart || atFunctionDefinitionStart
+        || atInfixDefinitionStart || unaryOperatorDefinitionKind != nil
+      {
         diagnoseMissing("missingIdentifier", "Expected an identifier in the declaration list.")
         fields.append(missingToken(.identifier))
-        break
-      }
-      if kind == .constantsDeclaration, atSymbolicOperatorDeclaration {
-        abandonParsing("unsupportedDeclaration", "Symbolic operator constants are outside the supported grammar.")
         break
       }
       let item = kind == .constantsDeclaration ? parseOperatorDeclaration() : expectIdentifier()
@@ -681,13 +673,18 @@ extension Parser {
           _ = lookahead.next()
           guard skipOperatorPlaceholders(in: &lookahead) else { return false }
         }
-      } else if parameter.tokenKind == .punctuation, parameter.text == "_",
-        let symbol = lookahead.next(), Self.isInfixOperatorParameterSymbol(symbol)
-      {
-        let next = lookahead.peek()
-        if next.tokenKind == .punctuation, next.text == "_" { _ = lookahead.next() }
       } else {
-        return false
+        switch Self.symbolicSignatureFixity(parameter, followedBy: lookahead.peek()) {
+        case .infix:
+          _ = lookahead.next()
+          skipSymbolicPlaceholder(in: &lookahead)
+        case .prefix:
+          skipSymbolicPlaceholder(in: &lookahead)
+        case .postfix:
+          _ = lookahead.next()
+        case nil:
+          return false
+        }
       }
       guard let separator = lookahead.next(), separator.tokenKind == .punctuation else { return false }
       if separator.text == ")" {
@@ -698,8 +695,10 @@ extension Parser {
     } while true
   }
 
-  private static func isInfixOperatorParameterSymbol(_ token: Lexer.Lexeme) -> Bool {
-    token.tokenKind == .punctuation && ExprSyntax.Operator(spelling: token.text) != nil
+  private func skipSymbolicPlaceholder(in lookahead: inout Lexer.LexemeSequence) {
+    // A missing placeholder still identifies the head once ')' and '==' follow.
+    let next = lookahead.peek()
+    if next.tokenKind == .punctuation, next.text == "_" { _ = lookahead.next() }
   }
 
   private func skipOperatorPlaceholders(in lookahead: inout Lexer.LexemeSequence) -> Bool {
@@ -722,13 +721,6 @@ extension Parser {
 
   var atUseOrHideKeyword: Bool {
     at(.keyword, "USE") || at(.keyword, "HIDE")
-  }
-
-  private var atSymbolicOperatorDeclaration: Bool {
-    if at(.punctuation, "_") { return true }
-    guard peek().text == "_" else { return false }
-    return at(.punctuation)
-      || at(.keyword) && ["DOMAIN", "ENABLED", "SUBSET", "UNCHANGED", "UNION"].contains(currentToken.text)
   }
 
   var atTheoremKeyword: Bool {
