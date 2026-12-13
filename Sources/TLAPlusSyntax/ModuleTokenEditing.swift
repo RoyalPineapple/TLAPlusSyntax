@@ -68,7 +68,8 @@ extension ModuleSyntax {
     }
     switch token.tokenKind {
     case .identifier:
-      return (try? IdentifierSyntax(validating: replacement.text)) != nil
+      guard (try? IdentifierSyntax(validating: replacement.text)) != nil else { return false }
+      return NewProofSymbolSyntax.Qualifier(rawValue: replacement.text) == nil || !startsContextualProofRole(token)
     case .integer:
       let bytes = replacement.spelling
       guard let first = bytes.first else { return false }
@@ -108,6 +109,27 @@ extension ModuleSyntax {
     default:
       return false
     }
+  }
+
+  private static func startsContextualProofRole(_ token: TokenSyntax) -> Bool {
+    var child = token._syntaxNode
+    while let parent = child.parent {
+      if parent.kind == .newProofSymbol {
+        // After bare NEW, a category spelling changes how the next field is parsed.
+        return child.layoutIndexInParent == 1
+          && (child.kind == .token(.identifier) || child.kind == .operatorSignature)
+          && parent.raw.children.first?.token?.text == "NEW"
+      }
+      if parent.kind == .expression(.assumeProve) {
+        guard child.layoutIndexInParent < parent.raw.children.count - 2, case .expression = child.kind else { return false }
+        // A labeled nested obligation is recognized before category keywords.
+        return LabeledExprSyntax(child)?.body.expressionKind != .assumeProve
+      }
+      // Only a token at the start of the expression can introduce a premise.
+      guard child.layoutIndexInParent == 0 else { return false }
+      child = parent
+    }
+    return false
   }
 
   private static func isQuotedString(_ spelling: [UInt8]) -> Bool {
