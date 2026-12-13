@@ -308,6 +308,84 @@ public struct ProcessListSyntax: SyntaxProtocol, RandomAccessCollection {
   public subscript(index: Int) -> ProcessDeclSyntax { elements[index] }
 }
 
+/// A positioned list of macro parameter names. Its syntax children include commas.
+public struct MacroParameterListSyntax: SyntaxProtocol, RandomAccessCollection {
+  public let _syntaxNode: Syntax
+  private let elements: [TokenSyntax]
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .plusCalMacroParameterList else { return nil }
+    guard
+      let elements = commaSeparatedElements(
+        in: node,
+        casting: { child -> TokenSyntax? in
+          guard let token = TokenSyntax(child), token.tokenKind == .identifier else { return nil }
+          return token
+        }
+      )
+    else { return nil }
+    _syntaxNode = node._syntaxNode
+    self.elements = elements
+  }
+
+  public init(_ elements: [IdentifierSyntax]) {
+    let fields = separatingWithCommas(elements.map { RawSyntax.leaf($0.text, .identifier) })
+    self = Self(Syntax(root: RawSyntax(.plusCalMacroParameterList, fields)))!
+  }
+
+  public var startIndex: Int { elements.startIndex }
+  public var endIndex: Int { elements.endIndex }
+  public subscript(index: Int) -> TokenSyntax { elements[index] }
+}
+
+/// A positioned list of TLA+ macro arguments. Its syntax children include commas.
+public struct MacroArgumentListSyntax: SyntaxProtocol, RandomAccessCollection {
+  public let _syntaxNode: Syntax
+  private let elements: [ExprSyntax]
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .plusCalMacroArgumentList else { return nil }
+    guard let elements = commaSeparatedElements(in: node, casting: { ExprSyntax($0) }) else { return nil }
+    _syntaxNode = node._syntaxNode
+    self.elements = elements
+  }
+
+  public init(_ elements: [ExprSyntax]) {
+    let fields = separatingWithCommas(elements.map { $0._syntaxNode.raw })
+    self = Self(Syntax(root: RawSyntax(.plusCalMacroArgumentList, fields)))!
+  }
+
+  public var startIndex: Int { elements.startIndex }
+  public var endIndex: Int { elements.endIndex }
+  public subscript(index: Int) -> ExprSyntax { elements[index] }
+}
+
+private func commaSeparatedElements<Element>(
+  in node: some SyntaxProtocol,
+  casting element: (Syntax) -> Element?
+) -> [Element]? {
+  let children = node.children(viewMode: .all)
+  if children.isEmpty { return [] }
+  guard !children.count.isMultiple(of: 2) else { return nil }
+
+  var elements: [Element] = []
+  for index in stride(from: 0, to: children.count, by: 2) {
+    guard let value = element(children[index]), index == 0 || punctuation(children[index - 1], ",") != nil
+    else { return nil }
+    elements.append(value)
+  }
+  return elements
+}
+
+private func separatingWithCommas(_ elements: [RawSyntax]) -> [RawSyntax] {
+  var children: [RawSyntax] = []
+  for (index, element) in elements.enumerated() {
+    if index > 0 { children.append(.leaf(",")) }
+    children.append(index == 0 ? element : element.prefixed(" "))
+  }
+  return children
+}
+
 /// Visits positioned PlusCal nodes and the TLA+ expressions embedded in them.
 /// Start with the algorithm obtained from a PlusCal source file.
 open class PlusCalSyntaxVisitor: SyntaxVisitor, OverlaySyntaxVisitor {
@@ -321,10 +399,6 @@ open class PlusCalSyntaxVisitor: SyntaxVisitor, OverlaySyntaxVisitor {
   open func visitPost(_ node: DefinitionBlockSyntax) {}
   open func visit(_ node: MacroDeclSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
   open func visitPost(_ node: MacroDeclSyntax) {}
-  open func visit(_ node: MacroParameterListSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
-  open func visitPost(_ node: MacroParameterListSyntax) {}
-  open func visit(_ node: MacroArgumentListSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
-  open func visitPost(_ node: MacroArgumentListSyntax) {}
   open func visit(_ node: MacroCallStmtSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
   open func visitPost(_ node: MacroCallStmtSyntax) {}
   open func visit(_ node: WhileStmtSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
@@ -375,6 +449,10 @@ open class PlusCalSyntaxVisitor: SyntaxVisitor, OverlaySyntaxVisitor {
   open func visitPost(_ node: StatementListSyntax) {}
   open func visit(_ node: ProcessListSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
   open func visitPost(_ node: ProcessListSyntax) {}
+  open func visit(_ node: MacroParameterListSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: MacroParameterListSyntax) {}
+  open func visit(_ node: MacroArgumentListSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: MacroArgumentListSyntax) {}
   open func visit(_ node: AssertStmtSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
   open func visitPost(_ node: AssertStmtSyntax) {}
   open func visit(_ node: PrintStmtSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
@@ -392,8 +470,6 @@ open class PlusCalSyntaxVisitor: SyntaxVisitor, OverlaySyntaxVisitor {
     case .plusCalVariableBinding: return VariableBindingSyntax(node).map { visit($0) } ?? .visitChildren
     case .plusCalDefinitionBlock: return DefinitionBlockSyntax(node).map { visit($0) } ?? .visitChildren
     case .plusCalMacroDecl: return MacroDeclSyntax(node).map { visit($0) } ?? .visitChildren
-    case .plusCalMacroParameterList: return MacroParameterListSyntax(node).map { visit($0) } ?? .visitChildren
-    case .plusCalMacroArgumentList: return MacroArgumentListSyntax(node).map { visit($0) } ?? .visitChildren
     case .plusCalMacroCallStmt: return MacroCallStmtSyntax(node).map { visit($0) } ?? .visitChildren
     case .plusCalWhileStmt: return WhileStmtSyntax(node).map { visit($0) } ?? .visitChildren
     case .plusCalBlockStmt: return BlockStmtSyntax(node).map { visit($0) } ?? .visitChildren
@@ -419,6 +495,8 @@ open class PlusCalSyntaxVisitor: SyntaxVisitor, OverlaySyntaxVisitor {
     case .plusCalProcedureList: return ProcedureListSyntax(node).map { visit($0) } ?? .visitChildren
     case .plusCalStatementList: return StatementListSyntax(node).map { visit($0) } ?? .visitChildren
     case .plusCalProcessList: return ProcessListSyntax(node).map { visit($0) } ?? .visitChildren
+    case .plusCalMacroParameterList: return MacroParameterListSyntax(node).map { visit($0) } ?? .visitChildren
+    case .plusCalMacroArgumentList: return MacroArgumentListSyntax(node).map { visit($0) } ?? .visitChildren
     case .plusCalAssertStmt: return AssertStmtSyntax(node).map { visit($0) } ?? .visitChildren
     case .plusCalPrintStmt: return PrintStmtSyntax(node).map { visit($0) } ?? .visitChildren
     case .plusCalGotoStmt: return GotoStmtSyntax(node).map { visit($0) } ?? .visitChildren
@@ -435,8 +513,6 @@ open class PlusCalSyntaxVisitor: SyntaxVisitor, OverlaySyntaxVisitor {
     case .plusCalVariableBinding: if let typed = VariableBindingSyntax(node) { visitPost(typed) }
     case .plusCalDefinitionBlock: if let typed = DefinitionBlockSyntax(node) { visitPost(typed) }
     case .plusCalMacroDecl: if let typed = MacroDeclSyntax(node) { visitPost(typed) }
-    case .plusCalMacroParameterList: if let typed = MacroParameterListSyntax(node) { visitPost(typed) }
-    case .plusCalMacroArgumentList: if let typed = MacroArgumentListSyntax(node) { visitPost(typed) }
     case .plusCalMacroCallStmt: if let typed = MacroCallStmtSyntax(node) { visitPost(typed) }
     case .plusCalWhileStmt: if let typed = WhileStmtSyntax(node) { visitPost(typed) }
     case .plusCalBlockStmt: if let typed = BlockStmtSyntax(node) { visitPost(typed) }
@@ -462,6 +538,8 @@ open class PlusCalSyntaxVisitor: SyntaxVisitor, OverlaySyntaxVisitor {
     case .plusCalProcedureList: if let typed = ProcedureListSyntax(node) { visitPost(typed) }
     case .plusCalStatementList: if let typed = StatementListSyntax(node) { visitPost(typed) }
     case .plusCalProcessList: if let typed = ProcessListSyntax(node) { visitPost(typed) }
+    case .plusCalMacroParameterList: if let typed = MacroParameterListSyntax(node) { visitPost(typed) }
+    case .plusCalMacroArgumentList: if let typed = MacroArgumentListSyntax(node) { visitPost(typed) }
     case .plusCalAssertStmt: if let typed = AssertStmtSyntax(node) { visitPost(typed) }
     case .plusCalPrintStmt: if let typed = PrintStmtSyntax(node) { visitPost(typed) }
     case .plusCalGotoStmt: if let typed = GotoStmtSyntax(node) { visitPost(typed) }
