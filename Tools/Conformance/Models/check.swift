@@ -144,6 +144,7 @@ private func main(_ arguments: [String]) throws {
     ("ProofMissingQED", .syntaxError(line: 13)),
     ("NumberedUseHide", .accepted),
     ("RootLevelTwo", .accepted),
+    ("RelativeProofLevels", .accepted),
     ("ProofHideOnly", .syntaxError(line: 7)),
     ("ProofUseMissingFact", .syntaxError(line: 8)),
     ("ProofUseWithSubproof", .syntaxError(line: 7, diagnostic: "proof of step that does not take a proof.")),

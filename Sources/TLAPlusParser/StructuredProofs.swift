@@ -12,8 +12,30 @@ extension Parser {
         if let root = finishNumberedProof(in: &frames) { return root }
         continue
       }
-      guard let level = Int(peek().text) else {
-        abandonParsing("unsupportedProof", "Expected an explicit numeric proof level.")
+      let writtenLevel = peek().text
+      let level: Int
+      if writtenLevel == "*" || writtenLevel == "+" {
+        // Relative markers denote the current frame. The first marker in
+        // a new frame takes the next level, including after explicit PROOF.
+        if let current = frames[index].level {
+          guard writtenLevel == "*" else {
+            abandonParsing("invalidProofLevel", "Expected '<+>' at the start of a proof.")
+            break
+          }
+          level = current
+        } else if index > 0, let parent = frames[index - 1].level {
+          guard parent < Int.max else {
+            abandonParsing("invalidProofLevel", "The relative proof level exceeds the supported range.")
+            break
+          }
+          level = parent + 1
+        } else {
+          level = 0
+        }
+      } else if let explicit = Int(writtenLevel) {
+        level = explicit
+      } else {
+        abandonParsing("unsupportedProof", "The proof level exceeds the supported range.")
         break
       }
       if let currentLevel = frames[index].level, level != currentLevel {
@@ -72,7 +94,7 @@ extension Parser {
       if !hasAbandonedParsing {
         let startsTerminalProof = atTerminalProofStart
         let startsNestedProof = !startsTerminalProof
-          && (at(.keyword, "PROOF") || (nextNumberedProofLevel.map { $0 > level } ?? false))
+          && (at(.keyword, "PROOF") || startsSubproof(after: level))
         if startsTerminalProof || startsNestedProof, let disallowedProofAfter {
           diagnose("unexpectedStepProof", "Expected the next proof step after \(disallowedProofAfter).")
         }
@@ -96,9 +118,10 @@ extension Parser {
     }
   }
 
-  private var nextNumberedProofLevel: Int? {
-    guard atProofStepStart || atProofMarkerMissingEnd else { return nil }
-    return Int(peek().text)
+  private func startsSubproof(after level: Int) -> Bool {
+    guard atProofStepStart || atProofMarkerMissingEnd else { return false }
+    let marker = peek().text
+    return marker == "+" || (Int(marker).map { $0 > level } ?? false)
   }
 
   private mutating func startNumberedProof() -> NumberedProofFrame {
@@ -123,6 +146,7 @@ extension Parser {
 
   private var atProofDefinitionStart: Bool {
     atDefinitionStart || atParameterizedDefinitionStart || atIndexedLocalDefinitionStart
+      || atInfixDefinitionStart || unaryOperatorDefinitionKind != nil
   }
 
   private mutating func parseProofDefinitions() -> RawSyntax {
@@ -216,7 +240,7 @@ extension Parser {
 
   /// A dotted marker starts the next step. A contiguous, undotted name can be a BY fact.
   var atProofStepReference: Bool {
-    guard atProofStepStart, peek().tokenKind == .integer else { return false }
+    guard atProofStepStart, peek().text != "+" else { return false }
     var lookahead = lexemes
     _ = lookahead.next()
     _ = lookahead.next()
