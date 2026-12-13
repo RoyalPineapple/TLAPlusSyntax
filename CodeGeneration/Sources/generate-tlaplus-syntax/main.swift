@@ -488,6 +488,7 @@ print(
     public init(
       _ kind: Kind = .theorem, name: IdentifierSyntax? = nil, statement: ExprSyntax, proof: ProofSyntax? = nil
     ) throws {
+      guard !statement.containsPreviousFact else { throw SyntaxError.expectedExpression }
       var fields = [RawSyntax.leaf(kind.rawValue, .keyword)]
       if let name {
         fields.append(name.node.prefixed(" "))

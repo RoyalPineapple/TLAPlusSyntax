@@ -6,8 +6,8 @@ extension Parser {
   var atInfixDefinitionStart: Bool {
     guard at(.identifier) else { return false }
     var lookahead = lexemes
-    guard let symbol = lookahead.next(), symbol.tokenKind == .punctuation,
-      ExprSyntax.Operator(spelling: symbol.text) != nil,
+    guard let symbol = lookahead.next(),
+      OperatorSignatureSyntax.acceptsOperator(symbol.text, kind: symbol.tokenKind, fixity: .infix),
       lookahead.next()?.tokenKind == .identifier,
       lookahead.next()?.isSpelled(.definingOperator) == true
     else { return false }

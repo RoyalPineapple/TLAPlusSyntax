@@ -23,7 +23,7 @@ struct Lexer {
   private(set) var currentToken: TLAPlusParser.Lexer.Lexeme
 
   init(_ source: [UInt8]) {
-    var stream = TLAPlusParser.Lexer.tokenize(source)
+    var stream = TLAPlusParser.Lexer.tokenize(source, allowsNumberSetIdentifiers: false)
     currentToken = stream.next() ?? stream.peek()
     lexemes = stream
   }

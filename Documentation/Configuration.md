@@ -90,7 +90,7 @@ nodes, invalid trivia and seams that would merge directive tokens.
 ## Limits and validation
 
 The parser bounds set nesting at 128 and diagnostic count at 100. It uses
-the TLA+ scanner for strings, comments and identifiers. It does not interpret
+the TLA+ scanner for strings, comments and identifiers. Configuration words retain the ASCII name rules. It does not interpret
 escapes, look up names or enforce configuration consistency. The vocabulary
 follows the pinned [configuration reader](https://github.com/tlaplus/tlaplus/blob/308bdb6df1b3f4e3cea97d274c9624d41c70d884/tlatools/org.lamport.tlatools/src/tlc2/tool/impl/ModelConfig.java).
 Some spellings represented here, including signed numbers and newer directives,

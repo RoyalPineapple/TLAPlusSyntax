@@ -45,6 +45,12 @@ extension ModuleSyntax {
     if replacement.spelling == token.spelling { return true }
     switch token.tokenKind {
     case .identifier:
+      if IdentifierSyntax.isNumberSetIdentifier(replacement.text) {
+        switch token.parent?.kind {
+        case .proofStepMarker, .expression(.proofStepReference): return false
+        default: break
+        }
+      }
       return (try? IdentifierSyntax(validating: replacement.text)) != nil
     case .integer:
       let bytes = replacement.spelling
@@ -109,6 +115,12 @@ extension ModuleSyntax {
     let spellingChanged = original.spelling != replacement.spelling
     if trivia.isEmpty, !original.leadingTrivia.isEmpty, before != nil, replacement.tokenKind != .endOfFile {
       return false
+    }
+    if spellingChanged, replacement.tokenKind == .identifier {
+      let token = replacement._syntaxNode.raw.withLeadingTrivia(trivia).token
+      guard !Self.merges(before?._syntaxNode.raw.token, with: token),
+        !Self.merges(token, with: after?._syntaxNode.raw.token)
+      else { return false }
     }
     if spellingChanged && replacement.tokenKind == .punctuation {
       return (before == nil || !trivia.isEmpty)
