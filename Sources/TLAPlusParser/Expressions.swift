@@ -580,8 +580,9 @@ extension Parser {
 
   private var atOperatorReferenceSymbol: Bool {
     guard at(.punctuation) || at(.keyword) else { return false }
+    let spelling = currentToken.text
     return currentInfixOperator != nil || currentPrefixOperator != nil
-      || [".", "-.", "^+", "^*", "^#", "'", "′"].contains(currentToken.text)
+      || Self.isPostfixOperator(spelling) || [".", "-.", "′"].contains(spelling)
   }
 
   private func atUnqualifiedSymbolicCall(

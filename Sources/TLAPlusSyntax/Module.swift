@@ -417,7 +417,7 @@ extension OperatorSignatureSyntax {
       return kind == .punctuation
         && (ExprSyntax.Operator(spelling: spelling) != nil || cartesianProductSpellings.contains(spelling))
     case .postfix:
-      return kind == .punctuation && (spelling == "'" || ExprSyntax.PostfixOperator(rawValue: spelling) != nil)
+      return kind == .punctuation && (spelling == "'" || ExprSyntax.PostfixOperator(spelling: spelling) != nil)
     }
   }
 

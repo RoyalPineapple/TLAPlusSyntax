@@ -53,7 +53,7 @@ extension OperatorReferenceExprSyntax {
   // equivalent spellings such as an equals sign followed by a combining slash.
   private static let spellings = Set((
     ExprSyntax.Operator.spellings + ExprSyntax.PrefixOperator.allCases.map(\.rawValue)
-      + ExprSyntax.PostfixOperator.allCases.map(\.rawValue)
+      + ExprSyntax.PostfixOperator.spellings
       + ["\\lnot", "\\neg", "¬", "□", "◇", "−", ".", "-.", "'", "′"]
   ).map { Array($0.utf8) })
 
