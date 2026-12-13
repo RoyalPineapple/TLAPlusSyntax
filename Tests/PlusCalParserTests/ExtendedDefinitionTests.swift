@@ -15,6 +15,15 @@ private func extendedDefineAlgorithm(_ dialect: AlgorithmSyntax.Dialect, declara
 
 private final class EmbeddedDeclarationVisitor: PlusCalSyntaxVisitor {
   var declarations: [SyntaxIdentifier] = []
+  var enteredSubstitutions: [SyntaxIdentifier] = []
+  var exitedSubstitutions: [SyntaxIdentifier] = []
+
+  override func visit(_ node: SubstitutionSyntax) -> SyntaxVisitorContinueKind {
+    enteredSubstitutions.append(node.id)
+    return .visitChildren
+  }
+
+  override func visitPost(_ node: SubstitutionSyntax) { exitedSubstitutions.append(node.id) }
 
   override func visit(_ node: LocalDeclSyntax) -> SyntaxVisitorContinueKind {
     declarations.append(node.id)
@@ -94,6 +103,12 @@ func plusCalProjectsAndEditsMixedDefinitionBlockDeclarations(_ dialect: Algorith
     local.id, recursive.id, assumption.id, definitions[4].id, named.id, bare.id,
     localNamed.id, localNamed.declarationNode.id, localBare.id, localBare.declarationNode.id,
   ])
+  let localInstance = try #require(localNamed.declarationNode.as(InstanceDeclSyntax.self))
+  let substitutions = named.substitutions + bare.substitutions + localInstance.substitutions
+  #expect(substitutions.count == 3)
+  #expect(visitor.enteredSubstitutions == substitutions.map(\.id))
+  #expect(visitor.exitedSubstitutions == substitutions.map(\.id))
+  #expect(substitutions.allSatisfy { algorithm.node(at: $0.id)?.range == $0.range })
 
   let substitution = try #require(named.substitutions.first)
   let signature = try #require(recursive.signatures.first)

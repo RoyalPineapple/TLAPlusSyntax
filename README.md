@@ -234,6 +234,14 @@ The insertion defaults to one leading space. Supply `leadingTrivia:` for
 a line break or explicit indentation. The operation checks the resulting
 module layout and gives the new tree fresh occurrence IDs.
 
+### Replacing a local definition
+
+To replace a member, pass its current ID and a typed declaration to
+`module.replacingLetDeclaration(_:with:)`. The original leading trivia
+precedes the replacement's own trivia. Discarding comments inside the
+original member requires an explicit option. Use a member ID from
+`changed` if you edit again after the insertion above.
+
 ### Previewing a delimiter fix
 
 `ParseDiagnosticsGenerator` pairs diagnostics from a file or fragment with

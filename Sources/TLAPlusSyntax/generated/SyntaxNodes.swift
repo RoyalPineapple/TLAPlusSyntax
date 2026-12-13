@@ -1013,6 +1013,8 @@ open class SyntaxVisitor {
   open func visitPost(_ node: ExceptFieldSyntax) {}
   open func visit(_ node: ExceptPathSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
   open func visitPost(_ node: ExceptPathSyntax) {}
+  open func visit(_ node: SubstitutionSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: SubstitutionSyntax) {}
 
   func enter(_ node: Syntax) -> SyntaxVisitorContinueKind {
     switch node.kind {
@@ -1060,6 +1062,7 @@ open class SyntaxVisitor {
     case .exceptUpdate: return ExceptUpdateSyntax(node).map { visit($0) } ?? .visitChildren
     case .exceptField: return ExceptFieldSyntax(node).map { visit($0) } ?? .visitChildren
     case .exceptPath: return ExceptPathSyntax(node).map { visit($0) } ?? .visitChildren
+    case .substitution: return SubstitutionSyntax(node).map { visit($0) } ?? .visitChildren
     default: return (self as? any OverlaySyntaxVisitor)?.enterOverlay(node) ?? .visitChildren
     }
   }
@@ -1110,6 +1113,7 @@ open class SyntaxVisitor {
     case .exceptUpdate: if let typed = ExceptUpdateSyntax(node) { visitPost(typed) }
     case .exceptField: if let typed = ExceptFieldSyntax(node) { visitPost(typed) }
     case .exceptPath: if let typed = ExceptPathSyntax(node) { visitPost(typed) }
+    case .substitution: if let typed = SubstitutionSyntax(node) { visitPost(typed) }
     default: (self as? any OverlaySyntaxVisitor)?.leaveOverlay(node)
     }
   }
@@ -1195,6 +1199,8 @@ open class SyntaxVisitor {
   open func visitPost(_ node: FairnessExprSyntax) { visitPost(node.expression) }
   open func visit(_ node: SubexpressionApplicationExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
   open func visitPost(_ node: SubexpressionApplicationExprSyntax) { visitPost(node.expression) }
+  open func visit(_ node: AssumeProveExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
+  open func visitPost(_ node: AssumeProveExprSyntax) { visitPost(node.expression) }
 
   func enter(_ node: ExprSyntax) -> SyntaxVisitorContinueKind {
     if let typed = FunctionEvaluationExprSyntax(node) { return visit(typed) }
@@ -1238,6 +1244,7 @@ open class SyntaxVisitor {
     if let typed = ActionFrameExprSyntax(node) { return visit(typed) }
     if let typed = FairnessExprSyntax(node) { return visit(typed) }
     if let typed = SubexpressionApplicationExprSyntax(node) { return visit(typed) }
+    if let typed = AssumeProveExprSyntax(node) { return visit(typed) }
     return visit(node)
   }
 
@@ -1283,6 +1290,7 @@ open class SyntaxVisitor {
     if let typed = ActionFrameExprSyntax(node) { return visitPost(typed) }
     if let typed = FairnessExprSyntax(node) { return visitPost(typed) }
     if let typed = SubexpressionApplicationExprSyntax(node) { return visitPost(typed) }
+    if let typed = AssumeProveExprSyntax(node) { return visitPost(typed) }
     visitPost(node)
   }
 }
@@ -1333,6 +1341,7 @@ open class SyntaxRewriter {
   open func visit(_ node: ActionFrameExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: FairnessExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: SubexpressionApplicationExprSyntax) -> ExprSyntax { visit(node.expression) }
+  open func visit(_ node: AssumeProveExprSyntax) -> ExprSyntax { visit(node.expression) }
 
   func transform(_ node: ExprSyntax) -> ExprSyntax {
     if let typed = FunctionEvaluationExprSyntax(node) { return visit(typed) }
@@ -1376,6 +1385,7 @@ open class SyntaxRewriter {
     if let typed = ActionFrameExprSyntax(node) { return visit(typed) }
     if let typed = FairnessExprSyntax(node) { return visit(typed) }
     if let typed = SubexpressionApplicationExprSyntax(node) { return visit(typed) }
+    if let typed = AssumeProveExprSyntax(node) { return visit(typed) }
     return visit(node)
   }
 }

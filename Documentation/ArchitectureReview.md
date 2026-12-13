@@ -62,9 +62,13 @@ modeled on SwiftSyntax's `SyntaxCollection.appending`. Module insertion and
 replacement reuse surrounding layouts and assign a fresh revision.
 Decoding the edited list still visits all declarations because `DeclSyntax`
 is a value enum. The visitor walks raw positions without decoding the
-entire list on each enter and exit.
+entire list on each enter and exit. The builder also checks selected
+LET member edits and outer-module replacement in a document against the
+reparsed layout. [Module and LET edit coverage](ModuleCoverage.md)
 
-Checkpoint 19 uses an explicit stack for numbered proof levels. The level is part of TLA+ syntax, so the parser must match each QED with its enclosing proof and return a lower marker to the caller. A 64-level positive and a 1,024-level recovery control protect that boundary. The syntax generator emits the proof views and expression visitor dispatch. Step field accessors remain handwritten.
+Checkpoint 19 introduced an explicit stack for numbered proof levels. The level is part of TLA+ syntax, so the parser must match each QED with its enclosing proof and return a lower marker to the caller. A 64-level positive and a 1,024-level recovery control protect that boundary. The generated visitor exposes terminal proofs, structured proofs and
+positioned proof steps. Use the `ProofSyntax` choice to inspect the proof
+attached to a theorem or step. Step field accessors remain handwritten.
 
 ## PlusCal visitors and construction
 

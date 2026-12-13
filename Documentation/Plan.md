@@ -51,6 +51,9 @@ Review each public API against [SwiftSyntax conventions](SwiftSyntax.md). Reconc
 
 ## Release evidence
 
+- Capture the public symbol inventory for all library products on one
+  candidate. Record the candidate revision or source fingerprint,
+  toolchain and platform with the declaration and conformance inventory.
 - Run Swift package tests on macOS and Ubuntu. Record toolchain, OS, revision and architecture. Build an external client with the library as a dependency and check the dependency graph.
 - Run fast tree and printer tests without a JDK. Run the separate reference job with a pinned official tools artifact, its SHA-256, Java version, module search paths, input hashes, commands and full diagnostics. Missing tools mean the reference gate is pending.
 - Keep generated files deterministic. Compare clean build time, import time, retained memory and time to walk, edit, print and release 1,000 then 10,000 nested expressions. Test wide declaration lists separately. Investigate growth beyond the expected effect of output size.
