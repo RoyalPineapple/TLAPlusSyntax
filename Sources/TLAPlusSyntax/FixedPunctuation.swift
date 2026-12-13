@@ -62,7 +62,9 @@ package enum BasedNaturalPrefix {
   }
 }
 
-package enum TupleDelimiter: String {
+/// A spelling family for a tuple's opening or closing token.
+public enum TupleDelimiter: String, Sendable {
+  /// The raw value is the opening token's spelling.
   case ascii = "<<"
   case unicode = "⟨"
 

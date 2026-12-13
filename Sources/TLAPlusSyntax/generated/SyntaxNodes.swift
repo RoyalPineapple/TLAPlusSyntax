@@ -912,6 +912,36 @@ public struct OperatorApplicationExprSyntax: SyntaxProtocol {
   public var arguments: [ExprSyntax] { Array(expression.operands.dropFirst()) }
 }
 
+/// A tuple expression with its written opening and closing delimiters.
+public struct TupleExprSyntax: SyntaxProtocol {
+  public let expression: ExprSyntax
+  public var _syntaxNode: Syntax { expression._syntaxNode }
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard let expression = ExprSyntax(node), expression.expressionKind == .tuple else { return nil }
+    let fields = expression.node.children
+    guard fields.count == 2 || (fields.count >= 3 && !fields.count.isMultiple(of: 2)),
+      let open = fields.first?.token, open.kind == .punctuation, TupleDelimiter(rawValue: open.text) != nil,
+      let close = fields.last?.token, close.kind == .punctuation, TupleDelimiter.isClosing(close.text)
+    else { return nil }
+    for (index, field) in fields.dropFirst().dropLast().enumerated() {
+      if index.isMultiple(of: 2) {
+        guard case .expression = field.kind else { return nil }
+      } else {
+        guard field.token?.kind == .punctuation, field.token?.text == "," else { return nil }
+      }
+    }
+    self.expression = expression
+  }
+
+  public var leftAngle: TokenSyntax { TokenSyntax(children(viewMode: .all).first!)! }
+  public var elements: [ExprSyntax] { expression.operands }
+  public var commas: [TokenSyntax] {
+    children(viewMode: .all).dropFirst().dropLast().compactMap { TokenSyntax($0) }
+  }
+  public var rightAngle: TokenSyntax { TokenSyntax(children(viewMode: .all).last!)! }
+}
+
 // Keep the shared walker independent of the PlusCal product.
 package protocol OverlaySyntaxVisitor {
   func enterOverlay(_ node: Syntax) -> SyntaxVisitorContinueKind
@@ -1174,6 +1204,8 @@ open class SyntaxVisitor {
   open func visitPost(_ node: ParenthesizedExprSyntax) { visitPost(node.expression) }
   open func visit(_ node: IfThenElseExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
   open func visitPost(_ node: IfThenElseExprSyntax) { visitPost(node.expression) }
+  open func visit(_ node: TupleExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
+  open func visitPost(_ node: TupleExprSyntax) { visitPost(node.expression) }
   open func visit(_ node: InfixOperatorExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
   open func visitPost(_ node: InfixOperatorExprSyntax) { visitPost(node.expression) }
   open func visit(_ node: IntegerLiteralExprSyntax) -> SyntaxVisitorContinueKind { visit(node.expression) }
@@ -1235,6 +1267,7 @@ open class SyntaxVisitor {
     if let typed = PrimeExprSyntax(node) { return visit(typed) }
     if let typed = ParenthesizedExprSyntax(node) { return visit(typed) }
     if let typed = IfThenElseExprSyntax(node) { return visit(typed) }
+    if let typed = TupleExprSyntax(node) { return visit(typed) }
     if let typed = InfixOperatorExprSyntax(node) { return visit(typed) }
     if let typed = IntegerLiteralExprSyntax(node) { return visit(typed) }
     if let typed = JunctionListExprSyntax(node) { return visit(typed) }
@@ -1281,6 +1314,7 @@ open class SyntaxVisitor {
     if let typed = PrimeExprSyntax(node) { return visitPost(typed) }
     if let typed = ParenthesizedExprSyntax(node) { return visitPost(typed) }
     if let typed = IfThenElseExprSyntax(node) { return visitPost(typed) }
+    if let typed = TupleExprSyntax(node) { return visitPost(typed) }
     if let typed = InfixOperatorExprSyntax(node) { return visitPost(typed) }
     if let typed = IntegerLiteralExprSyntax(node) { return visitPost(typed) }
     if let typed = JunctionListExprSyntax(node) { return visitPost(typed) }
@@ -1335,6 +1369,7 @@ open class SyntaxRewriter {
   open func visit(_ node: PrimeExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: ParenthesizedExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: IfThenElseExprSyntax) -> ExprSyntax { visit(node.expression) }
+  open func visit(_ node: TupleExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: InfixOperatorExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: IntegerLiteralExprSyntax) -> ExprSyntax { visit(node.expression) }
   open func visit(_ node: JunctionListExprSyntax) -> ExprSyntax { visit(node.expression) }
@@ -1395,6 +1430,7 @@ open class SyntaxRewriter {
     if let typed = PrimeExprSyntax(node) { return visit(typed) }
     if let typed = ParenthesizedExprSyntax(node) { return visit(typed) }
     if let typed = IfThenElseExprSyntax(node) { return visit(typed) }
+    if let typed = TupleExprSyntax(node) { return visit(typed) }
     if let typed = InfixOperatorExprSyntax(node) { return visit(typed) }
     if let typed = IntegerLiteralExprSyntax(node) { return visit(typed) }
     if let typed = JunctionListExprSyntax(node) { return visit(typed) }

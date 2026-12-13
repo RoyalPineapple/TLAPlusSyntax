@@ -767,6 +767,42 @@ for view in applications {
   )
 }
 
+let tupleView = "TupleExprSyntax"
+print(
+  """
+
+  /// A tuple expression with its written opening and closing delimiters.
+  public struct \(tupleView): SyntaxProtocol {
+    public let expression: ExprSyntax
+    public var _syntaxNode: Syntax { expression._syntaxNode }
+
+    public init?(_ node: some SyntaxProtocol) {
+      guard let expression = ExprSyntax(node), expression.expressionKind == .tuple else { return nil }
+      let fields = expression.node.children
+      guard fields.count == 2 || (fields.count >= 3 && !fields.count.isMultiple(of: 2)),
+        let open = fields.first?.token, open.kind == .punctuation, TupleDelimiter(rawValue: open.text) != nil,
+        let close = fields.last?.token, close.kind == .punctuation, TupleDelimiter.isClosing(close.text)
+      else { return nil }
+      for (index, field) in fields.dropFirst().dropLast().enumerated() {
+        if index.isMultiple(of: 2) {
+          guard case .expression = field.kind else { return nil }
+        } else {
+          guard field.token?.kind == .punctuation, field.token?.text == "," else { return nil }
+        }
+      }
+      self.expression = expression
+    }
+
+    public var leftAngle: TokenSyntax { TokenSyntax(children(viewMode: .all).first!)! }
+    public var elements: [ExprSyntax] { expression.operands }
+    public var commas: [TokenSyntax] {
+      children(viewMode: .all).dropFirst().dropLast().compactMap { TokenSyntax($0) }
+    }
+    public var rightAngle: TokenSyntax { TokenSyntax(children(viewMode: .all).last!)! }
+  }
+  """
+)
+
 let views = [
   (name: "SourceFileSyntax", kind: "sourceFile"),
   (name: "UnexpectedNodesSyntax", kind: "unexpectedNodes"),
@@ -833,7 +869,7 @@ let positionedViews = views + declarationViews + fixedLayouts.map { (name: $0.na
 ]
 
 let expressionTypes =
-  applications.map(\.name) + simpleExpressions.map(\.name) + layouts.map(\.name) + [
+  applications.map(\.name) + simpleExpressions.map(\.name) + layouts.map(\.name) + [tupleView] + [
     "InfixOperatorExprSyntax", "IntegerLiteralExprSyntax", "JunctionListExprSyntax", "PrefixOperatorExprSyntax",
     "LetInExprSyntax", "ExceptExprSyntax", "SetEnumerationExprSyntax", "QuantifiedExprSyntax", "RecordExprSyntax", "SetMapExprSyntax", "CartesianProductExprSyntax", "CaseExprSyntax", "LambdaExprSyntax", "ActionFrameExprSyntax", "FairnessExprSyntax", "SubexpressionApplicationExprSyntax",
     "AssumeProveExprSyntax",
