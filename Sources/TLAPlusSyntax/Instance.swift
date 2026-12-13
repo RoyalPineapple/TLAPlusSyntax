@@ -1,21 +1,42 @@
 public struct SubstitutionSyntax: SyntaxProtocol {
   public let _syntaxNode: Syntax
-  public var nameToken: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
-  public var name: IdentifierSyntax { try! IdentifierSyntax(validating: nameToken.text) }
+  /// The positioned identifier or operator before the substitution arrow.
+  public var name: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
   public var arrow: TokenSyntax { TokenSyntax(children(viewMode: .all)[1])! }
   public var value: ExprSyntax { ExprSyntax(children(viewMode: .all)[2])! }
 
   public init?(_ node: some SyntaxProtocol) {
     guard node.kind == .substitution else { return nil }
     let fields = node.children(viewMode: .all)
-    guard fields.count == 3, isInstanceName(fields[0]), TokenSyntax(fields[1])?.text == "<-", ExprSyntax(fields[2]) != nil
+    guard fields.count == 3, let target = TokenSyntax(fields[0]),
+      isInstanceName(fields[0]) || OperatorReferenceExprSyntax.acceptsStandaloneSymbol(target.spelling, kind: target.tokenKind),
+      TokenSyntax(fields[1])?.text == "<-", ExprSyntax(fields[2]) != nil
     else { return nil }
     _syntaxNode = node._syntaxNode
   }
 
   public init(_ name: IdentifierSyntax, value: ExprSyntax) {
-    _syntaxNode = Syntax(root: RawSyntax(.substitution, [name.node, .leaf("<-", space: " "), value.node.prefixed(" ")]))
+    self.init(target: name.node, value: value)
   }
+
+  /// Construct a substitution for a standalone prefix, infix, or postfix symbol.
+  public init(`operator` symbol: OperatorReferenceExprSyntax, value: ExprSyntax) throws {
+    try self.init(operator: symbol.operator, value: value)
+  }
+
+  /// Construct a symbolic substitution preserving the supplied token's spelling and trivia.
+  public init(`operator` token: TokenSyntax, value: ExprSyntax) throws {
+    guard token.presence == .present, OperatorReferenceExprSyntax.acceptsStandaloneSymbol(token.spelling, kind: token.tokenKind) else {
+      throw SyntaxError.expectedOperatorName
+    }
+    _ = try checkedExpressionTrivia(token.leadingTriviaPieces)
+    self.init(target: token._syntaxNode.raw, value: value)
+  }
+
+  private init(target: RawSyntax, value: ExprSyntax) {
+    _syntaxNode = Syntax(root: RawSyntax(.substitution, [target, .leaf("<-", space: " "), value.node.prefixed(" ")]))
+  }
+
 }
 
 public struct UnnamedInstanceDeclSyntax: SyntaxProtocol {

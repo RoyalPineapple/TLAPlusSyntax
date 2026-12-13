@@ -165,7 +165,7 @@ func read(_ bytes: [UInt8]) throws -> ModuleSyntax {
 }
 ```
 
-Use `file.syntaxTextBytes` for exact recovery, including malformed UTF-8. A strict read accepts one module with optional EXTENDS, VARIABLE or VARIABLES lists, nullary expression definitions and named INSTANCE substitutions. Supported expressions include nullary LET bindings, calls, function evaluation, selected prefix operators, identifiers, naturals, strings, parentheses, prime, arithmetic (+, -, *), equality, less-than, membership, ranges, EXCEPT updates, conditionals, tuples, named stuttering frames, qualified references and aligned junction lists. Operator aliases keep their spelling. The parser caps diagnostics at 100 and group nesting at 128.
+Use `file.syntaxTextBytes` for exact recovery, including malformed UTF-8. A strict module read requires exactly one complete module. Use the document parser for files with multiple modules or surrounding text. See the [module and proof matrix](Documentation/ModuleCoverage.md) and [expression matrix](Documentation/ExpressionCoverage.md) for individual productions and limitations. The parser caps diagnostics at 100 and group nesting at 128.
 
 The [Reader](Examples/Reader) client inspects the typed guard and invariant, reconstructs the source from token bytes, replaces the guard occurrence and reparses the result. The [comparison tool](Tools/Conformance) checks independent syntax trees and named errors. See [coverage](Documentation/Coverage.md) for precise limitations.
 
@@ -311,6 +311,21 @@ The edit preserves separators and leading trivia and validates the whole
 module. It throws if a comment inside the old signature would be lost
 unless you pass `discardingInternalComments: true`.
 
+### Inspecting substitution targets
+
+`SubstitutionSyntax.name` is the positioned `TokenSyntax` before `<-`.
+Read its `text`, `tokenKind`, trivia and range directly. An ordinary name
+has token kind `.identifier`. A standalone operator can be punctuation or
+a keyword.
+
+```swift
+let target = try OperatorReferenceExprSyntax(validatingSpelling: #"\prec"#)
+let binding = try SubstitutionSyntax(operator: target, value: target.expression)
+let instance = try InstanceDeclSyntax(
+  "Order", module: IdentifierSyntax(validating: "Base"), substitutions: [binding]
+)
+```
+
 ### Combining typed declarations with existing source sections
 
 Parse each existing TLA+ section as a complete declaration list. Insert its
@@ -420,8 +435,9 @@ The script accepts `--java /path/to/java`. Each run keeps generated modules, CFG
 
 | Area | Available |
 |---|---|
-| Modules | EXTENDS, variables, nullary operators, named instances, expression substitutions |
-| Expressions | Identifiers, unsigned integer literals, selected binary operators, prime, parentheses, IF, tuples, named stuttering frames and qualified references |
+| Modules and proofs | [Declarations, operator signatures, instances, substitutions, nested ASSUME PROVE and proof steps](Documentation/ModuleCoverage.md) |
+| Expressions | [Integer and real literals, strings, bindings, calls, operators, selectors and action syntax](Documentation/ExpressionCoverage.md) |
+| PlusCal | [C and P dialects, statement layouts, source edits and host comments](Documentation/PlusCalCoverage.md) |
 | TLC configurations | Positioned directives, constant assignments, substitutions, module qualifiers, signed numbers, strings, booleans and sets |
 | Syntax infrastructure | Raw layouts, typed expression and token views, UTF-8 positions and edits, tree-relative identity, traversal modes, expression rewriting |
 | Generation | Source file, recovery and expression views, a declaration collection and visitor/rewriter dispatch. Run `CodeGeneration/generate.sh` after changing the schema. |

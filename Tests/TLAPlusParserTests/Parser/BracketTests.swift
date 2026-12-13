@@ -97,9 +97,8 @@ import Testing
 @Test(arguments: [
   (#"[x \in S, y |-> x]"#, "missingQuantifierMembership"),
   (#"[x, y \in |-> x]"#, "missingExpression"),
-  ("1.25", "unsupportedExpression"),
 ])
-func parserDiagnosesMalformedFunctionConstructorsAndUnsupportedDecimals(_ expression: String, _ diagnostic: String) {
+func parserDiagnosesMalformedFunctionConstructors(_ expression: String, _ diagnostic: String) {
   let source = "---- MODULE Brackets ----\nX == " + expression + "\n===="
   let file = Parser.parse(source: source)
   #expect(file.diagnostics.first?.code == diagnostic)

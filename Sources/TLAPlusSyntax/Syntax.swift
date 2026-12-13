@@ -33,7 +33,7 @@ public enum SyntaxKind: Sendable, Equatable {
   case plusCalSourceFile, plusCalAlgorithm, plusCalVariableDecl, plusCalVariableBindingList, plusCalVariableBinding
   case plusCalDefinitionBlock, plusCalDefinitionList
   case plusCalMacroDeclList, plusCalMacroDecl, plusCalMacroParameterList, plusCalMacroArgumentList, plusCalMacroCallStmt
-  case plusCalWhileStmt, plusCalStatementList, plusCalAssignmentStmt
+  case plusCalWhileStmt, plusCalStatementList, plusCalBlockStmt, plusCalAssignmentStmt
   case plusCalGuardStmt, plusCalAssertStmt, plusCalPrintStmt, plusCalGotoStmt, plusCalWithStmt, plusCalSkipStmt, plusCalIfStmt
   case plusCalEitherStmt, plusCalEitherClauseList, plusCalEitherClause
   case plusCalProcessList, plusCalProcessDecl, plusCalLabeledStmt, plusCalIndexedAssignmentTarget

@@ -367,8 +367,71 @@ extension OperatorSignatureSyntax {
     return ExprSyntax.Operator(spelling: token.text)
   }
 
+  public enum Fixity: Sendable, Equatable {
+    case prefix, infix, postfix
+  }
+
+  /// The placement of a symbolic operator relative to its placeholders.
+  /// Identifier signatures have no symbolic fixity.
+  public var fixity: Fixity? {
+    let fields = children(viewMode: .all)
+    let startsWithPlaceholder = fields.first.flatMap { TokenSyntax($0) }?.text == "_"
+    let candidate: Fixity
+    switch fields.count {
+    case 2: candidate = startsWithPlaceholder ? .postfix : .prefix
+    case 3 where startsWithPlaceholder: candidate = .infix
+    default: return nil
+    }
+    let operatorToken = name
+    return Self.acceptsOperator(operatorToken.text, kind: operatorToken.tokenKind, fixity: candidate) ? candidate : nil
+  }
+
   public init(infixOperator op: ExprSyntax.Operator) {
-    _syntaxNode = Syntax(root: RawSyntax(.operatorSignature, [.leaf("_"), .leaf(op.rawValue), .leaf("_")]))
+    self.init(spelling: op.rawValue, kind: .punctuation, fixity: .infix)
+  }
+
+  public init(prefixOperator op: ExprSyntax.PrefixOperator) {
+    let spelling = op == .negative ? "-." : op.rawValue
+    let kind: TokenKind = IdentifierSyntax.reserved.contains(spelling) ? .keyword : .punctuation
+    self.init(spelling: spelling, kind: kind, fixity: .prefix)
+  }
+
+  public init(postfixOperator op: ExprSyntax.PostfixOperator) {
+    self.init(spelling: op.rawValue, kind: .punctuation, fixity: .postfix)
+  }
+
+  /// Create a symbolic signature with an exact spelling such as `=<` or `\\neg`.
+  public init(validatingOperator spelling: String, fixity: Fixity) throws {
+    let kind: TokenKind = IdentifierSyntax.reserved.contains(spelling) ? .keyword : .punctuation
+    guard Self.acceptsOperator(spelling, kind: kind, fixity: fixity),
+      OperatorReferenceExprSyntax.acceptsSpelling(Array(spelling.utf8)) || Self.cartesianProductSpellings.contains(spelling)
+    else { throw SyntaxError.expectedOperatorName }
+    self.init(spelling: spelling, kind: kind, fixity: fixity)
+  }
+
+  package static func acceptsOperator(_ spelling: String, kind: TokenKind, fixity: Fixity) -> Bool {
+    switch fixity {
+    case .prefix:
+      return (kind == .keyword || kind == .punctuation)
+        && (spelling == "-." || spelling != "-" && ExprSyntax.PrefixOperator(spelling: spelling) != nil)
+    case .infix:
+      return kind == .punctuation
+        && (ExprSyntax.Operator(spelling: spelling) != nil || cartesianProductSpellings.contains(spelling))
+    case .postfix:
+      return kind == .punctuation && (spelling == "'" || ExprSyntax.PostfixOperator(rawValue: spelling) != nil)
+    }
+  }
+
+  private static let cartesianProductSpellings: Set<String> = ["\\X", "\\times", "×"]
+
+  private init(spelling: String, kind: TokenKind, fixity: Fixity) {
+    let fields: [RawSyntax]
+    switch fixity {
+    case .prefix: fields = [.leaf(spelling, kind), .leaf("_", space: " ")]
+    case .infix: fields = [.leaf("_"), .leaf(spelling, kind), .leaf("_")]
+    case .postfix: fields = [.leaf("_"), .leaf(spelling, kind, space: " ")]
+    }
+    _syntaxNode = Syntax(root: RawSyntax(.operatorSignature, fields))
   }
 
   public init(name: IdentifierSyntax, arity: UInt) {

@@ -25,6 +25,7 @@ public enum StatementSyntax: SyntaxProtocol {
   case guardStatement(GuardStmtSyntax)
   case with(WithStmtSyntax)
   case labeled(LabeledStmtSyntax)
+  case block(BlockStmtSyntax)
   case whileLoop(WhileStmtSyntax)
   case skip(SkipStmtSyntax)
   case ifStatement(IfStmtSyntax)
@@ -41,6 +42,7 @@ public enum StatementSyntax: SyntaxProtocol {
       while case .labeled(let labeled) = child { child = labeled.statement }
       let required: AlgorithmSyntax.Dialect
       switch child {
+      case .block: required = .c
       case .whileLoop(let loop): required = loop.dialect
       case .ifStatement(let branch): required = branch.dialect
       case .with(let group): required = group.dialect
@@ -77,6 +79,9 @@ public enum StatementSyntax: SyntaxProtocol {
     case .plusCalLabeledStmt:
       guard let statement = LabeledStmtSyntax(node) else { return nil }
       self = .labeled(statement)
+    case .plusCalBlockStmt:
+      guard let statement = BlockStmtSyntax(node) else { return nil }
+      self = .block(statement)
     case .plusCalWhileStmt:
       guard let statement = WhileStmtSyntax(node) else { return nil }
       self = .whileLoop(statement)
@@ -113,6 +118,7 @@ public enum StatementSyntax: SyntaxProtocol {
     case .guardStatement(let statement): statement._syntaxNode
     case .with(let statement): statement._syntaxNode
     case .labeled(let statement): statement._syntaxNode
+    case .block(let statement): statement._syntaxNode
     case .whileLoop(let statement): statement._syntaxNode
     case .skip(let statement): statement._syntaxNode
     case .ifStatement(let statement): statement._syntaxNode
@@ -133,6 +139,7 @@ public enum StatementSyntax: SyntaxProtocol {
     case .guardStatement(let statement): statement.trailingSemicolon
     case .with(let statement): statement.trailingSemicolon
     case .labeled(let statement): statement.trailingSemicolon
+    case .block(let statement): statement.trailingSemicolon
     case .whileLoop(let statement): statement.trailingSemicolon
     case .skip(let statement): statement.trailingSemicolon
     case .ifStatement(let statement): statement.trailingSemicolon
@@ -147,7 +154,7 @@ public enum StatementSyntax: SyntaxProtocol {
     switch kind {
     case .plusCalAssignmentStmt, .plusCalMultipleAssignmentStmt, .plusCalMacroCallStmt, .plusCalCallStmt,
       .plusCalReturnStmt, .plusCalGuardStmt, .plusCalWithStmt,
-      .plusCalLabeledStmt, .plusCalWhileStmt, .plusCalSkipStmt, .plusCalIfStmt, .plusCalEitherStmt,
+      .plusCalLabeledStmt, .plusCalBlockStmt, .plusCalWhileStmt, .plusCalSkipStmt, .plusCalIfStmt, .plusCalEitherStmt,
       .plusCalAssertStmt, .plusCalPrintStmt, .plusCalGotoStmt: true
     default: false
     }
@@ -156,7 +163,7 @@ public enum StatementSyntax: SyntaxProtocol {
   static func terminatorOwnerChild(in node: RawSyntax) -> Int? {
     switch node.kind {
     case .plusCalLabeledStmt: node.children.indices.last
-    case .plusCalIfStmt, .plusCalWithStmt:
+    case .plusCalIfStmt, .plusCalWithStmt, .plusCalWhileStmt:
       node.children.last?.kind == .plusCalStatementList || node.children.last?.kind == .plusCalIfStmt
         ? node.children.indices.last : nil
     case .plusCalEitherStmt where node.children.count == 2
@@ -240,6 +247,41 @@ public struct StatementListSyntax: SyntaxProtocol, RandomAccessCollection {
   }
 }
 
+/// A standalone C-style braced statement group. A preceding label wraps the group.
+public struct BlockStmtSyntax: SyntaxProtocol {
+  public let _syntaxNode: Syntax
+  public let leftBrace: TokenSyntax
+  public let rightBrace: TokenSyntax
+  public let trailingSemicolon: TokenSyntax?
+  private let body: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.kind == .plusCalBlockStmt else { return nil }
+    let children = node.children(viewMode: .all)
+    guard (3...4).contains(children.count), let leftBrace = punctuation(children[0], "{"),
+      children[1].kind == .plusCalStatementList, let rightBrace = punctuation(children[2], "}"),
+      StatementListSyntax.isNonemptyLayout(children[1]) || rightBrace.presence == .missing
+    else { return nil }
+    let semicolon = children.count == 4 ? punctuation(children[3], ";") : nil
+    guard children.count == 3 || semicolon != nil else { return nil }
+    self._syntaxNode = node._syntaxNode
+    self.leftBrace = leftBrace
+    self.body = children[1]
+    self.rightBrace = rightBrace
+    self.trailingSemicolon = semicolon
+  }
+
+  public var statements: StatementListSyntax { StatementListSyntax(body)! }
+
+  public init(statements: [StatementSyntax], trailingSemicolon: Bool = false) throws {
+    guard !statements.isEmpty else { throw SyntaxError.emptyList }
+    try StatementSyntax.checkDialect(.c, in: statements)
+    var children: [RawSyntax] = [.leaf("{"), StatementListSyntax.formattedBody(statements, prefix: " "), .leaf("}", space: " ")]
+    if trailingSemicolon { children.append(.leaf(";")) }
+    self = Self(Syntax(root: RawSyntax(.plusCalBlockStmt, children)))!
+  }
+}
+
 /// A grammar slot holding a braced statement list or a single bare statement.
 struct StatementBodyLayout {
   let list: Syntax
@@ -249,11 +291,11 @@ struct StatementBodyLayout {
 
   var isBraced: Bool { leftBrace != nil }
 
-  init?(_ children: [Syntax], at index: Int, keywordDelimited: Bool = false) {
+  init?(_ children: [Syntax], at index: Int, keywordDelimited: Bool = false, allowsEmpty: Bool = false) {
     guard children.indices.contains(index) else { return nil }
     let first = children[index]
     if first.kind == .plusCalStatementList {
-      guard keywordDelimited ? StatementListSyntax.isNonemptyLayout(first) : first.raw.children.count == 1
+      guard keywordDelimited ? allowsEmpty || !first.raw.children.isEmpty : first.raw.children.count == 1
       else { return nil }
       self.list = first
       self.leftBrace = nil
@@ -273,7 +315,9 @@ struct StatementBodyLayout {
 
   static func formatted(_ statements: [StatementSyntax], braced: Bool) -> [RawSyntax] {
     let list = StatementListSyntax.formattedBody(statements, prefix: " ")
-    return braced ? [.leaf("{", space: " "), list, .leaf("}", space: " ")] : [list]
+    // An opening brace here belongs to the enclosing body. Fence a distinct block occurrence.
+    let needsBraces = braced || statements.first?.kind == .plusCalBlockStmt
+    return needsBraces ? [.leaf("{", space: " "), list, .leaf("}", space: " ")] : [list]
   }
 }
 

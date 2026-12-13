@@ -16,16 +16,38 @@ public struct ApplicationArgument: Sendable {
   }
 }
 
+extension ExprSyntax {
+  var isOperatorApplicationBase: Bool {
+    switch expressionKind {
+    case .reference, .qualifiedReference:
+      return true
+    case .operatorReference:
+      guard let symbol = OperatorReferenceExprSyntax(self) else { return false }
+      let token = symbol.operator
+      return token.presence == .present && OperatorReferenceExprSyntax.acceptsUnqualifiedCallee(token.spelling, kind: token.tokenKind)
+    default:
+      return false
+    }
+  }
+}
+
 extension OperatorApplicationExprSyntax {
   public var leftParen: TokenSyntax { TokenSyntax(children(viewMode: .all)[1])! }
   public var rightParen: TokenSyntax { TokenSyntax(children(viewMode: .all).last!)! }
   public var commas: [TokenSyntax] { argumentCommas(self) }
 
+  /// Apply a symbolic operator in nonfix spelling, preserving its token and trivia.
+  public init(`operator` token: TokenSyntax, arguments: [ExprSyntax]) throws {
+    _ = try checkedExpressionTrivia(token.leadingTriviaPieces)
+    let base = ExprSyntax(node: RawSyntax(.expression(.operatorReference), [token._syntaxNode.raw]))
+    try self.init(base: base, arguments: arguments)
+  }
+
   public init(
     base: ExprSyntax, argumentList: [ApplicationArgument],
     openingTrivia: Trivia = [], closingTrivia: Trivia = []
   ) throws {
-    guard [.reference, .qualifiedReference].contains(base.expressionKind) else { throw SyntaxError.expectedOperatorName }
+    guard base.isOperatorApplicationBase else { throw SyntaxError.expectedOperatorName }
     expression = try constructApplication(
       kind: .operatorApplication, base: base, arguments: argumentList,
       openingTrivia: openingTrivia, closingTrivia: closingTrivia
@@ -86,21 +108,15 @@ private func constructApplication(
     guard node.byteLength > node.leadingTrivia.count else { throw SyntaxError.expectedExpression }
     let trivia = argument.leadingTrivia.syntaxTextBytes + node.leadingTrivia
     guard ModuleSyntax.acceptsLeadingTrivia(trivia) else { throw SyntaxError.invalidTrivia }
-    if isCall, index == 0, trivia.isEmpty, let symbol = argument.expression.as(OperatorReferenceExprSyntax.self) {
-      let spelling = symbol.operator.spelling
-      // '(' touching '*' opens a block comment. Other symbols can merge
-      // with both parentheses into an infix lexeme such as (+).
-      if spelling.first == 42 || (arguments.count == 1 && close.leadingTrivia.isEmpty
-        && OperatorReferenceExprSyntax.acceptsSpelling([40] + spelling + [41]))
-      {
-        throw SyntaxError.invalidTrivia
-      }
+    let placed = node.withLeadingTrivia(trivia)
+    if isCall, index == 0, placed.joinsPunctuation(after: open, before: arguments.count == 1 ? close : nil) {
+      throw SyntaxError.invalidTrivia
     }
     if index > 0 {
       let comma = RawSyntax.leaf(",").withLeadingTrivia(try checkedExpressionTrivia(arguments[index - 1].commaTrivia))
       fields.append(comma)
     }
-    fields.append(node.withLeadingTrivia(trivia))
+    fields.append(placed)
   }
   fields.append(close)
   if isCall || grouping != .byPrecedence || base.expressionKind != .prime
