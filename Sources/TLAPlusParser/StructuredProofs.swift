@@ -224,13 +224,29 @@ extension Parser {
   private mutating func parseProofStepMarker() -> RawSyntax {
     var fields = [consumeAnyToken(), consumeAnyToken()]
     fields.append(expect(.punctuation, ">", diagnostic: "missingProofMarkerEnd"))
-    if Self.isContiguousProofName(currentToken) {
-      fields.append(consumeAnyToken())
+    if let suffix = consumeAnonymousProofSuffix() {
+      fields.append(suffix)
+    } else if Self.isContiguousProofName(currentToken) {
+      fields.append(consumeProofStepName())
     }
     while Self.isContiguousProofDots(currentToken) {
       fields.append(consumeAnyToken())
     }
     return RawSyntax(.proofStepMarker, fields)
+  }
+
+  private mutating func consumeAnonymousProofSuffix() -> RawSyntax? {
+    let token = currentToken
+    guard token.leadingTrivia.isEmpty, let byte = token.spelling.first,
+      byte == UInt8(ascii: "*") || byte == UInt8(ascii: "-")
+    else { return nil }
+    if token.spelling.count == 1 { return consumeAnyToken() }
+
+    // The marker owns the first byte even when the ordinary lexer joined
+    // it with a body operator or marker dots. Restart at the remaining byte.
+    lexemes.restart(at: token.offset + 1, column: token.column + 1)
+    currentToken = lexemes.next() ?? lexemes.peek()
+    return RawSyntax(RawTokenSyntax(kind: .punctuation, spelling: [byte]))
   }
 
   private var atProofMarkerMissingEnd: Bool {
@@ -249,11 +265,30 @@ extension Parser {
     _ = lookahead.next()
     _ = lookahead.next()
     guard let name = lookahead.next(), Self.isContiguousProofName(name) else { return false }
+    while Self.isContiguousProofName(lookahead.peek()) { _ = lookahead.next() }
     return !Self.isContiguousProofDots(lookahead.peek())
   }
 
   mutating func parseProofStepReference() -> RawSyntax {
-    RawSyntax(.expression(.proofStepReference), [consumeAnyToken(), consumeAnyToken(), consumeAnyToken(), consumeAnyToken()])
+    let brackets = [consumeAnyToken(), consumeAnyToken(), consumeAnyToken()]
+    return RawSyntax(.expression(.proofStepReference), brackets + [consumeProofStepName()])
+  }
+
+  private mutating func consumeProofStepName() -> RawSyntax {
+    // The ordinary lexer splits fairness prefixes. A proof name instead
+    // consumes the entire adjacent run, including WF_ and SF_ prefixes.
+    let first = currentToken
+    var spelling = first.spelling
+    while Self.isContiguousProofName(lexemes.peek()), let part = lexemes.next() {
+      spelling += part.spelling
+    }
+    let kind: TokenKind = first.tokenKind == .integer ? .integer : .identifier
+    currentToken = Lexer.Lexeme(
+      tokenKind: kind, spelling: spelling, leadingTrivia: first.leadingTrivia,
+      offset: first.offset, column: first.column,
+      diagnostics: first.diagnostics.filter { $0.code != "lexer.invalidIdentifier" }
+    )
+    return consumeAnyToken()
   }
 
   private static func isContiguousProofName(_ token: Lexer.Lexeme) -> Bool {

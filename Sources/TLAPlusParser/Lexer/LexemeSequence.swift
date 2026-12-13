@@ -41,6 +41,12 @@ extension Lexer {
       return token
     }
 
+    mutating func restart(at offset: Int, column: Int) {
+      cursor.restart(at: offset, column: column)
+      nextToken = cursor.nextToken()
+      consumedEOF = false
+    }
+
     package func peek() -> Lexer.Lexeme {
       return self.nextToken
     }

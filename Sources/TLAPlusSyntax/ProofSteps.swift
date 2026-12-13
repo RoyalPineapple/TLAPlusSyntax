@@ -15,6 +15,15 @@ extension ProofStepSyntax {
 
 extension ProofStepMarkerSyntax {
   public var level: TokenSyntax { TokenSyntax(children(viewMode: .all)[1])! }
+
+  /// The optional adjacent `*` or `-` that marks an anonymous proof step.
+  public var anonymousSuffix: TokenSyntax? {
+    guard let field = children(viewMode: .all).dropFirst(3).first, let token = TokenSyntax(field),
+      token.tokenKind == .punctuation, token.text == "*" || token.text == "-"
+    else { return nil }
+    return token
+  }
+
   public var name: TokenSyntax? {
     guard let field = children(viewMode: .all).dropFirst(3).first, let token = TokenSyntax(field),
       token.tokenKind == .identifier || token.tokenKind == .integer else { return nil }

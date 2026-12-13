@@ -36,7 +36,7 @@ public enum SyntaxKind: Sendable, Equatable {
   case plusCalWhileStmt, plusCalStatementList, plusCalBlockStmt, plusCalAssignmentStmt
   case plusCalGuardStmt, plusCalAssertStmt, plusCalPrintStmt, plusCalGotoStmt, plusCalWithStmt, plusCalSkipStmt, plusCalIfStmt
   case plusCalEitherStmt, plusCalEitherClauseList, plusCalEitherClause
-  case plusCalProcessList, plusCalProcessDecl, plusCalLabeledStmt, plusCalIndexedAssignmentTarget
+  case plusCalProcessList, plusCalProcessDecl, plusCalLabeledStmt
   case plusCalElsifClause, plusCalMultipleAssignmentStmt
   case plusCalAssignmentPath, plusCalAssignmentIndex, plusCalAssignmentField
   case plusCalProcedureList, plusCalProcedureDecl, plusCalCallStmt, plusCalReturnStmt

@@ -85,7 +85,7 @@ import Testing
   let file = PlusCalParser.Parser.parse(source: program.syntaxTextBytes)
   let parsed = try file.requireSingleCompleteAlgorithm()
   #expect(file.syntaxTextBytes == program.syntaxTextBytes)
-  #expect(parsed.definitionBlock?.definitions.first?.name.text == "Budget")
+  #expect(parsed.definitionBlock?.definitions.first?.nameToken.text == "Budget")
   #expect(parsed.procedures?.first?.parameters.first?.trailingSeparator?.text == ",")
   let parsedRelay = try #require(parsed.procedures?.last)
   #expect(parsedRelay.statements.first?.as(CallStmtSyntax.self)?.arguments.count == 2)

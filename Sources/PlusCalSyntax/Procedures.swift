@@ -125,31 +125,6 @@ public struct ProcedureDeclSyntax: SyntaxProtocol {
   public var statements: StatementListSyntax { StatementListSyntax(body.list)! }
 }
 
-/// The positioned procedure declarations before an algorithm body.
-public struct ProcedureListSyntax: SyntaxProtocol, RandomAccessCollection {
-  public let _syntaxNode: Syntax
-  private let elements: [ProcedureDeclSyntax]
-
-  public init?(_ node: some SyntaxProtocol) {
-    guard node.kind == .plusCalProcedureList else { return nil }
-    var elements: [ProcedureDeclSyntax] = []
-    for child in node.children(viewMode: .all) {
-      guard let declaration = ProcedureDeclSyntax(child) else { return nil }
-      elements.append(declaration)
-    }
-    self._syntaxNode = node._syntaxNode
-    self.elements = elements
-  }
-
-  public init(_ elements: [ProcedureDeclSyntax]) {
-    self = Self(Syntax(root: RawSyntax(.plusCalProcedureList, elements.map { $0._syntaxNode.raw })))!
-  }
-
-  public var startIndex: Int { elements.startIndex }
-  public var endIndex: Int { elements.endIndex }
-  public subscript(index: Int) -> ProcedureDeclSyntax { elements[index] }
-}
-
 /// A `call` statement and its explicit argument list.
 public struct CallStmtSyntax: SyntaxProtocol {
   public let _syntaxNode: Syntax

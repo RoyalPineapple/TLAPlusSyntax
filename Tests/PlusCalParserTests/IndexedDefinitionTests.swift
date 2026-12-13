@@ -48,7 +48,7 @@ func plusCalProjectsMixedNamedAndIndexedDefinitionsInSourceOrder(_ dialect: Algo
     Issue.record("Expected the indexed definition between two named operators.")
     return
   }
-  #expect(list.map(\.name.text) == ["Limit", "F", "Result"])
+  #expect(list.map(\.nameToken.text) == ["Limit", "F", "Result"])
   #expect(list.map(\.kind) == [.operatorDeclaration, .functionDeclaration, .operatorDeclaration])
   #expect(list.map(\.id) == list.children(viewMode: .all).map(\.id))
   #expect(function.parent?.id == list.id)
@@ -125,7 +125,7 @@ func plusCalConstructsAndEmbedsAnIndexedDefinitionInBothDialects(_ dialect: Algo
   #expect(parsedTLA.operatorDeclarations.map(\.name.text) == ["Limit"])
   #expect(parsedPlusCal.syntaxTextBytes == algorithm.syntaxTextBytes)
   #expect(parsedPlusCal.definitionBlock?.definitions.map(\.kind) == [.functionDeclaration, .operatorDeclaration])
-  #expect(parsedPlusCal.definitionBlock?.definitions.last?.name.text == "Limit")
+  #expect(parsedPlusCal.definitionBlock?.definitions.last?.nameToken.text == "Limit")
 
   let opposite: AlgorithmSyntax.Dialect = dialect == .p ? .c : .p
   let loop = try WhileStmtSyntax(condition: .boolean(false), statements: [.skip(SkipStmtSyntax())],
@@ -159,7 +159,7 @@ func plusCalRetainsAnIndexedDefinitionWhenItsBodyIsMissing(_ dialect: AlgorithmS
   let block = try #require(file.algorithm?.definitionBlock)
   let function = try #require(block.definitions.first?.as(FunctionDeclSyntax.self))
   #expect(function.rightSquare.presence == .missing)
-  #expect(block.definitions.last?.name.text == "Next")
+  #expect(block.definitions.last?.nameToken.text == "Next")
   #expect(file.diagnostics.map(\.code) == ["missingRightBracket"])
   #expect(file.syntaxTextBytes == bytes)
 }

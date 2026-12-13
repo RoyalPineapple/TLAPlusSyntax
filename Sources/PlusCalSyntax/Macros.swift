@@ -94,27 +94,6 @@ public struct MacroDeclSyntax: SyntaxProtocol {
   public var rightBrace: TokenSyntax? { dialect == .c ? TokenSyntax(children(viewMode: .all)[7]) : nil }
 }
 
-/// The positioned macro declarations before an algorithm body.
-public struct MacroDeclListSyntax: SyntaxProtocol, RandomAccessCollection {
-  public let _syntaxNode: Syntax
-  private let elements: [MacroDeclSyntax]
-
-  public init?(_ node: some SyntaxProtocol) {
-    guard node.kind == .plusCalMacroDeclList else { return nil }
-    var elements: [MacroDeclSyntax] = []
-    for child in node.children(viewMode: .all) {
-      guard let declaration = MacroDeclSyntax(child) else { return nil }
-      elements.append(declaration)
-    }
-    self._syntaxNode = node._syntaxNode
-    self.elements = elements
-  }
-
-  public var startIndex: Int { elements.startIndex }
-  public var endIndex: Int { elements.endIndex }
-  public subscript(index: Int) -> MacroDeclSyntax { elements[index] }
-}
-
 /// A positioned list of macro parameter names. Its syntax children include commas.
 public struct MacroParameterListSyntax: SyntaxProtocol, RandomAccessCollection {
   public let _syntaxNode: Syntax

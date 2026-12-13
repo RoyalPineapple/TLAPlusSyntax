@@ -79,10 +79,11 @@ func plusCalKeepsTheVariableDeclarationBoundaryOutOfItsBindings(_ body: String, 
   #expect(throws: PlusCalSyntaxError.unexpectedExpressionDelimiter) {
     try file.replacingAssignmentValue(assignment.value.id, with: reserved)
   }
-  let index = try #require(assignment.index)
+  let index = try #require(assignment.path?.components.first?.as(AssignmentIndexSyntax.self)?.indices.first)
   let changed = try file.replacingAssignmentIndex(index.id, with: reserved)
   let reloaded = try Parser.parse(source: changed.syntaxTextBytes).requireSingleCompleteAlgorithm()
-  #expect(reloaded.statements?.first?.as(AssignmentStmtSyntax.self)?.index?.trimmedDescription == "then")
+  let reloadedAssignment = try #require(reloaded.statements?.first?.as(AssignmentStmtSyntax.self))
+  #expect(reloadedAssignment.path?.components.first?.as(AssignmentIndexSyntax.self)?.indices.first?.trimmedDescription == "then")
   let compact = try file.replacingAssignmentValue(assignment.value.id, with: .integer(3))
   let reread = try Parser.parse(source: compact.syntaxTextBytes).requireSingleCompleteAlgorithm()
   #expect(reread.statements?.first?.as(AssignmentStmtSyntax.self)?.value.trimmedDescription == "(3)")
