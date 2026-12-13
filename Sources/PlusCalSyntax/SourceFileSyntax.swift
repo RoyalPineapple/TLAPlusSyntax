@@ -276,7 +276,7 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     )
   }
 
-  /// Replace a named operator or indexed function body and invalidate any retained translation.
+  /// Replace a TLA+ definition body and invalidate any retained translation.
   /// Use an identifier from this file revision. Leading trivia is preserved, and removing internal comments requires opting in.
   public func replacingDefinitionBody(
     _ id: SyntaxIdentifier, with body: ExprSyntax, discardingInternalComments: Bool = false

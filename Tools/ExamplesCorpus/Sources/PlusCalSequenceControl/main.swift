@@ -466,7 +466,7 @@ private enum Fixture: String {
       else { throw ControlError("Expected the four Queens bindings and both branches") }
       return (group.domain, group.bindings.compactMap(\.initialValue?.id))
     }
-    guard loop.label?.text == "L3", algorithm.definitionBlock?.definitions.map(\.name.text) == ["Corpus", "nil"],
+    guard loop.label?.text == "L3", algorithm.definitionBlock?.definitions.map(\.nameToken.text) == ["Corpus", "nil"],
       loop.statements.count == 4, case .labeled(let head) = loop.statements[1], head.label.text == "L6",
       case .whileLoop(let inner) = head.statement,
       case .labeled(let first)? = inner.statements.first, first.label.text == "L7",

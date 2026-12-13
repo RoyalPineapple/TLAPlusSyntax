@@ -77,7 +77,7 @@ private final class GeneratedListVisitor: PlusCalSyntaxVisitor {
   let process = try #require(processes.first)
   let statements = process.statements
   #expect(bindings.map(\.name.text) == ["n", "m"])
-  #expect(definitions.map(\.name.text) == ["Limit", "Lookup", "Cap"])
+  #expect(definitions.map(\.nameToken.text) == ["Limit", "Lookup", "Cap"])
   #expect(definitions.map(\.kind) == [.operatorDeclaration, .functionDeclaration, .operatorDeclaration])
   #expect(macros.map(\.name.text) == ["Setup", "Clear"])
   #expect(procedures.map(\.name.text) == ["Finish", "Stop"])
