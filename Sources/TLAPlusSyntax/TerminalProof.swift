@@ -1,14 +1,10 @@
 extension TerminalProofSyntax {
   /// Construct a `BY` proof with an optional `PROOF` prefix and `ONLY` qualifier.
   public init(by body: ProofUseBodySyntax, only: Bool = false, includesProof: Bool = false) throws {
-    guard !body.facts.isEmpty || !body.definitions.isEmpty else { throw SyntaxError.emptyList }
-    try requireCompleteProofSyntax(body._syntaxNode, allowsObligations: false)
-
     var fields: [RawSyntax] = includesProof ? [.leaf("PROOF", .keyword)] : []
     fields.append(.leaf("BY", .keyword, space: includesProof ? " " : ""))
     if only { fields.append(.leaf("ONLY", .keyword, space: " ")) }
-    let raw = body._syntaxNode.raw
-    fields.append(raw.leadingTrivia.isEmpty ? raw.prefixed(" ") : raw)
+    fields.append(try body.placedAfterProofKeyword())
     _syntaxNode = Syntax(root: RawSyntax(.terminalProof, fields))
   }
 
@@ -47,6 +43,13 @@ extension ProofUseBodySyntax {
       lists.append(RawSyntax(.proofDefinitionList, [keyword] + references))
     }
     _syntaxNode = Syntax(root: RawSyntax(.proofUseBody, lists))
+  }
+
+  func placedAfterProofKeyword(allowsProofStepReferences: Bool = true) throws -> RawSyntax {
+    guard !facts.isEmpty || !definitions.isEmpty else { throw SyntaxError.emptyList }
+    try requireCompleteProofSyntax(_syntaxNode, allowsObligations: false, allowsProofStepReferences: allowsProofStepReferences)
+    let raw = _syntaxNode.raw
+    return raw.leadingTrivia.isEmpty ? raw.prefixed(" ") : raw
   }
 
   private static func referenceFields(_ references: [Reference], asFacts: Bool) throws -> [RawSyntax] {

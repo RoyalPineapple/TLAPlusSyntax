@@ -161,12 +161,17 @@ func requireProofExpression(_ expr: ExprSyntax) throws {
   }
 }
 
-func requireCompleteProofSyntax(_ node: Syntax, allowsObligations: Bool = true) throws {
+func requireCompleteProofSyntax(
+  _ node: Syntax, allowsObligations: Bool = true, allowsProofStepReferences: Bool = true
+) throws {
   let range = node.position.utf8Offset..<node.endPosition.utf8Offset
   if let issue = node.parseDiagnostics.first(where: { $0.range.overlaps(range) }) { throw issue }
   var pending = [node.raw]
   while let child = pending.popLast() {
     if child.kind == .expression(.assumeProve), !allowsObligations { throw SyntaxError.expectedExpression }
+    guard allowsProofStepReferences || child.kind != .expression(.proofStepReference) else {
+      throw SyntaxError.invalidProofLayout
+    }
     guard child.kind != .expression(.missing), child.kind != .unexpectedNodes,
       child.kind != .proofUseBody || !child.children.isEmpty,
       child.token?.presence != .missing, child.token?.kind != .unexpected
