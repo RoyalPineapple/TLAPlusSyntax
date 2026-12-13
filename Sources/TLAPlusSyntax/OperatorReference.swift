@@ -23,14 +23,16 @@ extension OperatorReferenceExprSyntax {
     spellings.contains(bytes)
   }
 
-  /// A symbol in a declaration or substitution role excludes member-access punctuation.
-  package static func acceptsStandaloneSymbol(_ spelling: [UInt8], kind: TokenKind) -> Bool {
-    guard (kind == .keyword || kind == .punctuation), spelling != [UInt8(ascii: ".")],
-      acceptsSpelling(spelling) || isCartesianSpelling(spelling)
-    else { return false }
+  package static func acceptsReferenceSymbol(_ spelling: [UInt8], kind: TokenKind) -> Bool {
+    guard (kind == .keyword || kind == .punctuation), acceptsSpelling(spelling) else { return false }
     let text = String(decoding: spelling, as: UTF8.self)
     let expectedKind: TokenKind = IdentifierSyntax.reserved.contains(text) ? .keyword : .punctuation
     return kind == expectedKind
+  }
+
+  /// A symbolic declaration or substitution target may also use a Cartesian product symbol.
+  package static func acceptsStandaloneSymbol(_ spelling: [UInt8], kind: TokenKind) -> Bool {
+    acceptsReferenceSymbol(spelling, kind: kind) || (kind == .punctuation && isCartesianSpelling(spelling))
   }
 
   package static func acceptsUnqualifiedCallee(_ spelling: [UInt8], kind: TokenKind) -> Bool {
@@ -52,9 +54,7 @@ extension OperatorReferenceExprSyntax {
   // Match the exact lexemes. Swift String equality also accepts canonically
   // equivalent spellings such as an equals sign followed by a combining slash.
   private static let spellings = Set((
-    ExprSyntax.Operator.spellings + ExprSyntax.PrefixOperator.allCases.map(\.rawValue)
-      + ExprSyntax.PostfixOperator.spellings
-      + ["\\lnot", "\\neg", "¬", "□", "◇", "−", ".", "-.", "'", "′"]
+    ExprSyntax.Operator.spellings + ExprSyntax.PrefixOperator.spellings + ExprSyntax.PostfixOperator.spellings + ["-.", "'"]
   ).map { Array($0.utf8) })
 
   private init(spelling: String) {

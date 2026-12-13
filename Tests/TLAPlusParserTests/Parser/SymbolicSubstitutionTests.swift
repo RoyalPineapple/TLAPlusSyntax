@@ -86,9 +86,8 @@ func symbolicSubstitutionPreservesKeywordAndCartesianSpellings(_ spelling: Strin
 }
 
 @Test func symbolicSubstitutionRejectsMemberAccessAndIncorrectTokenKinds() throws {
-  let period = try OperatorReferenceExprSyntax(validatingSpelling: ".")
   #expect(throws: SyntaxError.expectedOperatorName) {
-    try SubstitutionSyntax(operator: period, value: .boolean(true))
+    try SubstitutionSyntax(operator: TokenSyntax(.punctuation, text: "."), value: .boolean(true))
   }
   #expect(throws: SyntaxError.expectedOperatorName) {
     try SubstitutionSyntax(operator: TokenSyntax(.keyword, text: "+"), value: .boolean(true))
