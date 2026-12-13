@@ -7,6 +7,7 @@ public enum SyntaxError: Error, Equatable, Sendable {
   case invalidTrivia, invalidIndentation
   case invalidNumeral(String)
   case invalidLetDeclaration, invalidLetLayout
+  case invalidProofLayout, invalidProofSymbol
   case misplacedExtends
   case staleOccurrence
   case expectedExpression
