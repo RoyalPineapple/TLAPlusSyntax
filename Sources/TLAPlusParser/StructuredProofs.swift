@@ -253,7 +253,7 @@ extension Parser {
     guard at(.punctuation, "<") else { return false }
     var lookahead = lexemes
     guard let level = lookahead.next(), level.tokenKind == .integer, level.leadingTrivia.isEmpty,
-      level.spelling.allSatisfy({ (48...57).contains($0) })
+      ProofStepReferenceExprSyntax.isDecimalSpelling(level.spelling)
     else { return false }
     return Self.isContiguousProofDots(lookahead.peek())
   }
@@ -282,9 +282,8 @@ extension Parser {
     while Self.isContiguousProofName(lexemes.peek()), let part = lexemes.next() {
       spelling += part.spelling
     }
-    let kind: TokenKind = first.tokenKind == .integer ? .integer : .identifier
     currentToken = Lexer.Lexeme(
-      tokenKind: kind, spelling: spelling, leadingTrivia: first.leadingTrivia,
+      tokenKind: ProofStepReferenceExprSyntax.nameTokenKind(spelling), spelling: spelling, leadingTrivia: first.leadingTrivia,
       offset: first.offset, column: first.column,
       diagnostics: first.diagnostics.filter { $0.code != "lexer.invalidIdentifier" }
     )
@@ -293,9 +292,7 @@ extension Parser {
 
   private static func isContiguousProofName(_ token: Lexer.Lexeme) -> Bool {
     guard token.leadingTrivia.isEmpty, !token.spelling.isEmpty else { return false }
-    return token.spelling.allSatisfy {
-      (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || $0 == 95
-    }
+    return token.spelling.allSatisfy(ProofStepReferenceExprSyntax.isNameByte)
   }
 
   private static func isContiguousProofDots(_ token: Lexer.Lexeme) -> Bool {
