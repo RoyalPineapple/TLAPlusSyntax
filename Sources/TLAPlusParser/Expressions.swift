@@ -946,11 +946,11 @@ extension Parser {
   }
 
   private var atRightArrow: Bool {
-    at(.punctuation, "->") || at(.punctuation, "→")
+    at(.punctuation) && CaseArmSyntax.Arrow(rawValue: currentToken.text) != nil
   }
 
   private var atCaseSeparator: Bool {
-    at(.punctuation, "[]") || at(.punctuation, "□")
+    at(.punctuation) && CaseExprSyntax.Separator(rawValue: currentToken.text) != nil
   }
 
   private mutating func startCaseArm(in frame: inout ExpressionSequence, first: Bool = false) {

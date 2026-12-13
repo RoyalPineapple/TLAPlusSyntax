@@ -1,8 +1,8 @@
 # TLAPlusSyntax
 
-A SwiftSyntax-style Swift package for TLA+. Source-accurate construction, reading and editing for a subset of TLA+.
+A SwiftSyntax-style package for reading, constructing and editing TLA+, PlusCal and TLC configuration files. Each occurrence has a position in the source. Printing a parsed file preserves its bytes, including comments, line endings and malformed input.
 
-The library builds typed syntax trees for a subset of TLA+, prints them, and supports walking and editing individual occurrences. It has no package dependencies. The construction product remains independent of the parser and reference tools.
+The seven library products have no external dependencies. The syntax products work independently of the parsers. See [supported syntax](#supported-syntax) for the grammar matrices and documented reference-tool differences.
 
 ## Scope
 
@@ -70,7 +70,7 @@ The same list builder works with `OperatorApplicationExprSyntax(base:)` and `Fun
 When building new declarations, choose the singular keyword with
 `spelling: .variable` or `spelling: .constant`. The default is plural.
 When rebuilding parsed declarations, pass their `spelling` property to
-retain the keyword. A checked operator reference selects an infix alias.
+retain the keyword. A checked operator reference selects a prefix or infix alias.
 
 ```swift
 import TLAPlusSyntax
@@ -123,6 +123,9 @@ Columns count Unicode scalars and use eight-column tab stops. Source
 ranges still use UTF-8 byte offsets.
 
 ```swift
+import TLAPlusSyntax
+import TLAPlusSyntaxBuilder
+
 let inline = try JunctionListExprSyntax(
   junction: .and,
   authoredItems: [
@@ -231,7 +234,14 @@ With `TLAPlusSyntaxBuilder` imported, insert a typed declaration before
 that member. The original member keeps its own comments and whitespace.
 
 ```swift
-let member = local.positionedDeclarations[0]  // A member of this module's LET.
+import TLAPlusSyntax
+import TLAPlusParser
+import TLAPlusSyntaxBuilder
+
+let source = "---- MODULE Example ----\nOp == LET Value == 1 IN Value\n===="
+let module = try Parser.parse(source: source).requireSingleCompleteModule()
+guard let local = module.operatorDeclarations.first?.body.as(LetInExprSyntax.self),
+      let member = local.positionedDeclarations.first else { fatalError("Expected a LET definition") }
 let helper = try OperatorDeclSyntax("Helper", body: .integer(1))
 let changed = try module.insertingLetDeclaration(.definition(helper), before: member.id)
 ```
@@ -337,6 +347,8 @@ has token kind `.identifier`. A standalone operator can be punctuation or
 a keyword.
 
 ```swift
+import TLAPlusSyntax
+
 let target = try OperatorReferenceExprSyntax(validatingSpelling: #"\prec"#)
 let binding = try SubstitutionSyntax(operator: target, value: target.expression)
 let instance = try InstanceDeclSyntax(
@@ -384,6 +396,9 @@ The module’s final EOF token owns the bytes after `====`.
 Keep the previous result and supply edits in its UTF-8 coordinates. This example changes a declaration in the first module. The parser can reuse the second module after verifying the source and rescanning the boundary.
 
 ```swift
+import TLAPlusSyntax
+import TLAPlusParser
+
 let first = "---- MODULE A ----\nx == 1\n===="
 let second = "\n---- MODULE B ----\ny == TRUE\n===="
 let previous = Parser.parseDocumentIncrementally(source: first + second)
@@ -398,6 +413,25 @@ let updated = Parser.parseDocumentIncrementally(
 ```
 
 The result has fresh occurrence IDs. Inconsistent edit descriptions trigger a full parse. See [incremental document parsing](Documentation/SwiftSyntax.md#incremental-document-parsing) for the reuse boundary.
+
+### Assembling a complete document
+
+Use the checked builder to combine modules and opaque exterior text. Each
+module can contribute trailing comments or line breaks through its EOF.
+Trivia before a module header belongs to its opening dashes. Put final
+whitespace on the document EOF. The builder checks boundaries by reparsing
+the whole file and comparing its layout.
+
+```swift
+import TLAPlusSyntax
+import TLAPlusSyntaxBuilder
+
+let epilogue = ExtramodularTextSyntax(bytes: Array("End of notebook".utf8))
+let first = try ModuleSyntax(name: "First") { try OperatorDeclSyntax("X", body: .integer(1)) }
+let second = try ModuleSyntax(name: "Second") { try OperatorDeclSyntax("Y", body: .integer(2)) }
+let document = try SourceFileSyntax(topLevelItems: [first, second, epilogue])
+print(document, terminator: "")
+```
 
 ## Structured proofs
 
@@ -486,7 +520,7 @@ The script accepts `--java /path/to/java`. Each run keeps generated modules, CFG
 | TLC configurations | Positioned directives, constant assignments, substitutions, module qualifiers, signed numbers, strings, booleans and sets |
 | Syntax infrastructure | Raw layouts, typed expression and token views, UTF-8 positions and edits, tree-relative identity, traversal modes, token, expression and definition rewriting |
 | Generation | Source file, recovery and expression views, a declaration collection and visitor/rewriter dispatch. Run `CodeGeneration/generate.sh` after changing the schema. |
-| Reading files | See the supported reader subset above. Unsupported syntax remains recoverable with diagnostics. |
+| Reading files | The strict reader expects one module. The document reader retains sibling modules and exterior bytes. Unsupported syntax produces diagnostics. |
 
 Use [the SwiftSyntax port notes](Documentation/SwiftSyntax.md) before extending the library. See also [design](DESIGN.md), [plan](Documentation/Plan.md), and [pinned sources](Documentation/References.md). No API stability promise yet.
 
