@@ -885,20 +885,7 @@ public struct FunctionEvaluationExprSyntax: SyntaxProtocol {
   }
 
   public init(base: ExprSyntax, arguments: [ExprSyntax]) throws {
-    guard !arguments.isEmpty else { throw SyntaxError.emptyList }
-
-    let close = RawSyntax.leaf("]")
-    var children = [base.groupedAsCallee.node, RawSyntax.leaf("[")]
-    for (index, argument) in arguments.enumerated() {
-      if index == 0 {
-        children.append(argument.node)
-      } else {
-        children.append(.leaf(","))
-        children.append(argument.node.prefixed(" "))
-      }
-    }
-    children.append(close)
-    expression = ExprSyntax(node: RawSyntax(.expression(.functionEvaluation), children))
+    try self.init(base: base, argumentList: ApplicationArgument.defaults(arguments, parenthesized: false))
   }
 
   public var base: ExprSyntax { expression.operands[0] }
@@ -917,20 +904,7 @@ public struct OperatorApplicationExprSyntax: SyntaxProtocol {
   }
 
   public init(base: ExprSyntax, arguments: [ExprSyntax]) throws {
-    guard !arguments.isEmpty else { throw SyntaxError.emptyList }
-    guard base.isOperatorApplicationBase else { throw SyntaxError.expectedOperatorName }
-    let close = RawSyntax.leaf(")")
-    var children = [base.groupedAsCallee.node, RawSyntax.leaf("(")]
-    for (index, argument) in arguments.enumerated() {
-      if index == 0 {
-        children.append(argument.node.separatedAfter(children[1], before: arguments.count == 1 ? close : nil))
-      } else {
-        children.append(.leaf(","))
-        children.append(argument.node.prefixed(" "))
-      }
-    }
-    children.append(close)
-    expression = ExprSyntax(node: RawSyntax(.expression(.operatorApplication), children))
+    try self.init(base: base, argumentList: ApplicationArgument.defaults(arguments, parenthesized: true))
   }
 
   public var base: ExprSyntax { expression.operands[0] }
