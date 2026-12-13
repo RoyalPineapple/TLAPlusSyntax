@@ -7,13 +7,39 @@ private enum Step<Element> {
   case leave(Element)
 }
 
+private enum WalkStep {
+  case enter(Syntax)
+  case leave(Syntax)
+  // Keep the larger eager views out of ordinary token and expression frames.
+  indirect case enterModule(ModuleSyntax)
+  indirect case leaveModule(ModuleSyntax)
+  indirect case enterDeclarations(DeclListSyntax)
+  indirect case leaveDeclarations(DeclListSyntax)
+}
+
 extension SyntaxVisitor {
   public func walk(_ root: some SyntaxProtocol) {
-    var pending: [Step<Syntax>] = [.enter(Syntax(root))]
+    let first: WalkStep
+    if let module = root as? ModuleSyntax {
+      first = .enterModule(module)
+    } else if let declarations = root as? DeclListSyntax {
+      first = .enterDeclarations(declarations)
+    } else {
+      first = .enter(Syntax(root))
+    }
+    var pending = [first]
     while let step = pending.popLast() {
       switch step {
       case .enter(let node):
         guard viewMode.shouldTraverse(node: node.raw) else { continue }
+        if node.kind == .module, let module = ModuleSyntax(node) {
+          pending.append(.enterModule(module))
+          continue
+        }
+        if node.kind == .declarationList, let declarations = DeclListSyntax(node) {
+          pending.append(.enterDeclarations(declarations))
+          continue
+        }
         pending.append(.leave(node))
         if let token = TokenSyntax(node) {
           _ = visit(token)
@@ -28,6 +54,27 @@ extension SyntaxVisitor {
         } else {
           leave(node)
         }
+      case .enterModule(let module):
+        pending.append(.leaveModule(module))
+        guard visit(module) == .visitChildren else { continue }
+        for child in module.children(viewMode: viewMode).reversed() {
+          pending.append(child.kind == .declarationList ? .enterDeclarations(module.declarations) : .enter(child))
+        }
+      case .leaveModule(let module):
+        visitPost(module)
+      case .enterDeclarations(let declarations):
+        pending.append(.leaveDeclarations(declarations))
+        guard visit(declarations) == .visitChildren else { continue }
+        for child in declarations.children(viewMode: viewMode).reversed() {
+          // Use physical indices because the traversal view can filter children.
+          if child.kind == .module, case .module(let module) = declarations[child.layoutIndexInParent] {
+            pending.append(.enterModule(module))
+          } else {
+            pending.append(.enter(child))
+          }
+        }
+      case .leaveDeclarations(let declarations):
+        visitPost(declarations)
       }
     }
   }

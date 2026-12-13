@@ -61,8 +61,11 @@ and occurrence identity. List and module appending share a raw operation
 modeled on SwiftSyntax's `SyntaxCollection.appending`. Module insertion and
 replacement reuse surrounding layouts and assign a fresh revision.
 Decoding the edited list still visits all declarations because `DeclSyntax`
-is a value enum. The visitor walks raw positions without decoding the
-entire list on each enter and exit. The builder also checks selected
+is a value enum. The visitor carries positioned module and declaration-list
+views through their enter and exit callbacks. A typed module supplies its
+decoded declarations, including nested modules. A type-erased root uses the
+normal validating cast. An uncastable wrapper leaves its raw children
+available for traversal. The builder also checks selected
 LET member edits and outer-module replacement in a document against the
 reparsed layout. [Module and LET edit coverage](ModuleCoverage.md)
 

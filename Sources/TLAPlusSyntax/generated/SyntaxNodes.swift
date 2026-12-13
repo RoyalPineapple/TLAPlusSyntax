@@ -1015,6 +1015,10 @@ open class SyntaxVisitor {
   open func visitPost(_ node: ExceptPathSyntax) {}
   open func visit(_ node: SubstitutionSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
   open func visitPost(_ node: SubstitutionSyntax) {}
+  open func visit(_ node: ModuleSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: ModuleSyntax) {}
+  open func visit(_ node: DeclListSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
+  open func visitPost(_ node: DeclListSyntax) {}
 
   func enter(_ node: Syntax) -> SyntaxVisitorContinueKind {
     switch node.kind {

@@ -121,6 +121,25 @@ The mode has its own CSV and skips its first sample as a warm-up. It checks
 parent occurrences, counts, independently expected bytes with preserved
 separator comments, stale IDs, and a strict reparse outside the timed phases.
 
+### Typed module and declaration-list visitation
+
+```sh
+swift run --package-path Tools/Benchmarks -c release ModuleBenchmarks --module-visitor 5
+swift run --package-path Tools/Benchmarks -c release ModuleBenchmarks --module-visitor 5 /path/to/module.tla
+```
+
+The synthetic inputs contain 20, 60 or 120 nested modules, or one module
+with 10,000 definitions. Each sample visits the same parsed input from a
+typed `ModuleSyntax` and a type-erased `Syntax` root. The timed phase includes
+typed callbacks. The erased variant also includes the initial validating cast.
+Each sample checks token, member and balanced module and list counts.
+
+For a same-machine comparison, run the existing `ModuleBenchmarks 5
+/path/to/module.tla` in both revisions and compare its `traversal_ns` column
+for the same file. Use the same binary configuration and include medians after
+warm-up. The new mode has its own CSV. The existing output and checker keep
+their schema.
+
 Build separately from the measured process when collecting peak resident
 memory. Use a fresh build directory to record clean client build time on each
 host, and record the Swift version, architecture and revision with the CSV.
