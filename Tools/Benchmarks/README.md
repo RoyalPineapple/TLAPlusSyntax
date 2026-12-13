@@ -15,6 +15,22 @@ The optional argument sets the number of samples per workload and defaults to th
 
 Each sample measures module construction through the typed builder, a full syntax visitor walk, 20 parent reads from an already positioned leaf, an edit by visitor-discovered occurrence ID, exact byte printing of the revised module, and synchronous release of both module roots. The original and revised roots stay alive until the release phase to include reclamation of their shared storage. The visitor retains only counts and the occurrence ID. Independent expected text, node counts, and stale-ID checks run outside the timed phases and fail the command if any sample produces the wrong result.
 
+## Clean Release builds
+
+Run this check on a quiet machine before a release or when investigating a reported slowdown. Fetch the baseline tag first and commit the candidate locally. The command builds trusted Git revisions. Uncommitted edits are excluded.
+
+```sh
+mkdir -p .build
+python3 Tools/Benchmarks/build_time.py --baseline 0.1.0 --candidate HEAD \
+  > .build/build-time.json 2> .build/build-time.log
+```
+
+By default the tool builds each revision three times on the same host, reversing the order on alternate pairs. Each build starts from a fresh archive with its own SwiftPM build directory. Timing covers `swift build -c release -j 4` for the root package. Archive extraction and cleanup are outside the measurement. System and toolchain caches can stay warm. Increase `--runs` for a noisy machine.
+
+The budget allows a **20%** increase in median wall time, matching the relative timing allowance below. Exit code 0 is within budget, 1 indicates a regression and 2 means the comparison could not run. The JSON includes resolved revisions, toolchain, host, raw samples in nanoseconds and medians. Keep host names private when sharing results. CI exercises the comparison logic with fixtures. The six full builds run on demand.
+
+The [0.1.0 release](https://github.com/RoyalPineapple/TLAPlusSyntax/releases/tag/0.1.0) recorded 85.5 s for a clean Release build and 57.1 s for 0.0.8 on one arm64 Mac with Swift 6.4.2. These single observations motivated the budget. Use a fresh paired comparison for a decision. If the budget is exceeded, repeat under quiet conditions, then profile the slower build before changing the implementation. Keep the original result and record any accepted cost with the release evidence.
+
 ## Positioned parent measurements
 
 Medians of three Release samples on arm64 macOS 27.3 with Apple Swift 6.4.2.
