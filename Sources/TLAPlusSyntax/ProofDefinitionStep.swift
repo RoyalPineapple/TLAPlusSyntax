@@ -7,12 +7,10 @@ extension DefineProofStepSyntax {
     for (index, declaration) in definitions.enumerated() {
       let node: Syntax
       let definition: Syntax
-      if case .local(let inner) = declaration {
-        guard includesDefine || index > 0, let child = inner.positionedLocalDefinition else {
-          throw SyntaxError.invalidProofLayout
-        }
-        definition = child
-        node = child.parent.flatMap { LocalDeclSyntax($0)?._syntaxNode } ?? Syntax(root: declaration.node)
+      if case .local(let local) = declaration {
+        guard includesDefine || index > 0 else { throw SyntaxError.invalidProofLayout }
+        definition = local.declarationNode
+        node = local._syntaxNode
       } else {
         guard let child = declaration.positionedLocalDefinition else { throw SyntaxError.invalidProofLayout }
         definition = child

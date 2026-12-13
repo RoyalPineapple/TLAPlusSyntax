@@ -147,21 +147,45 @@ private func instantiation(module: IdentifierSyntax, substitutions: [Substitutio
 /// A positioned LOCAL wrapper. The declaration retains its own source range.
 public struct LocalDeclSyntax: SyntaxProtocol {
   public let _syntaxNode: Syntax
+  public let declaration: DeclSyntax
   public var keyword: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
   public var declarationNode: Syntax { children(viewMode: .all)[1] }
-  public var declaration: DeclSyntax? { DeclSyntax(declarationNode) }
 
   public init?(_ node: some SyntaxProtocol) {
     guard node.kind == .localDeclaration else { return nil }
     let fields = node.children(viewMode: .all)
-    guard fields.count == 2, TokenSyntax(fields[0])?.text == "LOCAL" else { return nil }
+    guard fields.count == 2, TokenSyntax(fields[0])?.text == "LOCAL", fields[1].kind != .localDeclaration,
+      let declaration = DeclSyntax(fields[1]), declaration.positionedLocalDefinition != nil
+    else { return nil }
     _syntaxNode = node._syntaxNode
+    self.declaration = declaration
+  }
+
+  /// Qualify a complete operator, function, or instance definition with `LOCAL`.
+  /// The supplied trivia follows the keyword and precedes the definition's own trivia.
+  public init(declaration: DeclSyntax, declarationTrivia: Trivia = .space) throws {
+    guard let definition = declaration.positionedLocalDefinition, definition.raw.hasCompleteSourceLayout else {
+      throw ModuleAssemblyError.expectedDeclaration
+    }
+    let raw = definition.raw
+    let trivia = try checkedExpressionTrivia(Trivia(bytes: declarationTrivia.syntaxTextBytes + raw.leadingTrivia))
+    let layout = Syntax(root: RawSyntax(.localDeclaration, [.leaf("LOCAL", .keyword), raw.withLeadingTrivia(trivia)]))
+    guard let local = Self(layout) else { throw ModuleAssemblyError.expectedDeclaration }
+    guard !ModuleSyntax.merges(local.keyword, with: local.declarationNode.tokens().first) else {
+      throw ModuleAssemblyError.unseparatedTokens
+    }
+    self = local
   }
 }
 
 extension ModuleSyntax {
   public var namedInstances: [InstanceDeclSyntax] { declarations.positionedElements.compactMap { InstanceDeclSyntax($0) } }
-  public var localDeclarations: [LocalDeclSyntax] { declarations.positionedElements.compactMap { LocalDeclSyntax($0) } }
+  public var localDeclarations: [LocalDeclSyntax] {
+    declarations.compactMap {
+      if case .local(let declaration) = $0 { return declaration }
+      return nil
+    }
+  }
 
   public var unnamedInstances: [UnnamedInstanceDeclSyntax] {
     declarations.compactMap {

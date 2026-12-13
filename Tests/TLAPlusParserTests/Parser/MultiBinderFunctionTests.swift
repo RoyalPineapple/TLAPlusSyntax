@@ -22,7 +22,7 @@ import Testing
   #expect(function.bindings.compactMap { $0.domain?.trimmedDescription } == ["Domain(1, 2)", "{3, 4}"])
   #expect(function.body.trimmedDescription == "x + y + z")
   let local = try #require(module.declarations.compactMap { member -> FunctionDeclSyntax? in
-    guard case .local(.function(let declaration)) = member else { return nil }
+    guard case .local(let local) = member, case .function(let declaration) = local.declaration else { return nil }
     return declaration
   }.first)
   #expect(local.name.text == "G")

@@ -50,7 +50,7 @@ private final class QualifiedCalls: SyntaxVisitor {
   )
   let module = try ModuleSyntax(name: "CheckedArithmetic") {
     try ExtendsDeclSyntax("Integers")
-    DeclSyntax.local(.instance(try InstanceDeclSyntax(math.text, module: integers, substitutions: [])))
+    try LocalDeclSyntax(declaration: .instance(InstanceDeclSyntax(math.text, module: integers, substitutions: [])))
     try OperatorDeclSyntax(a.text, body: .tuple([.integer(0), .integer(0), .integer(0), .integer(5), .integer(6)]))
     try OperatorDeclSyntax(b.text, body: .tuple([.integer(0), .integer(0), .integer(0), .integer(9), .integer(1)]))
     try OperatorDeclSyntax(low.text, body: lowExpr)

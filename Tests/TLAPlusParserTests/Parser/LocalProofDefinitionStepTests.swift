@@ -21,9 +21,9 @@ import Testing
   #expect(implicit.keyword == nil)
   try #require(explicit.definitions.count == 2)
   try #require(implicit.definitions.count == 2)
-  guard case .local(.function(let function)) = explicit.definitions[0],
-    case .local(.definition(let op)) = explicit.definitions[1],
-    case .local(.instance(let view)) = implicit.definitions[1]
+  guard case .local(let localFunction) = explicit.definitions[0], case .function(let function) = localFunction.declaration,
+    case .local(let localOperator) = explicit.definitions[1], case .definition(let op) = localOperator.declaration,
+    case .local(let localInstance) = implicit.definitions[1], case .instance(let view) = localInstance.declaration
   else {
     Issue.record("Expected the local function, operator and named instance to retain their wrappers.")
     return
@@ -45,7 +45,7 @@ import Testing
     + "\r\n<1>. QED OBVIOUS\r\n====\r\n"
   let reread = try Parser.parse(source: rebuiltSource).requireSingleCompleteModule()
   let rereadDefinitions = try #require(reread.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps.first?.defineStep?.definitions)
-  guard case .local(.instance(let rereadView))? = rereadDefinitions.last else {
+  guard case .local(let rereadLocal)? = rereadDefinitions.last, case .instance(let rereadView) = rereadLocal.declaration else {
     Issue.record("Expected the rebuilt instance to remain local.")
     return
   }
@@ -60,7 +60,8 @@ import Testing
 func constructsLocalDeclarationsWithTheRequiredDefinePosition(_ includesDefine: Bool) throws {
   let root = try OperatorDeclSyntax("Root", body: .boolean(true))
   let qualified = try OperatorDeclSyntax("Qualified", body: .boolean(true))
-  let declarations: [DeclSyntax] = includesDefine ? [.local(.definition(qualified))] : [.definition(root), .local(.definition(qualified))]
+  let local = try LocalDeclSyntax(declaration: .definition(qualified))
+  let declarations: [DeclSyntax] = includesDefine ? [.local(local)] : [.definition(root), .local(local)]
   let step = try ProofStepSyntax(marker: .init(level: "1", name: "a"),
     defineStep: .init(definitions: declarations, includesDefine: includesDefine))
   let expected = includesDefine ? "<1>a. DEFINE LOCAL Qualified == TRUE" : "<1>a. Root == TRUE\n  LOCAL Qualified == TRUE"
@@ -69,14 +70,14 @@ func constructsLocalDeclarationsWithTheRequiredDefinePosition(_ includesDefine: 
   let module = try Parser.parse(source: source).requireSingleCompleteModule()
   let parsed = try #require(module.theoremDeclarations.first?.proof?.as(StructuredProofSyntax.self)?.steps.first?.defineStep)
   #expect(parsed.keyword?.text == (includesDefine ? "DEFINE" : nil))
-  guard case .local(.definition(let readQualified))? = parsed.definitions.last else {
+  guard case .local(let readLocal)? = parsed.definitions.last, case .definition(let readQualified) = readLocal.declaration else {
     Issue.record("Expected a LOCAL operator definition.")
     return
   }
   #expect(readQualified.name.text == "Qualified")
   #expect(module.syntaxTextBytes == Array(source.utf8))
   #expect(throws: SyntaxError.invalidProofLayout) {
-    try DefineProofStepSyntax(definitions: [.local(.definition(qualified))], includesDefine: false)
+    try DefineProofStepSyntax(definitions: [.local(local)], includesDefine: false)
   }
 }
 

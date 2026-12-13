@@ -43,11 +43,11 @@ import Testing
   )
   let module = try ModuleSyntax(name: "CheckedInt64") {
     try ExtendsDeclSyntax("Integers")
-    DeclSyntax.local(.instance(try InstanceDeclSyntax(
+    try LocalDeclSyntax(declaration: .instance(InstanceDeclSyntax(
       math.text, module: IdentifierSyntax(validating: "Integers"), substitutions: []
     )))
-    DeclSyntax.local(.definition(try OperatorDeclSyntax(prefix + "Add", parameters: [a, b], body: result.expression)))
-    DeclSyntax.local(.definition(try OperatorDeclSyntax(prefix + "InRange", parameters: [a], body: rangeCheck.expression)))
+    try LocalDeclSyntax(declaration: .definition(OperatorDeclSyntax(prefix + "Add", parameters: [a, b], body: result.expression)))
+    try LocalDeclSyntax(declaration: .definition(OperatorDeclSyntax(prefix + "InRange", parameters: [a], body: rangeCheck.expression)))
   }
   let expected = [
     "---- MODULE CheckedInt64 ----",
@@ -63,7 +63,7 @@ import Testing
   let parsed = try Parser.parse(source: bytes).requireSingleCompleteModule()
   #expect(parsed.syntaxTextBytes == bytes)
   let definitions = parsed.declarations.compactMap { declaration -> OperatorDeclSyntax? in
-    guard case .local(.definition(let definition)) = declaration else { return nil }
+    guard case .local(let local) = declaration, case .definition(let definition) = local.declaration else { return nil }
     return definition
   }
   try #require(definitions.count == 2)
@@ -89,7 +89,7 @@ import Testing
   #expect(edited.syntaxTextBytes == changed)
   let reparsed = try Parser.parse(source: changed).requireSingleCompleteModule()
   #expect(reparsed.syntaxTextBytes == changed)
-  guard case .local(.definition(let changedCheck))? = reparsed.declarations.last else {
+  guard case .local(let local)? = reparsed.declarations.last, case .definition(let changedCheck) = local.declaration else {
     Issue.record("Expected the edited range check.")
     return
   }

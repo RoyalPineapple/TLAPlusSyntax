@@ -186,8 +186,9 @@ func inspect(_ bytes: [UInt8], record: inout FileRecord) -> [UInt8]? {
 private func isSeparatorWrapper(_ module: ModuleSyntax) -> Bool {
   if case .some(.extends) = module.declarations.first,
     module.declarations.dropFirst().allSatisfy({ declaration in
-      switch declaration {
-      case .definition, .function, .local(.definition), .local(.function):
+      let member = if case .local(let local) = declaration { local.declaration } else { declaration }
+      switch member {
+      case .definition, .function:
         return true
       default:
         return false

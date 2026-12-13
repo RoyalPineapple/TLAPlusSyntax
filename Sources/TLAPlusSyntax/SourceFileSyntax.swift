@@ -47,16 +47,24 @@ extension SourceFileSyntax {
   /// Validate the strict single-module layout returned by the parser's default entry point.
   public func requireSingleCompleteModule() throws -> ModuleSyntax {
     if let first = diagnostics.first { throw first }
-    guard _syntaxNode.raw.children.count == 1, let module else { throw SyntaxError.incompleteModule }
-    var pending = [module._syntaxNode.raw]
+    guard _syntaxNode.raw.children.count == 1, let module, module._syntaxNode.raw.hasCompleteSourceLayout else {
+      throw SyntaxError.incompleteModule
+    }
+    return module
+  }
+}
+
+extension RawSyntax {
+  var hasCompleteSourceLayout: Bool {
+    var pending = [self]
     while let node = pending.popLast() {
       if node.kind == .unexpectedNodes || node.kind == .expression(.missing)
         || node.token?.presence == .missing || node.token?.kind == .unexpected
       {
-        throw SyntaxError.incompleteModule
+        return false
       }
       pending.append(contentsOf: node.children)
     }
-    return module
+    return true
   }
 }
