@@ -73,21 +73,13 @@ extension ModuleSyntax {
       return NewProofSymbolSyntax.Qualifier(rawValue: replacement.text) == nil || !startsContextualProofRole(token)
     case .integer:
       let bytes = replacement.spelling
-      guard let first = bytes.first else { return false }
-      if first != 92 { return bytes.allSatisfy { (48...57).contains($0) } }
-      switch token.parent?.kind {
-      case .expression(.subexpressionIndex), .expression(.realLiteral):
-        return false
-      default: break
+      if bytes.first == UInt8(ascii: "\\") {
+        switch token.parent?.kind {
+        case .expression(.subexpressionIndex), .expression(.realLiteral): return false
+        default: break
+        }
       }
-      guard bytes.count >= 3 else { return false }
-      let digits = bytes.dropFirst(2)
-      switch bytes[1] {
-      case 98, 66: return digits.allSatisfy { (48...49).contains($0) }
-      case 111, 79: return digits.allSatisfy { (48...55).contains($0) }
-      case 104, 72: return digits.allSatisfy { (48...57).contains($0) || (65...70).contains($0) || (97...102).contains($0) }
-      default: return false
-      }
+      return IntegerLiteralExprSyntax.acceptsSpelling(bytes)
     case .stringLiteral:
       return isQuotedString(replacement.spelling)
     case .delimiter:
