@@ -67,7 +67,7 @@ extension Parser {
       } else if atUseOrHideKeyword {
         disallowedProofAfter = "USE or HIDE"
         fields.append(parseUseOrHide())
-      } else if at(.keyword, "DEFINE") || atProofDefinitionStart {
+      } else if at(.keyword, "DEFINE") || atProofDefinitionStart || at(.keyword, "LOCAL") {
         disallowedProofAfter = "a definition step"
         fields.append(parseProofDefinitions())
       } else if at(.keyword, "SUFFICES") {
@@ -153,19 +153,29 @@ extension Parser {
       || atInfixDefinitionStart || unaryOperatorDefinitionKind != nil
   }
 
+  var atProofDefinitionBoundary: Bool {
+    atProofStart || atProofMarkerMissingEnd || at(.delimiter) || at(.endOfFile)
+  }
+
   private mutating func parseProofDefinitions() -> RawSyntax {
     var fields: [RawSyntax] = []
     if let keyword = consume(if: .keyword, "DEFINE") {
       fields.append(keyword)
+    } else if at(.keyword, "LOCAL") {
+      diagnose("unexpectedLocalProofDefinition", "Expected DEFINE before a step that starts with LOCAL.")
     }
-    if !atProofDefinitionStart {
-      if atProofStart || atProofMarkerMissingEnd || at(.delimiter) || at(.endOfFile) {
+    if !atProofDefinitionStart, !at(.keyword, "LOCAL") {
+      if atProofDefinitionBoundary {
         diagnoseMissing("missingProofDefinition", "Expected an operator, function, or module definition after DEFINE.")
       } else {
         abandonParsing("unsupportedProofStep", "Expected a supported definition after DEFINE.")
       }
     }
-    while !hasAbandonedParsing, atProofDefinitionStart {
+    while !hasAbandonedParsing, atProofDefinitionStart || at(.keyword, "LOCAL") {
+      if at(.keyword, "LOCAL") {
+        fields.append(parseLocalDeclaration(inProofDefinition: true))
+        continue
+      }
       guard let declaration = parseDefinition() else {
         abandonParsing("unsupportedProofStep", "Expected a supported definition in the proof step.")
         break
