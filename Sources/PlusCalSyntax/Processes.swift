@@ -150,31 +150,6 @@ public struct ProcessDeclSyntax: SyntaxProtocol {
   }
 }
 
-/// The positioned process declarations of a C-style algorithm.
-public struct ProcessListSyntax: SyntaxProtocol, RandomAccessCollection {
-  public let _syntaxNode: Syntax
-  private let elements: [ProcessDeclSyntax]
-
-  public init?(_ node: some SyntaxProtocol) {
-    guard node.kind == .plusCalProcessList else { return nil }
-    var elements: [ProcessDeclSyntax] = []
-    for child in node.children(viewMode: .all) {
-      guard let process = ProcessDeclSyntax(child) else { return nil }
-      elements.append(process)
-    }
-    self._syntaxNode = node._syntaxNode
-    self.elements = elements
-  }
-
-  public init(_ elements: [ProcessDeclSyntax]) {
-    self = Self(Syntax(root: RawSyntax(.plusCalProcessList, elements.map { $0._syntaxNode.raw })))!
-  }
-
-  public var startIndex: Int { elements.startIndex }
-  public var endIndex: Int { elements.endIndex }
-  public subscript(index: Int) -> ProcessDeclSyntax { elements[index] }
-}
-
 /// A PlusCal statement with an explicit label at its source occurrence.
 public struct LabeledStmtSyntax: SyntaxProtocol {
   package static let implicitLabels: Set<String> = ["Done", "Error"]
