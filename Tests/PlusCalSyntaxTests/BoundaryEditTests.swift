@@ -46,7 +46,8 @@ import Testing
   let previousValue = PreviousValueExprSyntax().expression
   let variables = VariableDeclSyntax(name: x, initialValue: .integer(0))
   let plain = AssignmentStmtSyntax(target: x, value: .integer(1))
-  let indexed = AssignmentStmtSyntax(target: x, index: .integer(2), value: .integer(3))
+  let indexedTarget = AssignmentPathSyntax(name: x, first: .index(AssignmentIndexSyntax(.integer(2))))
+  let indexed = AssignmentStmtSyntax(target: indexedTarget, value: .integer(3))
   let field = try AssignmentFieldSyntax(name: RecordFieldNameSyntax(validating: "value"))
   let path = AssignmentStmtSyntax(target: AssignmentPathSyntax(name: x, first: .field(field)), value: .integer(4))
   let assertion = AssertStmtSyntax(condition: .boolean(true))
@@ -61,7 +62,7 @@ import Testing
   let variableOccurrence = try #require(overlay.variable?.initialValue)
   let plainOccurrence = try #require(statements[0].as(AssignmentStmtSyntax.self))
   let indexedOccurrence = try #require(statements[1].as(AssignmentStmtSyntax.self))
-  let indexOccurrence = try #require(indexedOccurrence.index)
+  let indexOccurrence = try #require(indexedOccurrence.path?.components.first?.as(AssignmentIndexSyntax.self)?.indices.first)
   let pathOccurrence = try #require(statements[2].as(AssignmentStmtSyntax.self))
   let assertionOccurrence = try #require(statements[3].as(AssertStmtSyntax.self))
   let guardOccurrence = try #require(statements[4].as(GuardStmtSyntax.self))

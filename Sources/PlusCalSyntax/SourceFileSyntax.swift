@@ -303,7 +303,7 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     }
     return try self.replacingExpression(
       assignment.value, with: value, in: algorithm, protecting: "||",
-      allowingPreviousValue: assignment.indexedTarget != nil || assignment.path != nil,
+      allowingPreviousValue: assignment.path != nil,
       discardingInternalComments: discardingInternalComments
     )
   }
@@ -315,9 +315,9 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
   ) throws -> Self {
     let algorithm = try self.requireSingleCompleteAlgorithm()
     guard let target = self.root.node(at: id) else { throw SyntaxError.staleOccurrence }
-    let legacyIndex = target.parent?.as(IndexedAssignmentTargetSyntax.self)?.index
-    let pathIndex = target.parent?.as(AssignmentIndexSyntax.self)?.indices.first { $0.id == id }
-    guard let current = legacyIndex ?? pathIndex, current.id == id else { throw PlusCalSyntaxError.expectedAssignmentIndex }
+    guard let selector = target.parent?.as(AssignmentIndexSyntax.self), selector.parent?.kind == .plusCalAssignmentPath,
+      let current = selector.indices.first(where: { $0.id == id })
+    else { throw PlusCalSyntaxError.expectedAssignmentIndex }
     return try self.replacingExpression(
       current, with: groupEmbeddedExpression(index, protecting: ","), in: algorithm, protecting: ":=",
       afterIndexSeparator: true, discardingInternalComments: discardingInternalComments

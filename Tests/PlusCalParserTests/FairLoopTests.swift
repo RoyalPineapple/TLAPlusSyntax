@@ -117,8 +117,8 @@ func plusCalKeepsTheFairMarkerAndSumSequenceLoop(_ markerSpace: String) throws {
     Issue.record("Expected indexed assignments on both sides of the wait.")
     return
   }
-  #expect(firstWrite.index?.trimmedDescription == "self")
-  #expect(lastWrite.index?.trimmedDescription == "self")
+  #expect(firstWrite.path?.components.first?.as(AssignmentIndexSyntax.self)?.indices.first?.trimmedDescription == "self")
+  #expect(lastWrite.path?.components.first?.as(AssignmentIndexSyntax.self)?.indices.first?.trimmedDescription == "self")
   #expect(wait.condition.trimmedDescription == #"~c[Other(self)] \/ turn = self"#)
   #expect(file.syntaxTextBytes == source)
 }

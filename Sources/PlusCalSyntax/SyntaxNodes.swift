@@ -701,7 +701,7 @@ public struct AssignmentStmtSyntax: SyntaxProtocol {
   public let _syntaxNode: Syntax
   public let target: IdentifierSyntax
   public let targetToken: TokenSyntax
-  public let indexedTarget: IndexedAssignmentTargetSyntax?
+  /// The structured target when a base identifier has one or more selectors.
   public let path: AssignmentPathSyntax?
 
   public init?(_ node: some SyntaxProtocol) {
@@ -710,10 +710,9 @@ public struct AssignmentStmtSyntax: SyntaxProtocol {
     guard (3...4).contains(children.count),
       let op = TokenSyntax(children[1]), op.tokenKind == .punctuation, op.text == ":=", children[2].is(ExprSyntax.self)
     else { return nil }
-    let indexedTarget = IndexedAssignmentTargetSyntax(children[0])
     let path = AssignmentPathSyntax(children[0])
-    guard let target = path?.name ?? indexedTarget?.name ?? identifier(children[0]),
-      let targetToken = path?.nameToken ?? indexedTarget?.nameToken ?? TokenSyntax(children[0])
+    guard let target = path?.name ?? identifier(children[0]),
+      let targetToken = path?.nameToken ?? TokenSyntax(children[0])
     else { return nil }
     if children.count == 4 {
       guard let separator = TokenSyntax(children[3]), separator.tokenKind == .punctuation, separator.text == ";"
@@ -722,7 +721,6 @@ public struct AssignmentStmtSyntax: SyntaxProtocol {
     self._syntaxNode = node._syntaxNode
     self.target = target
     self.targetToken = targetToken
-    self.indexedTarget = indexedTarget
     self.path = path
   }
 
@@ -734,19 +732,8 @@ public struct AssignmentStmtSyntax: SyntaxProtocol {
     self.init(rawTarget: .leaf(target.text, .identifier), value: value, trailingSemicolon: trailingSemicolon)
   }
 
-  public init(target: IdentifierSyntax, index: ExprSyntax, value: ExprSyntax, trailingSemicolon: Bool = true) {
-    let indexedTarget = IndexedAssignmentTargetSyntax(name: target, index: index)
-    self.init(rawTarget: indexedTarget._syntaxNode.raw, value: value, trailingSemicolon: trailingSemicolon)
-  }
-
   public init(target: AssignmentPathSyntax, value: ExprSyntax, trailingSemicolon: Bool = true) {
-    let rawTarget: RawSyntax
-    if target.components.count == 1, case .index(let index) = target.components[0], index.indices.count == 1 {
-      rawTarget = RawSyntax(.plusCalIndexedAssignmentTarget, [target.nameToken._syntaxNode.raw] + index._syntaxNode.raw.children)
-    } else {
-      rawTarget = target._syntaxNode.raw
-    }
-    self.init(rawTarget: rawTarget, value: value, trailingSemicolon: trailingSemicolon)
+    self.init(rawTarget: target._syntaxNode.raw, value: value, trailingSemicolon: trailingSemicolon)
   }
 
   private init(rawTarget: RawSyntax, value: ExprSyntax, trailingSemicolon: Bool) {
@@ -758,7 +745,6 @@ public struct AssignmentStmtSyntax: SyntaxProtocol {
     self = Self(Syntax(root: RawSyntax(.plusCalAssignmentStmt, fields)))!
   }
 
-  public var index: ExprSyntax? { indexedTarget?.index }
   public var assignmentOperator: TokenSyntax { TokenSyntax(children(viewMode: .all)[1])! }
   public var value: ExprSyntax { ExprSyntax(children(viewMode: .all)[2])! }
   public var trailingSemicolon: TokenSyntax? {
