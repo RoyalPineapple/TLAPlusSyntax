@@ -12,6 +12,10 @@ The package reports syntax errors and recovers malformed source. Its products pe
 
 A language server and an opinionated formatter are outside the [project scope](Documentation/Plan.md#permanent-scope). Builders provide spacing for new nodes. Printing a parsed tree preserves the original layout.
 
+## API stability
+
+Public Swift APIs can change between releases. Pin an exact version while integrating and follow the [release notes](https://github.com/RoyalPineapple/TLAPlusSyntax/releases) when upgrading. The package removes superseded APIs. Parsed source retains its original bytes and trivia. [Development plan](Documentation/Plan.md#api-changes)
+
 ## Example
 
 ```swift

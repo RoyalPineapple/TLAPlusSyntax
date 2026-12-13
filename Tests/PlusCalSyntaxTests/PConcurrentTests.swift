@@ -92,6 +92,8 @@ import Testing
   }
   let standalone = AssignmentPathSyntax(name: x, first: .index(AssignmentIndexSyntax(.integer(1))))
   let single = AssignmentStmtSyntax(target: standalone, value: .integer(2))
-  #expect(single.path == nil)
-  #expect(single.index?.trimmedDescription == "1")
+  let singlePath = try #require(single.path)
+  #expect(singlePath.components.map(\.kind) == [.plusCalAssignmentIndex])
+  let singleSelector = try #require(singlePath.components.first?.as(AssignmentIndexSyntax.self))
+  #expect(singleSelector.indices.map(\.trimmedDescription) == ["1"])
 }

@@ -84,7 +84,7 @@ public struct AssignmentFieldSyntax: SyntaxProtocol {
   }
 }
 
-/// The base variable and selectors of an assignment target.
+/// The base variable and one or more positioned selectors of an assignment target.
 public struct AssignmentPathSyntax: SyntaxProtocol {
   public enum Component: SyntaxProtocol {
     case index(AssignmentIndexSyntax)

@@ -80,7 +80,7 @@ import Testing
   let file = PlusCalParser.Parser.parse(source: source)
   let algorithm = try file.requireSingleCompleteAlgorithm()
   let loop = try #require(algorithm.loop)
-  #expect(algorithm.definitionBlock?.definitions.map(\.name.text) == ["Corpus", "nil"])
+  #expect(algorithm.definitionBlock?.definitions.map(\.nameToken.text) == ["Corpus", "nil"])
   #expect(algorithm.definitionBlock?.definitions.last?.body.trimmedDescription == "-1")
   #expect(algorithm.definitionBlock?.endDefineKeyword?.text == "define")
   let labels = loop.statements.compactMap { $0.as(LabeledStmtSyntax.self) }
@@ -95,7 +95,7 @@ import Testing
   )
   let indexed = try #require(second.elseStatements?.first?.as(LabeledStmtSyntax.self)?.statement.as(AssignmentStmtSyntax.self))
   #expect(indexed.target.text == "f")
-  #expect(indexed.index?.trimmedDescription == "j-k")
+  #expect(indexed.path?.components.first?.as(AssignmentIndexSyntax.self)?.indices.first?.trimmedDescription == "j-k")
   #expect(first.condition.trimmedDescription == sameCondition.condition.trimmedDescription)
   #expect(first.condition.id != sameCondition.condition.id)
   #expect(file.syntaxTextBytes == source)

@@ -7,11 +7,12 @@ import Testing
   let proc = try IdentifierSyntax(validating: "proc")
   let manager = try IdentifierSyntax(validating: "manager")
   let selfReference = ExprSyntax.reference(try IdentifierSyntax(validating: "self"))
+  let indexedX = AssignmentPathSyntax(name: x, first: .index(AssignmentIndexSyntax(selfReference)))
   let write = LabeledStmtSyntax(label: try IdentifierSyntax(validating: "Write"), statement: .assignment(
-    AssignmentStmtSyntax(target: x, index: selfReference, value: .integer(1), trailingSemicolon: false)
+    AssignmentStmtSyntax(target: indexedX, value: .integer(1), trailingSemicolon: false)
   ))
   let reset = LabeledStmtSyntax(label: try IdentifierSyntax(validating: "Reset"), statement: .assignment(
-    AssignmentStmtSyntax(target: x, index: selfReference, value: .integer(0), trailingSemicolon: false)
+    AssignmentStmtSyntax(target: indexedX, value: .integer(0), trailingSemicolon: false)
   ))
   let workers = try ProcessDeclSyntax(
     name: proc, bindingOperator: .membership, domain: .range(.integer(0), .integer(2)),
@@ -44,7 +45,9 @@ import Testing
 
   let labeled = try #require(processes[0].statements[0].as(LabeledStmtSyntax.self))
   let assignment = try #require(labeled.statement.as(AssignmentStmtSyntax.self))
-  let target = try #require(assignment.indexedTarget)
+  let target = try #require(assignment.path)
+  let selector = try #require(target.components.first?.as(AssignmentIndexSyntax.self))
+  let index = try #require(selector.indices.first)
   #expect(labeled.label.text == "Write")
   #expect(labeled.colon.text == ":")
   #expect(labeled.children(viewMode: .all).count == 3)
@@ -52,12 +55,12 @@ import Testing
   #expect(labeled.statement.parent?.id == labeled.id)
   #expect(assignment.target.text == "x")
   #expect(assignment.targetToken.id == target.nameToken.id)
-  #expect(assignment.index?.id == target.index.id)
-  #expect(target.index.trimmedDescription == "self")
-  #expect(target.index.parent?.id == target.id)
-  #expect(target.leftSquare.text == "[")
-  #expect(target.rightSquare.text == "]")
-  #expect(overlay.root.node(at: target.index.id)?.id == target.index.id)
+  #expect(index.trimmedDescription == "self")
+  #expect(index.parent?.id == selector.id)
+  #expect(selector.parent?.id == target.id)
+  #expect(selector.leftSquare.text == "[")
+  #expect(selector.rightSquare.text == "]")
+  #expect(overlay.root.node(at: index.id)?.id == index.id)
 }
 
 @Test func plusCalEditsOneIndexedTargetAndRenamesItsProcessLabelWithoutChangingOtherBytes() throws {
@@ -65,7 +68,8 @@ import Testing
   let processName = try IdentifierSyntax(validating: "proc")
   let bound = try IdentifierSyntax(validating: "v")
   let index = ExprSyntax(node: RawSyntax(.expression(.reference), [.leaf("self", .identifier, space: "(* λ *) ")]))
-  let assignment = AssignmentStmtSyntax(target: x, index: index, value: .reference(bound), trailingSemicolon: false)
+  let path = AssignmentPathSyntax(name: x, first: .index(AssignmentIndexSyntax(index)))
+  let assignment = AssignmentStmtSyntax(target: path, value: .reference(bound), trailingSemicolon: false)
   let binding = try WithStmtSyntax(name: bound, bindingOperator: .equals, domain: .integer(1), statements: [.assignment(assignment)])
   let label = LabeledStmtSyntax(label: try IdentifierSyntax(validating: "Write"), statement: .with(binding))
   let process = try ProcessDeclSyntax(name: processName, bindingOperator: .equals, domain: .integer(0), statements: [.labeled(label)])
@@ -85,11 +89,11 @@ import Testing
   )
   let overlay = try file.requireSingleCompleteAlgorithm()
   let original = try indexedProcessAssignment(in: overlay)
-  let oldIndex = try #require(original.assignment.index)
+  let oldIndex = try #require(original.assignment.path?.components.first?.as(AssignmentIndexSyntax.self)?.indices.first)
   let changed = try file.replacingAssignmentIndex(oldIndex.id, with: .integer(10))
   let updated = try changed.requireSingleCompleteAlgorithm()
   let edited = try indexedProcessAssignment(in: updated)
-  let newIndex = try #require(edited.assignment.index)
+  let newIndex = try #require(edited.assignment.path?.components.first?.as(AssignmentIndexSyntax.self)?.indices.first)
   let spellingRange = oldIndex.trimmedRange.lowerBound.utf8Offset..<oldIndex.endPosition.utf8Offset
   var expected = source
   expected.replaceSubrange(spellingRange, with: "10".utf8)

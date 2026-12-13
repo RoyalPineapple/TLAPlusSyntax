@@ -41,7 +41,7 @@ private final class DefinitionBodyVisitor: SyntaxVisitor {
   #expect(block.parent?.id == overlay.id)
   #expect(block.definitions.parent?.id == block.id)
   #expect(block.definitions.children(viewMode: .all).map(\.id) == block.definitions.map(\.id))
-  #expect(block.definitions.map(\.name.text) == ["Limit", "PlusOne"])
+  #expect(block.definitions.map(\.nameToken.text) == ["Limit", "PlusOne"])
   #expect(block.definitions.compactMap { $0.as(OperatorDeclSyntax.self) }.map { $0.parameters.map(\.text) } == [[], ["n"]])
   #expect(block.definitions.map(\.body.trimmedDescription) == ["3", "n + 1"])
 

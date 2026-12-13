@@ -81,3 +81,29 @@ import Testing
   #expect(proof.steps[2].isQed)
   #expect(file.tokens().flatMap { $0.leadingTrivia + $0.spelling } == Array(source.utf8))
 }
+
+@Test(arguments: ["  BY <1>a", "  PROOF OBVIOUS", "<2>. QED OBVIOUS"])
+func parserDiagnosesEachAttachedHaveProofAndKeepsFollowingSteps(_ attached: String) throws {
+  let source = """
+    ---- MODULE AttachedHave ----
+    THEOREM T == TRUE
+    <1>a. TRUE
+    <1>fact. HAVE TRUE
+    \(attached)
+    <1>next. TRUE
+    <1>. QED BY <1>next
+    Tail == TRUE
+    ====
+    """
+  let parsed = Parser.parse(source: source)
+  #expect(throws: ParseDiagnostic.self) { try parsed.requireSingleCompleteModule() }
+  #expect(parsed.diagnostics.map(\.code) == ["unexpectedStepProof"])
+  let steps = try #require(parsed.module?.theoremDeclarations.first?.structuredProof?.steps)
+  try #require(steps.count == 4)
+  #expect(steps[1].haveStep?.statement.expressionKind == .booleanLiteral)
+  #expect(steps[1].terminalProof != nil || steps[1].structuredProof != nil)
+  #expect(steps[2].marker.name?.text == "next")
+  #expect(steps.last?.isQed == true)
+  #expect(parsed.module?.operatorDeclarations.first?.name.text == "Tail")
+  #expect(parsed.syntaxTextBytes == Array(source.utf8))
+}

@@ -44,9 +44,10 @@ func plusCalReadsTeachingConcurrencyProcessShapes(_ regular: Bool) throws {
   #expect(finalLabel.labelToken.trimmedRange.lowerBound.utf8Offset == (preamble + body + trivia).utf8.count)
   #expect(write.target.text == "x")
   #expect(write.targetToken.text == "x")
-  let firstIndex = try #require(write.index)
+  let firstIndex = try #require(write.path?.components.first?.as(AssignmentIndexSyntax.self)?.indices.first)
   #expect(firstIndex.trimmedDescription == "self")
-  #expect(firstIndex.parent?.kind == .plusCalIndexedAssignmentTarget)
+  #expect(firstIndex.parent?.kind == .plusCalAssignmentIndex)
+  #expect(firstIndex.parent?.parent?.id == write.path?.id)
   #expect(write.value.trimmedDescription == (regular ? "{0,1}" : "1"))
   if regular {
     guard case .with(let read) = finalLabel.statement, case .assignment(let save)? = read.statements.first else {
@@ -55,7 +56,7 @@ func plusCalReadsTeachingConcurrencyProcessShapes(_ regular: Bool) throws {
     }
     #expect(read.domain.trimmedDescription == "x[(self-1) % N]")
     #expect(save.target.text == "y")
-    #expect(save.index?.trimmedDescription == "self")
+    #expect(save.path?.components.first?.as(AssignmentIndexSyntax.self)?.indices.first?.trimmedDescription == "self")
     #expect(save.value.trimmedDescription == "v")
   } else {
     guard case .assignment(let read) = finalLabel.statement else {
@@ -63,7 +64,7 @@ func plusCalReadsTeachingConcurrencyProcessShapes(_ regular: Bool) throws {
       return
     }
     #expect(read.target.text == "y")
-    #expect(read.index?.trimmedDescription == "self")
+    #expect(read.path?.components.first?.as(AssignmentIndexSyntax.self)?.indices.first?.trimmedDescription == "self")
     #expect(read.value.expressionKind == .functionEvaluation)
     #expect(read.value.trimmedDescription == "x[(self-1) % N]")
   }
@@ -83,7 +84,7 @@ func plusCalReadsTeachingConcurrencyProcessShapes(_ regular: Bool) throws {
     Issue.record("Expected an indexed assignment after reparsing the edit.")
     return
   }
-  #expect(rereadWrite.index?.trimmedDescription == "(self)")
+  #expect(rereadWrite.path?.components.first?.as(AssignmentIndexSyntax.self)?.indices.first?.trimmedDescription == "(self)")
 }
 
 @Test func plusCalReadsSuccessiveProcessDeclarationsWithBothBindingOperators() throws {
@@ -123,8 +124,9 @@ func plusCalReadsTeachingConcurrencyProcessShapes(_ regular: Bool) throws {
     return assignment
   }
   try #require(assignments.map(\.target.text) == ["x", "x", "y"])
-  #expect(assignments.map(\.index?.expressionKind) == [ExprSyntax.Kind.missing, .reference, nil])
-  #expect(assignments[1].indexedTarget?.rightSquare.presence == .missing)
+  let selectors = assignments.map { $0.path?.components.first?.as(AssignmentIndexSyntax.self) }
+  #expect(selectors.map { $0?.indices.first?.expressionKind } == [.missing, .reference, nil])
+  #expect(selectors[1]?.rightSquare.presence == .missing)
   #expect(assignments[2].value.trimmedDescription == "3")
   #expect(file.diagnostics.map(\.code) == ["plusCal.invalidExpression", "plusCal.invalidExpression", "plusCal.invalidAssignmentTarget"])
   #expect(file.diagnostics.map { String(decoding: source[$0.range], as: UTF8.self) } == [")", "]", ":="])
@@ -182,14 +184,16 @@ func plusCalRetainsInvalidOrUnsupportedProcessSource(_ body: String, _ code: Str
   let algorithm = try file.requireSingleCompleteAlgorithm()
   let label = try #require(algorithm.processes?.first?.statements.first?.as(LabeledStmtSyntax.self))
   let write = try #require(label.statement.as(AssignmentStmtSyntax.self))
-  let index = try #require(write.index)
+  let index = try #require(write.path?.components.first?.as(AssignmentIndexSyntax.self)?.indices.first)
   let expression = ExprSyntax.binary(.integer(1), .assignment, .integer(2))
   let edited = try file.replacingAssignmentIndex(index.id, with: expression)
   #expect(edited.description == "(* --algorithm A { variable x = 0; process (p = 1) { Step: x[(1 := 2)] := 1 } } *)")
   let parsed = try Parser.parse(source: edited.syntaxTextBytes).requireSingleCompleteAlgorithm()
   let step = try #require(parsed.processes?.first?.statements.first?.as(LabeledStmtSyntax.self))
   let changed = try #require(step.statement.as(AssignmentStmtSyntax.self))
-  #expect(changed.index?.operands.first?.expressionKind == .infix(.assignment))
-  let constructed = AssignmentStmtSyntax(target: write.target, index: expression, value: .integer(1))
+  let changedIndex = try #require(changed.path?.components.first?.as(AssignmentIndexSyntax.self)?.indices.first)
+  #expect(changedIndex.operands.first?.expressionKind == .infix(.assignment))
+  let target = AssignmentPathSyntax(name: write.target, first: .index(AssignmentIndexSyntax(expression)))
+  let constructed = AssignmentStmtSyntax(target: target, value: .integer(1))
   #expect(constructed.description == "x[(1 := 2)] := 1;")
 }

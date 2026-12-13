@@ -10,11 +10,17 @@ Semantic analysis, name resolution, type checking, model checking, proof checkin
 
 Keep Java, TLC, SANY and SwiftTLA out of production dependencies. Independent development checks can run reference tools on copies of emitted source. Report their results separately from syntax support.
 
+## API changes
+
+There is no backward compatibility requirement. When two APIs represent the same production, keep one canonical layout and migrate the examples, tests and development tools together. Remove obsolete entry points and projections. Describe breaking changes in the release notes so external clients can migrate directly.
+
+Byte preservation is a separate requirement. Changing a Swift API must preserve the spelling, position and trivia of untouched source, including malformed input.
+
 ## Wave 1 — Finish the language
 
 - Close the remaining symbolic operator declaration and substitution forms, expression selectors and binders, and structured proof syntax including nested `ASSUME … PROVE`.
 - Check both PlusCal dialects, nested comments, host comment boundaries and translation marker ownership. Exercise configuration syntax separately.
-- Account for each alternative in the [pinned grammars](References.md) in the published [expression](ExpressionCoverage.md), [module and proof](ModuleCoverage.md), [PlusCal](PlusCalAssembly.md) and [configuration](Configuration.md) coverage documents. Record reference version differences and distinguish unsupported valid input from invalid source.
+- Account for each alternative in the [pinned grammars](References.md) in the published [expression](ExpressionCoverage.md), [module and proof](ModuleCoverage.md), [PlusCal](PlusCalCoverage.md) and [configuration](Configuration.md) coverage documents. Record reference version differences and distinguish unsupported valid input from invalid source.
 - For each alternative, keep an independently written positive example and a negative control. Verify the tree and exact bytes. Retaining unsupported text in recovery does not count as a typed parse.
 
 ## Wave 2 — Make the APIs consistent
@@ -41,7 +47,7 @@ Move repetitive declaration layouts, accessors, collections and visitor dispatch
 
 ## Wave 4 — Freeze the public design
 
-Review each public API against [SwiftSyntax conventions](SwiftSyntax.md). Reconcile the documentation and examples with the shipped products. Qualify external-client migrations, record compatibility and performance baselines, and run the release checks against one candidate revision. Publish `0.1.0` only after all four waves have evidence on that candidate.
+Review each public API against [SwiftSyntax conventions](SwiftSyntax.md). Reconcile the documentation and examples with the shipped products. Migrate external clients to the selected API. Record the public surface, supported toolchains, SwiftSyntax interoperability and performance on one candidate revision. Run the release checks on that same revision. Publish `0.1.0` only after all four waves have evidence on that candidate.
 
 ## Release evidence
 

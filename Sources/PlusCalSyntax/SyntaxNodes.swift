@@ -247,7 +247,7 @@ public struct AlgorithmSyntax: SyntaxProtocol {
   }
 }
 
-/// A PlusCal `define` block containing named operators and indexed functions.
+/// A PlusCal `define` block containing TLA+ operators and indexed functions.
 public struct DefinitionBlockSyntax: SyntaxProtocol {
   public let _syntaxNode: Syntax
   public let keyword: TokenSyntax
@@ -316,42 +316,32 @@ public struct DefinitionBlockSyntax: SyntaxProtocol {
   }
 }
 
-/// The positioned definitions of a PlusCal `define` block.
-public struct DefinitionListSyntax: SyntaxProtocol, RandomAccessCollection {
-  public let _syntaxNode: Syntax
-  private let elements: [DefinitionSyntax]
-
-  public init?(_ node: some SyntaxProtocol) {
-    guard node.kind == .plusCalDefinitionList else { return nil }
-    var elements: [DefinitionSyntax] = []
-    for child in node.children(viewMode: .all) {
-      guard let definition = DefinitionSyntax(child) else { return nil }
-      elements.append(definition)
-    }
-    self._syntaxNode = node._syntaxNode
-    self.elements = elements
-  }
-
-  public init(_ elements: [DefinitionSyntax]) {
-    self = Self(Syntax(root: RawSyntax(.plusCalDefinitionList, elements.map { $0._syntaxNode.raw })))!
-  }
-
-  public var startIndex: Int { elements.startIndex }
-  public var endIndex: Int { elements.endIndex }
-  public subscript(index: Int) -> DefinitionSyntax { elements[index] }
-}
-
 /// A positioned TLA+ declaration embedded in a PlusCal definition block.
 public enum DefinitionSyntax: SyntaxProtocol {
   case `operator`(OperatorDeclSyntax)
   case function(FunctionDeclSyntax)
+  case prefix(PrefixOperatorDeclSyntax)
+  case postfix(PostfixOperatorDeclSyntax)
+  case infix(InfixOperatorDeclSyntax)
 
   public init?(_ node: some SyntaxProtocol) {
-    if let definition = OperatorDeclSyntax(node) {
+    switch node.kind {
+    case .operatorDeclaration:
+      guard let definition = OperatorDeclSyntax(node) else { return nil }
       self = .operator(definition)
-    } else if let function = FunctionDeclSyntax(node) {
-      self = .function(function)
-    } else {
+    case .functionDeclaration:
+      guard let definition = FunctionDeclSyntax(node) else { return nil }
+      self = .function(definition)
+    case .prefixOperatorDeclaration:
+      guard let definition = PrefixOperatorDeclSyntax(node) else { return nil }
+      self = .prefix(definition)
+    case .postfixOperatorDeclaration:
+      guard let definition = PostfixOperatorDeclSyntax(node) else { return nil }
+      self = .postfix(definition)
+    case .infixOperatorDeclaration:
+      guard let definition = InfixOperatorDeclSyntax(node) else { return nil }
+      self = .infix(definition)
+    default:
       return nil
     }
   }
@@ -359,28 +349,31 @@ public enum DefinitionSyntax: SyntaxProtocol {
   public var _syntaxNode: Syntax {
     switch self {
     case .operator(let definition): definition._syntaxNode
-    case .function(let function): function._syntaxNode
+    case .function(let definition): definition._syntaxNode
+    case .prefix(let definition): definition._syntaxNode
+    case .postfix(let definition): definition._syntaxNode
+    case .infix(let definition): definition._syntaxNode
     }
   }
 
   public var body: ExprSyntax {
     switch self {
     case .operator(let definition): definition.body
-    case .function(let function): function.body
+    case .function(let definition): definition.body
+    case .prefix(let definition): definition.body
+    case .postfix(let definition): definition.body
+    case .infix(let definition): definition.body
     }
   }
 
-  public var name: IdentifierSyntax {
-    switch self {
-    case .operator(let definition): definition.name
-    case .function(let function): function.name
-    }
-  }
-
+  /// The original identifier or operator symbol at the definition head.
   public var nameToken: TokenSyntax {
     switch self {
     case .operator(let definition): definition.nameToken
-    case .function(let function): function.nameToken
+    case .function(let definition): definition.nameToken
+    case .prefix(let definition): definition.operator
+    case .postfix(let definition): definition.operator
+    case .infix(let definition): definition.operator
     }
   }
 }
@@ -457,30 +450,7 @@ public struct VariableDeclSyntax: SyntaxProtocol {
   public var initialValue: ExprSyntax? { bindings[0].initialValue }
 }
 
-/// The positioned collection of bindings under one declaration keyword.
-public struct VariableBindingListSyntax: SyntaxProtocol, RandomAccessCollection {
-  public let _syntaxNode: Syntax
-  private let elements: [VariableBindingSyntax]
-
-  public init?(_ node: some SyntaxProtocol) {
-    guard node.kind == .plusCalVariableBindingList else { return nil }
-    var elements: [VariableBindingSyntax] = []
-    for child in node.children(viewMode: .all) {
-      guard let binding = VariableBindingSyntax(child) else { return nil }
-      elements.append(binding)
-    }
-    self._syntaxNode = node._syntaxNode
-    self.elements = elements
-  }
-
-  public init(_ elements: [VariableBindingSyntax]) {
-    self = Self(Syntax(root: RawSyntax(.plusCalVariableBindingList, elements.map { $0._syntaxNode.raw })))!
-  }
-
-  public var startIndex: Int { elements.startIndex }
-  public var endIndex: Int { elements.endIndex }
-  public subscript(index: Int) -> VariableBindingSyntax { elements[index] }
-
+extension VariableBindingListSyntax {
   static func formattedBindings(
     _ bindings: [VariableBindingSyntax], firstPrefix: String, terminatingSemicolon: Bool = false
   ) -> RawSyntax {
@@ -749,7 +719,7 @@ public struct AssignmentStmtSyntax: SyntaxProtocol {
   public let _syntaxNode: Syntax
   public let target: IdentifierSyntax
   public let targetToken: TokenSyntax
-  public let indexedTarget: IndexedAssignmentTargetSyntax?
+  /// The structured target when a base identifier has one or more selectors.
   public let path: AssignmentPathSyntax?
 
   public init?(_ node: some SyntaxProtocol) {
@@ -758,10 +728,9 @@ public struct AssignmentStmtSyntax: SyntaxProtocol {
     guard (3...4).contains(children.count),
       let op = TokenSyntax(children[1]), op.tokenKind == .punctuation, op.text == ":=", children[2].is(ExprSyntax.self)
     else { return nil }
-    let indexedTarget = IndexedAssignmentTargetSyntax(children[0])
     let path = AssignmentPathSyntax(children[0])
-    guard let target = path?.name ?? indexedTarget?.name ?? identifier(children[0]),
-      let targetToken = path?.nameToken ?? indexedTarget?.nameToken ?? TokenSyntax(children[0])
+    guard let target = path?.name ?? identifier(children[0]),
+      let targetToken = path?.nameToken ?? TokenSyntax(children[0])
     else { return nil }
     if children.count == 4 {
       guard let separator = TokenSyntax(children[3]), separator.tokenKind == .punctuation, separator.text == ";"
@@ -770,7 +739,6 @@ public struct AssignmentStmtSyntax: SyntaxProtocol {
     self._syntaxNode = node._syntaxNode
     self.target = target
     self.targetToken = targetToken
-    self.indexedTarget = indexedTarget
     self.path = path
   }
 
@@ -782,19 +750,8 @@ public struct AssignmentStmtSyntax: SyntaxProtocol {
     self.init(rawTarget: .leaf(target.text, .identifier), value: value, trailingSemicolon: trailingSemicolon)
   }
 
-  public init(target: IdentifierSyntax, index: ExprSyntax, value: ExprSyntax, trailingSemicolon: Bool = true) {
-    let indexedTarget = IndexedAssignmentTargetSyntax(name: target, index: index)
-    self.init(rawTarget: indexedTarget._syntaxNode.raw, value: value, trailingSemicolon: trailingSemicolon)
-  }
-
   public init(target: AssignmentPathSyntax, value: ExprSyntax, trailingSemicolon: Bool = true) {
-    let rawTarget: RawSyntax
-    if target.components.count == 1, case .index(let index) = target.components[0], index.indices.count == 1 {
-      rawTarget = RawSyntax(.plusCalIndexedAssignmentTarget, [target.nameToken._syntaxNode.raw] + index._syntaxNode.raw.children)
-    } else {
-      rawTarget = target._syntaxNode.raw
-    }
-    self.init(rawTarget: rawTarget, value: value, trailingSemicolon: trailingSemicolon)
+    self.init(rawTarget: target._syntaxNode.raw, value: value, trailingSemicolon: trailingSemicolon)
   }
 
   private init(rawTarget: RawSyntax, value: ExprSyntax, trailingSemicolon: Bool) {
@@ -806,7 +763,6 @@ public struct AssignmentStmtSyntax: SyntaxProtocol {
     self = Self(Syntax(root: RawSyntax(.plusCalAssignmentStmt, fields)))!
   }
 
-  public var index: ExprSyntax? { indexedTarget?.index }
   public var assignmentOperator: TokenSyntax { TokenSyntax(children(viewMode: .all)[1])! }
   public var value: ExprSyntax { ExprSyntax(children(viewMode: .all)[2])! }
   public var trailingSemicolon: TokenSyntax? {

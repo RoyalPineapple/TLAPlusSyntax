@@ -31,7 +31,7 @@ import Testing
   #expect(macros[0].trailingSemicolon?.text == ";")
   #expect(macros[1].parameters.isEmpty)
   #expect(macros[1].nameToken.trimmedRange.lowerBound.utf8Offset > preamble.utf8.count)
-  #expect(algorithm.definitionBlock?.definitions.first?.name.text == "Pick")
+  #expect(algorithm.definitionBlock?.definitions.first?.nameToken.text == "Pick")
 
   let run = macros[1].statements
   try #require(run.count == 2)
