@@ -84,7 +84,9 @@ public enum ParseDiagnosticsGenerator {
         else { return Diagnostic(diagnostic: diagnostic, fixIts: []) }
       }
 
-      if delimiter == .tuple,
+      // A closing delimiter can extend a neighboring punctuation token, or
+      // complete a compact operator such as (+) in a selector argument.
+      if delimiter == .tuple || group.kind == .expression(.subexpressionApplication),
         (try? token._syntaxNode.checkTokenBoundaries(replacingWith: .leaf(spelling), within: root.id)) == nil
       {
         return Diagnostic(diagnostic: diagnostic, fixIts: [])
@@ -156,6 +158,8 @@ public enum ParseDiagnosticsGenerator {
       case (.parenthesis, .expression(.operatorApplication)), (.bracket, .expression(.functionEvaluation)),
         (.bracket, .functionDeclaration):
         1
+      case (.parenthesis, .expression(.subexpressionApplication)):
+        2
       default:
         nil
       }
