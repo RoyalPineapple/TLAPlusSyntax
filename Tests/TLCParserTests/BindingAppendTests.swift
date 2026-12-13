@@ -8,7 +8,7 @@ import Testing
   let check = try DirectiveSyntax(.checkDeadlock, values: [.init(boolean: false)])
   let original = ConfigurationSyntax(directives: [emptySection, check])
   let positionedSection = try #require(original.directives.first)
-  let binding = try ConstantBindingSyntax(name: IdentifierSyntax(validating: "Limit"), value: .init(integer: 2))
+  let binding = try ConstantBindingSyntax(name: ConfigNameSyntax(validating: "Limit"), value: .init(integer: 2))
 
   #expect(throws: SyntaxError.staleOccurrence) {
     try original.appendingBinding(binding, to: emptySection.id)
@@ -70,7 +70,7 @@ import Testing
   #expect(parsedBindings.last?.module?.text == "NEXT")
   #expect(parsedBindings.last?.value.literal?.text == "INVARIANT")
 
-  let second = try ConstantBindingSyntax(name: IdentifierSyntax(validating: "Second"), value: .init(integer: -1))
+  let second = try ConstantBindingSyntax(name: ConfigNameSyntax(validating: "Second"), value: .init(integer: -1))
   let defaultLayout = try original.appendingBinding(second, to: section.id)
   let defaultExpected = Array((prelude + target + "\r\n  Second = -1" + postlude).utf8)
   #expect(defaultLayout.syntaxTextBytes == defaultExpected)
@@ -84,7 +84,7 @@ import Testing
   let original = TLCParser.Parser.parse(source: source)
   #expect(original.diagnostics.isEmpty)
   let section = try #require(original.directives.first)
-  let name = try IdentifierSyntax(validating: "Added")
+  let name = try ConfigNameSyntax(validating: "Added")
   let keyword = try ConfigValueSyntax(modelValue: "INVARIANT")
   let scalar = try ConstantBindingSyntax(name: name, value: keyword)
   let set = try ConstantBindingSyntax(name: name, value: .init(elements: [keyword]))
@@ -109,7 +109,7 @@ import Testing
 }
 
 @Test func configAppendRejectsMalformedInputsAndWrongOccurrenceRoles() throws {
-  let binding = try ConstantBindingSyntax(name: IdentifierSyntax(validating: "Added"), value: .init(integer: 2))
+  let binding = try ConstantBindingSyntax(name: ConfigNameSyntax(validating: "Added"), value: .init(integer: 2))
   let source = "CONSTANT First = 1\r\nINVARIANT Safe"
   let original = TLCParser.Parser.parse(source: source)
   let section = try #require(original.directives.first)

@@ -2,16 +2,19 @@ package enum FixedPunctuation {
   /// Fixed spellings from the SANY token vocabulary, in descending byte length
   /// within each leading-byte bucket. Parsing assigns their role and identity.
   package static let spellingsByFirstByte: [UInt8: [[UInt8]]] = {
-    let spellings = #"""
+    let punctuation = #"""
       = == => =< =| # ## ' ^ ^^ ^+ ^* ^# ~ ~> - -- -. -| -|- -+-> ---> -> * ** + ++
       < <= <: <=> <> << <- > >= >> >>_ . .. ... | || |- |= |-> |} & && $ $$ ?? % %% @ @@ ∷
       ! !! : :: :> := ::= ( (+) (-) (.) (/) (\X) ) [ [] []ASSUME []PROVE ] ]_ { {| } , ;
-      / // /\ /= \ \/ \A \AA \E \EE \X \approx \asymp \bigcirc \bullet \cap \cdot \circ
-      \cong \cup \div \doteq \equiv \geq \gg \in \intersect \land \leq \ll \lnot \lor
+      / // /\ /= \ \/ \X \approx \asymp \bigcirc \bullet \cap \cdot \circ
+      \cong \cup \div \doteq \equiv \geq \gg \intersect \land \leq \ll \lnot \lor
       \neg \notin \o \odot \ominus \oplus \oslash \otimes \prec \preceq \propto \sim
       \simeq \sqcap \sqcup \sqsubset \sqsubseteq \sqsupset \sqsupseteq \star
       \subset \subseteq \succ \succeq \supset \supseteq \times \union \uplus \wr ⟨ ⟩ ⟩_
       """#.split(whereSeparator: \.isWhitespace).map { Array($0.utf8) }
+    let quantifiers = QuantifiedExprSyntax.Quantifier.allCases.filter { $0.tokenKind == .punctuation }
+    let spellings = punctuation + quantifiers.map { Array($0.rawValue.utf8) }
+      + MembershipSpelling.allCases.map { Array($0.rawValue.utf8) }
     return Dictionary(grouping: spellings, by: { $0[0] }).mapValues { bucket in
       bucket.sorted { $0.count > $1.count }
     }
@@ -28,12 +31,11 @@ package enum StructuralPunctuation: String {
 
   package func matches(_ kind: TokenKind, _ text: String) -> Bool {
     guard kind == .punctuation else { return false }
-    let alternate = switch self {
-    case .definingOperator: "≜"
-    case .substitutionArrow: "←"
-    case .labelSeparator: "∷"
+    return switch self {
+    case .definingOperator: text == rawValue || text == "≜"
+    case .substitutionArrow: text == rawValue || text == "←"
+    case .labelSeparator: LabeledExprSyntax.Separator(rawValue: text) != nil
     }
-    return text == rawValue || text == alternate
   }
 }
 
@@ -62,7 +64,13 @@ package enum BasedNaturalPrefix {
   }
 }
 
-/// A spelling family for a tuple's opening or closing token.
+/// The written membership token used before a binding domain.
+public enum MembershipSpelling: String, Sendable, CaseIterable {
+  case ascii = "\\in"
+  case unicode = "∈"
+}
+
+/// A spelling family for angle delimiters in tuples and nonstuttering actions.
 public enum TupleDelimiter: String, Sendable {
   /// The raw value is the opening token's spelling.
   case ascii = "<<"
@@ -74,7 +82,9 @@ public enum TupleDelimiter: String, Sendable {
     spelling == ">>" || spelling == "⟩"
   }
 
+  var actionClosingSpelling: String { self == .ascii ? ">>_" : "⟩_" }
+
   package static func isActionClosing(_ spelling: String) -> Bool {
-    spelling == ">>_" || spelling == "⟩_"
+    spelling == Self.ascii.actionClosingSpelling || spelling == Self.unicode.actionClosingSpelling
   }
 }

@@ -11,8 +11,8 @@ import TLAPlusSyntax
   let directive = try #require(parsed.directives.first)
   let binding = try #require(directive.bindings.first)
   let replacement = try ConstantBindingSyntax(
-    name: IdentifierSyntax(validating: "Nat"), operation: .substitution,
-    module: IdentifierSyntax(validating: "ZSequences"), value: ConfigValueSyntax(identifier: "ZSequencesNat")
+    name: ConfigNameSyntax(validating: "Nat"), operation: .substitution,
+    module: "ZSequences", value: ConfigValueSyntax(identifier: "ZSequencesNat")
   )
   #expect(parsed.diagnostics.isEmpty)
   #expect(binding.operation == .equals)
@@ -38,7 +38,7 @@ import TLAPlusSyntax
   #expect(bindings.last?.value.literal?.text == "LimitDef")
   #expect(reparsed.directives.last?.directiveKind == .postcondition)
 
-  let equality = try ConstantBindingSyntax(name: IdentifierSyntax(validating: "Nat"), value: .init(integer: 1))
+  let equality = try ConstantBindingSyntax(name: ConfigNameSyntax(validating: "Nat"), value: .init(integer: 1))
   let editedBinding = try #require(edited.directives.first?.bindings.first)
   #expect(try edited.replacingBinding(editedBinding.id, with: equality).syntaxTextBytes == bytes)
 }
@@ -58,7 +58,7 @@ import TLAPlusSyntax
   #expect(throws: SyntaxError.wouldDiscardComments) {
     try parsed.replacingDirective(directive.id, with: postcondition)
   }
-  let override = try ConstantBindingSyntax(name: IdentifierSyntax(validating: "Nat"), operation: .substitution,
+  let override = try ConstantBindingSyntax(name: ConfigNameSyntax(validating: "Nat"), operation: .substitution,
     value: ConfigValueSyntax(identifier: "NatDef"))
   #expect(throws: SyntaxError.wouldDiscardComments) {
     try parsed.replacingBinding(binding.id, with: override)
@@ -82,7 +82,7 @@ import TLAPlusSyntax
   #expect(parsed.diagnostics.isEmpty)
   let directive = try #require(parsed.directives.first)
   let first = try #require(directive.bindings.first)
-  let replacement = try ConstantBindingSyntax(name: IdentifierSyntax(validating: "X"), value: .init(integer: 1))
+  let replacement = try ConstantBindingSyntax(name: ConfigNameSyntax(validating: "X"), value: .init(integer: 1))
   let edited = try parsed.replacingBinding(first.id, with: replacement)
   #expect(edited.description == "CONSTANTS X = 1 Y=2 POSTCONDITION Accepted")
   let reparsed = TLCParser.Parser.parse(source: edited.syntaxTextBytes)

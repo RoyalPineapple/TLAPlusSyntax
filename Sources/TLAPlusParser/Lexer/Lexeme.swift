@@ -36,6 +36,17 @@ extension Lexer {
       tokenKind == .delimiter && spelling.first == 45 && keyword.tokenKind == .keyword && keyword.text == "MODULE"
     }
 
+    var quantifier: QuantifiedExprSyntax.Quantifier? {
+      guard tokenKind == .punctuation || tokenKind == .keyword,
+        let quantifier = QuantifiedExprSyntax.Quantifier(rawValue: text), quantifier.tokenKind == tokenKind
+      else { return nil }
+      return quantifier
+    }
+
+    var isMembershipOperator: Bool {
+      tokenKind == .punctuation && MembershipSpelling(rawValue: text) != nil
+    }
+
     var tupleOpening: TupleDelimiter? {
       tokenKind == .punctuation ? TupleDelimiter(rawValue: text) : nil
     }

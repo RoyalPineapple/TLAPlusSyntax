@@ -76,11 +76,6 @@ extension NewProofSymbolSyntax {
     fileprivate var permitsSignature: Bool { self != .variable && self != .variables }
   }
 
-  public enum MembershipSpelling: String, Sendable {
-    case ascii = "\\in"
-    case unicode = "∈"
-  }
-
   public init(
     name: IdentifierSyntax, qualifier: Qualifier? = nil, includesNew: Bool = true,
     domain: ExprSyntax? = nil, membership: MembershipSpelling = .ascii
@@ -139,7 +134,9 @@ extension NewProofSymbolSyntax {
   }
 
   public var membershipOperator: TokenSyntax? {
-    children(viewMode: .all).lazy.compactMap { TokenSyntax($0) }.first { $0.text == "\\in" || $0.text == "∈" }
+    children(viewMode: .all).lazy.compactMap { TokenSyntax($0) }.first {
+      $0.tokenKind == .punctuation && MembershipSpelling(rawValue: $0.text) != nil
+    }
   }
 
   public var domain: ExprSyntax? { children(viewMode: .all).last.flatMap { ExprSyntax($0) } }
@@ -165,8 +162,7 @@ func requireCompleteProofSyntax(
   _ node: Syntax, allowsObligations: Bool = true, allowsProofStepReferences: Bool = true,
   allowsLeadingPreviousFact: Bool = false
 ) throws {
-  let range = node.position.utf8Offset..<node.endPosition.utf8Offset
-  if let issue = node.parseDiagnostics.first(where: { $0.range.overlaps(range) }) { throw issue }
+  if let issue = node.overlappingParseDiagnostic { throw issue }
   var pending = [(node.raw, allowsLeadingPreviousFact)]
   while let (child, allowsLeadingPreviousFact) = pending.popLast() {
     if child.kind == .expression(.assumeProve), !allowsObligations { throw SyntaxError.expectedExpression }

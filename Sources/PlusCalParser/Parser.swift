@@ -101,7 +101,8 @@ public struct Parser {
           moduleBoundaries: structure.moduleBoundaries
         )
       },
-      dialect: dialect
+      dialect: dialect,
+      explicitAlgorithmEnd: algorithmEnd.map { AbsolutePosition(utf8Offset: $0) }
     )
   }
 

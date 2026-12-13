@@ -3,6 +3,7 @@ import TLAPlusSyntax
 public enum PlusCalSyntaxError: Error, Equatable, Sendable {
   case incompleteAlgorithm
   case expectedLabel
+  case expectedStatement
   case expectedVariableInitializer
   case expectedDefinitionBody
   case expectedAssignmentValue
@@ -78,6 +79,7 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
   /// The UTF-8 byte range of the recognized algorithm comment in this revision.
   public let algorithmRange: Range<Int>?
   public let dialect: AlgorithmSyntax.Dialect?
+  package let explicitAlgorithmEnd: AbsolutePosition?
   /// The UTF-8 byte range of the retained translation in this revision.
   public let translationRange: Range<Int>?
   /// The unique region after the algorithm in its module or in standalone headerless source.
@@ -91,7 +93,8 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     diagnostics: [ParseDiagnostic],
     translationRange: Range<Int>? = nil,
     translationRegion: TranslationRegion? = nil,
-    dialect: AlgorithmSyntax.Dialect? = nil
+    dialect: AlgorithmSyntax.Dialect? = nil,
+    explicitAlgorithmEnd: AbsolutePosition? = nil
   ) {
     let children: [RawSyntax]
     let typedDialect: AlgorithmSyntax.Dialect?
@@ -131,10 +134,11 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
       return range
     }
     self.init(
-      root: Syntax(root: RawSyntax(.plusCalSourceFile, children)),
+      root: Syntax(root: RawSyntax(.plusCalSourceFile, children), diagnostics: diagnostics),
       diagnostics: diagnostics,
       algorithmRange: algorithmRange,
       dialect: typedDialect ?? dialect,
+      explicitAlgorithmEnd: explicitAlgorithmEnd,
       translationRange: translationRange,
       translationRegion: translationRange == nil ? nil : translationRegion,
       translationStatus: translationRange == nil ? .absent : .unverified
@@ -146,6 +150,7 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     diagnostics: [ParseDiagnostic],
     algorithmRange: Range<Int>?,
     dialect: AlgorithmSyntax.Dialect?,
+    explicitAlgorithmEnd: AbsolutePosition?,
     translationRange: Range<Int>?,
     translationRegion: TranslationRegion?,
     translationStatus: TranslationStatus
@@ -154,6 +159,7 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     self.diagnostics = diagnostics
     self.algorithmRange = algorithmRange
     self.dialect = dialect
+    self.explicitAlgorithmEnd = explicitAlgorithmEnd
     self.translationRange = translationRange
     self.translationRegion = translationRegion
     self.translationStatus = translationStatus
@@ -186,6 +192,35 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
       pending.append(contentsOf: node.children(viewMode: .all).reversed())
     }
     return false
+  }
+
+  /// Assemble a candidate for PlusCalParser's complete layout check.
+  /// A nil result indicates that the caller supplied the selected occurrence itself.
+  package func assemblingStatementReplacement(
+    _ id: SyntaxIdentifier, with statement: StatementSyntax, discardingInternalComments: Bool
+  ) throws -> Self? {
+    let algorithm = try requireSingleCompleteAlgorithm()
+    guard let target = root.node(at: id) else { throw SyntaxError.staleOccurrence }
+    guard StatementSyntax(target) != nil, let parent = target.parent,
+      [.plusCalStatementList, .plusCalLabeledStmt, .plusCalIfStmt].contains(parent.kind)
+    else { throw PlusCalSyntaxError.expectedStatement }
+    if statement.id == id { return nil }
+    guard !Self.containsRecoverySyntax(Syntax(statement)) else { throw PlusCalSyntaxError.incompleteAlgorithm }
+    try StatementSyntax.checkDialect(algorithm.dialect, in: [statement])
+    try ModuleSyntax.checkRemoval(of: target, discardingInternalComments: discardingInternalComments)
+
+    let donor = statement._syntaxNode.raw
+    let trivia = try checkedExpressionTrivia(Trivia(bytes: target.raw.leadingTrivia + donor.leadingTrivia))
+    let replacement = donor.withLeadingTrivia(trivia)
+    guard let updated = algorithm._syntaxNode.replacingRawDescendant(target, with: replacement) else {
+      throw SyntaxError.staleOccurrence
+    }
+    guard AlgorithmSyntax.isSinglePhysicalComment(Syntax(root: updated).syntaxTextBytes) else {
+      throw PlusCalSyntaxError.invalidPhysicalComment
+    }
+    return replacingAlgorithm(
+      with: updated, editedNode: target, byteDelta: Syntax(root: replacement).totalLength.utf8Length - target.totalLength.utf8Length
+    )
   }
 
   /// Replace one label spelling and invalidate any retained translation.
@@ -323,7 +358,7 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
       let current = selector.indices.first(where: { $0.id == id })
     else { throw PlusCalSyntaxError.expectedAssignmentIndex }
     return try self.replacingExpression(
-      current, with: groupEmbeddedExpression(index, protecting: ","), in: algorithm, protecting: ":=",
+      current, with: index, in: algorithm, protecting: ":=",
       afterIndexSeparator: true, discardingInternalComments: discardingInternalComments
     )
   }
@@ -490,11 +525,14 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
   }
 
   private func replacingExpression(
-    _ current: ExprSyntax, with expression: ExprSyntax, in algorithm: AlgorithmSyntax,
+    _ current: ExprSyntax, with donor: ExprSyntax, in algorithm: AlgorithmSyntax,
     protecting delimiter: String? = nil, separatingFromWord: Bool = false,
     allowingPreviousValue: Bool = false, afterIndexSeparator: Bool = false, discardingInternalComments: Bool
   ) throws -> Self {
-    guard !Self.containsRecoverySyntax(Syntax(expression)) else { throw PlusCalSyntaxError.incompleteAlgorithm }
+    let source = Syntax(donor)
+    if let issue = source.overlappingParseDiagnostic { throw issue }
+    guard !Self.containsRecoverySyntax(source) else { throw PlusCalSyntaxError.incompleteAlgorithm }
+    let expression = afterIndexSeparator ? groupEmbeddedExpression(donor, protecting: ",") : donor
     switch expression.expressionKind {
     case .operatorReference, .lambda, .assumeProve, .proofStepReference:
       throw SyntaxError.expectedExpression
@@ -520,20 +558,21 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
     let tokens = checkFirstToken || checkLastToken ? protectedExpression.tokens() : []
     let joinsPreviousWord = checkFirstToken && tokens.first.map(Self.isWordToken) == true
     let joinsFollowingWord = checkLastToken && tokens.last.map(Self.isWordToken) == true
-    let expression: ExprSyntax
+    let adjustedExpression: ExprSyntax
     if joinsPreviousWord || joinsFollowingWord {
       if case .junctionList = protectedExpression.expressionKind {
-        expression = .parentheses(protectedExpression)
+        adjustedExpression = .parentheses(protectedExpression)
       } else {
-        expression = .parentheses(protectedExpression.trimmed)
+        adjustedExpression = .parentheses(protectedExpression.trimmed)
       }
     } else {
-      expression = protectedExpression
+      adjustedExpression = protectedExpression
     }
-    guard PlusCalExpressionBoundary.firstDelimiter(in: expression, afterIndexSeparator: afterIndexSeparator) == nil else {
+    guard PlusCalExpressionBoundary.firstDelimiter(in: adjustedExpression, afterIndexSeparator: afterIndexSeparator) == nil
+    else {
       throw PlusCalSyntaxError.unexpectedExpressionDelimiter
     }
-    let replacement = expression._syntaxNode.raw.withExpressionTrivia(currentRaw.leadingTrivia)
+    let replacement = adjustedExpression._syntaxNode.raw.withExpressionTrivia(currentRaw.leadingTrivia)
     let currentBytes = current.syntaxTextBytes
     let replacementBytes = Syntax(root: replacement).syntaxTextBytes
     if currentBytes == replacementBytes { return self }
@@ -612,6 +651,7 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
       diagnostics: self.diagnostics,
       algorithmRange: self.algorithmRange.map { $0.lowerBound..<($0.upperBound + byteDelta) },
       dialect: self.dialect,
+      explicitAlgorithmEnd: self.explicitAlgorithmEnd?.advanced(by: byteDelta),
       translationRange: translationRange,
       translationRegion: translationRegion,
       translationStatus: translationRange == nil ? .absent : .stale
@@ -630,6 +670,7 @@ public struct SourceFileSyntax: CustomStringConvertible, Sendable {
       diagnostics: diagnostics,
       algorithmRange: algorithmRange,
       dialect: dialect,
+      explicitAlgorithmEnd: explicitAlgorithmEnd,
       translationRange: region.range,
       translationRegion: region,
       translationStatus: .stale

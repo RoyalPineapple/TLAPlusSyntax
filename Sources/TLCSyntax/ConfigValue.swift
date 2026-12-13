@@ -66,20 +66,33 @@ public struct ConfigValueSyntax: SyntaxProtocol {
   }
 
   public init(identifier spelling: String) throws {
-    guard Self.isIdentifier(spelling) else { throw ConfigurationSyntaxError.invalidIdentifier(spelling) }
+    guard ConfigNameSyntax.accepts(spelling) else { throw ConfigurationSyntaxError.invalidIdentifier(spelling) }
     self.init(kind: .identifier, fields: [.leaf(spelling, .identifier)])
   }
 
   /// Build a model-value word for a constant value position.
   /// A directive spelling is permitted in this role.
   public init(modelValue spelling: String) throws {
-    guard Self.isIdentifier(spelling, allowingDirectiveName: true) else { throw ConfigurationSyntaxError.invalidIdentifier(spelling) }
+    guard ConfigNameSyntax.accepts(spelling, allowingDirectiveName: true) else { throw ConfigurationSyntaxError.invalidIdentifier(spelling) }
     self.init(kind: .identifier, fields: [.leaf(spelling, .identifier)])
   }
 
   public init(integer value: Int) {
-    let magnitude = RawSyntax.leaf(String(value.magnitude), .integer)
-    self.init(kind: .integer, fields: value < 0 ? [.leaf("-"), magnitude] : [magnitude])
+    self.init(integerMagnitude: String(value.magnitude), hasMinus: value < 0)
+  }
+
+  /// Construct a numeral with its written digits, base marker and optional minus sign.
+  /// Supply the spelling without whitespace or comments. The sign is a separate token.
+  public init(integerSpelling spelling: String) throws {
+    let hasMinus = spelling.utf8.first == UInt8(ascii: "-")
+    let magnitude = hasMinus ? spelling.dropFirst() : spelling[...]
+    guard IntegerLiteralExprSyntax.acceptsSpelling(magnitude.utf8) else { throw SyntaxError.invalidNumeral(spelling) }
+    self.init(integerMagnitude: String(magnitude), hasMinus: hasMinus)
+  }
+
+  private init(integerMagnitude: String, hasMinus: Bool) {
+    let numeral = RawSyntax.leaf(integerMagnitude, .integer)
+    self.init(kind: .integer, fields: hasMinus ? [.leaf("-"), numeral] : [numeral])
   }
 
   public init(string content: String) {
@@ -138,20 +151,6 @@ public struct ConfigValueSyntax: SyntaxProtocol {
 
   var contextualDirectiveName: String? {
     tokens().first { $0.tokenKind == .identifier && DirectiveKind(rawValue: $0.text) != nil }?.text
-  }
-
-  static func isIdentifier(_ spelling: String, allowingDirectiveName: Bool = false) -> Bool {
-    guard allowingDirectiveName || DirectiveKind(rawValue: spelling) == nil, spelling != "TRUE", spelling != "FALSE" else { return false }
-    if spelling.hasPrefix("WF_") || spelling.hasPrefix("SF_") { return spelling.utf8.count == 3 }
-    var hasLetter = false
-    for byte in spelling.utf8 {
-      switch byte {
-      case 65...90, 97...122: hasLetter = true
-      case 48...57, 95: break
-      default: return false
-      }
-    }
-    return hasLetter
   }
 }
 

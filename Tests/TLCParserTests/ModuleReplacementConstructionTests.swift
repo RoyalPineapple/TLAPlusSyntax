@@ -5,8 +5,8 @@ import TLAPlusSyntax
 
 @Test(arguments: [false, true])
 func moduleReplacementBuilderRoundTripsItsSelectedSpacing(_ spaced: Bool) throws {
-  let name = try IdentifierSyntax(validating: "Nat")
-  let module = try IdentifierSyntax(validating: "ZSequences")
+  let name = try ConfigNameSyntax(validating: "Nat")
+  let module = "ZSequences"
   let value = try ConfigValueSyntax(identifier: "ZSequencesNat")
   let binding = spaced
     ? try ConstantBindingSyntax(name: name, operation: .substitution, module: module, spaceAfterModule: true, value: value)
@@ -26,7 +26,7 @@ func moduleReplacementBuilderRoundTripsItsSelectedSpacing(_ spaced: Bool) throws
 }
 
 @Test func unqualifiedReplacementBuilderKeepsTheSeparator() throws {
-  let binding = try ConstantBindingSyntax(name: IdentifierSyntax(validating: "Limit"), operation: .substitution,
+  let binding = try ConstantBindingSyntax(name: ConfigNameSyntax(validating: "Limit"), operation: .substitution,
     value: ConfigValueSyntax(identifier: "LimitDef"))
   let config = try ConfigurationSyntax(directives: [DirectiveSyntax(.constant, bindings: [binding])])
   let expected = Array("CONSTANT Limit <- LimitDef\n".utf8)
@@ -52,12 +52,12 @@ func moduleReplacementBuilderRoundTripsItsSelectedSpacing(_ spaced: Bool) throws
   #expect(parsed.endOfFileToken.position.utf8Offset == 0)
 }
 
-@Test func equalityBuilderPreservesItsInitializerSignatureAndUnqualifiedSpelling() throws {
+@Test func equalityBuilderAcceptsConfigNamesAndPreservesUnqualifiedSpelling() throws {
   let makeBinding: (
-    IdentifierSyntax, [IdentifierSyntax], [ConfigValueSyntax],
-    ConstantBindingSyntax.Operation, IdentifierSyntax?, ConfigValueSyntax
+    ConfigNameSyntax, [ConfigNameSyntax], [ConfigValueSyntax],
+    ConstantBindingSyntax.Operation, String?, ConfigValueSyntax
   ) throws -> ConstantBindingSyntax = ConstantBindingSyntax.init(name:nameSuffix:arguments:operation:module:value:)
-  let binding = try makeBinding(IdentifierSyntax(validating: "CharSetSize"), [], [], .equals, nil, .init(integer: 2))
+  let binding = try makeBinding(ConfigNameSyntax(validating: "CharSetSize"), [], [], .equals, nil, .init(integer: 2))
   let config = try ConfigurationSyntax(directives: [DirectiveSyntax(.constant, bindings: [binding])])
   let expected = Array("CONSTANT CharSetSize = 2\n".utf8)
   #expect(config.syntaxTextBytes == expected)
@@ -71,8 +71,8 @@ func moduleReplacementBuilderRoundTripsItsSelectedSpacing(_ spaced: Bool) throws
 }
 
 @Test func moduleQualifiedEqualityUsesItsExistingDefaultSpacing() throws {
-  let binding = try ConstantBindingSyntax(name: IdentifierSyntax(validating: "Size"),
-    module: IdentifierSyntax(validating: "Other"), value: .init(integer: 2))
+  let binding = try ConstantBindingSyntax(name: ConfigNameSyntax(validating: "Size"),
+    module: "Other", value: .init(integer: 2))
   let config = try ConfigurationSyntax(directives: [DirectiveSyntax(.constant, bindings: [binding])])
   let expected = Array("CONSTANT Size = [Other] 2\n".utf8)
   #expect(config.syntaxTextBytes == expected)
