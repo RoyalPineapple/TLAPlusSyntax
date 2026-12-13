@@ -3,14 +3,16 @@
 ## Active revision
 
 The [0.0.8 release](https://github.com/RoyalPineapple/TLAPlusSyntax/releases/tag/0.0.8)
-at `5e2b81d` includes contextual PlusCal assignment fields. The working
-tree has since changed the representation of assignments, statement labels
-and proofs. Use the [migration examples](../README.md#structured-proofs)
-for this checkout. The measurements below identify their own revisions.
+at `5e2b81d` recorded contextual PlusCal assignment fields. For current
+client code, use the [structured proof examples](../README.md#structured-proofs),
+[PlusCal migration notes](../README.md#pluscal) and
+[configuration guide](Configuration.md). The measurements below identify
+their own revisions.
 
-Keep subsequent work in small draft PRs. Before opting a validated change
-into auto-merge, verify the expected head and all four required GitHub
-Actions checks on the latest base.
+Keep subsequent work in small draft PRs. Verify the expected head and
+required checks against the latest base before enabling auto-merge.
+Use the [release evidence checklist](Plan.md#release-evidence) to assemble
+results for a release candidate.
 
 ## Syntax only
 
@@ -40,10 +42,12 @@ constructor bodies and infix separators. Check the assembled module with
 
 Generated TLA+ views cover the declaration list, imports, variables,
 constants, recursive signatures, symbolic and ordinary operator definitions,
-indexed functions and theorems. Typed `LOCAL` composition retains the qualifier
-and its comments. The generator also emits five PlusCal statement layouts, eight
-collections, including macro arguments and parameters, and their visitor dispatch. The shared iterative walker visits embedded TLA+
-expressions and balances skipped children. [Architecture review](ArchitectureReview.md)
+indexed functions and theorems. Typed `LOCAL` composition retains the
+qualifier and its comments. `ProofSyntax` distinguishes terminal and
+structured proofs. The generator also emits PlusCal statement and
+collection layouts and the TLC directive vocabulary. The language visitors
+use the same iterative walker, including balanced post-visits after skipped
+children. [Architecture review](ArchitectureReview.md)
 
 All 35 pinned PlusCal paths have typed edit checks, including six P-style
 examples. Twenty-five parse strictly. Ten require an explicit
@@ -70,6 +74,12 @@ replace one direct module in a parsed document. Select by occurrence ID,
 even when several siblings have the same name. The document keeps its
 exterior text and EOF. A replacement with its own EOF is rejected.
 [Document edit controls](../Tests/TLAPlusSyntaxBuilderTests/OuterModuleEditingTests.swift)
+
+Use `LetInExprSyntax.positionedDeclarations` with the builder to insert
+before or replace one direct LET member. Use a constant directive's ID
+to append a typed binding to that section. Both edit paths retain
+surrounding source. [Local definition edits](../README.md#inserting-a-local-definition),
+[configuration edits](Configuration.md).
 
 The incremental document API reuses unchanged outer modules and can opt in
 to reuse eligible operator declarations in an unchanged suffix of an edited
@@ -147,7 +157,7 @@ passed before Wave 33 integration.
   with the pinned JAR, Java 21 and verified libraries. The extra theorem
   module is isolated from the general TLA+ corpus classpath.
 
-## Checklist
+## Recovery-era checklist
 
 - [x] Recover and normalize repository state.
 - [x] Complete Wave 33 variable declaration lists.

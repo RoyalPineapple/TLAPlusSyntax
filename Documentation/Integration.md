@@ -32,15 +32,23 @@ Do not add `CompiledProgram`, `ActionID`, macro support, generated machine runti
 
 ## Typed interpolation contract
 
-Structural constructors are sufficient for the first client. Later, add a separate builder for parsed templates. A hole carries a category, structure and optional origin. Interpolating a raw String into an expression is disallowed by default. Demand a validated identifier, a string literal, an integer literal or an explicit syntax fragment. Code examples below use proposed APIs.
+Use structural constructors for direct assembly. Import
+`TLAPlusSyntaxBuilder` to validate a TLA+ expression template. Each
+interpolated value is an `ExprSyntax`. Construct identifiers, strings or
+integers with their typed APIs before interpolation.
 
 ```swift
-let e: TLAPlusSyntax.ExprSyntax = try template(
-    "\(left) * \(right)"
-)
+import TLAPlusSyntax
+import TLAPlusSyntaxBuilder
+
+let e = try TLAPlusSyntax.ExprSyntax(validating: "\(left) * \(right)")
 ```
 
-For `left = a + b` and `right = c` this must represent `(a + b) * c`. A formatting routine that simply concatenates token strings changes the operation. Parse the template with typed holes, substitute the actual nodes and choose parentheses by context. Validate that the reparse has the intended shape. Reject a hole inside a comment, string, partial token or the wrong syntactic category. Check for accidental token fusion at every seam. A structural builder can provide grouping without parsing. Neither API can guarantee hygienic binding without a resolver.
+For `left = a + b` and `right = c` the template prints
+`(a + b) * (c)`. The builder verifies the parenthesized operand
+positions and syntax, including token seams and holes next to strings or
+comments. Keep origin information and binding decisions in the client.
+[Expression builders](../README.md#expression-builders)
 
 ## First real transformation
 

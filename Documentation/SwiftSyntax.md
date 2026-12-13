@@ -50,8 +50,14 @@ diagnostics and source bytes remain available. Callers choose which edits to app
 
 - `RawSyntaxArena` holds contiguous Swift child records rather than upstream's pointer allocator and C shims. The original individually nested array prototype crashed in `swift_arrayDestroy` at 10,000 levels. The current version drains uniquely owned child layouts iteratively. Preserve that test and the shared-child lifetime test in any allocator port.
 - `SyntaxDataArena` retains the root. Positioned `SyntaxData` stores the SwiftSyntax parent link. Siblings share one ARC-managed `SyntaxDataReference` per child enumeration. Unique parent chains drain iteratively on teardown. The local raw records contain Swift references, so the upstream trivial-data slab layout would require a storage migration. Child buffers remain uncached. See the [benchmark results](../Tools/Benchmarks/README.md).
-- `SyntaxProtocol` currently covers modules, expressions, typed expression views and tokens. Several declaration constructors are still plain values. Trivia is stored as bytes on the leading token. Declared token kinds and operator families are a subset.
-- `SyntaxVisitor` uses SwiftSyntax-style callbacks and iterative walking. `SyntaxRewriter` currently rewrites expressions in postorder. Upstream's full rewriting and trivia interfaces are still pending.
+- `SyntaxProtocol` covers positioned declarations and collections as
+  well as modules, expressions and tokens. `DeclSyntax` describes
+  declaration alternatives. Trivia lives on the following token and is
+  exposed as bytes or structured `Trivia`.
+- `SyntaxVisitor` uses iterative typed callbacks. `SyntaxRewriter`
+  applies expression callbacks in postorder from either an expression or
+  module root. The builder's checked module rewrite validates each graft
+  and the final module's layout. [Module rewriting](../README.md#rewriting-expressions-throughout-a-module)
 - A client's origin table should key off `SyntaxIdentifier` in the current tree. Use raw UTF-8 positions for external diagnostics. A new tree has new identifiers.
 
 ## Porting workflow
@@ -78,9 +84,12 @@ The expression stack replaces recursive grouping after a reproducible Debug stac
 
 The lexer tests follow SwiftParserTest/LexerTests.swift with Swift Testing assertions. The local generator still emits Swift source without a development dependency. It generates expression views, dispatch, a positioned declaration list, EXTENDS and VARIABLE(S) layouts, the conditional initializer and infix data. It also generates positioned fields for infix, prefix and postfix operator definitions, including the defining `==` token. Their constructors use the operator vocabulary from the expression layer. The spelling of unary minus in a definition is `-.`.
 
-The PlusCal generator adapts `SyntaxSupport/StmtNodes.swift` and `SyntaxNodesFile.swift` from the same revision. It emits checked layouts and constructors for `skip`, `return`, `goto` and `assert`. In PlusCal a return statement has no expression and statements own their optional semicolon. The template also adapts `SyntaxVisitorFile.swift` for PlusCal. See the [overlay dispatch notes](ArchitectureReview.md#pluscal-visitors-and-construction). The generator checks both language products with one command. Compound PlusCal statements and most other TLA+ declarations still have handwritten fields.
+The PlusCal generator adapts `SyntaxSupport/StmtNodes.swift` and `SyntaxNodesFile.swift` from the same revision. It emits checked layouts and constructors for `skip`, `return`, `goto`, `assert` and `print`. In PlusCal a return statement has no expression and statements own their optional semicolon. The template also adapts `SyntaxVisitorFile.swift` for PlusCal. See the [overlay dispatch notes](ArchitectureReview.md#pluscal-visitors-and-construction). One generation check verifies the TLA+, PlusCal and TLC generated sources. Compound PlusCal statements and most other TLA+ declarations still have handwritten fields.
 
-Visitor generation follows SwiftSyntax’s SyntaxVisitorFile.swift. The generated kind switches call typed visit and post-visit methods for lightweight views. ModuleSyntax still eagerly decodes members, so the walker descends through a module without building a second declaration tree.
+Visitor generation follows SwiftSyntax's `SyntaxVisitorFile.swift`.
+Generated switches call the typed visit and post-visit methods. The walker
+uses positioned children directly. The declaration list separately caches
+decoded members for collection access.
 
 The expression rewriter follows SwiftSyntax's generated SyntaxRewriter pattern of rebuilding changed paths. Its explicit stack visits local declaration bodies as well as direct operands. An unchanged rewrite preserves the original positioned root. The generated function evaluation and operator application views adapt the called-expression and argument layouts of SyntaxSupport/ExprNodes.swift, using explicit TLA+ separators.
 
