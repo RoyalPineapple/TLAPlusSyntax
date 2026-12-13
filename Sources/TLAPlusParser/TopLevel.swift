@@ -138,22 +138,8 @@ extension Parser {
     if atUseOrHideKeyword {
       return parseUseOrHide()
     }
-    if atAssumptionKeyword {
-      var fields = [consumeAnyToken()]
-      if atDefinitionStart {
-        fields.append(expectIdentifier())
-        fields.append(consumeAnyToken())
-      }
-      fields.append(parseSequenceExpression())
-      return RawSyntax(.assumptionDeclaration, fields)
-    }
-    if let local = consume(if: .keyword, "LOCAL") {
-      guard let declaration = parseDefinition() else {
-        abandonParsing("unsupportedLocalDeclaration", "Expected a supported definition or INSTANCE after LOCAL.")
-        return RawSyntax(.unexpectedNodes, [local])
-      }
-      return RawSyntax(.localDeclaration, [local, declaration])
-    }
+    if atAssumptionKeyword { return parseAssumptionDeclaration() }
+    if at(.keyword, "LOCAL") { return parseLocalDeclaration() }
     if let definition = parseDefinition() {
       return definition
     }
@@ -174,19 +160,45 @@ extension Parser {
     return nil
   }
 
-  mutating func parseDefinition() -> RawSyntax? {
-    if let definition = parseUnaryOperatorDefinition() { return definition }
-    if let definition = parseInfixDefinition() { return definition }
-    if atDefinitionStart || atOperatorParameterList { return parseOperatorDefinition() }
-    if atFunctionDefinitionStart { return parseFunctionDefinition() }
-    if at(.keyword, "INSTANCE") { return parseInstance() }
+  mutating func parseDefinition(stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool = { _ in false }) -> RawSyntax? {
+    guard !isTerminator(currentToken) else { return nil }
+    if let definition = parseUnaryOperatorDefinition(stoppingBefore: isTerminator) { return definition }
+    if let definition = parseInfixDefinition(stoppingBefore: isTerminator) { return definition }
+    if atDefinitionStart || atOperatorParameterList { return parseOperatorDefinition(stoppingBefore: isTerminator) }
+    if atFunctionDefinitionStart { return parseFunctionDefinition(stoppingBefore: isTerminator) }
+    if at(.keyword, "INSTANCE") { return parseInstance(stoppingBefore: isTerminator) }
     return nil
   }
 
-  mutating func parseRecursiveDeclaration(after layoutColumn: Int = -1) -> RawSyntax {
+  private mutating func parseLocalDeclaration(
+    stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool = { _ in false }
+  ) -> RawSyntax {
+    let local = consumeAnyToken()
+    guard let declaration = parseDefinition(stoppingBefore: isTerminator) else {
+      abandonParsing("unsupportedLocalDeclaration", "Expected a supported definition or INSTANCE after LOCAL.")
+      return RawSyntax(.unexpectedNodes, [local])
+    }
+    return RawSyntax(.localDeclaration, [local, declaration])
+  }
+
+  private mutating func parseAssumptionDeclaration(
+    stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool = { _ in false }
+  ) -> RawSyntax {
+    var fields = [consumeAnyToken()]
+    if !isTerminator(currentToken), atDefinitionStart {
+      fields.append(expectIdentifier())
+      fields.append(consumeAnyToken())
+    }
+    fields.append(parseSequenceExpression(stoppingBefore: isTerminator))
+    return RawSyntax(.assumptionDeclaration, fields)
+  }
+
+  mutating func parseRecursiveDeclaration(
+    after layoutColumn: Int = -1, stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool = { _ in false }
+  ) -> RawSyntax {
     var fields = [consumeAnyToken()]
     repeat {
-      if currentToken.column <= layoutColumn || atDefinitionStart || atParameterizedDefinitionStart
+      if isTerminator(currentToken) || currentToken.column <= layoutColumn || atDefinitionStart || atParameterizedDefinitionStart
         || atFunctionDefinitionStart || atInfixDefinitionStart || unaryOperatorDefinitionKind != nil
       {
         diagnoseMissing("missingIdentifier", "Expected a name in the RECURSIVE declaration.")
@@ -545,25 +557,24 @@ extension Parser {
     stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool = { _ in false }
   ) -> RawSyntax {
     let name = expectIdentifier()
-    var fields = [name] + parseOperatorParameters()
+    var fields = [name] + parseOperatorParameters(stoppingBefore: isTerminator)
     if hasAbandonedParsing { return RawSyntax(.unexpectedNodes, fields) }
     fields.append(expect(.punctuation, "==", diagnostic: "missingDefiningOperator"))
     if at(.keyword, "INSTANCE") {
-      return parseInstance(definitionHeader: fields)
+      return parseInstance(definitionHeader: fields, stoppingBefore: isTerminator)
     }
     fields.append(parseSequenceExpression(stoppingBefore: isTerminator))
     return RawSyntax(.operatorDeclaration, fields)
   }
 
-  /// Reuse module operator and indexed function definitions inside a bounded embedded language region.
+  /// Reuse selected module declarations inside a bounded embedded language region.
   package mutating func parseEmbeddedDefinition(stoppingBefore spelling: String, kind: TokenKind) -> RawSyntax? {
     guard !hasAbandonedParsing else { return nil }
-    let terminatesDefinition = { (token: Lexer.Lexeme) in token.tokenKind == kind && token.text == spelling }
-    if let definition = parseUnaryOperatorDefinition(stoppingBefore: terminatesDefinition) { return definition }
-    if let definition = parseInfixDefinition(stoppingBefore: terminatesDefinition) { return definition }
-    if atFunctionDefinitionStart { return parseFunctionDefinition(stoppingBefore: terminatesDefinition) }
-    guard atDefinitionStart || atOperatorParameterList else { return nil }
-    return parseOperatorDefinition(stoppingBefore: terminatesDefinition)
+    let isTerminator = { (token: Lexer.Lexeme) in token.tokenKind == kind && token.text == spelling }
+    if at(.keyword, "RECURSIVE") { return parseRecursiveDeclaration(stoppingBefore: isTerminator) }
+    if atAssumptionKeyword { return parseAssumptionDeclaration(stoppingBefore: isTerminator) }
+    if at(.keyword, "LOCAL") { return parseLocalDeclaration(stoppingBefore: isTerminator) }
+    return parseDefinition(stoppingBefore: isTerminator)
   }
 
   mutating func parseFragmentOperatorDefinition() -> RawSyntax? {
@@ -592,14 +603,16 @@ extension Parser {
   }
 
   /// Parse the parenthesized fields shared by module and LET operator definitions.
-  mutating func parseOperatorParameters() -> [RawSyntax] {
+  mutating func parseOperatorParameters(
+    stoppingBefore isTerminator: (Lexer.Lexeme) -> Bool = { _ in false }
+  ) -> [RawSyntax] {
     guard let open = consume(if: .punctuation, "(") else { return [] }
     var fields = [open]
     repeat {
       // A definition on the next line is a recovery boundary for the parameter list.
-      if currentToken.leadingTrivia.contains(where: { $0 == 10 || $0 == 13 }),
-        atDefinitionStart || atParameterizedDefinitionStart || atInfixDefinitionStart || unaryOperatorDefinitionKind != nil
-      {
+      let startsDefinition = currentToken.leadingTrivia.contains { $0 == 10 || $0 == 13 }
+        && (atDefinitionStart || atParameterizedDefinitionStart || atInfixDefinitionStart || unaryOperatorDefinitionKind != nil)
+      if isTerminator(currentToken) || startsDefinition {
         diagnoseMissing("missingIdentifier", "Expected an operator parameter.")
         fields.append(missingToken(.identifier))
         break

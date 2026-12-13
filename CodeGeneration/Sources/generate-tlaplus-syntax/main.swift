@@ -738,8 +738,8 @@ for view in simpleExpressions {
 }
 
 let applications = [
-  (name: "FunctionEvaluationExprSyntax", kind: "functionEvaluation", open: "[", close: "]"),
-  (name: "OperatorApplicationExprSyntax", kind: "operatorApplication", open: "(", close: ")"),
+  (name: "FunctionEvaluationExprSyntax", kind: "functionEvaluation", parenthesized: false),
+  (name: "OperatorApplicationExprSyntax", kind: "operatorApplication", parenthesized: true),
 ]
 for view in applications {
   print(
@@ -756,20 +756,7 @@ for view in applications {
       }
 
       public init(base: ExprSyntax, arguments: [ExprSyntax]) throws {
-        guard !arguments.isEmpty else { throw SyntaxError.emptyList }
-        \(view.kind == "operatorApplication" ? "guard base.isOperatorApplicationBase else { throw SyntaxError.expectedOperatorName }" : "")
-        let close = RawSyntax.leaf("\(view.close)")
-        var children = [base.groupedAsCallee.node, RawSyntax.leaf("\(view.open)")]
-        for (index, argument) in arguments.enumerated() {
-          if index == 0 {
-            children.append(\(view.kind == "operatorApplication" ? "argument.node.separatedAfter(children[1], before: arguments.count == 1 ? close : nil)" : "argument.node"))
-          } else {
-            children.append(.leaf(","))
-            children.append(argument.node.prefixed(" "))
-          }
-        }
-        children.append(close)
-        expression = ExprSyntax(node: RawSyntax(.expression(.\(view.kind)), children))
+        try self.init(base: base, argumentList: ApplicationArgument.defaults(arguments, parenthesized: \(view.parenthesized)))
       }
 
       public var base: ExprSyntax { expression.operands[0] }
@@ -828,9 +815,15 @@ let fixedLayouts = [
   (name: "ExceptFieldSyntax", kind: "exceptField", fields: [("period", "TokenSyntax"), ("name", "TokenSyntax")]),
 ]
 // Adapt SwiftSyntax's SyntaxVisitorFile.swift kind dispatch to the iterative walker.
-let declarationViews = identifierDeclarations.map { (name: $0.name, kind: $0.kind) }
+let declarationViews: [(name: String, kind: String)] = identifierDeclarations.map { (name: $0.name, kind: $0.kind) }
   + signatureDeclarations.map { (name: $0.name, kind: $0.kind) }
   + [operatorDeclarationView, functionDeclarationView, theoremDeclarationView]
+  + [
+    (name: "LocalDeclSyntax", kind: "localDeclaration"),
+    (name: "AssumptionDeclSyntax", kind: "assumptionDeclaration"),
+    (name: "InstanceDeclSyntax", kind: "instanceDeclaration"),
+    (name: "UnnamedInstanceDeclSyntax", kind: "unnamedInstanceDeclaration"),
+  ]
 let positionedViews = views + declarationViews + fixedLayouts.map { (name: $0.name, kind: $0.kind) } + [
   (name: "ExceptPathSyntax", kind: "exceptPath"),
 ]

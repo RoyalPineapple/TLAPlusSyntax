@@ -80,8 +80,8 @@ import Testing
   let file = PlusCalParser.Parser.parse(source: source)
   let algorithm = try file.requireSingleCompleteAlgorithm()
   let loop = try #require(algorithm.loop)
-  #expect(algorithm.definitionBlock?.definitions.map(\.nameToken.text) == ["Corpus", "nil"])
-  #expect(algorithm.definitionBlock?.definitions.last?.body.trimmedDescription == "-1")
+  #expect(algorithm.definitionBlock?.definitions.map(\.nameToken?.text) == ["Corpus", "nil"])
+  #expect(algorithm.definitionBlock?.definitions.last?.body?.trimmedDescription == "-1")
   #expect(algorithm.definitionBlock?.endDefineKeyword?.text == "define")
   let labels = loop.statements.compactMap { $0.as(LabeledStmtSyntax.self) }
   try #require(labels.map(\.label.text) == ["L6", "L10", "LVR"])
@@ -130,7 +130,7 @@ func plusCalChecksPStyleDocumentBoundariesAndTerminalSemicolons(_ semicolon: Str
   #expect(algorithm.trailingSemicolon?.text == (semicolon.isEmpty ? nil : semicolon))
   #expect(document.syntaxTextBytes == source)
   let wrongEnd = PlusCalParser.Parser.parseDocument(
-    source: source, algorithmEnd: AbsolutePosition(utf8Offset: body.utf8.count - 1)
+    source: source, algorithmEnd: AbsolutePosition(utf8Offset: body.utf8.count - semicolon.utf8.count - 1)
   )
   #expect(wrongEnd.diagnostics.first?.code == "plusCal.algorithmBoundaryMismatch")
 }

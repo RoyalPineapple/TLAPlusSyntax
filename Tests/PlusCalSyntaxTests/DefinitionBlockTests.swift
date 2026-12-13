@@ -41,11 +41,11 @@ private final class DefinitionBodyVisitor: SyntaxVisitor {
   #expect(block.parent?.id == overlay.id)
   #expect(block.definitions.parent?.id == block.id)
   #expect(block.definitions.children(viewMode: .all).map(\.id) == block.definitions.map(\.id))
-  #expect(block.definitions.map(\.nameToken.text) == ["Limit", "PlusOne"])
+  #expect(block.definitions.map(\.nameToken?.text) == ["Limit", "PlusOne"])
   #expect(block.definitions.compactMap { $0.as(OperatorDeclSyntax.self) }.map { $0.parameters.map(\.text) } == [[], ["n"]])
-  #expect(block.definitions.map(\.body.trimmedDescription) == ["3", "n + 1"])
+  #expect(block.definitions.map(\.body?.trimmedDescription) == ["3", "n + 1"])
 
-  let plusOne = block.definitions[1]
+  let plusOne = try #require(block.definitions[1].as(OperatorDeclSyntax.self))
   #expect(plusOne.parent?.id == block.definitions.id)
   #expect(plusOne.body.parent?.id == plusOne.id)
   #expect(plusOne.root.node(at: plusOne.nameToken.id)?.id == plusOne.nameToken.id)
@@ -55,7 +55,7 @@ private final class DefinitionBodyVisitor: SyntaxVisitor {
 
   let visitor = DefinitionBodyVisitor()
   visitor.walk(overlay)
-  #expect(visitor.bodies == block.definitions.map(\.body.id))
+  #expect(visitor.bodies == block.definitions.compactMap(\.body?.id))
 }
 
 @Test(arguments: [false, true])
@@ -84,7 +84,7 @@ func plusCalConstructsAnEmptyDefinitionBlockWithOptionalSemicolon(_ hasSemicolon
   )
   let overlay = try file.requireSingleCompleteAlgorithm()
   let block = try #require(overlay.definitionBlock)
-  let oldBody = block.definitions[0].body
+  let oldBody = try #require(block.definitions[0].body)
   let same = try file.replacingDefinitionBody(oldBody.id, with: .integer(3))
   #expect(same.algorithm?.id == overlay.id)
   #expect(same.translationStatus == .unverified)
@@ -92,7 +92,7 @@ func plusCalConstructsAnEmptyDefinitionBlockWithOptionalSemicolon(_ hasSemicolon
   let changed = try file.replacingDefinitionBody(oldBody.id, with: .integer(123))
   let edited = try changed.requireSingleCompleteAlgorithm()
   let editedBlock = try #require(edited.definitionBlock)
-  let newBody = editedBlock.definitions[0].body
+  let newBody = try #require(editedBlock.definitions[0].body)
   var expected = source
   expected.replaceSubrange(oldBody.trimmedRange.lowerBound.utf8Offset..<oldBody.endPosition.utf8Offset, with: "123".utf8)
   #expect(file.syntaxTextBytes == source)
