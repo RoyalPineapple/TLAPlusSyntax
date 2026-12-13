@@ -50,7 +50,7 @@ public struct IdentifierSyntax: Hashable, Sendable {
 public struct ExprSyntax: SyntaxProtocol {
 
   public enum Kind: Sendable, Equatable {
-    case previousFact, proofStepReference, subexpressionIndex, subexpressionApplication, subexpressionColon, operatorReference, postfixOperator
+    case previousFact, proofStepReference, subexpressionIndex, subexpressionApplication, subexpressionColon, subexpressionNavigation, operatorReference, postfixOperator
     case reference, integer, missing, stringLiteral, prime, parentheses, conditional, tuple, qualifiedReference,
       alwaysStuttering, booleanLiteral, labeled, setEnumeration, quantified
     case setFilter, setMap, builtinSet, cartesianProduct, caseExpression, lambda, stutteringAction, nonstutteringAction, fairness, assumeProve

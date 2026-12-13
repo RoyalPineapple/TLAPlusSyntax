@@ -226,12 +226,9 @@ extension Parser {
       fields.append(expectIdentifier())
       fields.append(consumeAnyToken())
     }
-    if at(.keyword, "ASSUME") {
+    if atAssumeProveStart {
       fields.append(parseAssumeProve())
     } else {
-      if atBoxedProofKeyword("ASSUME") {
-        abandonParsing("unsupportedAssumeProve", "Boxed ASSUME/PROVE statements are outside the supported grammar.")
-      }
       fields.append(parseSequenceExpression())
     }
     if !hasAbandonedParsing {
@@ -246,18 +243,46 @@ extension Parser {
 
   /// ASSUME/PROVE is a statement production whose premises can introduce symbols.
   mutating func parseAssumeProve() -> RawSyntax {
-    var fields = [consumeAnyToken()]
-    repeat {
-      fields.append(parseAssumeProvePremise())
-      guard !hasAbandonedParsing, let comma = consume(if: .punctuation, ",") else { break }
-      fields.append(comma)
-    } while true
-    if !hasAbandonedParsing, atBoxedProofKeyword("PROVE") {
-      abandonParsing("unsupportedAssumeProve", "Boxed ASSUME/PROVE statements are outside the supported grammar.")
+    var frames: [(label: [RawSyntax], fields: [RawSyntax])] = [([], [consumeAnyToken()])]
+    while true {
+      if !hasAbandonedParsing, let start = nestedAssumeProveStart {
+        if frames.count >= maximumNestingLevel {
+          abandonParsing("maximumNestingLevel", "Nested ASSUME/PROVE premises exceed the parser limit.")
+        } else {
+          let label = start == .labeled ? [consumeAnyToken(), consumeAnyToken()] : []
+          frames.append((label, [consumeAnyToken()]))
+          continue
+        }
+      }
+
+      let premise = parseAssumeProvePremise(nestingLevel: frames.count - 1)
+      frames[frames.count - 1].fields.append(premise)
+
+      // A comma starts the next premise of the current frame. When closing
+      // an inner frame, resume here without consuming the parent's delimiter.
+      while true {
+        if !hasAbandonedParsing, let comma = consume(if: .punctuation, ",") {
+          frames[frames.count - 1].fields.append(comma)
+          break
+        }
+        let frame = frames.removeLast()
+        let obligation = finishAssumeProve(frame.fields, nestingLevel: frames.count)
+        guard !frames.isEmpty else { return obligation }
+        let completed = frame.label.isEmpty ? obligation : RawSyntax(.expression(.labeled), frame.label + [obligation])
+        frames[frames.count - 1].fields.append(completed)
+      }
     }
-    if !hasAbandonedParsing, let prove = consume(if: .keyword, "PROVE") {
-      fields.append(prove)
-      fields.append(parseSequenceExpression())
+  }
+
+  private mutating func finishAssumeProve(_ premises: [RawSyntax], nestingLevel: Int) -> RawSyntax {
+    var fields = premises
+    if !hasAbandonedParsing, at(.keyword, "PROVE") || at(.keyword, "[]PROVE") {
+      fields.append(consumeAnyToken())
+      fields.append(
+        parseSequenceExpression(
+          stoppingBefore: { nestingLevel > 0 && Self.isAssumeProveSeparator($0) }, nestingLevel: nestingLevel
+        )
+      )
     } else {
       if !hasAbandonedParsing {
         diagnoseMissing("missingProve", "Expected 'PROVE' after the assumptions.")
@@ -268,68 +293,117 @@ extension Parser {
     return RawSyntax(.expression(.assumeProve), fields)
   }
 
-  private mutating func parseAssumeProvePremise() -> RawSyntax {
-    if at(.keyword, "NEW") {
-      return parseNewProofSymbol()
+  private mutating func parseAssumeProvePremise(nestingLevel: Int) -> RawSyntax {
+    if hasAbandonedParsing { return RawSyntax(.expression(.missing), []) }
+    if at(.keyword, "NEW") || newProofSymbolQualifier != nil {
+      return parseNewProofSymbol(nestingLevel: nestingLevel)
     }
-    if atNestedAssumeProve || atBoxedProofKeyword("PROVE") {
-      abandonParsing(
-        "unsupportedAssumeProve", "Nested or boxed ASSUME/PROVE clauses are outside the supported grammar."
-      )
-      return RawSyntax(.expression(.missing), [])
-    }
-    return parseSequenceExpression(stoppingBefore: Self.isAssumeProveSeparator)
+    return parseSequenceExpression(stoppingBefore: Self.isAssumeProveSeparator, nestingLevel: nestingLevel)
   }
 
-  private mutating func parseNewProofSymbol() -> RawSyntax {
-    var fields = [consumeAnyToken()]
-    if let constant = consume(if: .keyword, "CONSTANT") {
-      fields.append(constant)
+  private enum NewProofSymbolRole: Equatable {
+    case constant, variable, stateActionTemporal
+
+    init?(qualifier: String) {
+      switch qualifier {
+      case "CONSTANT", "CONSTANTS": self = .constant
+      case "VARIABLE", "VARIABLES": self = .variable
+      case "STATE", "ACTION", "ACTIONS", "TEMPORAL", "TEMPORALS": self = .stateActionTemporal
+      default: return nil
+      }
     }
-    if atSymbolicOperatorDeclaration
-      || at(.keyword) && ["VARIABLE", "STATE", "ACTION", "TEMPORAL"].contains(currentToken.text)
-    {
-      abandonParsing("unsupportedNewProofSymbol", "Expected an identifier or a named operator signature after NEW.")
-      fields.append(missingToken(.identifier))
-      return RawSyntax(.newProofSymbol, fields)
+  }
+
+  private var newProofSymbolQualifier: NewProofSymbolRole? {
+    guard at(.keyword) || at(.identifier) else { return nil }
+    return NewProofSymbolRole(qualifier: currentToken.text)
+  }
+
+  private mutating func parseNewProofSymbol(nestingLevel: Int) -> RawSyntax {
+    var fields: [RawSyntax] = []
+    if let new = consume(if: .keyword, "NEW") { fields.append(new) }
+    let role: NewProofSymbolRole
+    if let qualified = newProofSymbolQualifier {
+      role = qualified
+      // ACTIONS and TEMPORALS are category aliases here. Keep their source
+      // spelling and normalize their token kind for the typed declaration.
+      fields.append(RawSyntax(RawTokenSyntax(kind: .keyword, spelling: currentToken.spelling, leadingTrivia: currentToken.leadingTrivia)))
+      _ = consumeAnyToken()
+    } else {
+      role = .constant
     }
 
     let symbol: RawSyntax
     if atDefinitionStart || atParameterizedDefinitionStart || atFunctionDefinitionStart {
-      diagnoseMissing("missingIdentifier", "Expected a name after NEW.")
+      diagnoseMissing("missingIdentifier", "Expected a name in the proof declaration.")
       symbol = missingToken(.identifier)
     } else {
-      symbol = parseOperatorDeclaration()
+      let start = currentToken.offset
+      symbol = parseSymbolicProofSignature() ?? parseOperatorDeclaration()
+      if role == .variable && symbol.kind == .operatorSignature {
+        recordDiagnostic(
+          ParseDiagnostic(
+            code: "invalidNewVariableSignature", message: "Expected a single identifier in the proof variable declaration.",
+            range: start..<(currentToken.offset - currentToken.leadingTrivia.count)
+          )
+        )
+      }
     }
+
     fields.append(symbol)
     if at(.punctuation, "\\in") || at(.punctuation, "∈") {
-      if symbol.kind == .operatorSignature {
+      if role != .constant {
+        diagnose("invalidNewSymbolDomain", "Only a constant declaration can have a membership domain.")
+      } else if symbol.kind == .operatorSignature {
         diagnose("invalidNewSymbolDomain", "An operator signature cannot have a membership domain.")
       }
       fields.append(consumeAnyToken())
-      fields.append(parseSequenceExpression(stoppingBefore: Self.isAssumeProveSeparator))
+      fields.append(parseSequenceExpression(stoppingBefore: Self.isAssumeProveSeparator, nestingLevel: nestingLevel))
     }
     return RawSyntax(.newProofSymbol, fields)
   }
 
-  private var atNestedAssumeProve: Bool {
-    if at(.keyword, "ASSUME") || atBoxedProofKeyword("ASSUME") { return true }
-    guard at(.identifier), peek().text == "::" else { return false }
-    var lookahead = lexemes
-    _ = lookahead.next()
-    guard let next = lookahead.next() else { return false }
-    if next.tokenKind == .keyword { return next.text == "ASSUME" }
-    return next.tokenKind == .punctuation && ["[]", "□"].contains(next.text) && lookahead.peek().text == "ASSUME"
+  private mutating func parseSymbolicProofSignature() -> RawSyntax? {
+    if let left = consume(if: .punctuation, "_") {
+      let spelling = currentToken.text
+      if at(.punctuation), Self.isPostfixOperator(spelling) {
+        return RawSyntax(.operatorSignature, [left, consumeAnyToken()])
+      }
+      if at(.punctuation), ExprSyntax.Operator(spelling: spelling) != nil || ["\\X", "\\times", "×"].contains(spelling) {
+        let op = consumeAnyToken()
+        return RawSyntax(.operatorSignature, [left, op, expect(.punctuation, "_", diagnostic: "missingOperatorPlaceholder")])
+      }
+      diagnoseMissing("missingProofSymbolOperator", "Expected an infix or postfix operator after '_'.")
+      return RawSyntax(.operatorSignature, [left, missingToken(.punctuation)])
+    }
+
+    guard at(.punctuation) || at(.keyword) else { return nil }
+    let spelling = currentToken.text
+    guard spelling == "-." || spelling != "-" && ExprSyntax.PrefixOperator(spelling: spelling) != nil else { return nil }
+    let op = consumeAnyToken()
+    return RawSyntax(.operatorSignature, [op, expect(.punctuation, "_", diagnostic: "missingOperatorPlaceholder")])
   }
 
-  func atBoxedProofKeyword(_ keyword: String) -> Bool {
-    guard at(.punctuation, "[]") || at(.punctuation, "□") else { return false }
-    let following = peek()
-    return following.tokenKind == .keyword && following.text == keyword
+  var atAssumeProveStart: Bool {
+    at(.keyword, "ASSUME") || at(.keyword, "[]ASSUME")
+  }
+
+  private enum NestedAssumeProveStart { case bare, labeled }
+
+  private var nestedAssumeProveStart: NestedAssumeProveStart? {
+    if atAssumeProveStart { return .bare }
+    guard at(.identifier), peek().text == "::" else { return nil }
+    var lookahead = lexemes
+    _ = lookahead.next()
+    guard let next = lookahead.next(), next.tokenKind == .keyword,
+      next.text == "ASSUME" || next.text == "[]ASSUME"
+    else { return nil }
+    return .labeled
   }
 
   private static func isAssumeProveSeparator(_ token: Lexer.Lexeme) -> Bool {
-    token.tokenKind == .punctuation && token.text == "," || token.tokenKind == .keyword && token.text == "PROVE"
+    token.tokenKind == .punctuation && token.text == ","
+      || token.tokenKind == .keyword && (token.text == "PROVE" || token.text == "[]PROVE")
   }
 
   var atTerminalProofStart: Bool {
@@ -402,6 +476,13 @@ extension Parser {
 
   private mutating func parseProofReference(isDefinition: Bool, allowingStepReferences: Bool) -> RawSyntax {
     if allowingStepReferences, atProofStepReference {
+      // Keep bare facts in their existing layout. A selector makes the
+      // numbered reference the base of an expression instead.
+      var lookahead = lexemes
+      for _ in 0..<3 { _ = lookahead.next() }
+      if lookahead.peek().text == "!" {
+        return parseSequenceExpression(stoppingBefore: Self.isProofListSeparator, allowingProofStepReferences: true)
+      }
       return parseProofStepReference()
     }
     if atProofUseBodyBoundary || Self.isProofListSeparator(currentToken) {

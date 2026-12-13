@@ -55,17 +55,17 @@ extension LetInExprSyntax {
   }
 
   private static func localDeclaration(_ declaration: DeclSyntax) throws -> RawSyntax {
-    switch declaration {
-    case .definition, .function, .infixDefinition, .recursive, .instance:
-      declaration.node
-    default:
+    if case .recursive(let recursive) = declaration { return recursive._syntaxNode.raw }
+    guard let layout = declaration.positionedLocalDefinition, isLocalDeclaration(layout.kind) else {
       throw SyntaxError.invalidLetDeclaration
     }
+    return layout.raw
   }
 
   private static func isLocalDeclaration(_ kind: SyntaxKind) -> Bool {
     switch kind {
-    case .operatorDeclaration, .functionDeclaration, .infixOperatorDeclaration, .recursiveDeclaration, .instanceDeclaration:
+    case .operatorDeclaration, .functionDeclaration, .prefixOperatorDeclaration, .postfixOperatorDeclaration,
+      .infixOperatorDeclaration, .recursiveDeclaration, .instanceDeclaration:
       true
     default:
       false

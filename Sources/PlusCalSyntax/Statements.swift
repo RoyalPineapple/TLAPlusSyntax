@@ -30,6 +30,7 @@ public enum StatementSyntax: SyntaxProtocol {
   case ifStatement(IfStmtSyntax)
   case either(EitherStmtSyntax)
   case assertStatement(AssertStmtSyntax)
+  case printStatement(PrintStmtSyntax)
   case gotoStatement(GotoStmtSyntax)
 
   // Each compound constructor checks its direct children. A label inherits
@@ -91,6 +92,9 @@ public enum StatementSyntax: SyntaxProtocol {
     case .plusCalAssertStmt:
       guard let statement = AssertStmtSyntax(node) else { return nil }
       self = .assertStatement(statement)
+    case .plusCalPrintStmt:
+      guard let statement = PrintStmtSyntax(node) else { return nil }
+      self = .printStatement(statement)
     case .plusCalGotoStmt:
       guard let statement = GotoStmtSyntax(node) else { return nil }
       self = .gotoStatement(statement)
@@ -114,6 +118,7 @@ public enum StatementSyntax: SyntaxProtocol {
     case .ifStatement(let statement): statement._syntaxNode
     case .either(let statement): statement._syntaxNode
     case .assertStatement(let statement): statement._syntaxNode
+    case .printStatement(let statement): statement._syntaxNode
     case .gotoStatement(let statement): statement._syntaxNode
     }
   }
@@ -133,6 +138,7 @@ public enum StatementSyntax: SyntaxProtocol {
     case .ifStatement(let statement): statement.trailingSemicolon
     case .either(let statement): statement.trailingSemicolon
     case .assertStatement(let statement): statement.trailingSemicolon
+    case .printStatement(let statement): statement.trailingSemicolon
     case .gotoStatement(let statement): statement.trailingSemicolon
     }
   }
@@ -142,7 +148,7 @@ public enum StatementSyntax: SyntaxProtocol {
     case .plusCalAssignmentStmt, .plusCalMultipleAssignmentStmt, .plusCalMacroCallStmt, .plusCalCallStmt,
       .plusCalReturnStmt, .plusCalGuardStmt, .plusCalWithStmt,
       .plusCalLabeledStmt, .plusCalWhileStmt, .plusCalSkipStmt, .plusCalIfStmt, .plusCalEitherStmt,
-      .plusCalAssertStmt, .plusCalGotoStmt: true
+      .plusCalAssertStmt, .plusCalPrintStmt, .plusCalGotoStmt: true
     default: false
     }
   }

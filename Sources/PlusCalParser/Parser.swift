@@ -814,6 +814,11 @@ public struct Parser {
         .plusCalGuardStmt, endKeywords: endKeywords, missingMessage: "Expected a TLA+ expression for the guard."
       )
     }
+    if at("print", kind: .identifier) {
+      return try parseExpressionStatement(
+        .plusCalPrintStmt, endKeywords: endKeywords, missingMessage: "Expected a TLA+ expression for print."
+      )
+    }
     if at("assert", kind: .identifier) {
       return try parseExpressionStatement(
         .plusCalAssertStmt, endKeywords: endKeywords, missingMessage: "Expected a TLA+ expression for the assertion."

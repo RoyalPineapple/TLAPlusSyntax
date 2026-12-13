@@ -16,14 +16,35 @@ public struct SubexpressionApplicationExprSyntax: SyntaxProtocol {
   public var rightParen: TokenSyntax { TokenSyntax(children(viewMode: .all).last!)! }
 }
 
+extension SubexpressionNavigationExprSyntax {
+  /// The written navigation symbol. Its interpretation depends on the client.
+  public enum Selector: String, Sendable {
+    case left = "<<"
+    case right = ">>"
+    case atSign = "@"
+  }
+
+  public var selector: Selector { Selector(rawValue: selectorToken.text)! }
+
+  public init(base: ExprSyntax, selector: Selector) throws {
+    guard ExprSyntax.Kind.subexpressionNavigation.acceptsBase(base.expressionKind) else {
+      throw SyntaxError.expectedOperatorName
+    }
+    expression = ExprSyntax(node: RawSyntax(.expression(.subexpressionNavigation), [
+      base.node, .leaf("!", .punctuation), .leaf(selector.rawValue, .punctuation),
+    ]))
+  }
+}
+
 extension ExprSyntax.Kind {
   func acceptsBase(_ base: Self) -> Bool {
     switch self {
     case .operatorApplication:
       return base == .reference || base == .qualifiedReference
     case .qualifiedReference:
-      return [.operatorApplication, .qualifiedReference, .subexpressionIndex, .subexpressionColon, .subexpressionApplication].contains(base)
-    case .subexpressionIndex, .subexpressionColon, .subexpressionApplication:
+      return [.operatorApplication, .qualifiedReference, .subexpressionIndex, .subexpressionColon,
+        .subexpressionNavigation, .proofStepReference, .subexpressionApplication].contains(base)
+    case .subexpressionIndex, .subexpressionColon, .subexpressionNavigation, .subexpressionApplication:
       return base == .reference || Self.qualifiedReference.acceptsBase(base)
     default:
       return true

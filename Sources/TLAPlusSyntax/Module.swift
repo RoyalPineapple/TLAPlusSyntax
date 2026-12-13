@@ -356,14 +356,14 @@ extension OperatorSignatureSyntax {
   public var name: TokenSyntax {
     let fields = children(viewMode: .all)
     let first = TokenSyntax(fields[0])!
-    if first.text == "_", fields.count == 3 { return TokenSyntax(fields[1])! }
+    if first.text == "_", fields.count > 1 { return TokenSyntax(fields[1])! }
     return first
   }
   public var arity: Int { tokens(viewMode: .all).filter { $0.text == "_" }.count }
 
   public var infixOperator: ExprSyntax.Operator? {
     let token = name
-    guard token.tokenKind == .punctuation else { return nil }
+    guard arity == 2, token.tokenKind == .punctuation else { return nil }
     return ExprSyntax.Operator(spelling: token.text)
   }
 
