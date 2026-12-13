@@ -3,6 +3,10 @@ import TLAPlusSyntax
 extension Parser {
   /// Follow SANY's numbered proof production through the closing QED step.
   mutating func parseStructuredProof() -> RawSyntax {
+    let enclosingProof = inNumberedProof
+    inNumberedProof = true
+    defer { inNumberedProof = enclosingProof }
+
     var frames = [startNumberedProof()]
     // Each iteration consumes a step, closes a proof before the same token, or stops parsing.
     while !hasAbandonedParsing {
@@ -62,7 +66,7 @@ extension Parser {
         fields.append(RawSyntax(.proofQed, [qed]))
       } else if atUseOrHideKeyword {
         disallowedProofAfter = "USE or HIDE"
-        fields.append(parseUseOrHide(inProof: true))
+        fields.append(parseUseOrHide())
       } else if at(.keyword, "DEFINE") || atProofDefinitionStart {
         disallowedProofAfter = "a definition step"
         fields.append(parseProofDefinitions())
@@ -99,7 +103,7 @@ extension Parser {
           diagnose("unexpectedStepProof", "Expected the next proof step after \(disallowedProofAfter).")
         }
         if startsTerminalProof {
-          fields.append(parseTerminalProof(allowingStepReferences: true))
+          fields.append(parseTerminalProof())
         } else if startsNestedProof {
           if frames.count < maximumNestingLevel {
             frames[index].pending = (fields, qed != nil)
@@ -173,7 +177,7 @@ extension Parser {
 
   private mutating func parseProofAssertion(allowingPreviousFact: Bool = false) -> RawSyntax {
     if atAssumeProveStart { return parseAssumeProve() }
-    return parseSequenceExpression(allowingPreviousFact: allowingPreviousFact, allowingProofStepReferences: true)
+    return parseSequenceExpression(allowingPreviousFact: allowingPreviousFact)
   }
 
   private mutating func parsePickProofStep() -> RawSyntax {
@@ -240,7 +244,7 @@ extension Parser {
 
   /// A dotted marker starts the next step. A contiguous level and undotted name reference a step.
   var atProofStepReference: Bool {
-    guard atProofStepStart, peek().text != "+" else { return false }
+    guard inNumberedProof, atProofStepStart, peek().text != "+" else { return false }
     var lookahead = lexemes
     _ = lookahead.next()
     _ = lookahead.next()
