@@ -385,6 +385,33 @@ let updated = Parser.parseDocumentIncrementally(
 
 The result has fresh occurrence IDs. Inconsistent edit descriptions trigger a full parse. See [incremental document parsing](Documentation/SwiftSyntax.md#incremental-document-parsing) for the reuse boundary.
 
+## Structured proofs
+
+Theorems and numbered steps expose one optional `proof` child. Use
+`.terminal` for `OBVIOUS`, `OMITTED` or `BY` and `.structured` for a
+sequence of numbered steps ending in `QED`. Constructing a theorem now
+throws if the written proof levels do not fit their enclosing proof.
+
+```swift
+import TLAPlusSyntax
+
+let assertion = try ProofStepSyntax(
+  marker: .init(level: "1", name: "claim"), statement: .boolean(true),
+  proof: .terminal(.init(.obvious))
+)
+let qed = try ProofStepSyntax(qed: .init(level: "1"), proof: .terminal(.init(.obvious)))
+let theorem = try TheoremDeclSyntax(
+  statement: .boolean(true), proof: .structured(.init(steps: [assertion, qed]))
+)
+if case .structured(let proof)? = theorem.proof {
+  print(proof.steps.count)  // 2
+}
+```
+
+The syntax tree retains the spelling of each marker and its attached
+proof. The library never determines whether an assertion follows from
+the preceding facts. [Proof construction and recovery](Documentation/ModuleCoverage.md)
+
 ## TLC configuration files
 
 Use the `TLCSyntax` and `TLCParser` products for `.cfg` files. They share source positions, tokens and occurrence identities with the TLA+ and PlusCal products. A configuration stores directives and bindings in source order. The library never loads a specification or chooses a model.
