@@ -2,8 +2,11 @@ import SwiftSyntax
 import SwiftParser
 import TLAPlusSyntax
 import TLAPlusParser
+import TLAPlusSyntaxBuilder
 import PlusCalSyntax
 import PlusCalParser
+import TLCSyntax
+import TLCParser
 
 private func require<Value>(_ value: Value?, _ message: String) -> Value {
   guard let value else { preconditionFailure(message) }
@@ -75,7 +78,7 @@ private func checkTLAPlus(prefix: String, suffix: String) throws {
   precondition(range.lowerBound.utf8Offset == prefix.utf8.count && range.upperBound.utf8Offset == prefix.utf8.count + 2,
     "Shifted TLA+ token range.")
 
-  let updated = try module.replacing(declaration.body.id, with: .integer(2048))
+  let updated = try module.replacing(declaration.body.id, with: .integer(2048)).validatingLayout()
   let expected = prefix + "2048" + suffix
   checkExactPrint(updated.description, bytes: updated.syntaxTextBytes, expected: expected, context: "TLA+ edit")
   let reread = try TLAPlusParser.Parser.parse(source: updated.syntaxTextBytes).requireSingleCompleteModule()
@@ -132,6 +135,50 @@ private func plusCalAssignment(in algorithm: PlusCalSyntax.AlgorithmSyntax) -> P
   return require(label.statement.as(PlusCalSyntax.AssignmentStmtSyntax.self), "Missing PlusCal assignment.")
 }
 
+private func strictConfiguration(_ bytes: [UInt8]) throws -> TLCSyntax.ConfigurationSyntax {
+  let parsed = TLCParser.Parser.parse(source: bytes)
+  if let diagnostic = parsed.diagnostics.first { throw diagnostic }
+  return parsed
+}
+
+private func checkConfiguration() throws {
+  let prefix = "(* cfg λ (* nested *) *)\r\nCONSTANT Limits = {(* selected β *) "
+  let suffix = "}\r\nINVARIANT Safe\r\n\\* cfg EOF\r\n"
+  let source = prefix + "Old" + suffix
+  let configuration = try strictConfiguration(Array(source.utf8))
+  checkExactPrint(configuration.description, bytes: configuration.syntaxTextBytes, expected: source, context: "CFG parse")
+  let selected = require(configuration.directives.first?.bindings.first?.value.elements.first, "Missing CFG set element.")
+  let token: TLAPlusSyntax.TokenSyntax = require(selected.literal, "Missing CFG literal token.")
+  precondition(token.text == "Old" && token.positionAfterSkippingLeadingTrivia.utf8Offset == prefix.utf8.count,
+    "Changed CFG token spelling or position.")
+
+  let edited = try configuration.replacing(selected.id, with: TLCSyntax.ConfigValueSyntax(modelValue: "NEXT"))
+  let expected = prefix + "NEXT" + suffix
+  checkExactPrint(edited.description, bytes: edited.syntaxTextBytes, expected: expected, context: "CFG edit")
+  let reread = try strictConfiguration(edited.syntaxTextBytes)
+  let changed = require(reread.directives.first?.bindings.first?.value.elements.first?.literal, "Missing edited CFG literal.")
+  precondition(changed.text == "NEXT" && changed.tokenKind == .identifier && changed.leadingTrivia == token.leadingTrivia,
+    "The edited CFG model value changed roles or lost its comment.")
+  precondition(reread.directives.map(\.keyword.text) == ["CONSTANT", "INVARIANT"],
+    "The model value changed the following CFG directive boundary.")
+
+  let incomplete = "(* unfinished μ (* nested *)"
+  let damagedText = expected + incomplete
+  let damaged = TLCParser.Parser.parse(source: Array(damagedText.utf8))
+  checkExactPrint(damaged.description, bytes: damaged.syntaxTextBytes, expected: damagedText, context: "CFG recovery")
+  let diagnostic = require(damaged.diagnostics.first, "Missing CFG comment diagnostic.")
+  precondition(damaged.diagnostics.count == 1 && diagnostic.code == "lexer.unterminatedBlockComment"
+    && diagnostic.range == expected.utf8.count..<damagedText.utf8.count,
+    "Changed CFG comment diagnostic or byte range.")
+  precondition(damaged.directives.map(\.syntaxTextBytes) == reread.directives.map(\.syntaxTextBytes),
+    "Recovering a CFG comment changed preceding directives.")
+  let repairedText = damagedText + " *)"
+  let repaired = try strictConfiguration(Array(repairedText.utf8))
+  checkExactPrint(repaired.description, bytes: repaired.syntaxTextBytes, expected: repairedText, context: "CFG comment repair")
+  precondition(repaired.endOfFileToken.leadingTriviaPieces.contains(.blockComment(incomplete + " *)")),
+    "The repaired CFG comment did not remain EOF trivia.")
+}
+
 let beforeAssignment = [
   "---- MODULE Answer ----",
   "(* --algorithm Example {",
@@ -150,4 +197,5 @@ let afterOperatorBody = "\r\n====\r\n\\* EOF\r\n"
 checkSwift()
 try checkTLAPlus(prefix: beforeAssignment + "42" + beforeOperatorBody, suffix: afterOperatorBody)
 try checkPlusCal(prefix: beforeAssignment, suffix: beforeOperatorBody + "42" + afterOperatorBody)
-print("Swift, TLA+, and PlusCal parsed, edited, and printed exact source in one process.")
+try checkConfiguration()
+print("Swift, TLA+, PlusCal, and TLC configurations parsed, edited, and printed exact source in one process.")
