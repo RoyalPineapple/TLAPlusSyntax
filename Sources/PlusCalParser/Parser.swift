@@ -893,7 +893,7 @@ public struct Parser {
     let assign = try expect(":=", code: code)
     let value = try parseStatementExpression(
       stoppingBefore: [";", "}", "||"], endKeywords: endKeywords,
-      allowingPreviousValue: target.kind == .plusCalIndexedAssignmentTarget || target.kind == .plusCalAssignmentPath,
+      allowingPreviousValue: target.kind == .plusCalAssignmentPath,
       missingMessage: "Expected a TLA+ expression after ':='."
     )
     return [target, assign, value]
@@ -911,11 +911,7 @@ public struct Parser {
         components.append(try parseAssignmentIndex())
       }
     }
-    guard let first = components.first else { return name }
-    if components.count == 1, first.kind == .plusCalAssignmentIndex, first.children.count == 3 {
-      return RawSyntax(.plusCalIndexedAssignmentTarget, [name] + first.children)
-    }
-    return RawSyntax(.plusCalAssignmentPath, [name] + components)
+    return components.isEmpty ? name : RawSyntax(.plusCalAssignmentPath, [name] + components)
   }
 
   private mutating func expectAssignmentFieldName() throws(ParseDiagnostic) -> RawSyntax {

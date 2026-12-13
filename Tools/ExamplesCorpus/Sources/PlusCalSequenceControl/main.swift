@@ -8,6 +8,13 @@ private struct ControlError: Error, CustomStringConvertible {
   init(_ description: String) { self.description = description }
 }
 
+private func singleIndex(of assignment: AssignmentStmtSyntax) -> ExprSyntax? {
+  guard let path = assignment.path, path.components.count == 1,
+    case .index(let selector) = path.components[0], selector.indices.count == 1
+  else { return nil }
+  return selector.indices.first
+}
+
 private final class StatementVisitor: SyntaxVisitor {
   var ids: [SyntaxIdentifier] = []
   var previousValues: [SyntaxIdentifier] = []
@@ -212,9 +219,10 @@ private enum Fixture: String {
       guard case .assignment(let write) = item.statement else { throw ControlError("Expected a labeled write") }
       return write
     }
+    let indices = writes.compactMap { singleIndex(of: $0) }
     guard writes.map(\.target.text) == (self == .simple ? ["x", "y"] : ["x", "x", "y"]),
-      writes.allSatisfy({ $0.index?.trimmedDescription == "self" }),
-      Set(writes.compactMap { $0.index?.id }).count == writes.count,
+      indices.allSatisfy({ $0.trimmedDescription == "self" }),
+      Set(indices.map(\.id)).count == writes.count,
       self != .simple || writes.last?.value.trimmedDescription == "x[(self-1) % N]"
     else { throw ControlError("Incorrect indexed assignment occurrences") }
     return writes
@@ -242,11 +250,11 @@ private enum Fixture: String {
       return (wait.condition, [wait.condition.id, take.value.id, release.value.id])
     }
     guard labels.map(\.label.text) == ["a1", "a2", "a3", "cs", "a4"],
-      case .assignment(let start) = labels[0].statement, start.index?.trimmedDescription == "self",
+      case .assignment(let start) = labels[0].statement, singleIndex(of: start)?.trimmedDescription == "self",
       case .assignment(let turn) = labels[1].statement, turn.target.text == "turn",
       case .guardStatement(let wait) = labels[2].statement, wait.keyword.text == "await",
       case .skip(let second) = labels[3].statement, first.id != second.id,
-      case .assignment(let end) = labels[4].statement, end.index?.trimmedDescription == "self"
+      case .assignment(let end) = labels[4].statement, singleIndex(of: end)?.trimmedDescription == "self"
     else { throw ControlError("Unexpected Peterson loop body") }
     return (wait.condition, [start.value.id, turn.value.id, wait.condition.id, end.value.id])
   }
@@ -622,7 +630,7 @@ private enum Fixture: String {
         case .labeled(let head)? = process.statements.first, head.label.text == "n0",
         case .ifStatement(let start) = head.statement,
         case .assignment(let send)? = start.thenStatements.first,
-        send.target.text == "msgs", send.index?.trimmedDescription == "succ(self)",
+        send.target.text == "msgs", singleIndex(of: send)?.trimmedDescription == "succ(self)",
         let union = edited ? send.value.operands.first : send.value,
         let previous = union.operands.first?.as(PreviousValueExprSyntax.self),
         visitor.previousValues.count == 4, visitor.previousValues.first == previous.id,

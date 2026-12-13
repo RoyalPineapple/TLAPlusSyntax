@@ -146,7 +146,7 @@ let overlayNodes = [
   "DefinitionBlock", "MacroDecl", "MacroParameterList",
   "MacroArgumentList", "MacroCallStmt", "WhileStmt", "BlockStmt", "AssignmentStmt",
   "GuardStmt", "WithStmt", "IfStmt", "EitherStmt", "EitherClauseList", "EitherClause",
-  "ProcessDecl", "LabeledStmt", "IndexedAssignmentTarget", "ElsifClause",
+  "ProcessDecl", "LabeledStmt", "ElsifClause",
   "MultipleAssignmentStmt", "AssignmentPath", "AssignmentIndex", "AssignmentField",
   "ProcedureDecl", "CallStmt",
 ] + collections.map(\.name) + statements.map { $0.name + "Stmt" }

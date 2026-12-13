@@ -10,8 +10,8 @@
 //
 //===----------------------------------------------------------------------===//
 
-// Adapted from SwiftSyntax's labeled statement, subscript call, and code block
-// layouts at 51d9b4a7 for C-style PlusCal processes and indexed assignment targets.
+// Adapted from SwiftSyntax's labeled statement and code block layouts at
+// 51d9b4a7 for PlusCal processes and labeled statements.
 
 import TLAPlusSyntax
 
@@ -206,36 +206,4 @@ public struct LabeledStmtSyntax: SyntaxProtocol {
   public var statement: StatementSyntax { StatementSyntax(statementLayout)! }
 
   public var trailingSemicolon: TokenSyntax? { StatementSyntax.trailingSemicolon(of: statementLayout) }
-}
-
-/// The variable name and one index expression on the left side of a PlusCal assignment.
-public struct IndexedAssignmentTargetSyntax: SyntaxProtocol {
-  public let _syntaxNode: Syntax
-  public let name: IdentifierSyntax
-  public let nameToken: TokenSyntax
-  public let leftSquare: TokenSyntax
-  public let index: ExprSyntax
-  public let rightSquare: TokenSyntax
-
-  public init?(_ node: some SyntaxProtocol) {
-    guard node.kind == .plusCalIndexedAssignmentTarget else { return nil }
-    let children = node.children(viewMode: .all)
-    guard children.count == 4, let name = identifier(children[0]), let nameToken = TokenSyntax(children[0]),
-      let leftSquare = punctuation(children[1], "["), let index = ExprSyntax(children[2]),
-      let rightSquare = punctuation(children[3], "]")
-    else { return nil }
-    self._syntaxNode = node._syntaxNode
-    self.name = name
-    self.nameToken = nameToken
-    self.leftSquare = leftSquare
-    self.index = index
-    self.rightSquare = rightSquare
-  }
-
-  public init(name: IdentifierSyntax, index: ExprSyntax) {
-    let index = groupEmbeddedExpression(index, protecting: ":=")
-    self = Self(Syntax(root: RawSyntax(.plusCalIndexedAssignmentTarget, [
-      .leaf(name.text, .identifier), .leaf("["), index._syntaxNode.raw, .leaf("]"),
-    ])))!
-  }
 }

@@ -349,8 +349,6 @@ open class PlusCalSyntaxVisitor: SyntaxVisitor, OverlaySyntaxVisitor {
   open func visitPost(_ node: ProcessDeclSyntax) {}
   open func visit(_ node: LabeledStmtSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
   open func visitPost(_ node: LabeledStmtSyntax) {}
-  open func visit(_ node: IndexedAssignmentTargetSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
-  open func visitPost(_ node: IndexedAssignmentTargetSyntax) {}
   open func visit(_ node: ElsifClauseSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
   open func visitPost(_ node: ElsifClauseSyntax) {}
   open func visit(_ node: MultipleAssignmentStmtSyntax) -> SyntaxVisitorContinueKind { .visitChildren }
@@ -408,7 +406,6 @@ open class PlusCalSyntaxVisitor: SyntaxVisitor, OverlaySyntaxVisitor {
     case .plusCalEitherClause: return EitherClauseSyntax(node).map { visit($0) } ?? .visitChildren
     case .plusCalProcessDecl: return ProcessDeclSyntax(node).map { visit($0) } ?? .visitChildren
     case .plusCalLabeledStmt: return LabeledStmtSyntax(node).map { visit($0) } ?? .visitChildren
-    case .plusCalIndexedAssignmentTarget: return IndexedAssignmentTargetSyntax(node).map { visit($0) } ?? .visitChildren
     case .plusCalElsifClause: return ElsifClauseSyntax(node).map { visit($0) } ?? .visitChildren
     case .plusCalMultipleAssignmentStmt: return MultipleAssignmentStmtSyntax(node).map { visit($0) } ?? .visitChildren
     case .plusCalAssignmentPath: return AssignmentPathSyntax(node).map { visit($0) } ?? .visitChildren
@@ -452,7 +449,6 @@ open class PlusCalSyntaxVisitor: SyntaxVisitor, OverlaySyntaxVisitor {
     case .plusCalEitherClause: if let typed = EitherClauseSyntax(node) { visitPost(typed) }
     case .plusCalProcessDecl: if let typed = ProcessDeclSyntax(node) { visitPost(typed) }
     case .plusCalLabeledStmt: if let typed = LabeledStmtSyntax(node) { visitPost(typed) }
-    case .plusCalIndexedAssignmentTarget: if let typed = IndexedAssignmentTargetSyntax(node) { visitPost(typed) }
     case .plusCalElsifClause: if let typed = ElsifClauseSyntax(node) { visitPost(typed) }
     case .plusCalMultipleAssignmentStmt: if let typed = MultipleAssignmentStmtSyntax(node) { visitPost(typed) }
     case .plusCalAssignmentPath: if let typed = AssignmentPathSyntax(node) { visitPost(typed) }
