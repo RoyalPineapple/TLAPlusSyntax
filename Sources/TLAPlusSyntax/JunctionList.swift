@@ -46,7 +46,7 @@ extension JunctionListExprSyntax {
     self.junction = op
   }
 
-  static func placingElement(_ element: some SyntaxProtocol, below indentation: Int) throws -> RawSyntax {
+  package static func placingElement(_ element: some SyntaxProtocol, below indentation: Int) throws -> RawSyntax {
     let tokens = element.tokens()
     guard let first = tokens.first else { throw SyntaxError.expectedExpression }
     let firstStartsLine = first.leadingTrivia.contains(where: isLineBreak)
@@ -136,7 +136,7 @@ extension JunctionListExprSyntax {
 extension RawSyntax {
   /// Carry a multiline operand into a junction item as a block so that none of
   /// its delimiters or nested bullets outdent past the enclosing bullet.
-  func withExpressionTrivia(_ original: [UInt8], below parent: Syntax? = nil) -> RawSyntax {
+  package func withExpressionTrivia(_ original: [UInt8], below parent: Syntax? = nil) -> RawSyntax {
     guard case .expression(let expressionKind) = kind else { return withLeadingTrivia(original) }
     if children.count == 1, children[0].token != nil, !leadingTrivia.contains(where: JunctionListExprSyntax.isLineBreak) {
       return withLeadingTrivia(original)
