@@ -204,45 +204,6 @@ extension ModuleSyntax {
 }
 
 extension ExprSyntax {
-  public static func tuple(_ elements: [Self]) -> Self {
-    makeTuple(elements, closingTrivia: [])
-  }
-
-  /// Builds a tuple with explicit trivia before its closing `>>` delimiter.
-  public static func tuple(_ elements: [Self], closingTrivia: Trivia) throws -> Self {
-    makeTuple(elements, closingTrivia: try checkedExpressionTrivia(closingTrivia))
-  }
-
-  /// Builds a tuple with one explicit trivia prefix per element. Each prefix
-  /// precedes the element's retained trivia. Empty prefixes add no spacing.
-  public static func tuple(_ elements: [Self], elementTrivia: [Trivia], closingTrivia: Trivia = []) throws -> Self {
-    guard elements.count == elementTrivia.count else { throw SyntaxError.invalidTrivia }
-    let leadingTrivia = try zip(elements, elementTrivia).map { element, prefix in
-      let raw = element.node
-      guard element.expressionKind != .missing, raw.byteLength > raw.leadingTrivia.count else {
-        throw SyntaxError.expectedExpression
-      }
-      return try checkedExpressionTrivia(Trivia(bytes: prefix.syntaxTextBytes + raw.leadingTrivia))
-    }
-    return makeTuple(elements, closingTrivia: try checkedExpressionTrivia(closingTrivia), elementTrivia: leadingTrivia)
-  }
-
-  private static func makeTuple(
-    _ elements: [Self], closingTrivia: [UInt8], elementTrivia: [[UInt8]]? = nil
-  ) -> Self {
-    var items: [RawSyntax] = [.leaf("<<")]
-    for (index, item) in elements.enumerated() {
-      if index > 0 { items.append(.leaf(",")) }
-      if let elementTrivia {
-        items.append(item.node.withLeadingTrivia(elementTrivia[index]))
-      } else {
-        items.append(item.node.prefixed(index == 0 ? "" : " "))
-      }
-    }
-    items.append(RawSyntax.leaf(">>").withLeadingTrivia(closingTrivia))
-    return Self(node: RawSyntax(.expression(.tuple), items))
-  }
-
   /// The temporal form `[][Action]_frame`, with a named frame.
   public static func alwaysStuttering(action: IdentifierSyntax, frame: IdentifierSyntax) -> Self {
     makeAlwaysStuttering(action: .reference(action), frame: .reference(frame))
