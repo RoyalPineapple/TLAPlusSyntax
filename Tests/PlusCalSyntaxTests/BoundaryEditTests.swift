@@ -47,7 +47,7 @@ import Testing
   let variables = VariableDeclSyntax(name: x, initialValue: .integer(0))
   let plain = AssignmentStmtSyntax(target: x, value: .integer(1))
   let indexed = AssignmentStmtSyntax(target: x, index: .integer(2), value: .integer(3))
-  let field = AssignmentFieldSyntax(name: try IdentifierSyntax(validating: "value"))
+  let field = try AssignmentFieldSyntax(name: RecordFieldNameSyntax(validating: "value"))
   let path = AssignmentStmtSyntax(target: AssignmentPathSyntax(name: x, first: .field(field)), value: .integer(4))
   let assertion = AssertStmtSyntax(condition: .boolean(true))
   let guardStatement = GuardStmtSyntax(.await, condition: .boolean(true))

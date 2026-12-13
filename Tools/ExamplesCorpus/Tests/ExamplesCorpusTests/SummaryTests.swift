@@ -71,6 +71,7 @@ import Testing
     ("ProofBy.tla", "THEOREM T == TRUE BY Fact"),
     ("ProofCommentBy.tla", "THEOREM T == TRUE\nPROOF \\* <1>1. a comment\n  BY Fact"),
     ("ProofCommentSteps.tla", "THEOREM T == TRUE\nPROOF (* BY Fact *)\n  <*>1. TRUE"),
+    ("CompleteSteps.tla", "THEOREM T == TRUE\n<+>1. TRUE\n<*>. QED BY <*>1"),
     ("ProofSteps.tla", "THEOREM T == TRUE\n<+>1. TRUE"),
     ("SetInLet.tla", "Value == LET F[k \\in S] == k IN F[1]"),
     ("Strict.tla", "THEOREM T == TRUE OBVIOUS"),
@@ -80,7 +81,7 @@ import Testing
     let source = Data("---- MODULE Detail ----\n\(body)\n====\n".utf8)
     var file = FileRecord(path: path, sany: .disabled)
     _ = inspect(Array(source), record: &file)
-    if ["Case.tla", "ProofBy.tla", "ProofCommentBy.tla", "SetInLet.tla", "Strict.tla"].contains(path) {
+    if ["Case.tla", "CompleteSteps.tla", "ProofBy.tla", "ProofCommentBy.tla", "SetInLet.tla", "Strict.tla"].contains(path) {
       #expect(file.strictTypedModule)
     }
     #expect(file.byteEquality && file.tokenByteEquality && file.traversal)
@@ -88,8 +89,8 @@ import Testing
   }
 
   let report = summary.report
-  #expect(report.strictTypedModules == 5)
-  #expect(report.rankedFailureDetails.map(\.count).reduce(0, +) == fixtures.count - 5)
+  #expect(report.strictTypedModules == 6)
+  #expect(report.rankedFailureDetails.map(\.count).reduce(0, +) == fixtures.count - 6)
   let totalsByFamily = Dictionary(grouping: report.rankedFailureDetails, by: \.family)
     .mapValues { $0.reduce(0) { $0 + $1.count } }
   #expect(totalsByFamily == Dictionary(uniqueKeysWithValues: report.rankedFailureFamilies.map { ($0.family, $0.count) }))
@@ -98,14 +99,14 @@ import Testing
   #expect(details == [
     "precedenceConflict/=": 1,
     "unsupportedExpression/LAMBDA": 1,
-    "unsupportedProof/structured proof step": 2,
+    "missingProofQed/missing QED": 2,
   ])
-  let firstStep = try #require(report.rankedFailureDetails.first {
-    $0.family == "unsupportedProof" && $0.detail == "structured proof step"
+  let missingQed = try #require(report.rankedFailureDetails.first {
+    $0.family == "missingProofQed" && $0.detail == "missing QED"
   })
-  #expect(firstStep.firstPath == "ProofCommentSteps.tla")
-  let proofFailures = report.rankedFailures.filter { $0.family == "unsupportedProof" }
-  #expect(proofFailures.map(\.token) == ["<"])
+  #expect(missingQed.firstPath == "ProofCommentSteps.tla")
+  let proofFailures = report.rankedFailures.filter { $0.family == "missingProofQed" }
+  #expect(proofFailures.map(\.token) == ["===="])
   #expect(proofFailures.first?.count == 2)
 }
 

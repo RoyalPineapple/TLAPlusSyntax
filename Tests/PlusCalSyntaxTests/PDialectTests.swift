@@ -86,7 +86,7 @@ private func makePAlgorithm() throws -> (AlgorithmSyntax, ModuleSyntax) {
   let a = try IdentifierSyntax(validating: "a")
   let b = try IdentifierSyntax(validating: "b")
   let variables = try VariableDeclSyntax(bindings: [VariableBindingSyntax(name: x), VariableBindingSyntax(name: y, initialValue: .integer(0))])
-  let definition = DefinitionBlockSyntax(definitions: [try OperatorDeclSyntax("Top", body: .integer(2))],
+  let definition = DefinitionBlockSyntax(definitions: DefinitionListSyntax([.operator(try OperatorDeclSyntax("Top", body: .integer(2)))]),
     dialect: .p, trailingSemicolon: true)
   let conditional = try IfStmtSyntax(condition: .boolean(true), thenStatements: [
     .assignment(AssignmentStmtSyntax(target: x, value: .reference(a))),

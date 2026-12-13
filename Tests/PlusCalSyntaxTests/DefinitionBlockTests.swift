@@ -42,7 +42,7 @@ private final class DefinitionBodyVisitor: SyntaxVisitor {
   #expect(block.definitions.parent?.id == block.id)
   #expect(block.definitions.children(viewMode: .all).map(\.id) == block.definitions.map(\.id))
   #expect(block.definitions.map(\.name.text) == ["Limit", "PlusOne"])
-  #expect(block.definitions.map { $0.parameters.map(\.text) } == [[], ["n"]])
+  #expect(block.definitions.compactMap { $0.as(OperatorDeclSyntax.self) }.map { $0.parameters.map(\.text) } == [[], ["n"]])
   #expect(block.definitions.map(\.body.trimmedDescription) == ["3", "n + 1"])
 
   let plusOne = block.definitions[1]
@@ -60,7 +60,7 @@ private final class DefinitionBodyVisitor: SyntaxVisitor {
 
 @Test(arguments: [false, true])
 func plusCalConstructsAnEmptyDefinitionBlockWithOptionalSemicolon(_ hasSemicolon: Bool) {
-  let block = DefinitionBlockSyntax(definitions: [], trailingSemicolon: hasSemicolon)
+  let block = DefinitionBlockSyntax(definitions: DefinitionListSyntax([]), trailingSemicolon: hasSemicolon)
   #expect(block.description == (hasSemicolon ? "define {};" : "define {}"))
   #expect(block.definitions.isEmpty)
   #expect(block.definitions.parent?.id == block.id)
@@ -150,13 +150,13 @@ private func makeDefinitionAlgorithm(leadingBodyTrivia: String = "") throws -> A
   let plusOne = try OperatorDeclSyntax("PlusOne", parameters: [n], body: .add(.reference(n), .integer(1)))
   let block: DefinitionBlockSyntax
   if leadingBodyTrivia.isEmpty {
-    block = DefinitionBlockSyntax(definitions: [limit, plusOne], trailingSemicolon: true)
+    block = DefinitionBlockSyntax(definitions: DefinitionListSyntax([.operator(limit), .operator(plusOne)]), trailingSemicolon: true)
   } else {
-    var fields = DefinitionSyntax(limit)._syntaxNode.raw.children
+    var fields = limit._syntaxNode.raw.children
     fields[2] = fields[2].withLeadingTrivia(Array(leadingBodyTrivia.utf8))
     let limitDefinition = try #require(DefinitionSyntax(Syntax(root: RawSyntax(.operatorDeclaration, fields))))
     block = DefinitionBlockSyntax(
-      definitions: DefinitionListSyntax([limitDefinition, DefinitionSyntax(plusOne)]), trailingSemicolon: true
+      definitions: DefinitionListSyntax([limitDefinition, .operator(plusOne)]), trailingSemicolon: true
     )
   }
   return AlgorithmSyntax(

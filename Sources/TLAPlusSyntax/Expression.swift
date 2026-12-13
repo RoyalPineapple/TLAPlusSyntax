@@ -97,7 +97,21 @@ public struct ExprSyntax: SyntaxProtocol {
   }
 
   public static func labeled(_ label: IdentifierSyntax, body: Self) -> Self {
-    Self(node: RawSyntax(.expression(.labeled), [label.node, .leaf("::", space: " "), body.node.prefixed(" ")]))
+    labeled(label, parameters: [], body: body)
+  }
+
+  public static func labeled(_ label: IdentifierSyntax, parameters: [IdentifierSyntax], body: Self) -> Self {
+    var fields = [label.node]
+    if !parameters.isEmpty {
+      fields.append(.leaf("("))
+      for (index, parameter) in parameters.enumerated() {
+        if index > 0 { fields.append(.leaf(",")) }
+        fields.append(parameter.node.prefixed(index == 0 ? "" : " "))
+      }
+      fields.append(.leaf(")"))
+    }
+    fields += [.leaf("::", space: " "), body.node.prefixed(" ")]
+    return Self(node: RawSyntax(.expression(.labeled), fields))
   }
 
   public static func parentheses(_ expression: Self) -> Self {

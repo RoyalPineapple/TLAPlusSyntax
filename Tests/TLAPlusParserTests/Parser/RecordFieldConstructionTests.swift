@@ -7,7 +7,7 @@ import Testing
   let builtin = try RecordFieldNameSyntax(validating: "TRUE")
   let record = try RecordExprSyntax(.literal, namedFields: [(keyword, .integer(1)), (builtin, .integer(2))])
   let update = ExceptUpdateSyntax(
-    path: try ExceptPathSyntax([.contextualField(keyword)]),
+    path: try ExceptPathSyntax([.field(keyword)]),
     value: .add(PreviousValueExprSyntax().expression, .integer(2))
   )
   let except = try ExceptExprSyntax(base: record.expression, updates: [update])
@@ -142,7 +142,7 @@ func recordFieldGrammarRejectsWrongLocationsAndNonNames(_ expression: String) {
   #expect(selected.name.text == "@")
   #expect(selected.base.as(RecordExprSyntax.self)?.fields.last?.name.text == "@")
   #expect(parsed.operatorDeclarations.last?.body.as(RecordExprSyntax.self)?.fields.first?.name.text == "@")
-  #expect(throws: SyntaxError.invalidRecordFieldPosition("@")) { try ExceptPathSyntax([.contextualField(at)]) }
+  #expect(throws: SyntaxError.invalidRecordFieldPosition("@")) { try ExceptPathSyntax([.field(at)]) }
 
   let source = "---- MODULE BadAtPath ----\nX == [[@ |-> 1] EXCEPT !.@ = 2]\n====\n"
   let invalid = Parser.parse(source: source)

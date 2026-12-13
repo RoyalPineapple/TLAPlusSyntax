@@ -746,14 +746,56 @@ public struct LabeledExprSyntax: SyntaxProtocol {
   public init?(_ node: some SyntaxProtocol) {
     guard let expression = ExprSyntax(node), expression.expressionKind == .labeled else { return nil }
     let children = node.children(viewMode: .all)
-    guard children.count == 3, children[0].is(TokenSyntax.self), children[1].is(TokenSyntax.self),
-      children[2].is(ExprSyntax.self)
+    let count = children.count
+    guard count >= 3, children[0].kind == .token(.identifier),
+      TokenSyntax(children[count - 2])?.text == "::", children[count - 1].is(ExprSyntax.self)
     else { return nil }
+    if count != 3 {
+      guard count >= 6, count.isMultiple(of: 2), TokenSyntax(children[1])?.text == "(",
+        TokenSyntax(children[count - 3])?.text == ")"
+      else { return nil }
+      for (index, field) in children.dropFirst(2).dropLast(3).enumerated() {
+        if index.isMultiple(of: 2) {
+          guard field.kind == .token(.identifier) else { return nil }
+        } else {
+          guard TokenSyntax(field)?.text == "," else { return nil }
+        }
+      }
+    }
     self.expression = expression
   }
+
+  public init(label: IdentifierSyntax, parameters: [IdentifierSyntax] = [], body: ExprSyntax) {
+    expression = .labeled(label, parameters: parameters, body: body)
+  }
+
   public var label: TokenSyntax { TokenSyntax(children(viewMode: .all)[0])! }
-  public var doubleColon: TokenSyntax { TokenSyntax(children(viewMode: .all)[1])! }
-  public var body: ExprSyntax { ExprSyntax(children(viewMode: .all)[2])! }
+  public var doubleColon: TokenSyntax { TokenSyntax(children(viewMode: .all).dropLast().last!)! }
+  public var body: ExprSyntax { expression.operands.last! }
+
+  public var leftParen: TokenSyntax? {
+    let fields = children(viewMode: .all)
+    return fields.count > 3 ? TokenSyntax(fields[1]) : nil
+  }
+
+  public var rightParen: TokenSyntax? {
+    let fields = children(viewMode: .all)
+    return fields.count > 3 ? TokenSyntax(fields[fields.count - 3]) : nil
+  }
+
+  private var parameterFields: ArraySlice<Syntax> { children(viewMode: .all).dropFirst(2).dropLast(3) }
+
+  public var parameterTokens: [TokenSyntax] {
+    parameterFields.filter { $0.kind == .token(.identifier) }.compactMap { TokenSyntax($0) }
+  }
+
+  public var parameters: [IdentifierSyntax] {
+    parameterTokens.compactMap { try? IdentifierSyntax(validating: $0.text) }
+  }
+
+  public var commas: [TokenSyntax] {
+    parameterFields.compactMap { TokenSyntax($0) }.filter { $0.text == "," }
+  }
 }
 
 public struct PreviousValueExprSyntax: SyntaxProtocol {

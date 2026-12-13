@@ -58,17 +58,19 @@ public struct AssignmentIndexSyntax: SyntaxProtocol {
   }
 }
 
+/// A contextual record field selector in an assignment target.
 public struct AssignmentFieldSyntax: SyntaxProtocol {
   public let _syntaxNode: Syntax
   public let period: TokenSyntax
-  public let name: IdentifierSyntax
+  public let name: RecordFieldNameSyntax
   public let nameToken: TokenSyntax
 
   public init?(_ node: some SyntaxProtocol) {
     guard node.kind == .plusCalAssignmentField else { return nil }
     let children = node.children(viewMode: .all)
     guard children.count == 2, let period = punctuation(children[0], "."),
-      let name = identifier(children[1]), let nameToken = TokenSyntax(children[1])
+      let nameToken = TokenSyntax(children[1]), nameToken.tokenKind == .identifier,
+      let name = try? RecordFieldNameSyntax(validating: nameToken.text), name.allowsExceptPath
     else { return nil }
     self._syntaxNode = node._syntaxNode
     self.period = period
@@ -76,7 +78,8 @@ public struct AssignmentFieldSyntax: SyntaxProtocol {
     self.nameToken = nameToken
   }
 
-  public init(name: IdentifierSyntax) {
+  public init(name: RecordFieldNameSyntax) throws {
+    guard name.allowsExceptPath else { throw SyntaxError.invalidRecordFieldPosition(name.text) }
     self = Self(Syntax(root: RawSyntax(.plusCalAssignmentField, [.leaf("."), .leaf(name.text, .identifier)])))!
   }
 }
