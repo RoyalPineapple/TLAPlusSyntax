@@ -16,6 +16,23 @@ public struct ApplicationArgument: Sendable {
   }
 }
 
+extension ApplicationArgument {
+  /// Moving an inline junction changes the first bullet's column. Start a
+  /// fresh line at the original column so the remaining bullets stay aligned.
+  static func defaults(_ arguments: [ExprSyntax], parenthesized: Bool) throws -> [Self] {
+    let open = RawSyntax.leaf("(")
+    let close = arguments.count == 1 ? RawSyntax.leaf(")") : nil
+    return try arguments.enumerated().map { index, argument in
+      if case .junctionList = argument.expressionKind, argument.node.children.count > 2 {
+        let placed = try JunctionListExprSyntax.placingElement(argument, below: -2)
+        return Self(ExprSyntax(node: placed))
+      }
+      let needsSpace = index > 0 || (parenthesized && argument.node.joinsPunctuation(after: open, before: close))
+      return Self(argument, leadingTrivia: needsSpace ? .space : [])
+    }
+  }
+}
+
 extension ExprSyntax {
   var isOperatorApplicationBase: Bool {
     switch expressionKind {
@@ -59,13 +76,7 @@ extension SubexpressionApplicationExprSyntax {
   public var commas: [TokenSyntax] { argumentCommas(self) }
 
   public init(base: ExprSyntax, arguments: [ExprSyntax]) throws {
-    let open = RawSyntax.leaf("(")
-    let close = arguments.count == 1 ? RawSyntax.leaf(")") : nil
-    let layout = arguments.enumerated().map { index, argument in
-      let needsSpace = index > 0 || argument.node.joinsPunctuation(after: open, before: close)
-      return ApplicationArgument(argument, leadingTrivia: needsSpace ? .space : [])
-    }
-    try self.init(base: base, argumentList: layout)
+    try self.init(base: base, argumentList: ApplicationArgument.defaults(arguments, parenthesized: true))
   }
 
   /// The opening trivia sits between the exclamation mark and the left parenthesis.
@@ -98,10 +109,7 @@ extension FunctionEvaluationExprSyntax {
   /// With precedence-based grouping, a complete single-line primed base can
   /// be indexed directly, as in `f'[i]`.
   public init(base: ExprSyntax, arguments: [ExprSyntax], grouping: ExprSyntax.Grouping) throws {
-    let layout = arguments.enumerated().map { index, argument in
-      ApplicationArgument(argument, leadingTrivia: index == 0 ? [] : .space)
-    }
-    try self.init(base: base, argumentList: layout, grouping: grouping)
+    try self.init(base: base, argumentList: ApplicationArgument.defaults(arguments, parenthesized: false), grouping: grouping)
   }
 
   /// Choose grouping while specifying the trivia around the brackets and arguments.
