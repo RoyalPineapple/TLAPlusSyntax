@@ -83,7 +83,7 @@ func plusCalReadsAdjacentOperatorDefinitions(_ separator: String, _ lastDefiniti
   try #require(definitions.map(\.nameToken?.text) == ["Missing", "Pick"])
   #expect(definitions.map(\.body?.expressionKind) == [.missing, .conditional])
   let algorithmLoop = try #require(algorithm.loop)
-  #expect(algorithmLoop.assignment?.value.expressionKind == .operatorApplication)
+  #expect(algorithmLoop.statements.first?.as(AssignmentStmtSyntax.self)?.value.expressionKind == .operatorApplication)
   let nextName = try #require(definitions[1].nameToken)
   let nextDefinition = nextName.position.utf8Offset
   #expect(file.diagnostics.map(\.code) == ["missingExpression"])

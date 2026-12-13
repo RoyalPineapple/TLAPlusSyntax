@@ -705,34 +705,6 @@ public struct WhileStmtSyntax: SyntaxProtocol {
   public var rightBrace: TokenSyntax? { body.rightBrace }
   /// The terminator at the end of the loop, owned by its statement when the body is bare.
   public var trailingSemicolon: TokenSyntax? { StatementSyntax.trailingSemicolon(of: _syntaxNode) }
-  public var assignments: AssignmentStmtListSyntax { AssignmentStmtListSyntax(projecting: statements) }
-  /// The first assignment directly in the loop body, when present.
-  public var assignment: AssignmentStmtSyntax? { assignments.first }
-}
-
-/// A positioned projection of the assignments directly within a statement list.
-/// Its underlying syntax and ranges cover the whole statement list.
-public struct AssignmentStmtListSyntax: SyntaxProtocol, RandomAccessCollection {
-  public let _syntaxNode: Syntax
-  private let elements: [AssignmentStmtSyntax]
-
-  public init?(_ node: some SyntaxProtocol) {
-    guard let statements = StatementListSyntax(node) else { return nil }
-    self.init(projecting: statements)
-  }
-
-  fileprivate init(projecting statements: StatementListSyntax) {
-    self._syntaxNode = statements._syntaxNode
-    self.elements = statements.compactMap(\.assignmentNode)
-  }
-
-  public init(_ elements: [AssignmentStmtSyntax]) {
-    self.init(projecting: StatementListSyntax(elements.map(StatementSyntax.assignment)))
-  }
-
-  public var startIndex: Int { elements.startIndex }
-  public var endIndex: Int { elements.endIndex }
-  public subscript(index: Int) -> AssignmentStmtSyntax { elements[index] }
 }
 
 public struct AssignmentStmtSyntax: SyntaxProtocol {
