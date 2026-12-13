@@ -168,6 +168,7 @@ func requireCompleteProofSyntax(_ node: Syntax, allowsObligations: Bool = true) 
   while let child = pending.popLast() {
     if child.kind == .expression(.assumeProve), !allowsObligations { throw SyntaxError.expectedExpression }
     guard child.kind != .expression(.missing), child.kind != .unexpectedNodes,
+      child.kind != .proofUseBody || !child.children.isEmpty,
       child.token?.presence != .missing, child.token?.kind != .unexpected
     else { throw SyntaxError.invalidProofLayout }
     pending.append(contentsOf: child.children)
