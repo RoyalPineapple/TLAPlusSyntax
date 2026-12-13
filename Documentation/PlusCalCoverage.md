@@ -28,6 +28,8 @@ The **Inspect and visit** column names positioned nodes. `PlusCalSyntaxVisitor` 
 
 ## Independent evidence and open syntax coverage
 
+- PlusCal shares the TLA+ identifier form for standalone `ℕ`, `ℤ`, and `ℝ`. The newer pinned translator tokenizer accepts all three as single identifiers in the algorithm and expression paths. The v1.7.4 translator rejects the probed glyph in both paths. [Pinned newer PlusCal tokenizer](https://github.com/tlaplus/tlaplus/blob/308bdb6df1b3f4e3cea97d274c9624d41c70d884/tlatools/org.lamport.tlatools/src/pcal/Tokenize.java) · [Native parser and edit tests](../Tests/PlusCalParserTests/NumberSetIdentifiersTests.swift).
+
 - The pinned Examples inventory covers 29 C and six P paths. Twenty-five are strict reads. Ten C comments with prose require the document entry point. The separate v1.7.4 translator and SANY runs check the 35 original/edit pairs. TLC checks apply to selected supplied models. The corpus report provides inputs, pins and reproduction commands. [Examples inventory and reference checks](../Tools/ExamplesCorpus/PlusCal.md).
 - A strict algorithm may end with decorative stars, line comments and nested block comments in any order. Additional prose still needs the document entry point. [Trailing trivia and closing offsets](../Tests/PlusCalParserTests/TrailingCommentTriviaTests.swift)
 - The reference translator recognizes nested markers. The native reader treats them as nested comment content. SANY accepted original modules with a TLA+ declaration immediately after `*)` on the same line in either dialect. The translator wrapper rejects that placement. [Marker policy and baseline](../Tools/ExamplesCorpus/PlusCal.md) · [Same-line ownership control](../Tests/PlusCalParserTests/BracedStatementGroupTests.swift#L172).

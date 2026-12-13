@@ -19,6 +19,7 @@ import TLAPlusSyntax
 extension Lexer {
   struct Cursor {
     private let input: ArraySlice<UInt8>
+    private let allowsNumberSetIdentifiers: Bool
     private var offset = 0
     private var column = 0
 
@@ -32,8 +33,12 @@ extension Lexer {
       }
     }
 
-    init(input: [UInt8], startingAt offset: Int = 0, endingBefore upperBound: Int? = nil, startingColumn: Int? = nil) {
+    init(
+      input: [UInt8], startingAt offset: Int = 0, endingBefore upperBound: Int? = nil, startingColumn: Int? = nil,
+      allowsNumberSetIdentifiers: Bool = true
+    ) {
       self.offset = offset
+      self.allowsNumberSetIdentifiers = allowsNumberSetIdentifiers
       self.input = input[..<(upperBound ?? input.count)]
       precondition(offset >= 0 && offset <= self.input.endIndex)
       if let startingColumn {
@@ -254,6 +259,9 @@ extension Lexer.Cursor {
     guard let scalar = self.advanceValidatingUTF8Character() else {
       diagnostics.append(self.invalidUTF8(at: start))
       return .unexpected
+    }
+    if self.allowsNumberSetIdentifiers, IdentifierSyntax.numberSetGlyphs.contains(scalar) {
+      return .identifier
     }
     if Self.unicodePunctuation.contains(scalar) {
       return .punctuation
