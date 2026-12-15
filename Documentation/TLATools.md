@@ -74,6 +74,32 @@ independent of a `--fair algorithm` marker or a fair process.
 grammar. Pass `PlusCalOptions(in:)` to diagnostics to honor `label`.
 The parser leaves command-line option errors and translation to pcal.
 
+### Diagnostics
+
+`ParseAlgorithm.getAlgorithm` checks duplicate macros, expands calls
+and adds labels. The Swift checker follows `ExpandMacrosInStmtSeq`,
+`ExpandMacroCall` and `InnerAddLabels` locally. It needs the macro's arity
+and substituted variables to check whether two assignments require
+separate labels. A missing label inside a macro points at its statement
+with a note at the call. Resolving a procedure declaration is downstream
+work, as recorded for `bug-05-12-10` in the PlusCal comparison.
+
+The first-error comparison records four deliberate location differences.
+
+| Input | Swift location | Reference location |
+|---|---|---|
+| QuestionOp | Invalid `?` | Space after it where JavaCC fails |
+| CMissingSemi | Before the next assignment | After pcal reads its name into the preceding expression |
+| DefineKeywordHead | Start of the malformed definition | Following `begin` |
+| WithBindingNoProgress | Invalid binding name `]` | Following `{` where pcal expects a binder |
+
+A diagnostic can highlight the next token while its fix inserts punctuation
+before a newline. Operator messages use the source spelling and explain
+grouping. Several pcal messages listing missing labels become separate
+diagnostics. Swift keeps coordinates in the diagnostic and avoids embedding
+Java exceptions in the message. Some reference errors only supply a line
+or start position, so those comparisons cannot establish full range parity.
+
 ## Tests
 
 The tests are the tools' own, run through ports of their Java harnesses:

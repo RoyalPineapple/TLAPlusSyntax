@@ -146,6 +146,18 @@ public struct UnexpectedNodesError: ParserError {
   public let unexpectedNodes: UnexpectedNodesSyntax
 
   public var message: String {
+    // ModelConfig.parse expects a keyword between directives and at
+    // unexpected input left over before the end of the file.
+    switch unexpectedNodes.keyPathInParent {
+    case \ConfigFileSyntax.unexpectedBetweenDirectivesAndEndOfFile,
+      \ConfigCheckDeadlockDirectiveSyntax.unexpectedBeforeKeyword,
+      \ConfigConstantsDirectiveSyntax.unexpectedBeforeConstantsSpecifier,
+      \ConfigNameDirectiveSyntax.unexpectedBeforeDirectiveSpecifier,
+      \ConfigNamesDirectiveSyntax.unexpectedBeforeDirectiveSpecifier:
+      return "It was expecting a keyword, but did not find it."
+    default:
+      break
+    }
     var message = "unexpected \(unexpectedNodes.shortSingleLineContentDescription)"
     if let parent = unexpectedNodes.parent {
       if let parentTypeName = parent.nodeTypeNameForDiagnostics(allowBlockNames: false),

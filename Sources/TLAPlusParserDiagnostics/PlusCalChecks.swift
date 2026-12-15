@@ -54,12 +54,18 @@ private struct PlusCalStep {
   var substitutions: [SyntaxIdentifier: String] = [:]
 }
 
+private struct PlusCalIssue: Hashable {
+  let location: Syntax
+  let message: String
+  var call: Syntax?
+}
+
 private struct PlusCalChecker {
   let algorithm: AlgorithmSyntax
   let options: PlusCalOptions
-  var diagnostics: [(Syntax, String)] = []
+  var diagnostics: [PlusCalIssue] = []
   /// pcal's `addedLabels`: statements that need a label and have none.
-  var missingLabels: [Syntax] = []
+  var missingLabels: [PlusCalIssue] = []
   /// pcal's `hasLabel`: the algorithm has a label anywhere.
   var hasLabel = false
   /// pcal's `currentProcedure`.
@@ -88,7 +94,7 @@ private struct PlusCalChecker {
   }
 
   mutating func error(_ node: some SyntaxProtocol, _ message: String) {
-    diagnostics.append((Syntax(node), message))
+    diagnostics.append(PlusCalIssue(location: Syntax(node), message: message))
   }
 
   // MARK: getAlgorithm
@@ -124,9 +130,7 @@ private struct PlusCalChecker {
     // `AddedMessagesError`: a uniprocess algorithm without any label gets
     // its labels from pcal; otherwise every missing label is an error.
     if !missingLabels.isEmpty, !options.addsLabels, isMultiprocess || hasLabel {
-      for statement in missingLabels {
-        error(statement, "Missing label")
-      }
+      diagnostics += missingLabels
     }
   }
 
@@ -317,7 +321,11 @@ private struct PlusCalChecker {
 
   mutating func needsLabel(_ step: PlusCalStep) {
     if step.label == nil {
-      missingLabels.append(step.location)
+      // AddedMessagesError uses stmt.location(), which reports the
+      // statement inside the macro and the location of its invocation.
+      let statement = Syntax(step.statement)
+      let call = statement.id == step.location.id ? nil : step.location
+      missingLabels.append(PlusCalIssue(location: statement, message: "Missing label", call: call))
     }
   }
 
@@ -525,18 +533,23 @@ private struct PlusCalChecker {
   }
 }
 
+private struct MacroCallNote: ParserNote {
+  let message = "macro called here"
+}
+
 extension ParseDiagnosticsGenerator {
   /// pcal's checks on an algorithm that matched the grammar.
   func plusCalDiagnostics(_ node: AlgorithmSyntax, options: PlusCalOptions) -> [Diagnostic] {
     var checker = PlusCalChecker(algorithm: node, options: options)
     checker.check()
-    var seen: Set<String> = []
+    var seen: Set<PlusCalIssue> = []
     var result: [Diagnostic] = []
-    for (location, message) in checker.diagnostics {
+    for issue in checker.diagnostics {
       // Statements inside if, either, while and with are expanded more than
       // once; report each problem once.
-      guard seen.insert("\(location.id)\(message)").inserted else { continue }
-      result.append(Diagnostic(node: location, message: PlusCalError(message)))
+      guard seen.insert(issue).inserted else { continue }
+      let notes = issue.call.map { [Note(node: $0, message: MacroCallNote())] } ?? []
+      result.append(Diagnostic(node: issue.location, message: PlusCalError(issue.message), notes: notes))
     }
     return result
   }

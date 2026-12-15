@@ -41,12 +41,12 @@ extension ParseDiagnosticsGenerator {
       case .configCheckDeadlockDirective(let check):
         keyword = check.keyword
         if check.value.text != "TRUE" && check.value.text != "FALSE" {
-          error(check.value, "Expected TRUE or FALSE")
+          error(check.value, "It was expecting TRUE or FALSE, but did not find it.")
         }
       default: continue
       }
       if !seen.insert(keyword.text).inserted {
-        error(keyword, "The keyword \(keyword.text) appears twice")
+        error(keyword, "The keyword \(keyword.text) appeared twice.")
       }
     }
     // parseValue: integers are Java ints, strings have no escapes.
