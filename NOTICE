@@ -31,3 +31,25 @@ productions of javacc/tla+.jj and the node kinds of
 tla2sany/st/SyntaxTreeConstants.java at tlaplus master
 https://github.com/tlaplus/tlaplus/tree/5e4bb0c6d36f18541dce9c5b22bc077b8445d5ff
 The upstream MIT license and copyright notices are in LICENSES/TLAPlus.txt.
+
+TLA+ tools tests (tlaplus test suites)
+https://github.com/tlaplus/tlaplus/tree/5e4bb0c6d36f18541dce9c5b22bc077b8445d5ff
+Tests/TLAPlusParserTest/Inputs/tla2sany-corpus is test/tla2sany/corpus and
+Tests/TLAPlusParserTest/Inputs/pcal-corpus is test/pcal/parser/corpus,
+unchanged. The corpus harness (AstNode, SyntaxCorpusFileParser,
+SyntaxCorpusRunner) and the SANY and PlusCal output translators in
+Tests/TLAPlusParserTest are ported from test/util and the matching
+*ParserOutputTranslator.java files. MIT License, LICENSES/TLAPlus.txt.
+
+TLA+ Examples
+https://github.com/tlaplus/Examples/tree/c84456b3f5add8b6398872821fd7dd37bc63f1e7
+Tests/PerformanceTest/Inputs/BPConProof.tla.input is
+specifications/byzpaxos/BPConProof.tla, unchanged.
+Copyright (c) 2016 The TLA+ project and other contributors.
+MIT License, LICENSES/TLAPlusExamples.txt.
+
+TLA+ RFC syntax corpus
+https://github.com/tlaplus/rfcs/tree/f917f9c83769b99253d04f089fd40a3d9efd1beb
+Tools/SANYComparison/RFCCorpus holds the modules of
+language_standard/tests/tlaplus_syntax.
+Copyright (c) 2025 Linux Foundation. MIT License, LICENSES/TLAPlusRFCs.txt.

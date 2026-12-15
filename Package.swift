@@ -43,7 +43,8 @@ let package = Package(
       dependencies: [
         "_TLAPlusSyntaxTestSupport", "TLAPlusBasicFormat", "TLAPlusDiagnostics", "TLAPlusIDEUtils", "TLAPlusParser",
         "TLAPlusParserDiagnostics", "TLAPlusSyntax",
-      ]
+      ],
+      exclude: ["Inputs"]
     ),
     .testTarget(
       name: "PerformanceTest",

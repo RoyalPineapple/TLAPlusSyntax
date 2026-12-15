@@ -8,4 +8,4 @@ every part of the grammar. It plays the role of swift-syntax's
 
 The TLA+ examples are licensed under the MIT License,
 Copyright (c) 2016 The TLA+ project and other contributors.
-See `LICENSES/` at the repository root.
+See `LICENSES/TLAPlusExamples.txt`.

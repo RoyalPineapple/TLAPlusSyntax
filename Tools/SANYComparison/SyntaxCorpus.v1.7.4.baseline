@@ -1,0 +1,151 @@
+# Known differences from SANY v1.7.4 on SANY's own syntax corpus
+# (Tests/TLAPlusParserTest/Inputs/tla2sany-corpus). SANY master is the
+# reference; each entry here is a change between v1.7.4 and master.
+# at-*: master rejects @ as a declared or bound name, a label name or
+#   parameter, and a record field selector (tlaplus f026de3, 22e4a8e, 1138302,
+#   GitHub issue #1153); v1.7.4 accepted them.
+# *-unicode-*, numbers/string Unicode cases: v1.7.4 has no Unicode operator
+#   spellings; master accepts them.
+# case-*: master accepts a CASE arm whose value is a junction list holding a
+#   nested CASE; v1.7.4 rejects it.
+# modules-06: a named theorem after a submodule, tlaplus/tlaplus#430, fixed
+#   after v1.7.4.
+# old_syntax-01: v1.7.4 still accepted the pre-TLA+2 `{| |}` form; master does
+#   not.
+# string-08: a backquote in a string, rejected by v1.7.4's lexer.
+at-01/Test.tla	ours-rejects
+at-02/Test.tla	ours-rejects
+at-03/Test.tla	ours-rejects
+at-04/Test.tla	ours-rejects
+at-05/Test.tla	ours-rejects
+at-06/Test.tla	ours-rejects
+at-07/Test.tla	ours-rejects
+at-08/Test.tla	ours-rejects
+at-09/Test.tla	ours-rejects
+at-10/Test.tla	ours-rejects
+at-11/Test.tla	ours-rejects
+at-12/Test.tla	ours-rejects
+at-13/Test.tla	ours-rejects
+at-14/Test.tla	ours-rejects
+at-15/Test.tla	ours-rejects
+at-16/Test.tla	ours-rejects
+at-17/Test.tla	ours-rejects
+at-18/Test.tla	ours-rejects
+at-19/Test.tla	ours-rejects
+at-20/Test.tla	ours-rejects
+at-21/Test.tla	ours-rejects
+at-22/Test.tla	ours-rejects
+at-23/Test.tla	ours-rejects
+at-24/Test.tla	ours-rejects
+at-25/Test.tla	ours-rejects
+at-26/Test.tla	ours-rejects
+at-27/Test.tla	ours-rejects
+at-28/Test.tla	ours-rejects
+at-29/Test.tla	ours-rejects
+at-30/Test.tla	ours-rejects
+at-31/Test.tla	ours-rejects
+at-32/Test.tla	ours-rejects
+at-33/Test.tla	ours-rejects
+at-38/Test.tla	ours-rejects
+at-40/Test.tla	ours-rejects
+at-41/Test.tla	ours-rejects
+case-09/Test.tla	sany-rejects
+case-10/Test.tla	sany-rejects
+case-12/Test.tla	sany-rejects
+case-13/Test.tla	sany-rejects
+case-14/Test.tla	sany-rejects
+case-17/Test.tla	sany-rejects
+case-19/Test.tla	sany-rejects
+case-20/Test.tla	sany-rejects
+case-21/Test.tla	sany-rejects
+case-unicode-01/Test.tla	sany-rejects
+case-unicode-02/Test.tla	sany-rejects
+case-unicode-03/Test.tla	sany-rejects
+case-unicode-04/Test.tla	sany-rejects
+case-unicode-05/Test.tla	sany-rejects
+case-unicode-06/Test.tla	sany-rejects
+case-unicode-07/Test.tla	sany-rejects
+case-unicode-08/Test.tla	sany-rejects
+case-unicode-09/Test.tla	sany-rejects
+case-unicode-10/Test.tla	sany-rejects
+case-unicode-11/Test.tla	sany-rejects
+case-unicode-14/Test.tla	sany-rejects
+case-unicode-15/Test.tla	sany-rejects
+case-unicode-16/Test.tla	sany-rejects
+case-unicode-17/Test.tla	sany-rejects
+case-unicode-18/Test.tla	sany-rejects
+conjlist-unicode-01/Test.tla	sany-rejects
+conjlist-unicode-02/Test.tla	sany-rejects
+conjlist-unicode-03/Test.tla	sany-rejects
+conjlist-unicode-04/Test.tla	sany-rejects
+conjlist-unicode-05/Test.tla	sany-rejects
+conjlist-unicode-06/Test.tla	sany-rejects
+conjlist-unicode-07/Test.tla	sany-rejects
+conjlist-unicode-08/Test.tla	sany-rejects
+conjlist-unicode-09/Test.tla	sany-rejects
+conjlist-unicode-10/Test.tla	sany-rejects
+conjlist-unicode-11/Test.tla	sany-rejects
+conjlist-unicode-12/Test.tla	sany-rejects
+conjlist-unicode-13/Test.tla	sany-rejects
+conjlist-unicode-14/Test.tla	sany-rejects
+conjlist-unicode-15/Test.tla	sany-rejects
+conjlist-unicode-16/Test.tla	sany-rejects
+conjlist-unicode-17/Test.tla	sany-rejects
+conjlist-unicode-18/Test.tla	sany-rejects
+conjlist-unicode-19/Test.tla	sany-rejects
+conjlist-unicode-20/Test.tla	sany-rejects
+conjlist-unicode-21/Test.tla	sany-rejects
+conjlist-unicode-22/Test.tla	sany-rejects
+disjlist-unicode-01/Test.tla	sany-rejects
+disjlist-unicode-02/Test.tla	sany-rejects
+disjlist-unicode-03/Test.tla	sany-rejects
+disjlist-unicode-04/Test.tla	sany-rejects
+disjlist-unicode-05/Test.tla	sany-rejects
+disjlist-unicode-06/Test.tla	sany-rejects
+disjlist-unicode-07/Test.tla	sany-rejects
+disjlist-unicode-08/Test.tla	sany-rejects
+disjlist-unicode-09/Test.tla	sany-rejects
+disjlist-unicode-10/Test.tla	sany-rejects
+disjlist-unicode-11/Test.tla	sany-rejects
+disjlist-unicode-12/Test.tla	sany-rejects
+disjlist-unicode-13/Test.tla	sany-rejects
+disjlist-unicode-14/Test.tla	sany-rejects
+disjlist-unicode-15/Test.tla	sany-rejects
+disjlist-unicode-16/Test.tla	sany-rejects
+disjlist-unicode-17/Test.tla	sany-rejects
+disjlist-unicode-18/Test.tla	sany-rejects
+disjlist-unicode-19/Test.tla	sany-rejects
+disjlist-unicode-20/Test.tla	sany-rejects
+disjlist-unicode-21/Test.tla	sany-rejects
+disjlist-unicode-22/Test.tla	sany-rejects
+functions-unicode-01/Test.tla	sany-rejects
+functions-unicode-02/Test.tla	sany-rejects
+functions-unicode-03/Test.tla	sany-rejects
+functions-unicode-04/Test.tla	sany-rejects
+functions-unicode-05/Test.tla	sany-rejects
+functions-unicode-06/Test.tla	sany-rejects
+labels-unicode-01/Test.tla	sany-rejects
+labels-unicode-02/Test.tla	sany-rejects
+modules-06/Test.tla	sany-rejects
+numbers-unicode-01/Test.tla	sany-rejects
+old_syntax-01/Test.tla	ours-rejects
+operators-unicode-01/Test.tla	sany-rejects
+operators-unicode-02/Test.tla	sany-rejects
+operators-unicode-03/Test.tla	sany-rejects
+operators-unicode-04/Test.tla	sany-rejects
+operators-unicode-05/Test.tla	sany-rejects
+operators-unicode-06/Test.tla	sany-rejects
+quantification-unicode-01/Test.tla	sany-rejects
+quantification-unicode-02/Test.tla	sany-rejects
+quantification-unicode-03/Test.tla	sany-rejects
+quantification-unicode-04/Test.tla	sany-rejects
+sets-unicode-01/Test.tla	sany-rejects
+sets-unicode-02/Test.tla	sany-rejects
+sets-unicode-03/Test.tla	sany-rejects
+sets-unicode-04/Test.tla	sany-rejects
+sets-unicode-05/Test.tla	sany-rejects
+sets-unicode-06/Test.tla	sany-rejects
+string-08/Test.tla	sany-rejects
+string-unicode-01/Test.tla	sany-rejects
+tuples-unicode-01/Test.tla	sany-rejects
+tuples-unicode-02/Test.tla	sany-rejects
