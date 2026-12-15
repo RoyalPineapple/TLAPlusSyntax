@@ -12,7 +12,6 @@
 //
 //===----------------------------------------------------------------------===//
 
-import SwiftSyntax
 
 public struct KeywordSpec: IdentifierConvertible {
   /// The name of the keyword.
@@ -32,20 +31,15 @@ public struct KeywordSpec: IdentifierConvertible {
   public var isExperimental: Bool { experimentalFeature != nil }
 
   /// The name of this keyword as an identifier.
-  public var identifier: TokenSyntax {
-    TokenSyntax.identifier(name)
+  public var identifier: String {
+    name
   }
 
   /// The attributes that should be printed on any API for the generated keyword.
   ///
   /// This is typically used to mark APIs as SPI when the keyword is part of an experimental language feature.
-  public var apiAttributes: AttributeListSyntax {
-    AttributeListSyntax {
-      if isExperimental {
-        AttributeSyntax("@_spi(ExperimentalLanguageFeatures)")
-          .with(\.trailingTrivia, .newline)
-      }
-    }
+  public var apiAttributes: String {
+    isExperimental ? "@_spi(ExperimentalLanguageFeatures)\n" : ""
   }
 
   /// Initializes a new `KeywordSpec` instance.

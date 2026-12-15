@@ -10,7 +10,6 @@
 //
 //===----------------------------------------------------------------------===//
 
-import SwiftSyntax
 
 /// A wrapper of ``SyntaxNodeKind`` providing syntax type information for the raw side.
 public struct RawSyntaxNodeKind: TypeConvertible {
@@ -20,11 +19,11 @@ public struct RawSyntaxNodeKind: TypeConvertible {
     self.syntaxNodeKind.isBase
   }
 
-  public var syntaxType: TypeSyntax {
+  public var syntaxType: String {
     "Raw\(self.syntaxNodeKind.syntaxType)"
   }
 
-  public var protocolType: TypeSyntax {
+  public var protocolType: String {
     switch self {
     case .syntax, .syntaxCollection:
       return "RawSyntaxNodeProtocol"

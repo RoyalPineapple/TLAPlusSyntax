@@ -10,7 +10,6 @@
 //
 //===----------------------------------------------------------------------===//
 
-import SwiftSyntax
 
 /// The kind of token a node can contain. Either a token of a specific kind or a
 /// keyword with the given text.
@@ -26,7 +25,7 @@ public enum TokenChoice: Equatable, IdentifierConvertible {
   }
 
   /// The name of this token choice as an identifier.
-  public var identifier: TokenSyntax {
+  public var identifier: String {
     switch self {
     case .keyword(let keyword):
       return keyword.spec.identifier
@@ -107,17 +106,17 @@ public class Child: NodeChoiceConvertible {
   /// A summary of a doc comment describing the child. Full docc comment for the
   /// child is available in ``Child/documentation``, and includes detailed list
   /// of possible choices for the child if it's a token kind.
-  public let documentationSummary: SwiftSyntax.Trivia
+  public let documentationSummary: DocComment
 
   /// A docc comment describing the child, including the trivia provided when
   /// initializing the ``Child``, and the list of possible token choices inferred automatically.
-  public var documentation: SwiftSyntax.Trivia {
+  public var documentation: DocComment {
     if case .token(let choices, _, _) = kind {
-      let tokenChoicesTrivia = SwiftSyntax.Trivia.docCommentTrivia(
+      let tokenChoicesTrivia = DocComment.docCommentTrivia(
         from: GrammarGenerator.childTokenChoices(for: choices)
       )
 
-      return SwiftSyntax.Trivia(joining: [documentationSummary, tokenChoicesTrivia])
+      return DocComment(joining: [documentationSummary, tokenChoicesTrivia])
     }
 
     // If this child is not a token kind, return documentation summary without the choices list.
@@ -154,24 +153,24 @@ public class Child: NodeChoiceConvertible {
   public var isHistorical: Bool
 
   /// A name of this child as an identifier.
-  public var identifier: TokenSyntax {
-    return .identifier(lowercaseFirstWord(name: name))
+  public var identifier: String {
+    return lowercaseFirstWord(name: name)
   }
 
   /// If this child has node choices, the type that the nested `SyntaxChildChoices` type should get.
   ///
   /// For any other kind of child nodes, accessing this property crashes.
-  public var syntaxChoicesType: TypeSyntax {
+  public var syntaxChoicesType: String {
     precondition(kind.isNodeChoices, "Cannot get `syntaxChoicesType` for node that doesn’t have nodeChoices")
-    return "\(raw: newestName.withFirstCharacterUppercased)"
+    return "\(newestName.withFirstCharacterUppercased)"
   }
 
   /// If this child only has tokens, the type that the generated `TokenSpecSet` should get.
   ///
   /// For any other kind of child nodes, accessing this property crashes.
-  public var tokenSpecSetType: TypeSyntax {
+  public var tokenSpecSetType: String {
     precondition(kind.isToken, "Cannot get `tokenSpecSetType` for node that isn’t a token")
-    return "\(raw: newestName.withFirstCharacterUppercased)Options"
+    return "\(newestName.withFirstCharacterUppercased)Options"
   }
 
   /// If this child is part of a compatibility layer, describes the sequence of accesses necessary
@@ -302,9 +301,9 @@ public class Child: NodeChoiceConvertible {
   ///
   /// This is typically used to mark APIs as SPI when the keyword is part of
   /// an experimental language feature.
-  public var apiAttributes: AttributeListSyntax {
+  public var apiAttributes: String {
     guard isExperimental else { return "" }
-    return AttributeListSyntax("@_spi(ExperimentalLanguageFeatures)").with(\.trailingTrivia, .newline)
+    return "@_spi(ExperimentalLanguageFeatures)\n"
   }
 
   init(
@@ -324,7 +323,7 @@ public class Child: NodeChoiceConvertible {
     self.kind = kind
     self.experimentalFeature = experimentalFeature
     self.nameForDiagnostics = nameForDiagnostics
-    self.documentationSummary = SwiftSyntax.Trivia.docCommentTrivia(from: documentation)
+    self.documentationSummary = DocComment.docCommentTrivia(from: documentation)
     self.documentationAbstract = String(documentation?.split(whereSeparator: \.isNewline).first ?? "")
     self.isOptional = isOptional
     self.providesDefaultInitialization = providesDefaultInitialization

@@ -10,7 +10,6 @@
 //
 //===----------------------------------------------------------------------===//
 
-import SwiftSyntax
 
 /// Instances of a conforming type should provide syntax type information to be used in code generation.
 public protocol TypeConvertible {
@@ -20,13 +19,13 @@ public protocol TypeConvertible {
   }
 
   /// The type name of this node in the SwiftSyntax module.
-  var syntaxType: TypeSyntax {
+  var syntaxType: String {
     get
   }
 
   /// For base nodes, the name of the corresponding protocol to which all the
   /// concrete nodes that have this base kind, conform.
-  var protocolType: TypeSyntax {
+  var protocolType: String {
     get
   }
 

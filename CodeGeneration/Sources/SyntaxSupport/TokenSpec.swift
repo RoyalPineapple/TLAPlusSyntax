@@ -12,7 +12,6 @@
 //
 //===----------------------------------------------------------------------===//
 
-import SwiftSyntax
 
 /// Represents the specification for a Token in the TokenSyntax file.
 public struct TokenSpec: IdentifierConvertible {
@@ -24,7 +23,7 @@ public struct TokenSpec: IdentifierConvertible {
   }
 
   /// The name of the token as an identifier.
-  public let identifier: TokenSyntax
+  public let identifier: String
 
   /// The experimental feature the token is part of, or `nil` if this isn't
   /// for an experimental feature.
@@ -48,9 +47,9 @@ public struct TokenSpec: IdentifierConvertible {
   /// The attributes that should be printed on any API for the generated keyword.
   ///
   /// This is typically used to mark APIs as SPI when the keyword is part of an experimental language feature.
-  public var apiAttributes: AttributeListSyntax {
+  public var apiAttributes: String {
     guard isExperimental else { return "" }
-    return AttributeListSyntax("@_spi(ExperimentalLanguageFeatures)").with(\.trailingTrivia, .newline)
+    return "@_spi(ExperimentalLanguageFeatures)\n"
   }
 
   /// Initializes a new `TokenSpec` instance.
@@ -68,7 +67,7 @@ public struct TokenSpec: IdentifierConvertible {
     text: String? = nil,
     kind: Kind
   ) {
-    self.identifier = .identifier(name)
+    self.identifier = name
     self.experimentalFeature = experimentalFeature
     self.nameForDiagnostics = nameForDiagnostics
     self.text = text

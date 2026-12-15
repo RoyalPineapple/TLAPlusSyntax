@@ -11,7 +11,6 @@
 //===----------------------------------------------------------------------===//
 
 import Foundation
-import SwiftSyntax
 
 /// The definition of a syntax node that, when generated, conforms to
 /// `SyntaxProtocol`.
@@ -43,7 +42,7 @@ public class Node: NodeChoiceConvertible {
   public let experimentalFeature: ExperimentalFeature?
 
   /// SPI name if this node is only available for the SPI.
-  public let spi: TokenSyntax?
+  public let spi: String?
 
   /// When the node name is printed for diagnostics, this name is used.
   /// If `nil`, `nameForDiagnostics` will print the parent node’s name.
@@ -52,18 +51,18 @@ public class Node: NodeChoiceConvertible {
   /// A doc comment describing the node.
   ///
   /// The comment does not end with a newline.
-  public let documentation: SwiftSyntax.Trivia
+  public let documentation: DocComment
 
   /// If the syntax node can be constructed by parsing a string, the parser
   /// function that should be invoked to create this node.
-  public let parserFunction: TokenSyntax?
+  public let parserFunction: String?
 
   public var syntaxNodeKind: SyntaxNodeKind {
     self.kind
   }
 
   /// A name for this node as an identifier.
-  public var identifier: TokenSyntax {
+  public var identifier: String {
     return kind.identifier
   }
 
@@ -95,24 +94,21 @@ public class Node: NodeChoiceConvertible {
 
   /// Retrieve the attributes that should be printed on any API for the
   /// generated node. If `forRaw` is true, this is for the raw syntax node.
-  public func apiAttributes(forRaw: Bool = false) -> AttributeListSyntax {
-    AttributeListSyntax {
-      if isExperimental {
-        AttributeSyntax("@_spi(ExperimentalLanguageFeatures)")
-          .with(\.trailingTrivia, .newline)
-      }
-      if let spi = self.spi {
-        AttributeSyntax("@_spi(\(spi))")
-          .with(\.trailingTrivia, .newline)
-      }
-      if forRaw {
-        AttributeSyntax("@_spi(RawSyntax)")
-          .with(\.trailingTrivia, .newline)
-      }
+  public func apiAttributes(forRaw: Bool = false) -> String {
+    var attributes = ""
+    if isExperimental {
+      attributes += "@_spi(ExperimentalLanguageFeatures)\n"
     }
+    if let spi = self.spi {
+      attributes += "@_spi(\(spi))\n"
+    }
+    if forRaw {
+      attributes += "@_spi(RawSyntax)\n"
+    }
+    return attributes
   }
 
-  public var apiAttributes: AttributeListSyntax {
+  public var apiAttributes: String {
     self.apiAttributes()
   }
 
@@ -121,10 +117,10 @@ public class Node: NodeChoiceConvertible {
     kind: SyntaxNodeKind,
     base: SyntaxNodeKind,
     experimentalFeature: ExperimentalFeature? = nil,
-    spi: TokenSyntax? = nil,
+    spi: String? = nil,
     nameForDiagnostics: String?,
     documentation: String? = nil,
-    parserFunction: TokenSyntax? = nil,
+    parserFunction: String? = nil,
     traits: [String] = [],
     children: [Child] = [],
     childHistory: Child.History = [],
@@ -138,7 +134,7 @@ public class Node: NodeChoiceConvertible {
     self.experimentalFeature = experimentalFeature
     self.spi = spi
     self.nameForDiagnostics = nameForDiagnostics
-    self.documentation = SwiftSyntax.Trivia.docCommentTrivia(from: documentation)
+    self.documentation = DocComment.docCommentTrivia(from: documentation)
     self.parserFunction = parserFunction
 
     let childrenWithUnexpected =
@@ -152,7 +148,7 @@ public class Node: NodeChoiceConvertible {
   }
 
   /// A doc comment that lists all the nodes in which this node occurs as a child in.
-  public var containedIn: SwiftSyntax.Trivia {
+  public var containedIn: DocComment {
     if kind == .unexpectedNodes {
       // We don't want to generate a 'Contained In' section for UnexpectedNodesSyntax
       // because all nodes contain an UnexpectedNodesSyntax.
@@ -208,7 +204,7 @@ public class Node: NodeChoiceConvertible {
   }
 
   /// A doc comment that lists all the subtypes in which this node occurs as a base type in.
-  public var subtypes: SwiftSyntax.Trivia {
+  public var subtypes: DocComment {
     if kind == .unexpectedNodes {
       return []
     }
@@ -239,10 +235,10 @@ public class Node: NodeChoiceConvertible {
     kind: SyntaxNodeKind,
     base: SyntaxNodeKind,
     experimentalFeature: ExperimentalFeature? = nil,
-    spi: TokenSyntax? = nil,
+    spi: String? = nil,
     nameForDiagnostics: String?,
     documentation: String? = nil,
-    parserFunction: TokenSyntax? = nil,
+    parserFunction: String? = nil,
     elementChoices: [SyntaxNodeKind]
   ) {
     self.kind = kind
@@ -251,7 +247,7 @@ public class Node: NodeChoiceConvertible {
     self.experimentalFeature = experimentalFeature
     self.spi = spi
     self.nameForDiagnostics = nameForDiagnostics
-    self.documentation = SwiftSyntax.Trivia.docCommentTrivia(from: documentation)
+    self.documentation = DocComment.docCommentTrivia(from: documentation)
     self.parserFunction = parserFunction
 
     assert(!elementChoices.isEmpty)
@@ -318,7 +314,7 @@ public struct LayoutNode {
     }
   }
 
-  public var grammar: SwiftSyntax.Trivia {
+  public var grammar: DocComment {
     guard !children.isEmpty else {
       return []
     }
@@ -368,7 +364,7 @@ public struct CollectionNode {
     }
   }
 
-  public var grammar: SwiftSyntax.Trivia {
+  public var grammar: DocComment {
     let grammar: String
     if let onlyElement = elementChoices.only {
       grammar = "\(onlyElement.doccLink) `*`"

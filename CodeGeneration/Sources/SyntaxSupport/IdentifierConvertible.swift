@@ -10,49 +10,48 @@
 //
 //===----------------------------------------------------------------------===//
 
-import SwiftSyntax
 
 /// Instances of a conforming type should provide an identifier to be used in code generation.
 public protocol IdentifierConvertible {
   /// The name of the instance as an identifer.
-  var identifier: TokenSyntax {
+  var identifier: String {
     get
   }
 }
 
 public extension IdentifierConvertible {
   /// ``identifier`` escaped as a base name suitable for call sites.
-  var baseCallName: TokenSyntax {
+  var baseCallName: String {
     identifier.declNameOrVarCallName
   }
 
   /// ``identifier`` escaped as an enum case name suitable for call sites.
-  var enumCaseCallName: TokenSyntax {
+  var enumCaseCallName: String {
     memberCallName
   }
 
   /// ``identifier`` escaped as a member name suitable for call sites.
-  var memberCallName: TokenSyntax {
+  var memberCallName: String {
     identifier.nonVarCallNameOrLabelDeclName
   }
 
   /// ``identifier`` escaped as an enum case name suitable for declaration sites.
-  var enumCaseDeclName: TokenSyntax {
+  var enumCaseDeclName: String {
     identifier.declNameOrVarCallName
   }
 
   /// ``identifier`` escaped as a function name suitable for declaration sites.
-  var funcDeclName: TokenSyntax {
+  var funcDeclName: String {
     identifier.declNameOrVarCallName
   }
 
   /// ``identifier`` escaped as an argument label name suitable for declaration sites.
-  var labelDeclName: TokenSyntax {
+  var labelDeclName: String {
     identifier.nonVarCallNameOrLabelDeclName
   }
 
   /// ``identifier`` escaped as a variable name suitable for declaration sites.
-  var varDeclName: TokenSyntax {
+  var varDeclName: String {
     identifier.declNameOrVarCallName
   }
 }

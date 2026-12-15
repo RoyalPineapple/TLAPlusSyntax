@@ -13,7 +13,6 @@
 //
 //===----------------------------------------------------------------------===//
 
-import SwiftSyntax
 
 public class Trait {
   public let traitName: String
@@ -22,8 +21,8 @@ public class Trait {
   /// Base kind _must_ be a base syntax node, e.g. `.decl`, `.expr` , or
   /// others. See ``SyntaxNodeKind/isBase`` for more details.
   public let baseKind: SyntaxNodeKind?
-  public let protocolName: TokenSyntax
-  public let documentation: SwiftSyntax.Trivia
+  public let protocolName: String
+  public let documentation: DocComment
   public let children: [Child]
   public let childHistory: Child.History
 
@@ -37,8 +36,8 @@ public class Trait {
     precondition(baseKind?.isBase != false, "`baseKind` must be a base syntax node kind")
     self.traitName = traitName
     self.baseKind = baseKind
-    self.protocolName = .identifier("\(traitName)Syntax")
-    self.documentation = SwiftSyntax.Trivia.docCommentTrivia(from: documentation)
+    self.protocolName = "\(traitName)Syntax"
+    self.documentation = DocComment.docCommentTrivia(from: documentation)
     self.children = children
     self.childHistory = childHistory
   }

@@ -26,5 +26,8 @@ checks:
 swift test --package-path CodeGeneration
 ```
 
-Like upstream, this package depends on swift-syntax itself. The library
-products of TLAPlusSyntax still have no dependencies.
+Unlike upstream, this package does not depend on swift-syntax, and nothing
+in the repository imports it. Where upstream's schema holds swift-syntax
+values (`TokenSyntax`, `TypeSyntax`, doc-comment `Trivia`), ours holds plain
+strings and `DocComment`. The generator's templates emit text and the output
+is formatted with the toolchain's `swift format`.

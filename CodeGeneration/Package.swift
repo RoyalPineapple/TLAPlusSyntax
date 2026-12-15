@@ -1,8 +1,9 @@
 // swift-tools-version:5.7
 
 // Adapted from swift-syntax 604.0.0's CodeGeneration/Package.swift for
-// TLAPlusSyntax. The templates and the generator executable are ported in
-// phase 3, rewritten with TLAPlusSyntax names.
+// TLAPlusSyntax. No dependencies: the schema and the generator work on plain
+// strings, and the generated source is formatted with the toolchain's
+// `swift format`.
 
 import PackageDescription
 
@@ -11,22 +12,8 @@ let package = Package(
   platforms: [
     .macOS(.v10_15)
   ],
-  dependencies: [
-    .package(url: "https://github.com/swiftlang/swift-syntax", exact: "604.0.0")
-  ],
   targets: [
-    .target(
-      name: "SyntaxSupport",
-      dependencies: [
-        .product(name: "SwiftSyntax", package: "swift-syntax"),
-        .product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),
-      ]
-    ),
-    .testTarget(
-      name: "ValidateSyntaxNodes",
-      dependencies: [
-        "SyntaxSupport"
-      ]
-    ),
+    .target(name: "SyntaxSupport"),
+    .testTarget(name: "ValidateSyntaxNodes", dependencies: ["SyntaxSupport"]),
   ]
 )

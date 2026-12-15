@@ -12,7 +12,6 @@
 //
 //===----------------------------------------------------------------------===//
 
-import SwiftSyntax
 
 public struct TriviaTraits: OptionSet {
   public var rawValue: UInt8
@@ -36,10 +35,10 @@ public struct TriviaTraits: OptionSet {
 
 public class Trivia {
   /// The name of the trivia.
-  public let name: TokenSyntax
+  public let name: String
 
   /// The doc comment describing the trivia.
-  public let comment: SwiftSyntax.Trivia
+  public let comment: DocComment
 
   /// The characters that make up the trivia.
   public let characters: String?
@@ -48,17 +47,17 @@ public class Trivia {
   public let traits: TriviaTraits
 
   /// The name of the trivia in lowercase.
-  public var lowerName: TokenSyntax { .identifier(lowercaseFirstWord(name: name.text)) }
+  public var lowerName: String { lowercaseFirstWord(name: name) }
 
   /// The name of the trivia when used as an enum case.
   ///
   /// This is typically the plural form of the `lowerName`, with exceptions for certain trivias.
-  public var enumCaseName: TokenSyntax {
+  public var enumCaseName: String {
     if self.isCollection {
-      if lowerName.text == "backslash" {
+      if lowerName == "backslash" {
         return "backslashes"
       } else {
-        return .identifier("\(lowerName)s")
+        return "\(lowerName)s"
       }
     } else {
       return lowerName
@@ -78,13 +77,13 @@ public class Trivia {
   ///   - characters: A list of characters that make up the trivia.
   ///   - isComment: Indicates if the trivia represents a comment.
   init(
-    name: TokenSyntax,
-    comment: SwiftSyntax.Trivia,
+    name: String,
+    comment: String,
     characters: String? = nil,
     traits: TriviaTraits = []
   ) {
     self.name = name
-    self.comment = comment
+    self.comment = .docCommentTrivia(from: comment)
     self.characters = characters
     self.traits = traits
   }

@@ -13,8 +13,6 @@
 //
 //===----------------------------------------------------------------------===//
 
-import SwiftSyntax
-import SwiftSyntaxBuilder
 
 /// For every syntax node that shall be generated, this enum contains a case.
 ///
@@ -182,8 +180,8 @@ public enum SyntaxNodeKind: String, CaseIterable, IdentifierConvertible, TypeCon
     }
   }
 
-  public var identifier: TokenSyntax {
-    return .identifier(rawValue)
+  public var identifier: String {
+    return rawValue
   }
 
   public var uppercasedFirstWordRawValue: String {
@@ -193,14 +191,14 @@ public enum SyntaxNodeKind: String, CaseIterable, IdentifierConvertible, TypeCon
     }
   }
 
-  public var syntaxType: TypeSyntax {
+  public var syntaxType: String {
     switch self {
     case .syntax:
       return "Syntax"
     case .syntaxCollection:
       return "SyntaxCollection"
     default:
-      return "\(raw: uppercasedFirstWordRawValue)Syntax"
+      return "\(uppercasedFirstWordRawValue)Syntax"
     }
   }
 
@@ -214,7 +212,7 @@ public enum SyntaxNodeKind: String, CaseIterable, IdentifierConvertible, TypeCon
     }
   }
 
-  public var protocolType: TypeSyntax {
+  public var protocolType: String {
     return "\(syntaxType)Protocol"
   }
 
@@ -223,7 +221,7 @@ public enum SyntaxNodeKind: String, CaseIterable, IdentifierConvertible, TypeCon
   ///
   /// - Warning: This property can only be accessed for base node kinds; attempting to
   /// access it for a non-base kind will result in a runtime error.
-  public var leafProtocolType: TypeSyntax {
+  public var leafProtocolType: String {
     if isBase {
       return "_Leaf\(syntaxType)NodeProtocol"
     } else {
@@ -249,11 +247,11 @@ public enum SyntaxNodeKind: String, CaseIterable, IdentifierConvertible, TypeCon
     return rawValue.first == "_"
   }
 
-  var deprecationAttribute: AttributeSyntax? {
+  var deprecationAttribute: String? {
     if let deprecationMessage = deprecationMessage {
-      AttributeSyntax("@available(*, deprecated, message: \(literal: deprecationMessage)")
+      "@available(*, deprecated, message: \(swiftStringLiteral(deprecationMessage)))"
     } else {
-      AttributeSyntax(#"@available(*, deprecated, renamed: "\#(syntaxType)")"#)
+      #"@available(*, deprecated, renamed: "\#(syntaxType)")"#
     }
   }
 

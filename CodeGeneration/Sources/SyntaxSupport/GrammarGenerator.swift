@@ -10,7 +10,6 @@
 //
 //===----------------------------------------------------------------------===//
 
-import SwiftSyntax
 
 /// Generates grammar doc comments for syntax nodes.
 struct GrammarGenerator {

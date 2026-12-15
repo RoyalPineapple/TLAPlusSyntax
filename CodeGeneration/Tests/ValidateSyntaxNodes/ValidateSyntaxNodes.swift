@@ -198,7 +198,7 @@ class ValidateSyntaxNodes: XCTestCase {
       }
     case .token(let token):
       let expectedChildName =
-        token.spec.identifier.text
+        token.spec.identifier
         .dropSuffix("Token")
         .dropPrefix("prefix")
         .dropPrefix("infix")

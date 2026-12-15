@@ -10,7 +10,6 @@
 //
 //===----------------------------------------------------------------------===//
 
-import SwiftSyntax
 
 /// Lowercases the first word in the provided camelCase or PascalCase string.
 /// EOF -> eof
@@ -38,24 +37,60 @@ public func lowercaseFirstWord(name: String) -> String {
   return name.prefix(wordIndex).lowercased() + name[name.index(name.startIndex, offsetBy: wordIndex)..<name.endIndex]
 }
 
-// Helpers to create trivia pieces
-extension SwiftSyntax.Trivia {
-  /// Make a new trivia from a (possibly multi-line) string, prepending `///`
-  /// to each line and creating a `.docLineComment` trivia piece for each line.
-  public static func docCommentTrivia(from string: String?) -> Self {
-    guard let string else { return [] }
-    let lines = string.split(separator: "\n", omittingEmptySubsequences: false).map { "/// \($0)" }
-    return .init(pieces: lines.flatMap { [.docLineComment($0), .newlines(1)] })
+/// A documentation comment, as the lines of text the generator prints with
+/// `///` in front. Stands in for swift-syntax's doc-comment `Trivia`, so the
+/// generator does not depend on swift-syntax.
+public struct DocComment: Equatable, ExpressibleByArrayLiteral {
+  public var lines: [String]
+
+  public init(lines: [String]) {
+    self.lines = lines
   }
 
-  /// Make a new trivia by joining together ``SwiftSyntax/TriviaPiece``s from `joining`,
-  /// and gluing them together with pieces from `separator`.
-  public init(
-    joining items: [SwiftSyntax.Trivia],
-    separator: SwiftSyntax.Trivia = .init(pieces: [.docLineComment("///"), .newlines(1)])
-  ) {
-    self.init(pieces: items.filter { !$0.isEmpty }.joined(separator: separator))
+  public init(arrayLiteral elements: String...) {
+    self.lines = elements
   }
+
+  public var isEmpty: Bool { lines.isEmpty }
+
+  /// The comment as source text, one `/// line` per line, each ending in a newline.
+  public var text: String {
+    lines.map { "\($0)\n" }.joined()
+  }
+
+  /// Make a new comment from a (possibly multi-line) string, prepending `///`
+  /// to each line.
+  public static func docCommentTrivia(from string: String?) -> Self {
+    guard let string else { return [] }
+    return DocComment(lines: string.split(separator: "\n", omittingEmptySubsequences: false).map { "/// \($0)" })
+  }
+
+  /// Make a new comment by joining together the comments in `joining`,
+  /// separated by a `///` line.
+  public init(joining items: [DocComment], separator: DocComment = ["///"]) {
+    var lines: [String] = []
+    for (index, item) in items.filter({ !$0.isEmpty }).enumerated() {
+      if index > 0 { lines += separator.lines }
+      lines += item.lines
+    }
+    self.lines = lines
+  }
+}
+
+/// A Swift string literal that spells `value`.
+public func swiftStringLiteral(_ value: String) -> String {
+  var result = "\""
+  for scalar in value.unicodeScalars {
+    switch scalar {
+    case "\\": result += "\\\\"
+    case "\"": result += "\\\""
+    case "\n": result += "\\n"
+    case "\r": result += "\\r"
+    case "\t": result += "\\t"
+    default: result.unicodeScalars.append(scalar)
+    }
+  }
+  return result + "\""
 }
 
 extension Collection {
@@ -77,9 +112,9 @@ private extension Keyword {
   )
 }
 
-extension TokenSyntax {
+extension String {
   public var declNameOrVarCallName: Self {
-    if Keyword.backticksNeeded.contains(self.description) {
+    if Keyword.backticksNeeded.contains(self) {
       return "`\(self)`"
     } else {
       return self
@@ -87,11 +122,6 @@ extension TokenSyntax {
   }
 
   public var nonVarCallNameOrLabelDeclName: Self {
-    switch self.tokenKind {
-    case .keyword(.`init`), .identifier("init"):
-      return "`init`"
-    default:
-      return self
-    }
+    self == "init" ? "`init`" : self
   }
 }

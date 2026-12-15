@@ -10,13 +10,12 @@
 //
 //===----------------------------------------------------------------------===//
 
-import SwiftSyntax
 
 /// Instances of a conforming type should provide necessary information for generating code of a node choice.
 public protocol NodeChoiceConvertible: IdentifierConvertible {
   /// A docc comment describing the syntax node convertible, including the trivia provided when
   /// initializing the syntax node convertible, and the list of possible token choices inferred automatically.
-  var documentation: SwiftSyntax.Trivia { get }
+  var documentation: DocComment { get }
 
   /// The experimental feature the syntax node convertible represents, or `nil` if this isn't
   /// for an experimental feature.
@@ -26,7 +25,7 @@ public protocol NodeChoiceConvertible: IdentifierConvertible {
   ///
   /// This is typically used to mark APIs as SPI when the keyword is part of
   /// an experimental language feature.
-  var apiAttributes: AttributeListSyntax { get }
+  var apiAttributes: String { get }
 
   /// The kind of the syntax node convertible.
   var syntaxNodeKind: SyntaxNodeKind { get }
@@ -34,7 +33,7 @@ public protocol NodeChoiceConvertible: IdentifierConvertible {
 
 public extension NodeChoiceConvertible {
   /// The documentation note to print for an experimental feature.
-  var experimentalDocNote: SwiftSyntax.Trivia {
+  var experimentalDocNote: DocComment {
     guard let experimentalFeature else {
       return []
     }

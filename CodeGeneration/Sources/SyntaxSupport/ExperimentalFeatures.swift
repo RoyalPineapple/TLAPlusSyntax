@@ -13,7 +13,6 @@
 //
 //===----------------------------------------------------------------------===//
 
-import SwiftSyntax
 
 public enum ExperimentalFeature: CaseIterable {
   // TLA+ has no experimental language features. The type stays so the
@@ -27,7 +26,7 @@ public enum ExperimentalFeature: CaseIterable {
     switch self {}
   }
 
-  public var token: TokenSyntax {
+  public var token: String {
     switch self {}
   }
 }
