@@ -56,7 +56,7 @@ extension ActionExprSyntax {
     public var tokenSyntax: TokenSyntax {
       switch self {
       case .leftSquare: return .leftSquareToken()
-      case .leftAngle: return .leftAngleToken()
+      case .leftAngle: return .leftAngle("")
       }
     }
   }
@@ -99,7 +99,7 @@ extension ActionExprSyntax {
     public var tokenSyntax: TokenSyntax {
       switch self {
       case .rightSquareUnderscore: return .rightSquareUnderscoreToken()
-      case .rightAngleUnderscore: return .rightAngleUnderscoreToken()
+      case .rightAngleUnderscore: return .rightAngleUnderscore("")
       }
     }
   }
@@ -488,8 +488,8 @@ extension GeneralIdentifierExprSyntax {
       case .prefixOperator: return .prefixOperator("")
       case .infixOperator: return .infixOperator("")
       case .postfixOperator: return .postfixOperator("")
-      case .leftAngle: return .leftAngleToken()
-      case .rightAngle: return .rightAngleToken()
+      case .leftAngle: return .leftAngle("")
+      case .rightAngle: return .rightAngle("")
       case .colon: return .colonToken()
       case .integerLiteral: return .integerLiteral("")
       }
@@ -573,8 +573,8 @@ extension IdPrefixElementSyntax {
       case .prefixOperator: return .prefixOperator("")
       case .infixOperator: return .infixOperator("")
       case .postfixOperator: return .postfixOperator("")
-      case .leftAngle: return .leftAngleToken()
-      case .rightAngle: return .rightAngleToken()
+      case .leftAngle: return .leftAngle("")
+      case .rightAngle: return .rightAngle("")
       case .colon: return .colonToken()
       case .integerLiteral: return .integerLiteral("")
       }
@@ -587,21 +587,33 @@ extension NewSymbolSyntax {
   public enum LevelSpecifierOptions: TokenSpecSet {
     case CONSTANT
 
+    case CONSTANTS
+
     case VARIABLE
+
+    case VARIABLES
 
     case STATE
 
     case ACTION
 
+    case ACTIONS
+
     case TEMPORAL
+
+    case TEMPORALS
 
     init?(lexeme: Lexer.Lexeme, experimentalFeatures: Parser.ExperimentalFeatures) {
       switch PrepareForKeywordMatch(lexeme) {
       case TokenSpec(.CONSTANT): self = .CONSTANT
+      case TokenSpec(.CONSTANTS): self = .CONSTANTS
       case TokenSpec(.VARIABLE): self = .VARIABLE
+      case TokenSpec(.VARIABLES): self = .VARIABLES
       case TokenSpec(.STATE): self = .STATE
       case TokenSpec(.ACTION): self = .ACTION
+      case TokenSpec(.ACTIONS): self = .ACTIONS
       case TokenSpec(.TEMPORAL): self = .TEMPORAL
+      case TokenSpec(.TEMPORALS): self = .TEMPORALS
       default: return nil
       }
     }
@@ -609,10 +621,14 @@ extension NewSymbolSyntax {
     public init?(token: TokenSyntax) {
       switch token {
       case TokenSpec(.CONSTANT): self = .CONSTANT
+      case TokenSpec(.CONSTANTS): self = .CONSTANTS
       case TokenSpec(.VARIABLE): self = .VARIABLE
+      case TokenSpec(.VARIABLES): self = .VARIABLES
       case TokenSpec(.STATE): self = .STATE
       case TokenSpec(.ACTION): self = .ACTION
+      case TokenSpec(.ACTIONS): self = .ACTIONS
       case TokenSpec(.TEMPORAL): self = .TEMPORAL
+      case TokenSpec(.TEMPORALS): self = .TEMPORALS
       default: return nil
       }
     }
@@ -620,10 +636,14 @@ extension NewSymbolSyntax {
     var spec: TokenSpec {
       switch self {
       case .CONSTANT: return .keyword(.CONSTANT)
+      case .CONSTANTS: return .keyword(.CONSTANTS)
       case .VARIABLE: return .keyword(.VARIABLE)
+      case .VARIABLES: return .keyword(.VARIABLES)
       case .STATE: return .keyword(.STATE)
       case .ACTION: return .keyword(.ACTION)
+      case .ACTIONS: return .keyword(.ACTIONS)
       case .TEMPORAL: return .keyword(.TEMPORAL)
+      case .TEMPORALS: return .keyword(.TEMPORALS)
       }
     }
 
@@ -634,10 +654,14 @@ extension NewSymbolSyntax {
     public var tokenSyntax: TokenSyntax {
       switch self {
       case .CONSTANT: return .keyword(.CONSTANT)
+      case .CONSTANTS: return .keyword(.CONSTANTS)
       case .VARIABLE: return .keyword(.VARIABLE)
+      case .VARIABLES: return .keyword(.VARIABLES)
       case .STATE: return .keyword(.STATE)
       case .ACTION: return .keyword(.ACTION)
+      case .ACTIONS: return .keyword(.ACTIONS)
       case .TEMPORAL: return .keyword(.TEMPORAL)
+      case .TEMPORALS: return .keyword(.TEMPORALS)
       }
     }
   }

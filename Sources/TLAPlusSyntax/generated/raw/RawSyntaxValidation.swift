@@ -1504,7 +1504,8 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
         layout[3],
         as: RawTokenSyntax?.self,
         tokenChoices: [
-          .keyword("CONSTANT"), .keyword("VARIABLE"), .keyword("STATE"), .keyword("ACTION"), .keyword("TEMPORAL"),
+          .keyword("CONSTANT"), .keyword("CONSTANTS"), .keyword("VARIABLE"), .keyword("VARIABLES"), .keyword("STATE"),
+          .keyword("ACTION"), .keyword("ACTIONS"), .keyword("TEMPORAL"), .keyword("TEMPORALS"),
         ]
       )
     )

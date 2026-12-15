@@ -8,92 +8,217 @@
 // See https://swift.org/LICENSE.txt for license information
 // See https://swift.org/CONTRIBUTORS.txt for the list of Swift project authors
 //
+// Adapted for TLAPlusSyntax from swift-syntax 604.0.0.
+//
 //===----------------------------------------------------------------------===//
 
-// TLAPlusParser adaptation: Synthesize missing tokens and keep unparsed TLA+ regions opaque.
+#if compiler(>=6)
+@_spi(RawSyntax) internal import TLAPlusSyntax
+#else
+@_spi(RawSyntax) import TLAPlusSyntax
+#endif
 
-import TLAPlusSyntax
+// MARK: Lookahead
 
-extension Parser {
-  func missingToken(_ kind: TokenKind, _ text: String = "") -> RawSyntax {
-    RawSyntax(RawTokenSyntax(kind: kind, spelling: Array(text.utf8), presence: .missing))
+/// After calling `consume(ifAnyFrom:)` we know which token we are positioned
+/// at based on that function's return type. This handle allows consuming that
+/// token.
+struct RecoveryConsumptionHandle {
+  var unexpectedTokens: Int
+  var tokenConsumptionHandle: TokenConsumptionHandle
+
+  fileprivate init(unexpectedTokens: Int, tokenConsumptionHandle: TokenConsumptionHandle) {
+    self.unexpectedTokens = unexpectedTokens
+    self.tokenConsumptionHandle = tokenConsumptionHandle
   }
 
-  /// Consume an expected token or synthesize it at the current position.
-  ///
-  /// The fixed module and expression layouts have no unexpected slots. Recovery
-  /// at that level inserts a missing token, leaving the input for its caller.
-  mutating func expect(_ kind: TokenKind, _ text: String, diagnostic code: String) -> RawSyntax {
-    if let token = consume(if: kind, text) {
-      return token
-    }
-    diagnoseMissing(code, "Expected '\(text)'.")
-    return missingToken(kind, text)
-  }
-
-  mutating func expect(_ punctuation: StructuralPunctuation, diagnostic code: String) -> RawSyntax {
-    if currentToken.isSpelled(punctuation) { return consumeAnyToken() }
-    return expect(.punctuation, punctuation.rawValue, diagnostic: code)
-  }
-
-  mutating func expectIdentifier() -> RawSyntax {
-    if at(.identifier) {
-      if (try? IdentifierSyntax(validating: currentToken.text)) == nil {
-        diagnose("invalidIdentifier", "Invalid identifier.")
-      }
-      return consumeAnyToken()
-    }
-    diagnoseMissing("missingIdentifier", "Expected an identifier.")
-    return missingToken(.identifier)
-  }
-
-  mutating func expectModuleName(preservingFollowingDeclaration: Bool = false) -> RawSyntax {
-    if preservingFollowingDeclaration, atFollowingDeclarationList {
-      diagnoseMissing("missingIdentifier", "Expected a module name.")
-      return missingToken(.identifier)
-    }
-    if atModuleName {
-      return consumeAnyToken(as: .identifier)
-    }
-    if at(.identifier) {
-      diagnose("invalidIdentifier", "Invalid module name.")
-      return consumeAnyToken()
-    }
-    diagnoseMissing("missingIdentifier", "Expected a module name.")
-    return missingToken(.identifier)
-  }
-
-  var atModuleName: Bool {
-    let kind = currentToken.tokenKind
-    guard kind == .identifier || kind == .keyword else { return false }
-    return (try? ModuleNameSyntax(validating: currentToken.text)) != nil
-  }
-
-  mutating func diagnoseMissing(_ code: String, _ message: String) {
-    let offset = currentToken.offset - currentToken.leadingTrivia.count
-    recordDiagnostic(ParseDiagnostic(code: code, message: message, range: offset..<offset))
-  }
-
-  mutating func diagnose(_ code: String, _ message: String) {
-    let offset = currentToken.offset
-    recordDiagnostic(
-      ParseDiagnostic(code: code, message: message, range: offset..<(offset + currentToken.spelling.count))
+  /// A `RecoveryConsumptionHandle` that doesn't skip over any unexpected tokens
+  /// and consumes a token matching `spec`.
+  static func constant(_ spec: TokenSpec) -> RecoveryConsumptionHandle {
+    return RecoveryConsumptionHandle(
+      unexpectedTokens: 0,
+      tokenConsumptionHandle: TokenConsumptionHandle(spec: spec)
     )
   }
 
-  /// Leave ambiguous or unsupported syntax opaque so its internal declarations
-  /// and delimiters cannot masquerade as members of the surrounding module.
-  mutating func abandonParsing(_ code: String, _ message: String) {
-    diagnose(code, message)
-    hasAbandonedParsing = true
+  /// A `RecoveryConsumptionHandle` that doesn't skip over any unexpected tokens
+  /// and consumes `handle`.
+  static func noRecovery(_ handle: TokenConsumptionHandle) -> RecoveryConsumptionHandle {
+    return RecoveryConsumptionHandle(
+      unexpectedTokens: 0,
+      tokenConsumptionHandle: handle
+    )
   }
 
-  mutating func consumeRemainingTokens() -> RawSyntax? {
-    var tokens: [RawSyntax] = []
-    var loopProgress = LoopProgressCondition()
-    while !at(.endOfFile), hasProgressed(&loopProgress) {
-      tokens.append(consumeAnyToken())
+  /// A `RecoveryConsumptionHandle` that will not eat any tokens but instead
+  /// synthesize a missing token of kind `token`.
+  static func missing(_ spec: TokenSpec) -> RecoveryConsumptionHandle {
+    return RecoveryConsumptionHandle(
+      unexpectedTokens: 0,
+      tokenConsumptionHandle: TokenConsumptionHandle(spec: spec, tokenIsMissing: true)
+    )
+  }
+}
+
+extension Parser.Lookahead {
+  /// See `canRecoverTo` that takes 3 specs.
+  mutating func canRecoverTo(
+    _ spec: TokenSpec,
+    recursionDepth: Int = 1
+  ) -> RecoveryConsumptionHandle? {
+    return canRecoverTo(spec, spec, spec, recursionDepth: recursionDepth)
+  }
+
+  /// See `canRecoverTo` that takes 3 specs.
+  mutating func canRecoverTo(
+    _ spec1: TokenSpec,
+    _ spec2: TokenSpec,
+    recursionDepth: Int = 1
+  ) -> RecoveryConsumptionHandle? {
+    return canRecoverTo(spec1, spec2, spec1, recursionDepth: recursionDepth)
+  }
+
+  /// Tries eating tokens until it finds a token that matches `spec1`, `spec2` or `spec3`
+  /// without skipping tokens that have a precedence that's higher than the
+  /// lowest precedence in the expected kinds. If it found a token in this way,
+  /// returns `true`, otherwise `false`.
+  /// If this method returns `true`, the parser probably wants to consume the
+  /// tokens this lookahead skipped over to find `kind` by consuming
+  /// `lookahead.tokensConsumed` as unexpected.
+  mutating func canRecoverTo(
+    _ spec1: TokenSpec,
+    _ spec2: TokenSpec,
+    _ spec3: TokenSpec,
+    recursionDepth: Int = 1
+  ) -> RecoveryConsumptionHandle? {
+    #if TLAPLUSPARSER_ENABLE_ALTERNATE_TOKEN_INTROSPECTION
+    if shouldRecordAlternativeTokenChoices {
+      recordAlternativeTokenChoice(for: self.currentToken, choices: [spec1, spec2, spec3])
     }
-    return tokens.isEmpty ? nil : RawSyntax(.unexpectedNodes, tokens)
+    #endif
+
+    let result = canRecoverToImpl(
+      recoveryPrecedence: min(spec1.recoveryPrecedence, spec2.recoveryPrecedence, spec3.recoveryPrecedence),
+      allowAtStartOfLine: spec1.allowAtStartOfLine && spec2.allowAtStartOfLine && spec3.allowAtStartOfLine,
+      recursionDepth: recursionDepth,
+      matchesSpec: { lookahead -> (TokenSpec, _)? in
+        let match: TokenSpec? =
+          switch lookahead.currentToken {
+          case spec1:
+            spec1
+          case spec2:
+            spec2
+          case spec3:
+            spec3
+          default:
+            nil
+          }
+        guard let match else { return nil }
+        return (match, match)
+      }
+    )
+    return result?.handle
+  }
+
+  /// Checks if we can reach a token in `subset` by skipping tokens that have
+  /// a precedence that have a lower ``TokenPrecedence`` than the minimum
+  /// precedence of a token in that subset.
+  /// If so, return the token that we can recover to and a handle that can be
+  /// used to consume the unexpected tokens and the token we recovered to.
+  mutating func canRecoverTo<SpecSet: TokenSpecSet>(
+    anyIn specSet: SpecSet.Type,
+    overrideRecoveryPrecedence: TokenPrecedence? = nil
+  ) -> (match: SpecSet, handle: RecoveryConsumptionHandle)? {
+    #if TLAPLUSPARSER_ENABLE_ALTERNATE_TOKEN_INTROSPECTION
+    if shouldRecordAlternativeTokenChoices {
+      recordAlternativeTokenChoice(for: self.currentToken, choices: specSet.allCases.map(\.spec))
+    }
+    #endif
+
+    if specSet.allCases.isEmpty {
+      return nil
+    }
+
+    let recoveryPrecedence =
+      overrideRecoveryPrecedence ?? specSet.allCases.map({
+        return $0.spec.recoveryPrecedence
+      }).min()!
+
+    return self.canRecoverToImpl(
+      recoveryPrecedence: recoveryPrecedence,
+      allowAtStartOfLine: specSet.allCases.allSatisfy(\.spec.allowAtStartOfLine),
+      recursionDepth: 1,
+      matchesSpec: { lookahead in
+        guard let (specSet, _) = lookahead.at(anyIn: specSet) else { return nil }
+        return (specSet, specSet.spec)
+      }
+    )
+  }
+
+  @inline(__always)
+  private mutating func canRecoverToImpl<Match>(
+    recoveryPrecedence: TokenPrecedence,
+    allowAtStartOfLine: Bool,
+    recursionDepth: Int,
+    matchesSpec: (inout Parser.Lookahead) -> (Match, TokenSpec)?
+  ) -> (match: Match, handle: RecoveryConsumptionHandle)? {
+    if recursionDepth > 10 {
+      // `canRecoverToImpl` calls itself recursively if it finds a nested opening token, eg. when calling `canRecoverTo` on
+      // `{{{`. To avoid stack overflowing, limit the number of nested `canRecoverTo` calls we make. Since returning a
+      // recovery handle from this function only improves error recovery but is not necessary for correctness, bailing
+      // from recovery is safe.
+      // The value 10 was chosen fairly arbitrarily. It seems unlikely that we get useful recovery if we find more than
+      // 10 nested open and closing delimiters.
+      return nil
+    }
+    let initialTokensConsumed = self.tokensConsumed
+    let shouldSkipOverNewlines = recoveryPrecedence.shouldSkipOverNewlines && allowAtStartOfLine
+
+    while !self.at(.endOfFile) {
+      if !shouldSkipOverNewlines, self.atStartOfLine {
+        break
+      }
+      if let (matchedSpec, tokenSpec) = matchesSpec(&self) {
+        let handle = RecoveryConsumptionHandle(
+          unexpectedTokens: self.tokensConsumed - initialTokensConsumed,
+          tokenConsumptionHandle: TokenConsumptionHandle(spec: tokenSpec)
+        )
+        return (matchedSpec, handle)
+      }
+      let currentTokenPrecedence = TokenPrecedence(self.currentToken)
+      if currentTokenPrecedence >= recoveryPrecedence {
+        break
+      }
+      if let closingDelimiter = currentTokenPrecedence.closingTokenKind {
+        let closingDelimiterSpec = TokenSpec(closingDelimiter)
+        let canCloseAtSameLine: Int? = self.withLookahead { lookahead in
+          var tokensToSkip = 0
+          while !lookahead.at(.endOfFile), !lookahead.currentToken.isAtStartOfLine {
+            tokensToSkip += 1
+            if lookahead.at(closingDelimiterSpec) {
+              return tokensToSkip
+            } else {
+              lookahead.consumeAnyToken()
+            }
+          }
+          return nil
+        }
+        if let tokensToSkip = canCloseAtSameLine {
+          for _ in 0..<tokensToSkip {
+            self.consumeAnyToken()
+          }
+          continue
+        }
+        self.consumeAnyToken()
+        guard self.canRecoverTo(closingDelimiterSpec, recursionDepth: recursionDepth + 1) != nil else {
+          continue
+        }
+        self.eat(closingDelimiterSpec)
+      } else {
+        self.consumeAnyToken()
+      }
+    }
+
+    return nil
   }
 }

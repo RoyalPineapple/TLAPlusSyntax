@@ -84,8 +84,8 @@ for path in CommandLine.arguments.dropFirst() {
     continue
   }
   let bytes = [UInt8](data)
-  let file = TLAPlusParser.Parser.parseDocument(source: bytes)
-  if !file.diagnostics.isEmpty {
+  let file = TLAPlusParser.Parser.parse(source: String(decoding: bytes, as: UTF8.self))
+  if file.hasError {
     buffer += "REJECT\n"
     continue
   }
@@ -97,9 +97,11 @@ for path in CommandLine.arguments.dropFirst() {
   while let step = pending.popLast() {
     switch step {
     case .enter(let node):
-      if let token = TokenSyntax(node) {
-        if token.presence == .present, !token.spelling.isEmpty {
-          spans.append((token.positionAfterSkippingLeadingTrivia.utf8Offset, token.endPosition.utf8Offset))
+      if let token = node.as(TokenSyntax.self) {
+        if token.presence == .present, !token.text.isEmpty {
+          spans.append(
+            (token.positionAfterSkippingLeadingTrivia.utf8Offset, token.endPositionBeforeTrailingTrivia.utf8Offset)
+          )
         } else {
           spans.append(nil)
         }
@@ -121,17 +123,11 @@ for path in CommandLine.arguments.dropFirst() {
         last = max(last ?? span.last, span.last)
       }
       _ = spans.removeLast()
-      // A junction list alternates bullets and items. SANY gives each bullet and
-      // its item a node (N_ConjItem, N_DisjItem); emit the same pairs so that a
-      // different alignment decision shows up as a crossing.
-      if case .expression(.junctionList) = node.kind {
-        for index in stride(from: 0, to: childSpans.count - 1, by: 2) {
-          if let bullet = childSpans[index], let item = childSpans[index + 1] {
-            let start = coordinates.position(bullet.first)
-            let end = coordinates.lastPosition(before: item.last, in: bytes)
-            buffer += "N junctionItem \(start.0) \(start.1) \(end.0) \(end.1)\n"
-          }
-        }
+      // A collection node has no SANY counterpart: SANY keeps list items
+      // as heirs of the node that owns the list.
+      if node.kind.isSyntaxCollection {
+        spans.append(first.flatMap { first in last.map { (first, $0) } })
+        continue
       }
       if let first, let last {
         let start = coordinates.position(first)
@@ -152,8 +148,4 @@ output.write(Data(buffer.utf8))
 
 func kindName(_ kind: SyntaxKind) -> String {
   "\(kind)"
-    .replacingOccurrences(of: "TLAPlusSyntax.ExprSyntax.Kind.", with: "")
-    .replacingOccurrences(of: "TLAPlusSyntax.ExprSyntax.Operator.", with: "")
-    .replacingOccurrences(of: "TLAPlusSyntax.ExprSyntax.PrefixOperator.", with: "")
-    .replacingOccurrences(of: " ", with: "")
 }

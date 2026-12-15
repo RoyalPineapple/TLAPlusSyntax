@@ -25,6 +25,7 @@ extension Keyword {
   var isLexerClassified: Bool {
     switch self {
     case .ACTION: return true
+    case .ACTIONS: return true
     case .ASSUME: return true
     case .ASSUMPTION: return true
     case .AXIOM: return true
@@ -66,6 +67,7 @@ extension Keyword {
     case .SUFFICES: return true
     case .TAKE: return true
     case .TEMPORAL: return true
+    case .TEMPORALS: return true
     case .THEN: return true
     case .THEOREM: return true
     case .USE: return true

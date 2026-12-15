@@ -20,6 +20,7 @@ public let COMMON_NODES: [Node] = [
     base: .syntax,
     nameForDiagnostics: "source file",
     documentation: "A file holding one TLA+ module. Text around the module is `moduleProse` trivia. SANY: CompilationUnit.",
+    parserFunction: "parseSourceFile",
     children: [
       Child(
         name: "module",
@@ -36,21 +37,24 @@ public let COMMON_NODES: [Node] = [
     kind: .decl,
     base: .syntax,
     nameForDiagnostics: "declaration",
-    documentation: "A unit of a module body. SANY: the heirs of N_Body."
+    documentation: "A unit of a module body. SANY: the heirs of N_Body.",
+    parserFunction: "parseDeclaration"
   ),
 
   Node(
     kind: .expr,
     base: .syntax,
     nameForDiagnostics: "expression",
-    documentation: "An expression. SANY: Expression."
+    documentation: "An expression. SANY: Expression.",
+    parserFunction: "parseExpression"
   ),
 
   Node(
     kind: .proof,
     base: .syntax,
     nameForDiagnostics: "proof",
-    documentation: "A proof. SANY: Proof."
+    documentation: "A proof. SANY: Proof.",
+    parserFunction: "parseProof"
   ),
 
   Node(

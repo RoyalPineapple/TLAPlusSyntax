@@ -1,0 +1,189 @@
+//===----------------------------------------------------------------------===//
+//
+// This source file is part of the Swift.org open source project
+//
+// Copyright (c) 2014 - 2023 Apple Inc. and the Swift project authors
+// Licensed under Apache License v2.0 with Runtime Library Exception
+//
+// See https://swift.org/LICENSE.txt for license information
+// See https://swift.org/CONTRIBUTORS.txt for the list of Swift project authors
+//
+// Adapted for TLAPlusSyntax from swift-syntax 604.0.0. The token classes
+// follow SANY's tla+.jj (github.com/tlaplus/tlaplus 5e4bb0c, MIT License).
+//
+//===----------------------------------------------------------------------===//
+
+#if compiler(>=6)
+@_spi(RawSyntax) internal import TLAPlusSyntax
+#else
+@_spi(RawSyntax) import TLAPlusSyntax
+#endif
+
+extension Lexer.Lexeme {
+  var isLexerClassifiedKeyword: Bool {
+    // Only lexer-classified lexemes have ``RawTokenKind`` of `keyword.
+    return self.rawTokenKind == .keyword
+  }
+
+  /// Whether the lexeme is the keyword `keyword`.
+  func isKeyword(_ keyword: Keyword) -> Bool {
+    return self.rawTokenKind == .keyword && Keyword(self.tokenText) == keyword
+  }
+
+  /// SANY's `PrefixOpToken()`: the prefix operators that can start an
+  /// expression. `-.` is not one; `-` lexes as an infix operator.
+  var isPrefixOpToken: Bool {
+    switch self.rawTokenKind {
+    case .prefixOperator: return self.tokenText != "-."
+    case .caseSeparator: return true
+    default: return false
+    }
+  }
+
+  /// SANY's `NEPrefixOpToken()`: `PrefixOpToken()` and `-.`, the spellings
+  /// that name a prefix operator.
+  var isNEPrefixOpToken: Bool {
+    return self.rawTokenKind == .prefixOperator || self.rawTokenKind == .caseSeparator
+  }
+
+  /// SANY's `InfixOpToken()`, junction bullets included.
+  var isInfixOpToken: Bool {
+    return self.rawTokenKind == .infixOperator
+  }
+
+  /// SANY's `PostfixOpToken()`.
+  var isPostfixOpToken: Bool {
+    return self.rawTokenKind == .postfixOperator
+  }
+
+  /// SANY's `isOp`: any operator symbol.
+  var isOperatorToken: Bool {
+    return isNEPrefixOpToken || isInfixOpToken || isPostfixOpToken
+  }
+
+  /// The infix `-` (op_77), which an expression may start with as a prefix
+  /// minus.
+  var isMinus: Bool {
+    return self.rawTokenKind == .infixOperator && self.tokenText == "-"
+  }
+
+  /// SANY's `EQUALS` token `=`.
+  var isEquals: Bool {
+    return self.rawTokenKind == .infixOperator && self.tokenText == "="
+  }
+
+  /// SANY's `IN` token, `\in` or `∈`.
+  var isIn: Bool {
+    return self.rawTokenKind == .infixOperator && (self.tokenText == "\\in" || self.tokenText == "∈")
+  }
+
+  /// SANY's `IDENTIFIER` token `@`, which is not a bindable name.
+  var isAt: Bool {
+    return self.rawTokenKind == .identifier && self.tokenText == "@"
+  }
+
+  /// SANY's `isFieldNameToken`: tokens that SANY re-kinds as identifiers where
+  /// a record field or module name is expected. These are the keywords
+  /// except the quantifiers, `_`, `[]ASSUME`, `[]PROVE`, and the prefix
+  /// operators spelled as words.
+  var isFieldNameToken: Bool {
+    switch self.rawTokenKind {
+    case .keyword, .underscore, .boxAssume, .boxProve:
+      return true
+    case .prefixOperator:
+      switch self.tokenText {
+      case "ENABLED", "UNCHANGED", "SUBSET", "UNION", "DOMAIN": return true
+      default: return false
+      }
+    default:
+      return false
+    }
+  }
+
+  /// SANY's `StepStartToken()`: any proof step lexeme.
+  var isStepStartToken: Bool {
+    return self.rawTokenKind == .proofStepLabel
+  }
+
+  /// The proof step lexemes that may appear in an expression:
+  /// `ProofStepLexeme` (`<1>a`) and `ProofImplicitStepLexeme` (`<*>a`).
+  var isExpressionStepToken: Bool {
+    guard self.rawTokenKind == .proofStepLabel else {
+      return false
+    }
+    let text = self.tokenText
+    guard let close = text.firstIndex(of: UInt8(ascii: ">")), close + 1 < text.count else {
+      return false
+    }
+    // A name follows the level and no dots end it.
+    let next = text[close + 1]
+    let isNameByte =
+      (UInt8(ascii: "a")...UInt8(ascii: "z")).contains(next) || (UInt8(ascii: "A")...UInt8(ascii: "Z")).contains(next)
+      || (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(next) || next == UInt8(ascii: "_")
+    return isNameByte && text.last != UInt8(ascii: ".")
+  }
+
+  /// SANY's `levelOfProofStepLexeme`: -1 for `<*>`, -2 for `<+>`, else the
+  /// number.
+  var proofStepLevel: Int {
+    let text = self.tokenText
+    guard text.count > 2 else {
+      return 0
+    }
+    switch text[1] {
+    case UInt8(ascii: "*"): return -1
+    case UInt8(ascii: "+"): return -2
+    default:
+      var level = 0
+      var index = 1
+      while index < text.count, (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(text[index]) {
+        level = level &* 10 &+ Int(text[index] - UInt8(ascii: "0"))
+        index += 1
+      }
+      return level
+    }
+  }
+}
+
+extension SyntaxText {
+  fileprivate func firstIndex(of byte: UInt8) -> Int? {
+    var index = 0
+    while index < self.count {
+      if self[index] == byte {
+        return index
+      }
+      index += 1
+    }
+    return nil
+  }
+}
+
+extension Parser {
+  /// The column of the current token, as SANY's `beginColumn`.
+  var currentColumn: Int {
+    return self.lexemes.column(of: self.currentToken)
+  }
+
+  /// SANY's `junctionListCtx.isAboveCurrent(getToken(1).beginColumn)`.
+  var isAboveCurrent: Bool {
+    return self.junctionListContext.isAboveCurrent(column: self.currentColumn)
+  }
+
+  /// Whether SANY's lexer would read the current token as an identifier:
+  /// an identifier, or a field name token in a position where SANY re-kinds
+  /// it.
+  func atIdentifier(allowingFieldNames: Bool) -> Bool {
+    return self.currentToken.rawTokenKind == .identifier
+      || (allowingFieldNames && self.currentToken.isFieldNameToken)
+  }
+
+  /// Consumes a name where SANY calls `Identifier()`, first re-kinding a
+  /// field name token as SANY's `isFieldNameToken` does if
+  /// `allowingFieldNames` is set.
+  mutating func expectName(allowingFieldNames: Bool = false) -> (RawUnexpectedNodesSyntax?, RawTokenSyntax) {
+    if allowingFieldNames, self.currentToken.isFieldNameToken {
+      return (nil, self.consumeAnyToken(remapping: .identifier))
+    }
+    return self.expectIdentifier()
+  }
+}

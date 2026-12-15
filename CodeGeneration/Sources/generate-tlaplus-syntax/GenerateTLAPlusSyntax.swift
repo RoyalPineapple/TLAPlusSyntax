@@ -61,6 +61,7 @@ struct GenerateTLAPlusSyntax {
   static func generate(destination: URL, verbose: Bool) throws {
     var fileSpecs: [GeneratedFileSpec] = [
       // TLAPlusParser
+      GeneratedFileSpec(tlaPlusParserGeneratedDir + ["ExperimentalFeatures.swift"], experimentalFeaturesFile),
       GeneratedFileSpec(tlaPlusParserGeneratedDir + ["IsLexerClassified.swift"], isLexerClassifiedFile),
       GeneratedFileSpec(tlaPlusParserGeneratedDir + ["LayoutNodes+Parsable.swift"], layoutNodesParsableFile),
       GeneratedFileSpec(tlaPlusParserGeneratedDir + ["Parser+TokenSpecSet.swift"], parserTokenSpecSetFile),

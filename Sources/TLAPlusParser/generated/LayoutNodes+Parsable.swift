@@ -44,27 +44,41 @@ extension SyntaxParseable {
   }
 }
 
-fileprivate extension Parser {
-  mutating func parseNonOptionalCodeBlockItem() -> RawCodeBlockItemSyntax {
-    guard let node = self.parseCodeBlockItem(allowInitDecl: true, until: { _ in false }) else {
-      // The missing item is not necessary to be a declaration,
-      // which is just a placeholder here
-      return RawCodeBlockItemSyntax(
-        item: .init(
-          decl: RawMissingDeclSyntax(
-            attributes: self.emptyCollection(RawAttributeListSyntax.self),
-            modifiers: self.emptyCollection(RawDeclModifierListSyntax.self),
-            arena: self.arena
-          )
-        ),
-        semicolon: nil,
-        arena: self.arena
-      )
-    }
-    return node
+extension DeclSyntax: SyntaxParseable {
+  public static func parse(from parser: inout Parser) -> Self {
+    parse(from: &parser) { $0.parseDeclaration() }
   }
+}
 
-  mutating func parseExpression() -> RawExprSyntax {
-    return self.parseExpression(flavor: .basic, pattern: .none)
+extension ExprSyntax: SyntaxParseable {
+  public static func parse(from parser: inout Parser) -> Self {
+    parse(from: &parser) { $0.parseExpression() }
+  }
+}
+
+extension ProofSyntax: SyntaxParseable {
+  public static func parse(from parser: inout Parser) -> Self {
+    parse(from: &parser) { $0.parseProof() }
+  }
+}
+
+extension SourceFileSyntax: SyntaxParseable {
+  public static func parse(from parser: inout Parser) -> Self {
+    parse(from: &parser) { $0.parseSourceFile() }
+  }
+}
+
+fileprivate extension Parser {
+  /// A single unit, with SANY's definition breaks found first as at the
+  /// start of a compilation unit.
+  mutating func parseDeclaration() -> RawDeclSyntax {
+    self.belchDEF()
+    if let unit = self.parseUnit() {
+      return unit
+    }
+    if self.at(.endOfFile) {
+      return RawDeclSyntax(RawMissingDeclSyntax(placeholder: self.missingToken(.identifier), arena: self.arena))
+    }
+    return RawDeclSyntax(self.parseUnexpectedUnitTokens())
   }
 }

@@ -508,7 +508,10 @@ public let PROOF_NODES: [Node] = [
       ),
       Child(
         name: "levelSpecifier",
-        kind: .token(choices: [.keyword(.CONSTANT), .keyword(.VARIABLE), .keyword(.STATE), .keyword(.ACTION), .keyword(.TEMPORAL)]),
+        kind: .token(choices: [
+          .keyword(.CONSTANT), .keyword(.CONSTANTS), .keyword(.VARIABLE), .keyword(.VARIABLES), .keyword(.STATE),
+          .keyword(.ACTION), .keyword(.ACTIONS), .keyword(.TEMPORAL), .keyword(.TEMPORALS),
+        ]),
         isOptional: true
       ),
       Child(

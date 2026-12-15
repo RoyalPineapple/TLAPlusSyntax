@@ -65,6 +65,7 @@ public struct TokenDiagnostic: Hashable, Sendable {
     case unicodeCurlyQuote
     case unprintableAsciiCharacter
     case unterminatedBlockComment
+    case unterminatedStringLiteral
 
     /// The severity of the diagnostic, i.e. whether it’s a warning or error.
     var severity: Severity {
@@ -108,6 +109,7 @@ public struct TokenDiagnostic: Hashable, Sendable {
       case .unicodeCurlyQuote: return .error
       case .unprintableAsciiCharacter: return .error
       case .unterminatedBlockComment: return .error
+      case .unterminatedStringLiteral: return .error
       }
     }
   }
