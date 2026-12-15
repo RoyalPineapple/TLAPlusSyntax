@@ -71,6 +71,42 @@ public enum SyntaxKind: Sendable {
 
   case chooseExpr
 
+  case configArgumentClause
+
+  case configCheckDeadlockDirective
+
+  case configConstantBindingList
+
+  case configConstantBinding
+
+  case configConstantsDirective
+
+  case configDirectiveList
+
+  case configFile
+
+  case configLiteralValue
+
+  case configModuleScope
+
+  case configNameComponentList
+
+  case configNameComponent
+
+  case configNameDirective
+
+  case configNameListDirective
+
+  case configNameList
+
+  case configName
+
+  case configSetValue
+
+  case configValueListElement
+
+  case configValueList
+
   case conjunctionExpr
 
   case conjunctionItemList
@@ -369,6 +405,16 @@ public enum SyntaxKind: Sendable {
       return true
     case .caseArmList:
       return true
+    case .configConstantBindingList:
+      return true
+    case .configDirectiveList:
+      return true
+    case .configNameComponentList:
+      return true
+    case .configNameList:
+      return true
+    case .configValueList:
+      return true
     case .conjunctionItemList:
       return true
     case .constantItemList:
@@ -509,6 +555,42 @@ public enum SyntaxKind: Sendable {
       return CaseStepSyntax.self
     case .chooseExpr:
       return ChooseExprSyntax.self
+    case .configArgumentClause:
+      return ConfigArgumentClauseSyntax.self
+    case .configCheckDeadlockDirective:
+      return ConfigCheckDeadlockDirectiveSyntax.self
+    case .configConstantBindingList:
+      return ConfigConstantBindingListSyntax.self
+    case .configConstantBinding:
+      return ConfigConstantBindingSyntax.self
+    case .configConstantsDirective:
+      return ConfigConstantsDirectiveSyntax.self
+    case .configDirectiveList:
+      return ConfigDirectiveListSyntax.self
+    case .configFile:
+      return ConfigFileSyntax.self
+    case .configLiteralValue:
+      return ConfigLiteralValueSyntax.self
+    case .configModuleScope:
+      return ConfigModuleScopeSyntax.self
+    case .configNameComponentList:
+      return ConfigNameComponentListSyntax.self
+    case .configNameComponent:
+      return ConfigNameComponentSyntax.self
+    case .configNameDirective:
+      return ConfigNameDirectiveSyntax.self
+    case .configNameListDirective:
+      return ConfigNameListDirectiveSyntax.self
+    case .configNameList:
+      return ConfigNameListSyntax.self
+    case .configName:
+      return ConfigNameSyntax.self
+    case .configSetValue:
+      return ConfigSetValueSyntax.self
+    case .configValueListElement:
+      return ConfigValueListElementSyntax.self
+    case .configValueList:
+      return ConfigValueListSyntax.self
     case .conjunctionExpr:
       return ConjunctionExprSyntax.self
     case .conjunctionItemList:

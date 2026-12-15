@@ -193,7 +193,11 @@ enum TokenPrecedence: Comparable {
       // Assumptions and theorems
       .ASSUME, .ASSUMPTION, .AXIOM, .THEOREM, .PROPOSITION, .LEMMA, .COROLLARY,
       // PlusCal algorithm parts
-      .algorithm, .define, .fair, .macro, .procedure, .process, .variable, .variables:
+      .algorithm, .define, .fair, .macro, .procedure, .process, .variable, .variables,
+      // TLC configuration directives
+      .ACTION_CONSTRAINT, .ACTION_CONSTRAINTS, .ALIAS, .CHECK_DEADLOCK, .CONSTRAINT, .CONSTRAINTS, .INIT, .INVARIANT,
+      .INVARIANTS, .NEXT, .POSTCONDITION, .POSTCONDITIONS, .PROPERTIES, .PROPERTY, .SPECIFICATION, .SYMMETRY, .VIEW,
+      ._PERIODIC, ._POSSIBLE, ._RL_REWARD:
       self = .declKeyword
 
     // MARK: PlusCal statements

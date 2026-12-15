@@ -2513,6 +2513,1329 @@ public struct RawChooseExprSyntax: RawExprSyntaxNodeProtocol {
 }
 
 @_spi(RawSyntax)
+public struct RawConfigArgumentClauseSyntax: RawSyntaxNodeProtocol {
+  @_spi(RawSyntax)
+  public var layoutView: RawSyntaxLayoutView {
+    return raw.layoutView!
+  }
+
+  public static func isKindOf(_ raw: RawSyntax) -> Bool {
+    return raw.kind == .configArgumentClause
+  }
+
+  public var raw: RawSyntax
+
+  init(raw: RawSyntax) {
+    precondition(Self.isKindOf(raw))
+    self.raw = raw
+  }
+
+  private init(unchecked raw: RawSyntax) {
+    self.raw = raw
+  }
+
+  public init?(_ other: some RawSyntaxNodeProtocol) {
+    guard Self.isKindOf(other.raw) else { return nil }
+    self.init(unchecked: other.raw)
+  }
+
+  public init(
+    _ unexpectedBeforeLeftParen: RawUnexpectedNodesSyntax? = nil,
+    leftParen: RawTokenSyntax,
+    _ unexpectedBetweenLeftParenAndArguments: RawUnexpectedNodesSyntax? = nil,
+    arguments: RawConfigValueListSyntax,
+    _ unexpectedBetweenArgumentsAndRightParen: RawUnexpectedNodesSyntax? = nil,
+    rightParen: RawTokenSyntax,
+    _ unexpectedAfterRightParen: RawUnexpectedNodesSyntax? = nil,
+    arena: __shared RawSyntaxArena
+  ) {
+    let raw = RawSyntax.makeLayout(
+      kind: .configArgumentClause,
+      uninitializedCount: 7,
+      arena: arena
+    ) { layout in
+      layout.initialize(repeating: nil)
+      layout[0] = unexpectedBeforeLeftParen?.raw
+      layout[1] = leftParen.raw
+      layout[2] = unexpectedBetweenLeftParenAndArguments?.raw
+      layout[3] = arguments.raw
+      layout[4] = unexpectedBetweenArgumentsAndRightParen?.raw
+      layout[5] = rightParen.raw
+      layout[6] = unexpectedAfterRightParen?.raw
+    }
+
+    self.init(unchecked: raw)
+  }
+
+  public var unexpectedBeforeLeftParen: RawUnexpectedNodesSyntax? {
+    layoutView.children[0].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+
+  public var leftParen: RawTokenSyntax {
+    layoutView.children[1].map(RawTokenSyntax.init(raw:))!
+  }
+
+  public var unexpectedBetweenLeftParenAndArguments: RawUnexpectedNodesSyntax? {
+    layoutView.children[2].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+
+  public var arguments: RawConfigValueListSyntax {
+    layoutView.children[3].map(RawConfigValueListSyntax.init(raw:))!
+  }
+
+  public var unexpectedBetweenArgumentsAndRightParen: RawUnexpectedNodesSyntax? {
+    layoutView.children[4].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+
+  public var rightParen: RawTokenSyntax {
+    layoutView.children[5].map(RawTokenSyntax.init(raw:))!
+  }
+
+  public var unexpectedAfterRightParen: RawUnexpectedNodesSyntax? {
+    layoutView.children[6].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+}
+
+@_spi(RawSyntax)
+public struct RawConfigCheckDeadlockDirectiveSyntax: RawSyntaxNodeProtocol {
+  @_spi(RawSyntax)
+  public var layoutView: RawSyntaxLayoutView {
+    return raw.layoutView!
+  }
+
+  public static func isKindOf(_ raw: RawSyntax) -> Bool {
+    return raw.kind == .configCheckDeadlockDirective
+  }
+
+  public var raw: RawSyntax
+
+  init(raw: RawSyntax) {
+    precondition(Self.isKindOf(raw))
+    self.raw = raw
+  }
+
+  private init(unchecked raw: RawSyntax) {
+    self.raw = raw
+  }
+
+  public init?(_ other: some RawSyntaxNodeProtocol) {
+    guard Self.isKindOf(other.raw) else { return nil }
+    self.init(unchecked: other.raw)
+  }
+
+  public init(
+    _ unexpectedBeforeKeyword: RawUnexpectedNodesSyntax? = nil,
+    keyword: RawTokenSyntax,
+    _ unexpectedBetweenKeywordAndValue: RawUnexpectedNodesSyntax? = nil,
+    value: RawTokenSyntax,
+    _ unexpectedAfterValue: RawUnexpectedNodesSyntax? = nil,
+    arena: __shared RawSyntaxArena
+  ) {
+    let raw = RawSyntax.makeLayout(
+      kind: .configCheckDeadlockDirective,
+      uninitializedCount: 5,
+      arena: arena
+    ) { layout in
+      layout.initialize(repeating: nil)
+      layout[0] = unexpectedBeforeKeyword?.raw
+      layout[1] = keyword.raw
+      layout[2] = unexpectedBetweenKeywordAndValue?.raw
+      layout[3] = value.raw
+      layout[4] = unexpectedAfterValue?.raw
+    }
+
+    self.init(unchecked: raw)
+  }
+
+  public var unexpectedBeforeKeyword: RawUnexpectedNodesSyntax? {
+    layoutView.children[0].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+
+  public var keyword: RawTokenSyntax {
+    layoutView.children[1].map(RawTokenSyntax.init(raw:))!
+  }
+
+  public var unexpectedBetweenKeywordAndValue: RawUnexpectedNodesSyntax? {
+    layoutView.children[2].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+
+  public var value: RawTokenSyntax {
+    layoutView.children[3].map(RawTokenSyntax.init(raw:))!
+  }
+
+  public var unexpectedAfterValue: RawUnexpectedNodesSyntax? {
+    layoutView.children[4].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+}
+
+@_spi(RawSyntax)
+public struct RawConfigConstantBindingListSyntax: RawSyntaxNodeProtocol {
+  @_spi(RawSyntax)
+  public var layoutView: RawSyntaxLayoutView {
+    return raw.layoutView!
+  }
+
+  public static func isKindOf(_ raw: RawSyntax) -> Bool {
+    return raw.kind == .configConstantBindingList
+  }
+
+  public var raw: RawSyntax
+
+  init(raw: RawSyntax) {
+    precondition(Self.isKindOf(raw))
+    self.raw = raw
+  }
+
+  private init(unchecked raw: RawSyntax) {
+    self.raw = raw
+  }
+
+  public init?(_ other: some RawSyntaxNodeProtocol) {
+    guard Self.isKindOf(other.raw) else { return nil }
+    self.init(unchecked: other.raw)
+  }
+
+  public init(elements: [RawConfigConstantBindingSyntax], arena: __shared RawSyntaxArena) {
+    let raw = RawSyntax.makeLayout(
+      kind: .configConstantBindingList,
+      uninitializedCount: elements.count,
+      arena: arena
+    ) { layout in
+      guard var ptr = layout.baseAddress else { return }
+      for elem in elements {
+        ptr.initialize(to: elem.raw)
+        ptr += 1
+      }
+    }
+    self.init(unchecked: raw)
+  }
+
+  public var elements: [RawConfigConstantBindingSyntax] {
+    layoutView.children.map { RawConfigConstantBindingSyntax(raw: $0!) }
+  }
+}
+
+@_spi(RawSyntax)
+public struct RawConfigConstantBindingSyntax: RawSyntaxNodeProtocol {
+  public enum Value: RawSyntaxNodeProtocol {
+    case literal(RawConfigLiteralValueSyntax)
+
+    case set(RawConfigSetValueSyntax)
+
+    public static func isKindOf(_ raw: RawSyntax) -> Bool {
+      RawConfigLiteralValueSyntax.isKindOf(raw) || RawConfigSetValueSyntax.isKindOf(raw)
+    }
+
+    public var raw: RawSyntax {
+      switch self {
+      case .literal(let node):
+        return node.raw
+      case .set(let node):
+        return node.raw
+      }
+    }
+
+    public init?(_ node: __shared some RawSyntaxNodeProtocol) {
+      if let node = node.as(RawConfigLiteralValueSyntax.self) {
+        self = .literal(node)
+      } else if let node = node.as(RawConfigSetValueSyntax.self) {
+        self = .set(node)
+      } else {
+        return nil
+      }
+    }
+  }
+
+  @_spi(RawSyntax)
+  public var layoutView: RawSyntaxLayoutView {
+    return raw.layoutView!
+  }
+
+  public static func isKindOf(_ raw: RawSyntax) -> Bool {
+    return raw.kind == .configConstantBinding
+  }
+
+  public var raw: RawSyntax
+
+  init(raw: RawSyntax) {
+    precondition(Self.isKindOf(raw))
+    self.raw = raw
+  }
+
+  private init(unchecked raw: RawSyntax) {
+    self.raw = raw
+  }
+
+  public init?(_ other: some RawSyntaxNodeProtocol) {
+    guard Self.isKindOf(other.raw) else { return nil }
+    self.init(unchecked: other.raw)
+  }
+
+  public init(
+    _ unexpectedBeforeName: RawUnexpectedNodesSyntax? = nil,
+    name: RawConfigNameComponentListSyntax,
+    _ unexpectedBetweenNameAndArguments: RawUnexpectedNodesSyntax? = nil,
+    arguments: RawConfigArgumentClauseSyntax?,
+    _ unexpectedBetweenArgumentsAndBinder: RawUnexpectedNodesSyntax? = nil,
+    binder: RawTokenSyntax,
+    _ unexpectedBetweenBinderAndModuleScope: RawUnexpectedNodesSyntax? = nil,
+    moduleScope: RawConfigModuleScopeSyntax?,
+    _ unexpectedBetweenModuleScopeAndValue: RawUnexpectedNodesSyntax? = nil,
+    value: Value,
+    _ unexpectedAfterValue: RawUnexpectedNodesSyntax? = nil,
+    arena: __shared RawSyntaxArena
+  ) {
+    let raw = RawSyntax.makeLayout(
+      kind: .configConstantBinding,
+      uninitializedCount: 11,
+      arena: arena
+    ) { layout in
+      layout.initialize(repeating: nil)
+      layout[0] = unexpectedBeforeName?.raw
+      layout[1] = name.raw
+      layout[2] = unexpectedBetweenNameAndArguments?.raw
+      layout[3] = arguments?.raw
+      layout[4] = unexpectedBetweenArgumentsAndBinder?.raw
+      layout[5] = binder.raw
+      layout[6] = unexpectedBetweenBinderAndModuleScope?.raw
+      layout[7] = moduleScope?.raw
+      layout[8] = unexpectedBetweenModuleScopeAndValue?.raw
+      layout[9] = value.raw
+      layout[10] = unexpectedAfterValue?.raw
+    }
+
+    self.init(unchecked: raw)
+  }
+
+  public var unexpectedBeforeName: RawUnexpectedNodesSyntax? {
+    layoutView.children[0].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+
+  public var name: RawConfigNameComponentListSyntax {
+    layoutView.children[1].map(RawConfigNameComponentListSyntax.init(raw:))!
+  }
+
+  public var unexpectedBetweenNameAndArguments: RawUnexpectedNodesSyntax? {
+    layoutView.children[2].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+
+  public var arguments: RawConfigArgumentClauseSyntax? {
+    layoutView.children[3].map(RawConfigArgumentClauseSyntax.init(raw:))
+  }
+
+  public var unexpectedBetweenArgumentsAndBinder: RawUnexpectedNodesSyntax? {
+    layoutView.children[4].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+
+  public var binder: RawTokenSyntax {
+    layoutView.children[5].map(RawTokenSyntax.init(raw:))!
+  }
+
+  public var unexpectedBetweenBinderAndModuleScope: RawUnexpectedNodesSyntax? {
+    layoutView.children[6].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+
+  public var moduleScope: RawConfigModuleScopeSyntax? {
+    layoutView.children[7].map(RawConfigModuleScopeSyntax.init(raw:))
+  }
+
+  public var unexpectedBetweenModuleScopeAndValue: RawUnexpectedNodesSyntax? {
+    layoutView.children[8].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+
+  public var value: RawSyntax {
+    layoutView.children[9]!
+  }
+
+  public var unexpectedAfterValue: RawUnexpectedNodesSyntax? {
+    layoutView.children[10].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+}
+
+@_spi(RawSyntax)
+public struct RawConfigConstantsDirectiveSyntax: RawSyntaxNodeProtocol {
+  @_spi(RawSyntax)
+  public var layoutView: RawSyntaxLayoutView {
+    return raw.layoutView!
+  }
+
+  public static func isKindOf(_ raw: RawSyntax) -> Bool {
+    return raw.kind == .configConstantsDirective
+  }
+
+  public var raw: RawSyntax
+
+  init(raw: RawSyntax) {
+    precondition(Self.isKindOf(raw))
+    self.raw = raw
+  }
+
+  private init(unchecked raw: RawSyntax) {
+    self.raw = raw
+  }
+
+  public init?(_ other: some RawSyntaxNodeProtocol) {
+    guard Self.isKindOf(other.raw) else { return nil }
+    self.init(unchecked: other.raw)
+  }
+
+  public init(
+    _ unexpectedBeforeKeyword: RawUnexpectedNodesSyntax? = nil,
+    keyword: RawTokenSyntax,
+    _ unexpectedBetweenKeywordAndBindings: RawUnexpectedNodesSyntax? = nil,
+    bindings: RawConfigConstantBindingListSyntax,
+    _ unexpectedAfterBindings: RawUnexpectedNodesSyntax? = nil,
+    arena: __shared RawSyntaxArena
+  ) {
+    let raw = RawSyntax.makeLayout(
+      kind: .configConstantsDirective,
+      uninitializedCount: 5,
+      arena: arena
+    ) { layout in
+      layout.initialize(repeating: nil)
+      layout[0] = unexpectedBeforeKeyword?.raw
+      layout[1] = keyword.raw
+      layout[2] = unexpectedBetweenKeywordAndBindings?.raw
+      layout[3] = bindings.raw
+      layout[4] = unexpectedAfterBindings?.raw
+    }
+
+    self.init(unchecked: raw)
+  }
+
+  public var unexpectedBeforeKeyword: RawUnexpectedNodesSyntax? {
+    layoutView.children[0].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+
+  public var keyword: RawTokenSyntax {
+    layoutView.children[1].map(RawTokenSyntax.init(raw:))!
+  }
+
+  public var unexpectedBetweenKeywordAndBindings: RawUnexpectedNodesSyntax? {
+    layoutView.children[2].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+
+  public var bindings: RawConfigConstantBindingListSyntax {
+    layoutView.children[3].map(RawConfigConstantBindingListSyntax.init(raw:))!
+  }
+
+  public var unexpectedAfterBindings: RawUnexpectedNodesSyntax? {
+    layoutView.children[4].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+}
+
+@_spi(RawSyntax)
+public struct RawConfigDirectiveListSyntax: RawSyntaxNodeProtocol {
+  public enum Element: RawSyntaxNodeProtocol {
+    /// A directive that names one definition: `INIT`, `NEXT`, `SPECIFICATION`, `VIEW`, `SYMMETRY`, `ALIAS`, `_PERIODIC` or `_RL_REWARD`. TLC reads the next token, whatever it is, as the name.
+    case configNameDirective(RawConfigNameDirectiveSyntax)
+
+    /// A directive that names definitions until the next keyword: `INVARIANT`, `PROPERTY`, `CONSTRAINT`, `ACTION_CONSTRAINT`, `POSTCONDITION` (each also plural) or `_POSSIBLE`.
+    case configNameListDirective(RawConfigNameListDirectiveSyntax)
+
+    /// `CHECK_DEADLOCK TRUE` or `CHECK_DEADLOCK FALSE`.
+    case configCheckDeadlockDirective(RawConfigCheckDeadlockDirectiveSyntax)
+
+    /// `CONSTANT` or `CONSTANTS` and the bindings that follow, until the next keyword.
+    case configConstantsDirective(RawConfigConstantsDirectiveSyntax)
+
+    public static func isKindOf(_ raw: RawSyntax) -> Bool {
+      RawConfigNameDirectiveSyntax.isKindOf(raw) || RawConfigNameListDirectiveSyntax.isKindOf(raw)
+        || RawConfigCheckDeadlockDirectiveSyntax.isKindOf(raw) || RawConfigConstantsDirectiveSyntax.isKindOf(raw)
+    }
+
+    public var raw: RawSyntax {
+      switch self {
+      case .configNameDirective(let node):
+        return node.raw
+      case .configNameListDirective(let node):
+        return node.raw
+      case .configCheckDeadlockDirective(let node):
+        return node.raw
+      case .configConstantsDirective(let node):
+        return node.raw
+      }
+    }
+
+    public init?(_ node: __shared some RawSyntaxNodeProtocol) {
+      if let node = node.as(RawConfigNameDirectiveSyntax.self) {
+        self = .configNameDirective(node)
+      } else if let node = node.as(RawConfigNameListDirectiveSyntax.self) {
+        self = .configNameListDirective(node)
+      } else if let node = node.as(RawConfigCheckDeadlockDirectiveSyntax.self) {
+        self = .configCheckDeadlockDirective(node)
+      } else if let node = node.as(RawConfigConstantsDirectiveSyntax.self) {
+        self = .configConstantsDirective(node)
+      } else {
+        return nil
+      }
+    }
+  }
+
+  @_spi(RawSyntax)
+  public var layoutView: RawSyntaxLayoutView {
+    return raw.layoutView!
+  }
+
+  public static func isKindOf(_ raw: RawSyntax) -> Bool {
+    return raw.kind == .configDirectiveList
+  }
+
+  public var raw: RawSyntax
+
+  init(raw: RawSyntax) {
+    precondition(Self.isKindOf(raw))
+    self.raw = raw
+  }
+
+  private init(unchecked raw: RawSyntax) {
+    self.raw = raw
+  }
+
+  public init?(_ other: some RawSyntaxNodeProtocol) {
+    guard Self.isKindOf(other.raw) else { return nil }
+    self.init(unchecked: other.raw)
+  }
+
+  public init(elements: [Element], arena: __shared RawSyntaxArena) {
+    let raw = RawSyntax.makeLayout(
+      kind: .configDirectiveList,
+      uninitializedCount: elements.count,
+      arena: arena
+    ) { layout in
+      guard var ptr = layout.baseAddress else { return }
+      for elem in elements {
+        ptr.initialize(to: elem.raw)
+        ptr += 1
+      }
+    }
+    self.init(unchecked: raw)
+  }
+
+  public var elements: [RawSyntax] {
+    layoutView.children.map { RawSyntax(raw: $0!) }
+  }
+}
+
+@_spi(RawSyntax)
+public struct RawConfigFileSyntax: RawSyntaxNodeProtocol {
+  @_spi(RawSyntax)
+  public var layoutView: RawSyntaxLayoutView {
+    return raw.layoutView!
+  }
+
+  public static func isKindOf(_ raw: RawSyntax) -> Bool {
+    return raw.kind == .configFile
+  }
+
+  public var raw: RawSyntax
+
+  init(raw: RawSyntax) {
+    precondition(Self.isKindOf(raw))
+    self.raw = raw
+  }
+
+  private init(unchecked raw: RawSyntax) {
+    self.raw = raw
+  }
+
+  public init?(_ other: some RawSyntaxNodeProtocol) {
+    guard Self.isKindOf(other.raw) else { return nil }
+    self.init(unchecked: other.raw)
+  }
+
+  public init(
+    _ unexpectedBeforeDirectives: RawUnexpectedNodesSyntax? = nil,
+    directives: RawConfigDirectiveListSyntax,
+    _ unexpectedBetweenDirectivesAndEndOfFileToken: RawUnexpectedNodesSyntax? = nil,
+    endOfFileToken: RawTokenSyntax,
+    _ unexpectedAfterEndOfFileToken: RawUnexpectedNodesSyntax? = nil,
+    arena: __shared RawSyntaxArena
+  ) {
+    let raw = RawSyntax.makeLayout(
+      kind: .configFile,
+      uninitializedCount: 5,
+      arena: arena
+    ) { layout in
+      layout.initialize(repeating: nil)
+      layout[0] = unexpectedBeforeDirectives?.raw
+      layout[1] = directives.raw
+      layout[2] = unexpectedBetweenDirectivesAndEndOfFileToken?.raw
+      layout[3] = endOfFileToken.raw
+      layout[4] = unexpectedAfterEndOfFileToken?.raw
+    }
+
+    self.init(unchecked: raw)
+  }
+
+  public var unexpectedBeforeDirectives: RawUnexpectedNodesSyntax? {
+    layoutView.children[0].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+
+  public var directives: RawConfigDirectiveListSyntax {
+    layoutView.children[1].map(RawConfigDirectiveListSyntax.init(raw:))!
+  }
+
+  public var unexpectedBetweenDirectivesAndEndOfFileToken: RawUnexpectedNodesSyntax? {
+    layoutView.children[2].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+
+  public var endOfFileToken: RawTokenSyntax {
+    layoutView.children[3].map(RawTokenSyntax.init(raw:))!
+  }
+
+  public var unexpectedAfterEndOfFileToken: RawUnexpectedNodesSyntax? {
+    layoutView.children[4].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+}
+
+@_spi(RawSyntax)
+public struct RawConfigLiteralValueSyntax: RawSyntaxNodeProtocol {
+  @_spi(RawSyntax)
+  public var layoutView: RawSyntaxLayoutView {
+    return raw.layoutView!
+  }
+
+  public static func isKindOf(_ raw: RawSyntax) -> Bool {
+    return raw.kind == .configLiteralValue
+  }
+
+  public var raw: RawSyntax
+
+  init(raw: RawSyntax) {
+    precondition(Self.isKindOf(raw))
+    self.raw = raw
+  }
+
+  private init(unchecked raw: RawSyntax) {
+    self.raw = raw
+  }
+
+  public init?(_ other: some RawSyntaxNodeProtocol) {
+    guard Self.isKindOf(other.raw) else { return nil }
+    self.init(unchecked: other.raw)
+  }
+
+  public init(
+    _ unexpectedBeforeLiteral: RawUnexpectedNodesSyntax? = nil,
+    literal: RawTokenSyntax,
+    _ unexpectedAfterLiteral: RawUnexpectedNodesSyntax? = nil,
+    arena: __shared RawSyntaxArena
+  ) {
+    let raw = RawSyntax.makeLayout(
+      kind: .configLiteralValue,
+      uninitializedCount: 3,
+      arena: arena
+    ) { layout in
+      layout.initialize(repeating: nil)
+      layout[0] = unexpectedBeforeLiteral?.raw
+      layout[1] = literal.raw
+      layout[2] = unexpectedAfterLiteral?.raw
+    }
+
+    self.init(unchecked: raw)
+  }
+
+  public var unexpectedBeforeLiteral: RawUnexpectedNodesSyntax? {
+    layoutView.children[0].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+
+  public var literal: RawTokenSyntax {
+    layoutView.children[1].map(RawTokenSyntax.init(raw:))!
+  }
+
+  public var unexpectedAfterLiteral: RawUnexpectedNodesSyntax? {
+    layoutView.children[2].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+}
+
+@_spi(RawSyntax)
+public struct RawConfigModuleScopeSyntax: RawSyntaxNodeProtocol {
+  @_spi(RawSyntax)
+  public var layoutView: RawSyntaxLayoutView {
+    return raw.layoutView!
+  }
+
+  public static func isKindOf(_ raw: RawSyntax) -> Bool {
+    return raw.kind == .configModuleScope
+  }
+
+  public var raw: RawSyntax
+
+  init(raw: RawSyntax) {
+    precondition(Self.isKindOf(raw))
+    self.raw = raw
+  }
+
+  private init(unchecked raw: RawSyntax) {
+    self.raw = raw
+  }
+
+  public init?(_ other: some RawSyntaxNodeProtocol) {
+    guard Self.isKindOf(other.raw) else { return nil }
+    self.init(unchecked: other.raw)
+  }
+
+  public init(
+    _ unexpectedBeforeLeftSquare: RawUnexpectedNodesSyntax? = nil,
+    leftSquare: RawTokenSyntax,
+    _ unexpectedBetweenLeftSquareAndModule: RawUnexpectedNodesSyntax? = nil,
+    module: RawTokenSyntax,
+    _ unexpectedBetweenModuleAndRightSquare: RawUnexpectedNodesSyntax? = nil,
+    rightSquare: RawTokenSyntax,
+    _ unexpectedAfterRightSquare: RawUnexpectedNodesSyntax? = nil,
+    arena: __shared RawSyntaxArena
+  ) {
+    let raw = RawSyntax.makeLayout(
+      kind: .configModuleScope,
+      uninitializedCount: 7,
+      arena: arena
+    ) { layout in
+      layout.initialize(repeating: nil)
+      layout[0] = unexpectedBeforeLeftSquare?.raw
+      layout[1] = leftSquare.raw
+      layout[2] = unexpectedBetweenLeftSquareAndModule?.raw
+      layout[3] = module.raw
+      layout[4] = unexpectedBetweenModuleAndRightSquare?.raw
+      layout[5] = rightSquare.raw
+      layout[6] = unexpectedAfterRightSquare?.raw
+    }
+
+    self.init(unchecked: raw)
+  }
+
+  public var unexpectedBeforeLeftSquare: RawUnexpectedNodesSyntax? {
+    layoutView.children[0].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+
+  public var leftSquare: RawTokenSyntax {
+    layoutView.children[1].map(RawTokenSyntax.init(raw:))!
+  }
+
+  public var unexpectedBetweenLeftSquareAndModule: RawUnexpectedNodesSyntax? {
+    layoutView.children[2].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+
+  public var module: RawTokenSyntax {
+    layoutView.children[3].map(RawTokenSyntax.init(raw:))!
+  }
+
+  public var unexpectedBetweenModuleAndRightSquare: RawUnexpectedNodesSyntax? {
+    layoutView.children[4].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+
+  public var rightSquare: RawTokenSyntax {
+    layoutView.children[5].map(RawTokenSyntax.init(raw:))!
+  }
+
+  public var unexpectedAfterRightSquare: RawUnexpectedNodesSyntax? {
+    layoutView.children[6].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+}
+
+@_spi(RawSyntax)
+public struct RawConfigNameComponentListSyntax: RawSyntaxNodeProtocol {
+  @_spi(RawSyntax)
+  public var layoutView: RawSyntaxLayoutView {
+    return raw.layoutView!
+  }
+
+  public static func isKindOf(_ raw: RawSyntax) -> Bool {
+    return raw.kind == .configNameComponentList
+  }
+
+  public var raw: RawSyntax
+
+  init(raw: RawSyntax) {
+    precondition(Self.isKindOf(raw))
+    self.raw = raw
+  }
+
+  private init(unchecked raw: RawSyntax) {
+    self.raw = raw
+  }
+
+  public init?(_ other: some RawSyntaxNodeProtocol) {
+    guard Self.isKindOf(other.raw) else { return nil }
+    self.init(unchecked: other.raw)
+  }
+
+  public init(elements: [RawConfigNameComponentSyntax], arena: __shared RawSyntaxArena) {
+    let raw = RawSyntax.makeLayout(
+      kind: .configNameComponentList,
+      uninitializedCount: elements.count,
+      arena: arena
+    ) { layout in
+      guard var ptr = layout.baseAddress else { return }
+      for elem in elements {
+        ptr.initialize(to: elem.raw)
+        ptr += 1
+      }
+    }
+    self.init(unchecked: raw)
+  }
+
+  public var elements: [RawConfigNameComponentSyntax] {
+    layoutView.children.map { RawConfigNameComponentSyntax(raw: $0!) }
+  }
+}
+
+@_spi(RawSyntax)
+public struct RawConfigNameComponentSyntax: RawSyntaxNodeProtocol {
+  @_spi(RawSyntax)
+  public var layoutView: RawSyntaxLayoutView {
+    return raw.layoutView!
+  }
+
+  public static func isKindOf(_ raw: RawSyntax) -> Bool {
+    return raw.kind == .configNameComponent
+  }
+
+  public var raw: RawSyntax
+
+  init(raw: RawSyntax) {
+    precondition(Self.isKindOf(raw))
+    self.raw = raw
+  }
+
+  private init(unchecked raw: RawSyntax) {
+    self.raw = raw
+  }
+
+  public init?(_ other: some RawSyntaxNodeProtocol) {
+    guard Self.isKindOf(other.raw) else { return nil }
+    self.init(unchecked: other.raw)
+  }
+
+  public init(
+    _ unexpectedBeforeBang: RawUnexpectedNodesSyntax? = nil,
+    bang: RawTokenSyntax?,
+    _ unexpectedBetweenBangAndName: RawUnexpectedNodesSyntax? = nil,
+    name: RawTokenSyntax,
+    _ unexpectedAfterName: RawUnexpectedNodesSyntax? = nil,
+    arena: __shared RawSyntaxArena
+  ) {
+    let raw = RawSyntax.makeLayout(
+      kind: .configNameComponent,
+      uninitializedCount: 5,
+      arena: arena
+    ) { layout in
+      layout.initialize(repeating: nil)
+      layout[0] = unexpectedBeforeBang?.raw
+      layout[1] = bang?.raw
+      layout[2] = unexpectedBetweenBangAndName?.raw
+      layout[3] = name.raw
+      layout[4] = unexpectedAfterName?.raw
+    }
+
+    self.init(unchecked: raw)
+  }
+
+  public var unexpectedBeforeBang: RawUnexpectedNodesSyntax? {
+    layoutView.children[0].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+
+  public var bang: RawTokenSyntax? {
+    layoutView.children[1].map(RawTokenSyntax.init(raw:))
+  }
+
+  public var unexpectedBetweenBangAndName: RawUnexpectedNodesSyntax? {
+    layoutView.children[2].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+
+  public var name: RawTokenSyntax {
+    layoutView.children[3].map(RawTokenSyntax.init(raw:))!
+  }
+
+  public var unexpectedAfterName: RawUnexpectedNodesSyntax? {
+    layoutView.children[4].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+}
+
+@_spi(RawSyntax)
+public struct RawConfigNameDirectiveSyntax: RawSyntaxNodeProtocol {
+  @_spi(RawSyntax)
+  public var layoutView: RawSyntaxLayoutView {
+    return raw.layoutView!
+  }
+
+  public static func isKindOf(_ raw: RawSyntax) -> Bool {
+    return raw.kind == .configNameDirective
+  }
+
+  public var raw: RawSyntax
+
+  init(raw: RawSyntax) {
+    precondition(Self.isKindOf(raw))
+    self.raw = raw
+  }
+
+  private init(unchecked raw: RawSyntax) {
+    self.raw = raw
+  }
+
+  public init?(_ other: some RawSyntaxNodeProtocol) {
+    guard Self.isKindOf(other.raw) else { return nil }
+    self.init(unchecked: other.raw)
+  }
+
+  public init(
+    _ unexpectedBeforeKeyword: RawUnexpectedNodesSyntax? = nil,
+    keyword: RawTokenSyntax,
+    _ unexpectedBetweenKeywordAndName: RawUnexpectedNodesSyntax? = nil,
+    name: RawTokenSyntax,
+    _ unexpectedAfterName: RawUnexpectedNodesSyntax? = nil,
+    arena: __shared RawSyntaxArena
+  ) {
+    let raw = RawSyntax.makeLayout(
+      kind: .configNameDirective,
+      uninitializedCount: 5,
+      arena: arena
+    ) { layout in
+      layout.initialize(repeating: nil)
+      layout[0] = unexpectedBeforeKeyword?.raw
+      layout[1] = keyword.raw
+      layout[2] = unexpectedBetweenKeywordAndName?.raw
+      layout[3] = name.raw
+      layout[4] = unexpectedAfterName?.raw
+    }
+
+    self.init(unchecked: raw)
+  }
+
+  public var unexpectedBeforeKeyword: RawUnexpectedNodesSyntax? {
+    layoutView.children[0].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+
+  public var keyword: RawTokenSyntax {
+    layoutView.children[1].map(RawTokenSyntax.init(raw:))!
+  }
+
+  public var unexpectedBetweenKeywordAndName: RawUnexpectedNodesSyntax? {
+    layoutView.children[2].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+
+  public var name: RawTokenSyntax {
+    layoutView.children[3].map(RawTokenSyntax.init(raw:))!
+  }
+
+  public var unexpectedAfterName: RawUnexpectedNodesSyntax? {
+    layoutView.children[4].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+}
+
+@_spi(RawSyntax)
+public struct RawConfigNameListDirectiveSyntax: RawSyntaxNodeProtocol {
+  @_spi(RawSyntax)
+  public var layoutView: RawSyntaxLayoutView {
+    return raw.layoutView!
+  }
+
+  public static func isKindOf(_ raw: RawSyntax) -> Bool {
+    return raw.kind == .configNameListDirective
+  }
+
+  public var raw: RawSyntax
+
+  init(raw: RawSyntax) {
+    precondition(Self.isKindOf(raw))
+    self.raw = raw
+  }
+
+  private init(unchecked raw: RawSyntax) {
+    self.raw = raw
+  }
+
+  public init?(_ other: some RawSyntaxNodeProtocol) {
+    guard Self.isKindOf(other.raw) else { return nil }
+    self.init(unchecked: other.raw)
+  }
+
+  public init(
+    _ unexpectedBeforeKeyword: RawUnexpectedNodesSyntax? = nil,
+    keyword: RawTokenSyntax,
+    _ unexpectedBetweenKeywordAndNames: RawUnexpectedNodesSyntax? = nil,
+    names: RawConfigNameListSyntax,
+    _ unexpectedAfterNames: RawUnexpectedNodesSyntax? = nil,
+    arena: __shared RawSyntaxArena
+  ) {
+    let raw = RawSyntax.makeLayout(
+      kind: .configNameListDirective,
+      uninitializedCount: 5,
+      arena: arena
+    ) { layout in
+      layout.initialize(repeating: nil)
+      layout[0] = unexpectedBeforeKeyword?.raw
+      layout[1] = keyword.raw
+      layout[2] = unexpectedBetweenKeywordAndNames?.raw
+      layout[3] = names.raw
+      layout[4] = unexpectedAfterNames?.raw
+    }
+
+    self.init(unchecked: raw)
+  }
+
+  public var unexpectedBeforeKeyword: RawUnexpectedNodesSyntax? {
+    layoutView.children[0].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+
+  public var keyword: RawTokenSyntax {
+    layoutView.children[1].map(RawTokenSyntax.init(raw:))!
+  }
+
+  public var unexpectedBetweenKeywordAndNames: RawUnexpectedNodesSyntax? {
+    layoutView.children[2].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+
+  public var names: RawConfigNameListSyntax {
+    layoutView.children[3].map(RawConfigNameListSyntax.init(raw:))!
+  }
+
+  public var unexpectedAfterNames: RawUnexpectedNodesSyntax? {
+    layoutView.children[4].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+}
+
+@_spi(RawSyntax)
+public struct RawConfigNameListSyntax: RawSyntaxNodeProtocol {
+  @_spi(RawSyntax)
+  public var layoutView: RawSyntaxLayoutView {
+    return raw.layoutView!
+  }
+
+  public static func isKindOf(_ raw: RawSyntax) -> Bool {
+    return raw.kind == .configNameList
+  }
+
+  public var raw: RawSyntax
+
+  init(raw: RawSyntax) {
+    precondition(Self.isKindOf(raw))
+    self.raw = raw
+  }
+
+  private init(unchecked raw: RawSyntax) {
+    self.raw = raw
+  }
+
+  public init?(_ other: some RawSyntaxNodeProtocol) {
+    guard Self.isKindOf(other.raw) else { return nil }
+    self.init(unchecked: other.raw)
+  }
+
+  public init(elements: [RawConfigNameSyntax], arena: __shared RawSyntaxArena) {
+    let raw = RawSyntax.makeLayout(
+      kind: .configNameList,
+      uninitializedCount: elements.count,
+      arena: arena
+    ) { layout in
+      guard var ptr = layout.baseAddress else { return }
+      for elem in elements {
+        ptr.initialize(to: elem.raw)
+        ptr += 1
+      }
+    }
+    self.init(unchecked: raw)
+  }
+
+  public var elements: [RawConfigNameSyntax] {
+    layoutView.children.map { RawConfigNameSyntax(raw: $0!) }
+  }
+}
+
+@_spi(RawSyntax)
+public struct RawConfigNameSyntax: RawSyntaxNodeProtocol {
+  @_spi(RawSyntax)
+  public var layoutView: RawSyntaxLayoutView {
+    return raw.layoutView!
+  }
+
+  public static func isKindOf(_ raw: RawSyntax) -> Bool {
+    return raw.kind == .configName
+  }
+
+  public var raw: RawSyntax
+
+  init(raw: RawSyntax) {
+    precondition(Self.isKindOf(raw))
+    self.raw = raw
+  }
+
+  private init(unchecked raw: RawSyntax) {
+    self.raw = raw
+  }
+
+  public init?(_ other: some RawSyntaxNodeProtocol) {
+    guard Self.isKindOf(other.raw) else { return nil }
+    self.init(unchecked: other.raw)
+  }
+
+  public init(
+    _ unexpectedBeforeName: RawUnexpectedNodesSyntax? = nil,
+    name: RawTokenSyntax,
+    _ unexpectedAfterName: RawUnexpectedNodesSyntax? = nil,
+    arena: __shared RawSyntaxArena
+  ) {
+    let raw = RawSyntax.makeLayout(
+      kind: .configName,
+      uninitializedCount: 3,
+      arena: arena
+    ) { layout in
+      layout.initialize(repeating: nil)
+      layout[0] = unexpectedBeforeName?.raw
+      layout[1] = name.raw
+      layout[2] = unexpectedAfterName?.raw
+    }
+
+    self.init(unchecked: raw)
+  }
+
+  public var unexpectedBeforeName: RawUnexpectedNodesSyntax? {
+    layoutView.children[0].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+
+  public var name: RawTokenSyntax {
+    layoutView.children[1].map(RawTokenSyntax.init(raw:))!
+  }
+
+  public var unexpectedAfterName: RawUnexpectedNodesSyntax? {
+    layoutView.children[2].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+}
+
+@_spi(RawSyntax)
+public struct RawConfigSetValueSyntax: RawSyntaxNodeProtocol {
+  @_spi(RawSyntax)
+  public var layoutView: RawSyntaxLayoutView {
+    return raw.layoutView!
+  }
+
+  public static func isKindOf(_ raw: RawSyntax) -> Bool {
+    return raw.kind == .configSetValue
+  }
+
+  public var raw: RawSyntax
+
+  init(raw: RawSyntax) {
+    precondition(Self.isKindOf(raw))
+    self.raw = raw
+  }
+
+  private init(unchecked raw: RawSyntax) {
+    self.raw = raw
+  }
+
+  public init?(_ other: some RawSyntaxNodeProtocol) {
+    guard Self.isKindOf(other.raw) else { return nil }
+    self.init(unchecked: other.raw)
+  }
+
+  public init(
+    _ unexpectedBeforeLeftBrace: RawUnexpectedNodesSyntax? = nil,
+    leftBrace: RawTokenSyntax,
+    _ unexpectedBetweenLeftBraceAndElements: RawUnexpectedNodesSyntax? = nil,
+    elements: RawConfigValueListSyntax,
+    _ unexpectedBetweenElementsAndRightBrace: RawUnexpectedNodesSyntax? = nil,
+    rightBrace: RawTokenSyntax,
+    _ unexpectedAfterRightBrace: RawUnexpectedNodesSyntax? = nil,
+    arena: __shared RawSyntaxArena
+  ) {
+    let raw = RawSyntax.makeLayout(
+      kind: .configSetValue,
+      uninitializedCount: 7,
+      arena: arena
+    ) { layout in
+      layout.initialize(repeating: nil)
+      layout[0] = unexpectedBeforeLeftBrace?.raw
+      layout[1] = leftBrace.raw
+      layout[2] = unexpectedBetweenLeftBraceAndElements?.raw
+      layout[3] = elements.raw
+      layout[4] = unexpectedBetweenElementsAndRightBrace?.raw
+      layout[5] = rightBrace.raw
+      layout[6] = unexpectedAfterRightBrace?.raw
+    }
+
+    self.init(unchecked: raw)
+  }
+
+  public var unexpectedBeforeLeftBrace: RawUnexpectedNodesSyntax? {
+    layoutView.children[0].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+
+  public var leftBrace: RawTokenSyntax {
+    layoutView.children[1].map(RawTokenSyntax.init(raw:))!
+  }
+
+  public var unexpectedBetweenLeftBraceAndElements: RawUnexpectedNodesSyntax? {
+    layoutView.children[2].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+
+  public var elements: RawConfigValueListSyntax {
+    layoutView.children[3].map(RawConfigValueListSyntax.init(raw:))!
+  }
+
+  public var unexpectedBetweenElementsAndRightBrace: RawUnexpectedNodesSyntax? {
+    layoutView.children[4].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+
+  public var rightBrace: RawTokenSyntax {
+    layoutView.children[5].map(RawTokenSyntax.init(raw:))!
+  }
+
+  public var unexpectedAfterRightBrace: RawUnexpectedNodesSyntax? {
+    layoutView.children[6].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+}
+
+@_spi(RawSyntax)
+public struct RawConfigValueListElementSyntax: RawSyntaxNodeProtocol {
+  public enum Value: RawSyntaxNodeProtocol {
+    case literal(RawConfigLiteralValueSyntax)
+
+    case set(RawConfigSetValueSyntax)
+
+    public static func isKindOf(_ raw: RawSyntax) -> Bool {
+      RawConfigLiteralValueSyntax.isKindOf(raw) || RawConfigSetValueSyntax.isKindOf(raw)
+    }
+
+    public var raw: RawSyntax {
+      switch self {
+      case .literal(let node):
+        return node.raw
+      case .set(let node):
+        return node.raw
+      }
+    }
+
+    public init?(_ node: __shared some RawSyntaxNodeProtocol) {
+      if let node = node.as(RawConfigLiteralValueSyntax.self) {
+        self = .literal(node)
+      } else if let node = node.as(RawConfigSetValueSyntax.self) {
+        self = .set(node)
+      } else {
+        return nil
+      }
+    }
+  }
+
+  @_spi(RawSyntax)
+  public var layoutView: RawSyntaxLayoutView {
+    return raw.layoutView!
+  }
+
+  public static func isKindOf(_ raw: RawSyntax) -> Bool {
+    return raw.kind == .configValueListElement
+  }
+
+  public var raw: RawSyntax
+
+  init(raw: RawSyntax) {
+    precondition(Self.isKindOf(raw))
+    self.raw = raw
+  }
+
+  private init(unchecked raw: RawSyntax) {
+    self.raw = raw
+  }
+
+  public init?(_ other: some RawSyntaxNodeProtocol) {
+    guard Self.isKindOf(other.raw) else { return nil }
+    self.init(unchecked: other.raw)
+  }
+
+  public init(
+    _ unexpectedBeforeValue: RawUnexpectedNodesSyntax? = nil,
+    value: Value,
+    _ unexpectedBetweenValueAndTrailingComma: RawUnexpectedNodesSyntax? = nil,
+    trailingComma: RawTokenSyntax?,
+    _ unexpectedAfterTrailingComma: RawUnexpectedNodesSyntax? = nil,
+    arena: __shared RawSyntaxArena
+  ) {
+    let raw = RawSyntax.makeLayout(
+      kind: .configValueListElement,
+      uninitializedCount: 5,
+      arena: arena
+    ) { layout in
+      layout.initialize(repeating: nil)
+      layout[0] = unexpectedBeforeValue?.raw
+      layout[1] = value.raw
+      layout[2] = unexpectedBetweenValueAndTrailingComma?.raw
+      layout[3] = trailingComma?.raw
+      layout[4] = unexpectedAfterTrailingComma?.raw
+    }
+
+    self.init(unchecked: raw)
+  }
+
+  public var unexpectedBeforeValue: RawUnexpectedNodesSyntax? {
+    layoutView.children[0].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+
+  public var value: RawSyntax {
+    layoutView.children[1]!
+  }
+
+  public var unexpectedBetweenValueAndTrailingComma: RawUnexpectedNodesSyntax? {
+    layoutView.children[2].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+
+  public var trailingComma: RawTokenSyntax? {
+    layoutView.children[3].map(RawTokenSyntax.init(raw:))
+  }
+
+  public var unexpectedAfterTrailingComma: RawUnexpectedNodesSyntax? {
+    layoutView.children[4].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+}
+
+@_spi(RawSyntax)
+public struct RawConfigValueListSyntax: RawSyntaxNodeProtocol {
+  @_spi(RawSyntax)
+  public var layoutView: RawSyntaxLayoutView {
+    return raw.layoutView!
+  }
+
+  public static func isKindOf(_ raw: RawSyntax) -> Bool {
+    return raw.kind == .configValueList
+  }
+
+  public var raw: RawSyntax
+
+  init(raw: RawSyntax) {
+    precondition(Self.isKindOf(raw))
+    self.raw = raw
+  }
+
+  private init(unchecked raw: RawSyntax) {
+    self.raw = raw
+  }
+
+  public init?(_ other: some RawSyntaxNodeProtocol) {
+    guard Self.isKindOf(other.raw) else { return nil }
+    self.init(unchecked: other.raw)
+  }
+
+  public init(elements: [RawConfigValueListElementSyntax], arena: __shared RawSyntaxArena) {
+    let raw = RawSyntax.makeLayout(
+      kind: .configValueList,
+      uninitializedCount: elements.count,
+      arena: arena
+    ) { layout in
+      guard var ptr = layout.baseAddress else { return }
+      for elem in elements {
+        ptr.initialize(to: elem.raw)
+        ptr += 1
+      }
+    }
+    self.init(unchecked: raw)
+  }
+
+  public var elements: [RawConfigValueListElementSyntax] {
+    layoutView.children.map { RawConfigValueListElementSyntax(raw: $0!) }
+  }
+}
+
+@_spi(RawSyntax)
 public struct RawConjunctionExprSyntax: RawExprSyntaxNodeProtocol {
   @_spi(RawSyntax)
   public var layoutView: RawSyntaxLayoutView {

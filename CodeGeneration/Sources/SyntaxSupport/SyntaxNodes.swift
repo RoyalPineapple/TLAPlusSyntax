@@ -19,6 +19,7 @@ private let unsortedSyntaxNodes: [Node] =
   + EXPR_NODES
   + PROOF_NODES
   + PLUSCAL_NODES
+  + CONFIG_NODES
 
 public let SYNTAX_NODES: [Node] =
   unsortedSyntaxNodes

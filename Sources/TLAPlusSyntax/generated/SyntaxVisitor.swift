@@ -332,6 +332,204 @@ open class SyntaxVisitor {
   ///   - node: the node we just finished visiting.
   open func visitPost(_ node: ChooseExprSyntax) {}
 
+  /// Visiting ``ConfigArgumentClauseSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: ConfigArgumentClauseSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``ConfigArgumentClauseSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: ConfigArgumentClauseSyntax) {}
+
+  /// Visiting ``ConfigCheckDeadlockDirectiveSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: ConfigCheckDeadlockDirectiveSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``ConfigCheckDeadlockDirectiveSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: ConfigCheckDeadlockDirectiveSyntax) {}
+
+  /// Visiting ``ConfigConstantBindingListSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: ConfigConstantBindingListSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``ConfigConstantBindingListSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: ConfigConstantBindingListSyntax) {}
+
+  /// Visiting ``ConfigConstantBindingSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: ConfigConstantBindingSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``ConfigConstantBindingSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: ConfigConstantBindingSyntax) {}
+
+  /// Visiting ``ConfigConstantsDirectiveSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: ConfigConstantsDirectiveSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``ConfigConstantsDirectiveSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: ConfigConstantsDirectiveSyntax) {}
+
+  /// Visiting ``ConfigDirectiveListSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: ConfigDirectiveListSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``ConfigDirectiveListSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: ConfigDirectiveListSyntax) {}
+
+  /// Visiting ``ConfigFileSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: ConfigFileSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``ConfigFileSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: ConfigFileSyntax) {}
+
+  /// Visiting ``ConfigLiteralValueSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: ConfigLiteralValueSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``ConfigLiteralValueSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: ConfigLiteralValueSyntax) {}
+
+  /// Visiting ``ConfigModuleScopeSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: ConfigModuleScopeSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``ConfigModuleScopeSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: ConfigModuleScopeSyntax) {}
+
+  /// Visiting ``ConfigNameComponentListSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: ConfigNameComponentListSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``ConfigNameComponentListSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: ConfigNameComponentListSyntax) {}
+
+  /// Visiting ``ConfigNameComponentSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: ConfigNameComponentSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``ConfigNameComponentSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: ConfigNameComponentSyntax) {}
+
+  /// Visiting ``ConfigNameDirectiveSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: ConfigNameDirectiveSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``ConfigNameDirectiveSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: ConfigNameDirectiveSyntax) {}
+
+  /// Visiting ``ConfigNameListDirectiveSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: ConfigNameListDirectiveSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``ConfigNameListDirectiveSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: ConfigNameListDirectiveSyntax) {}
+
+  /// Visiting ``ConfigNameListSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: ConfigNameListSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``ConfigNameListSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: ConfigNameListSyntax) {}
+
+  /// Visiting ``ConfigNameSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: ConfigNameSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``ConfigNameSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: ConfigNameSyntax) {}
+
+  /// Visiting ``ConfigSetValueSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: ConfigSetValueSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``ConfigSetValueSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: ConfigSetValueSyntax) {}
+
+  /// Visiting ``ConfigValueListElementSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: ConfigValueListElementSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``ConfigValueListElementSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: ConfigValueListElementSyntax) {}
+
+  /// Visiting ``ConfigValueListSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: ConfigValueListSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``ConfigValueListSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: ConfigValueListSyntax) {}
+
   /// Visiting ``ConjunctionExprSyntax`` specifically.
   ///   - Parameter node: the node we are visiting.
   ///   - Returns: how should we continue visiting.
@@ -2151,6 +2349,150 @@ open class SyntaxVisitor {
   }
 
   @inline(never)
+  private func visitConfigArgumentClauseSyntaxImpl(_ node: Syntax) {
+    if visit(ConfigArgumentClauseSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(ConfigArgumentClauseSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitConfigCheckDeadlockDirectiveSyntaxImpl(_ node: Syntax) {
+    if visit(ConfigCheckDeadlockDirectiveSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(ConfigCheckDeadlockDirectiveSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitConfigConstantBindingListSyntaxImpl(_ node: Syntax) {
+    if visit(ConfigConstantBindingListSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(ConfigConstantBindingListSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitConfigConstantBindingSyntaxImpl(_ node: Syntax) {
+    if visit(ConfigConstantBindingSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(ConfigConstantBindingSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitConfigConstantsDirectiveSyntaxImpl(_ node: Syntax) {
+    if visit(ConfigConstantsDirectiveSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(ConfigConstantsDirectiveSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitConfigDirectiveListSyntaxImpl(_ node: Syntax) {
+    if visit(ConfigDirectiveListSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(ConfigDirectiveListSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitConfigFileSyntaxImpl(_ node: Syntax) {
+    if visit(ConfigFileSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(ConfigFileSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitConfigLiteralValueSyntaxImpl(_ node: Syntax) {
+    if visit(ConfigLiteralValueSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(ConfigLiteralValueSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitConfigModuleScopeSyntaxImpl(_ node: Syntax) {
+    if visit(ConfigModuleScopeSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(ConfigModuleScopeSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitConfigNameComponentListSyntaxImpl(_ node: Syntax) {
+    if visit(ConfigNameComponentListSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(ConfigNameComponentListSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitConfigNameComponentSyntaxImpl(_ node: Syntax) {
+    if visit(ConfigNameComponentSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(ConfigNameComponentSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitConfigNameDirectiveSyntaxImpl(_ node: Syntax) {
+    if visit(ConfigNameDirectiveSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(ConfigNameDirectiveSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitConfigNameListDirectiveSyntaxImpl(_ node: Syntax) {
+    if visit(ConfigNameListDirectiveSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(ConfigNameListDirectiveSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitConfigNameListSyntaxImpl(_ node: Syntax) {
+    if visit(ConfigNameListSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(ConfigNameListSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitConfigNameSyntaxImpl(_ node: Syntax) {
+    if visit(ConfigNameSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(ConfigNameSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitConfigSetValueSyntaxImpl(_ node: Syntax) {
+    if visit(ConfigSetValueSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(ConfigSetValueSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitConfigValueListElementSyntaxImpl(_ node: Syntax) {
+    if visit(ConfigValueListElementSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(ConfigValueListElementSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitConfigValueListSyntaxImpl(_ node: Syntax) {
+    if visit(ConfigValueListSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(ConfigValueListSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
   private func visitConjunctionExprSyntaxImpl(_ node: Syntax) {
     if visit(ConjunctionExprSyntax(unsafeCasting: node)) == .visitChildren {
       visitChildren(node)
@@ -3384,6 +3726,42 @@ open class SyntaxVisitor {
       return self.visitCaseStepSyntaxImpl(_:)
     case .chooseExpr:
       return self.visitChooseExprSyntaxImpl(_:)
+    case .configArgumentClause:
+      return self.visitConfigArgumentClauseSyntaxImpl(_:)
+    case .configCheckDeadlockDirective:
+      return self.visitConfigCheckDeadlockDirectiveSyntaxImpl(_:)
+    case .configConstantBindingList:
+      return self.visitConfigConstantBindingListSyntaxImpl(_:)
+    case .configConstantBinding:
+      return self.visitConfigConstantBindingSyntaxImpl(_:)
+    case .configConstantsDirective:
+      return self.visitConfigConstantsDirectiveSyntaxImpl(_:)
+    case .configDirectiveList:
+      return self.visitConfigDirectiveListSyntaxImpl(_:)
+    case .configFile:
+      return self.visitConfigFileSyntaxImpl(_:)
+    case .configLiteralValue:
+      return self.visitConfigLiteralValueSyntaxImpl(_:)
+    case .configModuleScope:
+      return self.visitConfigModuleScopeSyntaxImpl(_:)
+    case .configNameComponentList:
+      return self.visitConfigNameComponentListSyntaxImpl(_:)
+    case .configNameComponent:
+      return self.visitConfigNameComponentSyntaxImpl(_:)
+    case .configNameDirective:
+      return self.visitConfigNameDirectiveSyntaxImpl(_:)
+    case .configNameListDirective:
+      return self.visitConfigNameListDirectiveSyntaxImpl(_:)
+    case .configNameList:
+      return self.visitConfigNameListSyntaxImpl(_:)
+    case .configName:
+      return self.visitConfigNameSyntaxImpl(_:)
+    case .configSetValue:
+      return self.visitConfigSetValueSyntaxImpl(_:)
+    case .configValueListElement:
+      return self.visitConfigValueListElementSyntaxImpl(_:)
+    case .configValueList:
+      return self.visitConfigValueListSyntaxImpl(_:)
     case .conjunctionExpr:
       return self.visitConjunctionExprSyntaxImpl(_:)
     case .conjunctionItemList:
@@ -3737,6 +4115,42 @@ open class SyntaxVisitor {
       self.visitCaseStepSyntaxImpl(node)
     case .chooseExpr:
       self.visitChooseExprSyntaxImpl(node)
+    case .configArgumentClause:
+      self.visitConfigArgumentClauseSyntaxImpl(node)
+    case .configCheckDeadlockDirective:
+      self.visitConfigCheckDeadlockDirectiveSyntaxImpl(node)
+    case .configConstantBindingList:
+      self.visitConfigConstantBindingListSyntaxImpl(node)
+    case .configConstantBinding:
+      self.visitConfigConstantBindingSyntaxImpl(node)
+    case .configConstantsDirective:
+      self.visitConfigConstantsDirectiveSyntaxImpl(node)
+    case .configDirectiveList:
+      self.visitConfigDirectiveListSyntaxImpl(node)
+    case .configFile:
+      self.visitConfigFileSyntaxImpl(node)
+    case .configLiteralValue:
+      self.visitConfigLiteralValueSyntaxImpl(node)
+    case .configModuleScope:
+      self.visitConfigModuleScopeSyntaxImpl(node)
+    case .configNameComponentList:
+      self.visitConfigNameComponentListSyntaxImpl(node)
+    case .configNameComponent:
+      self.visitConfigNameComponentSyntaxImpl(node)
+    case .configNameDirective:
+      self.visitConfigNameDirectiveSyntaxImpl(node)
+    case .configNameListDirective:
+      self.visitConfigNameListDirectiveSyntaxImpl(node)
+    case .configNameList:
+      self.visitConfigNameListSyntaxImpl(node)
+    case .configName:
+      self.visitConfigNameSyntaxImpl(node)
+    case .configSetValue:
+      self.visitConfigSetValueSyntaxImpl(node)
+    case .configValueListElement:
+      self.visitConfigValueListElementSyntaxImpl(node)
+    case .configValueList:
+      self.visitConfigValueListSyntaxImpl(node)
     case .conjunctionExpr:
       self.visitConjunctionExprSyntaxImpl(node)
     case .conjunctionItemList:

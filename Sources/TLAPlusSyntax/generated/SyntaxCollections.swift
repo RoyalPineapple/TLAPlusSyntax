@@ -283,6 +283,292 @@ public struct CaseArmListSyntax: SyntaxCollection, SyntaxHashable {
   public static let syntaxKind = SyntaxKind.caseArmList
 }
 
+/// The bindings of a `CONSTANT` directive.
+///
+/// ### Children
+///
+/// ``ConfigConstantBindingSyntax`` `*`
+///
+/// ### Contained in
+///
+///  - ``ConfigConstantsDirectiveSyntax``.``ConfigConstantsDirectiveSyntax/bindings``
+public struct ConfigConstantBindingListSyntax: SyntaxCollection, SyntaxHashable {
+  public typealias Element = ConfigConstantBindingSyntax
+
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.raw.kind == .configConstantBindingList else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+
+  @_transparent
+  init(unsafeCasting node: Syntax) {
+    self._syntaxNode = node
+  }
+
+  public static let syntaxKind = SyntaxKind.configConstantBindingList
+}
+
+/// The directives of a configuration file, in order.
+///
+/// ### Children
+///
+/// (``ConfigNameDirectiveSyntax`` | ``ConfigNameListDirectiveSyntax`` | ``ConfigCheckDeadlockDirectiveSyntax`` | ``ConfigConstantsDirectiveSyntax``) `*`
+///
+/// ### Contained in
+///
+///  - ``ConfigFileSyntax``.``ConfigFileSyntax/directives``
+public struct ConfigDirectiveListSyntax: SyntaxCollection, SyntaxHashable {
+  public enum Element: SyntaxChildChoices, SyntaxHashable {
+    /// A directive that names one definition: `INIT`, `NEXT`, `SPECIFICATION`, `VIEW`, `SYMMETRY`, `ALIAS`, `_PERIODIC` or `_RL_REWARD`. TLC reads the next token, whatever it is, as the name.
+    case configNameDirective(ConfigNameDirectiveSyntax)
+
+    /// A directive that names definitions until the next keyword: `INVARIANT`, `PROPERTY`, `CONSTRAINT`, `ACTION_CONSTRAINT`, `POSTCONDITION` (each also plural) or `_POSSIBLE`.
+    case configNameListDirective(ConfigNameListDirectiveSyntax)
+
+    /// `CHECK_DEADLOCK TRUE` or `CHECK_DEADLOCK FALSE`.
+    case configCheckDeadlockDirective(ConfigCheckDeadlockDirectiveSyntax)
+
+    /// `CONSTANT` or `CONSTANTS` and the bindings that follow, until the next keyword.
+    case configConstantsDirective(ConfigConstantsDirectiveSyntax)
+
+    public var _syntaxNode: Syntax {
+      switch self {
+      case .configNameDirective(let node):
+        return node._syntaxNode
+      case .configNameListDirective(let node):
+        return node._syntaxNode
+      case .configCheckDeadlockDirective(let node):
+        return node._syntaxNode
+      case .configConstantsDirective(let node):
+        return node._syntaxNode
+      }
+    }
+
+    public init(_ node: ConfigNameDirectiveSyntax) {
+      self = .configNameDirective(node)
+    }
+
+    public init(_ node: ConfigNameListDirectiveSyntax) {
+      self = .configNameListDirective(node)
+    }
+
+    public init(_ node: ConfigCheckDeadlockDirectiveSyntax) {
+      self = .configCheckDeadlockDirective(node)
+    }
+
+    public init(_ node: ConfigConstantsDirectiveSyntax) {
+      self = .configConstantsDirective(node)
+    }
+
+    public init?(_ node: __shared some SyntaxProtocol) {
+      if let node = node.as(ConfigNameDirectiveSyntax.self) {
+        self = .configNameDirective(node)
+      } else if let node = node.as(ConfigNameListDirectiveSyntax.self) {
+        self = .configNameListDirective(node)
+      } else if let node = node.as(ConfigCheckDeadlockDirectiveSyntax.self) {
+        self = .configCheckDeadlockDirective(node)
+      } else if let node = node.as(ConfigConstantsDirectiveSyntax.self) {
+        self = .configConstantsDirective(node)
+      } else {
+        return nil
+      }
+    }
+
+    public static var structure: SyntaxNodeStructure {
+      return .choices([
+        .node(ConfigNameDirectiveSyntax.self), .node(ConfigNameListDirectiveSyntax.self),
+        .node(ConfigCheckDeadlockDirectiveSyntax.self), .node(ConfigConstantsDirectiveSyntax.self),
+      ])
+    }
+
+    /// Checks if the current syntax node can be cast to ``ConfigNameDirectiveSyntax``.
+    ///
+    /// - Returns: `true` if the node can be cast, `false` otherwise.
+    public func `is`(_ syntaxType: ConfigNameDirectiveSyntax.Type) -> Bool {
+      return self.as(syntaxType) != nil
+    }
+
+    /// Attempts to cast the current syntax node to ``ConfigNameDirectiveSyntax``.
+    ///
+    /// - Returns: An instance of ``ConfigNameDirectiveSyntax``, or `nil` if the cast fails.
+    public func `as`(_ syntaxType: ConfigNameDirectiveSyntax.Type) -> ConfigNameDirectiveSyntax? {
+      return ConfigNameDirectiveSyntax.init(self)
+    }
+
+    /// Force-casts the current syntax node to ``ConfigNameDirectiveSyntax``.
+    ///
+    /// - Returns: An instance of ``ConfigNameDirectiveSyntax``.
+    /// - Warning: This function will crash if the cast is not possible. Use `as` to safely attempt a cast.
+    public func cast(_ syntaxType: ConfigNameDirectiveSyntax.Type) -> ConfigNameDirectiveSyntax {
+      return self.as(ConfigNameDirectiveSyntax.self)!
+    }
+
+    /// Checks if the current syntax node can be cast to ``ConfigNameListDirectiveSyntax``.
+    ///
+    /// - Returns: `true` if the node can be cast, `false` otherwise.
+    public func `is`(_ syntaxType: ConfigNameListDirectiveSyntax.Type) -> Bool {
+      return self.as(syntaxType) != nil
+    }
+
+    /// Attempts to cast the current syntax node to ``ConfigNameListDirectiveSyntax``.
+    ///
+    /// - Returns: An instance of ``ConfigNameListDirectiveSyntax``, or `nil` if the cast fails.
+    public func `as`(_ syntaxType: ConfigNameListDirectiveSyntax.Type) -> ConfigNameListDirectiveSyntax? {
+      return ConfigNameListDirectiveSyntax.init(self)
+    }
+
+    /// Force-casts the current syntax node to ``ConfigNameListDirectiveSyntax``.
+    ///
+    /// - Returns: An instance of ``ConfigNameListDirectiveSyntax``.
+    /// - Warning: This function will crash if the cast is not possible. Use `as` to safely attempt a cast.
+    public func cast(_ syntaxType: ConfigNameListDirectiveSyntax.Type) -> ConfigNameListDirectiveSyntax {
+      return self.as(ConfigNameListDirectiveSyntax.self)!
+    }
+
+    /// Checks if the current syntax node can be cast to ``ConfigCheckDeadlockDirectiveSyntax``.
+    ///
+    /// - Returns: `true` if the node can be cast, `false` otherwise.
+    public func `is`(_ syntaxType: ConfigCheckDeadlockDirectiveSyntax.Type) -> Bool {
+      return self.as(syntaxType) != nil
+    }
+
+    /// Attempts to cast the current syntax node to ``ConfigCheckDeadlockDirectiveSyntax``.
+    ///
+    /// - Returns: An instance of ``ConfigCheckDeadlockDirectiveSyntax``, or `nil` if the cast fails.
+    public func `as`(_ syntaxType: ConfigCheckDeadlockDirectiveSyntax.Type) -> ConfigCheckDeadlockDirectiveSyntax? {
+      return ConfigCheckDeadlockDirectiveSyntax.init(self)
+    }
+
+    /// Force-casts the current syntax node to ``ConfigCheckDeadlockDirectiveSyntax``.
+    ///
+    /// - Returns: An instance of ``ConfigCheckDeadlockDirectiveSyntax``.
+    /// - Warning: This function will crash if the cast is not possible. Use `as` to safely attempt a cast.
+    public func cast(_ syntaxType: ConfigCheckDeadlockDirectiveSyntax.Type) -> ConfigCheckDeadlockDirectiveSyntax {
+      return self.as(ConfigCheckDeadlockDirectiveSyntax.self)!
+    }
+
+    /// Checks if the current syntax node can be cast to ``ConfigConstantsDirectiveSyntax``.
+    ///
+    /// - Returns: `true` if the node can be cast, `false` otherwise.
+    public func `is`(_ syntaxType: ConfigConstantsDirectiveSyntax.Type) -> Bool {
+      return self.as(syntaxType) != nil
+    }
+
+    /// Attempts to cast the current syntax node to ``ConfigConstantsDirectiveSyntax``.
+    ///
+    /// - Returns: An instance of ``ConfigConstantsDirectiveSyntax``, or `nil` if the cast fails.
+    public func `as`(_ syntaxType: ConfigConstantsDirectiveSyntax.Type) -> ConfigConstantsDirectiveSyntax? {
+      return ConfigConstantsDirectiveSyntax.init(self)
+    }
+
+    /// Force-casts the current syntax node to ``ConfigConstantsDirectiveSyntax``.
+    ///
+    /// - Returns: An instance of ``ConfigConstantsDirectiveSyntax``.
+    /// - Warning: This function will crash if the cast is not possible. Use `as` to safely attempt a cast.
+    public func cast(_ syntaxType: ConfigConstantsDirectiveSyntax.Type) -> ConfigConstantsDirectiveSyntax {
+      return self.as(ConfigConstantsDirectiveSyntax.self)!
+    }
+  }
+
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.raw.kind == .configDirectiveList else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+
+  @_transparent
+  init(unsafeCasting node: Syntax) {
+    self._syntaxNode = node
+  }
+
+  public static let syntaxKind = SyntaxKind.configDirectiveList
+}
+
+/// The parts of a name such as `A!B!c`.
+///
+/// ### Children
+///
+/// ``ConfigNameComponentSyntax`` `*`
+///
+/// ### Contained in
+///
+///  - ``ConfigConstantBindingSyntax``.``ConfigConstantBindingSyntax/name``
+public struct ConfigNameComponentListSyntax: SyntaxCollection, SyntaxHashable {
+  public typealias Element = ConfigNameComponentSyntax
+
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.raw.kind == .configNameComponentList else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+
+  @_transparent
+  init(unsafeCasting node: Syntax) {
+    self._syntaxNode = node
+  }
+
+  public static let syntaxKind = SyntaxKind.configNameComponentList
+}
+
+/// The names of a directive.
+///
+/// ### Children
+///
+/// ``ConfigNameSyntax`` `*`
+///
+/// ### Contained in
+///
+///  - ``ConfigNameListDirectiveSyntax``.``ConfigNameListDirectiveSyntax/names``
+public struct ConfigNameListSyntax: SyntaxCollection, SyntaxHashable {
+  public typealias Element = ConfigNameSyntax
+
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.raw.kind == .configNameList else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+
+  @_transparent
+  init(unsafeCasting node: Syntax) {
+    self._syntaxNode = node
+  }
+
+  public static let syntaxKind = SyntaxKind.configNameList
+}
+
+/// Values separated by commas.
+///
+/// ### Children
+///
+/// ``ConfigValueListElementSyntax`` `*`
+///
+/// ### Contained in
+///
+///  - ``ConfigArgumentClauseSyntax``.``ConfigArgumentClauseSyntax/arguments``
+///  - ``ConfigSetValueSyntax``.``ConfigSetValueSyntax/elements``
+public struct ConfigValueListSyntax: SyntaxCollection, SyntaxHashable {
+  public typealias Element = ConfigValueListElementSyntax
+
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.raw.kind == .configValueList else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+
+  @_transparent
+  init(unsafeCasting node: Syntax) {
+    self._syntaxNode = node
+  }
+
+  public static let syntaxKind = SyntaxKind.configValueList
+}
+
 /// The items of a conjunction list.
 ///
 /// ### Children

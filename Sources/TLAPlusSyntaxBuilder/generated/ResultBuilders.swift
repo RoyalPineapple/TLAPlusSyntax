@@ -87,6 +87,87 @@ extension CaseArmListSyntax {
   }
 }
 
+// MARK: - ConfigConstantBindingListBuilder
+
+@resultBuilder
+public struct ConfigConstantBindingListBuilder: ListBuilder {
+  public typealias FinalResult = ConfigConstantBindingListSyntax
+}
+
+extension ConfigConstantBindingListSyntax {
+  public init(@ConfigConstantBindingListBuilder itemsBuilder: () throws -> ConfigConstantBindingListSyntax) rethrows {
+    self = try itemsBuilder()
+  }
+}
+
+// MARK: - ConfigDirectiveListBuilder
+
+@resultBuilder
+public struct ConfigDirectiveListBuilder: ListBuilder {
+  public typealias FinalResult = ConfigDirectiveListSyntax
+
+  public static func buildExpression(_ expression: ConfigNameDirectiveSyntax) -> Component {
+    buildExpression(.init(expression))
+  }
+
+  public static func buildExpression(_ expression: ConfigNameListDirectiveSyntax) -> Component {
+    buildExpression(.init(expression))
+  }
+
+  public static func buildExpression(_ expression: ConfigCheckDeadlockDirectiveSyntax) -> Component {
+    buildExpression(.init(expression))
+  }
+
+  public static func buildExpression(_ expression: ConfigConstantsDirectiveSyntax) -> Component {
+    buildExpression(.init(expression))
+  }
+}
+
+extension ConfigDirectiveListSyntax {
+  public init(@ConfigDirectiveListBuilder itemsBuilder: () throws -> ConfigDirectiveListSyntax) rethrows {
+    self = try itemsBuilder()
+  }
+}
+
+// MARK: - ConfigNameComponentListBuilder
+
+@resultBuilder
+public struct ConfigNameComponentListBuilder: ListBuilder {
+  public typealias FinalResult = ConfigNameComponentListSyntax
+}
+
+extension ConfigNameComponentListSyntax {
+  public init(@ConfigNameComponentListBuilder itemsBuilder: () throws -> ConfigNameComponentListSyntax) rethrows {
+    self = try itemsBuilder()
+  }
+}
+
+// MARK: - ConfigNameListBuilder
+
+@resultBuilder
+public struct ConfigNameListBuilder: ListBuilder {
+  public typealias FinalResult = ConfigNameListSyntax
+}
+
+extension ConfigNameListSyntax {
+  public init(@ConfigNameListBuilder itemsBuilder: () throws -> ConfigNameListSyntax) rethrows {
+    self = try itemsBuilder()
+  }
+}
+
+// MARK: - ConfigValueListBuilder
+
+@resultBuilder
+public struct ConfigValueListBuilder: ListBuilder {
+  public typealias FinalResult = ConfigValueListSyntax
+}
+
+extension ConfigValueListSyntax {
+  public init(@ConfigValueListBuilder itemsBuilder: () throws -> ConfigValueListSyntax) rethrows {
+    self = try itemsBuilder()
+  }
+}
+
 // MARK: - ConjunctionItemListBuilder
 
 @resultBuilder

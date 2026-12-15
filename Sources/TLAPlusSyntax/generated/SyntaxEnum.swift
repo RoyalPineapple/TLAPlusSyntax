@@ -71,6 +71,42 @@ public enum SyntaxEnum: Sendable {
 
   case chooseExpr(ChooseExprSyntax)
 
+  case configArgumentClause(ConfigArgumentClauseSyntax)
+
+  case configCheckDeadlockDirective(ConfigCheckDeadlockDirectiveSyntax)
+
+  case configConstantBindingList(ConfigConstantBindingListSyntax)
+
+  case configConstantBinding(ConfigConstantBindingSyntax)
+
+  case configConstantsDirective(ConfigConstantsDirectiveSyntax)
+
+  case configDirectiveList(ConfigDirectiveListSyntax)
+
+  case configFile(ConfigFileSyntax)
+
+  case configLiteralValue(ConfigLiteralValueSyntax)
+
+  case configModuleScope(ConfigModuleScopeSyntax)
+
+  case configNameComponentList(ConfigNameComponentListSyntax)
+
+  case configNameComponent(ConfigNameComponentSyntax)
+
+  case configNameDirective(ConfigNameDirectiveSyntax)
+
+  case configNameListDirective(ConfigNameListDirectiveSyntax)
+
+  case configNameList(ConfigNameListSyntax)
+
+  case configName(ConfigNameSyntax)
+
+  case configSetValue(ConfigSetValueSyntax)
+
+  case configValueListElement(ConfigValueListElementSyntax)
+
+  case configValueList(ConfigValueListSyntax)
+
   case conjunctionExpr(ConjunctionExprSyntax)
 
   case conjunctionItemList(ConjunctionItemListSyntax)
@@ -420,6 +456,42 @@ extension Syntax {
       return .caseStep(CaseStepSyntax(self)!)
     case .chooseExpr:
       return .chooseExpr(ChooseExprSyntax(self)!)
+    case .configArgumentClause:
+      return .configArgumentClause(ConfigArgumentClauseSyntax(self)!)
+    case .configCheckDeadlockDirective:
+      return .configCheckDeadlockDirective(ConfigCheckDeadlockDirectiveSyntax(self)!)
+    case .configConstantBindingList:
+      return .configConstantBindingList(ConfigConstantBindingListSyntax(self)!)
+    case .configConstantBinding:
+      return .configConstantBinding(ConfigConstantBindingSyntax(self)!)
+    case .configConstantsDirective:
+      return .configConstantsDirective(ConfigConstantsDirectiveSyntax(self)!)
+    case .configDirectiveList:
+      return .configDirectiveList(ConfigDirectiveListSyntax(self)!)
+    case .configFile:
+      return .configFile(ConfigFileSyntax(self)!)
+    case .configLiteralValue:
+      return .configLiteralValue(ConfigLiteralValueSyntax(self)!)
+    case .configModuleScope:
+      return .configModuleScope(ConfigModuleScopeSyntax(self)!)
+    case .configNameComponentList:
+      return .configNameComponentList(ConfigNameComponentListSyntax(self)!)
+    case .configNameComponent:
+      return .configNameComponent(ConfigNameComponentSyntax(self)!)
+    case .configNameDirective:
+      return .configNameDirective(ConfigNameDirectiveSyntax(self)!)
+    case .configNameListDirective:
+      return .configNameListDirective(ConfigNameListDirectiveSyntax(self)!)
+    case .configNameList:
+      return .configNameList(ConfigNameListSyntax(self)!)
+    case .configName:
+      return .configName(ConfigNameSyntax(self)!)
+    case .configSetValue:
+      return .configSetValue(ConfigSetValueSyntax(self)!)
+    case .configValueListElement:
+      return .configValueListElement(ConfigValueListElementSyntax(self)!)
+    case .configValueList:
+      return .configValueList(ConfigValueListSyntax(self)!)
     case .conjunctionExpr:
       return .conjunctionExpr(ConjunctionExprSyntax(self)!)
     case .conjunctionItemList:

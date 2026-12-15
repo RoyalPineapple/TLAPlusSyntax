@@ -777,6 +777,318 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
     assertNoError(kind, 10, verify(layout[10], as: RawUnexpectedNodesSyntax?.self))
   }
 
+  func validateConfigArgumentClauseSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 7)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 1, verify(layout[1], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.leftParen)]))
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 3, verify(layout[3], as: RawConfigValueListSyntax.self))
+
+    assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 5, verify(layout[5], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.rightParen)]))
+
+    assertNoError(kind, 6, verify(layout[6], as: RawUnexpectedNodesSyntax?.self))
+  }
+
+  func validateConfigCheckDeadlockDirectiveSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 5)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 1, verify(layout[1], as: RawTokenSyntax.self, tokenChoices: [.keyword("CHECK_DEADLOCK")]))
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 3, verify(layout[3], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.identifier)]))
+
+    assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+  }
+
+  func validateConfigConstantBindingListSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    for (index, element) in layout.enumerated() {
+      assertNoError(kind, index, verify(element, as: RawConfigConstantBindingSyntax.self))
+    }
+  }
+
+  func validateConfigConstantBindingSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 11)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 1, verify(layout[1], as: RawConfigNameComponentListSyntax.self))
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 3, verify(layout[3], as: RawConfigArgumentClauseSyntax?.self))
+
+    assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(
+      kind,
+      5,
+      verify(layout[5], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.infixOperator), .tokenKind(.substitute)])
+    )
+
+    assertNoError(kind, 6, verify(layout[6], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 7, verify(layout[7], as: RawConfigModuleScopeSyntax?.self))
+
+    assertNoError(kind, 8, verify(layout[8], as: RawUnexpectedNodesSyntax?.self))
+
+    assertAnyHasNoError(
+      kind,
+      9,
+      [
+        verify(layout[9], as: RawSyntax.self)
+      ]
+    )
+
+    assertNoError(kind, 10, verify(layout[10], as: RawUnexpectedNodesSyntax?.self))
+  }
+
+  func validateConfigConstantsDirectiveSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 5)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(
+      kind,
+      1,
+      verify(layout[1], as: RawTokenSyntax.self, tokenChoices: [.keyword("CONSTANT"), .keyword("CONSTANTS")])
+    )
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 3, verify(layout[3], as: RawConfigConstantBindingListSyntax.self))
+
+    assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+  }
+
+  func validateConfigDirectiveListSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    for (index, element) in layout.enumerated() {
+      assertAnyHasNoError(
+        kind,
+        index,
+        [
+          verify(element, as: RawConfigNameDirectiveSyntax.self),
+          verify(element, as: RawConfigNameListDirectiveSyntax.self),
+          verify(element, as: RawConfigCheckDeadlockDirectiveSyntax.self),
+          verify(element, as: RawConfigConstantsDirectiveSyntax.self),
+        ]
+      )
+    }
+  }
+
+  func validateConfigFileSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 5)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 1, verify(layout[1], as: RawConfigDirectiveListSyntax.self))
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 3, verify(layout[3], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.endOfFile)]))
+
+    assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+  }
+
+  func validateConfigLiteralValueSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 3)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(
+      kind,
+      1,
+      verify(
+        layout[1],
+        as: RawTokenSyntax.self,
+        tokenChoices: [.tokenKind(.identifier), .tokenKind(.integerLiteral), .tokenKind(.stringLiteral)]
+      )
+    )
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+  }
+
+  func validateConfigModuleScopeSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 7)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 1, verify(layout[1], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.leftSquare)]))
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 3, verify(layout[3], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.identifier)]))
+
+    assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 5, verify(layout[5], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.rightSquare)]))
+
+    assertNoError(kind, 6, verify(layout[6], as: RawUnexpectedNodesSyntax?.self))
+  }
+
+  func validateConfigNameComponentListSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    for (index, element) in layout.enumerated() {
+      assertNoError(kind, index, verify(element, as: RawConfigNameComponentSyntax.self))
+    }
+  }
+
+  func validateConfigNameComponentSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 5)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 1, verify(layout[1], as: RawTokenSyntax?.self, tokenChoices: [.tokenKind(.bang)]))
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(
+      kind,
+      3,
+      verify(
+        layout[3],
+        as: RawTokenSyntax.self,
+        tokenChoices: [.tokenKind(.identifier), .tokenKind(.integerLiteral), .tokenKind(.stringLiteral)]
+      )
+    )
+
+    assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+  }
+
+  func validateConfigNameDirectiveSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 5)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(
+      kind,
+      1,
+      verify(
+        layout[1],
+        as: RawTokenSyntax.self,
+        tokenChoices: [
+          .keyword("INIT"), .keyword("NEXT"), .keyword("SPECIFICATION"), .keyword("VIEW"), .keyword("SYMMETRY"),
+          .keyword("ALIAS"), .keyword("_PERIODIC"), .keyword("_RL_REWARD"),
+        ]
+      )
+    )
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(
+      kind,
+      3,
+      verify(
+        layout[3],
+        as: RawTokenSyntax.self,
+        tokenChoices: [.tokenKind(.identifier), .tokenKind(.integerLiteral), .tokenKind(.stringLiteral)]
+      )
+    )
+
+    assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+  }
+
+  func validateConfigNameListDirectiveSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 5)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(
+      kind,
+      1,
+      verify(
+        layout[1],
+        as: RawTokenSyntax.self,
+        tokenChoices: [
+          .keyword("INVARIANT"), .keyword("INVARIANTS"), .keyword("PROPERTY"), .keyword("PROPERTIES"),
+          .keyword("CONSTRAINT"), .keyword("CONSTRAINTS"), .keyword("ACTION_CONSTRAINT"),
+          .keyword("ACTION_CONSTRAINTS"), .keyword("POSTCONDITION"), .keyword("POSTCONDITIONS"), .keyword("_POSSIBLE"),
+        ]
+      )
+    )
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 3, verify(layout[3], as: RawConfigNameListSyntax.self))
+
+    assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+  }
+
+  func validateConfigNameListSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    for (index, element) in layout.enumerated() {
+      assertNoError(kind, index, verify(element, as: RawConfigNameSyntax.self))
+    }
+  }
+
+  func validateConfigNameSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 3)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(
+      kind,
+      1,
+      verify(
+        layout[1],
+        as: RawTokenSyntax.self,
+        tokenChoices: [.tokenKind(.identifier), .tokenKind(.integerLiteral), .tokenKind(.stringLiteral)]
+      )
+    )
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+  }
+
+  func validateConfigSetValueSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 7)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 1, verify(layout[1], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.leftBrace)]))
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 3, verify(layout[3], as: RawConfigValueListSyntax.self))
+
+    assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 5, verify(layout[5], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.rightBrace)]))
+
+    assertNoError(kind, 6, verify(layout[6], as: RawUnexpectedNodesSyntax?.self))
+  }
+
+  func validateConfigValueListElementSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 5)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertAnyHasNoError(
+      kind,
+      1,
+      [
+        verify(layout[1], as: RawSyntax.self)
+      ]
+    )
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 3, verify(layout[3], as: RawTokenSyntax?.self, tokenChoices: [.tokenKind(.comma)]))
+
+    assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+  }
+
+  func validateConfigValueListSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    for (index, element) in layout.enumerated() {
+      assertNoError(kind, index, verify(element, as: RawConfigValueListElementSyntax.self))
+    }
+  }
+
   func validateConjunctionExprSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
     assert(layout.count == 3)
 
@@ -3457,6 +3769,42 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
     validateCaseStepSyntax(kind: kind, layout: layout)
   case .chooseExpr:
     validateChooseExprSyntax(kind: kind, layout: layout)
+  case .configArgumentClause:
+    validateConfigArgumentClauseSyntax(kind: kind, layout: layout)
+  case .configCheckDeadlockDirective:
+    validateConfigCheckDeadlockDirectiveSyntax(kind: kind, layout: layout)
+  case .configConstantBindingList:
+    validateConfigConstantBindingListSyntax(kind: kind, layout: layout)
+  case .configConstantBinding:
+    validateConfigConstantBindingSyntax(kind: kind, layout: layout)
+  case .configConstantsDirective:
+    validateConfigConstantsDirectiveSyntax(kind: kind, layout: layout)
+  case .configDirectiveList:
+    validateConfigDirectiveListSyntax(kind: kind, layout: layout)
+  case .configFile:
+    validateConfigFileSyntax(kind: kind, layout: layout)
+  case .configLiteralValue:
+    validateConfigLiteralValueSyntax(kind: kind, layout: layout)
+  case .configModuleScope:
+    validateConfigModuleScopeSyntax(kind: kind, layout: layout)
+  case .configNameComponentList:
+    validateConfigNameComponentListSyntax(kind: kind, layout: layout)
+  case .configNameComponent:
+    validateConfigNameComponentSyntax(kind: kind, layout: layout)
+  case .configNameDirective:
+    validateConfigNameDirectiveSyntax(kind: kind, layout: layout)
+  case .configNameListDirective:
+    validateConfigNameListDirectiveSyntax(kind: kind, layout: layout)
+  case .configNameList:
+    validateConfigNameListSyntax(kind: kind, layout: layout)
+  case .configName:
+    validateConfigNameSyntax(kind: kind, layout: layout)
+  case .configSetValue:
+    validateConfigSetValueSyntax(kind: kind, layout: layout)
+  case .configValueListElement:
+    validateConfigValueListElementSyntax(kind: kind, layout: layout)
+  case .configValueList:
+    validateConfigValueListSyntax(kind: kind, layout: layout)
   case .conjunctionExpr:
     validateConjunctionExprSyntax(kind: kind, layout: layout)
   case .conjunctionItemList:

@@ -1,6 +1,3 @@
 # Known differences from tla2tools master 5e4bb0c (snapshot 1.8.0-20261215.021118-145) on the cfg probes.
-# TLC's ModelConfig rejects these; TLCSyntax accepts them (looser than TLC):
-# string escapes, integers outside Int32, and a negative integer literal.
-LargeInteger.cfg	tlc-rejects
-NegativeInteger.cfg	tlc-rejects
-StringEscape.cfg	tlc-rejects
+# None: TLC's value checks (Int32 integers, no string escapes, no negative
+# literals) are ported (Sources/TLAPlusParserDiagnostics/ConfigChecks.swift).

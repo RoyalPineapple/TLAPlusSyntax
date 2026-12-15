@@ -172,6 +172,46 @@ public enum Keyword: UInt8, Hashable, Sendable {
 
   case with
 
+  case ACTION_CONSTRAINT
+
+  case ACTION_CONSTRAINTS
+
+  case ALIAS
+
+  case CHECK_DEADLOCK
+
+  case CONSTRAINT
+
+  case CONSTRAINTS
+
+  case INIT
+
+  case INVARIANT
+
+  case INVARIANTS
+
+  case NEXT
+
+  case POSTCONDITION
+
+  case POSTCONDITIONS
+
+  case PROPERTIES
+
+  case PROPERTY
+
+  case SPECIFICATION
+
+  case SYMMETRY
+
+  case VIEW
+
+  case _PERIODIC
+
+  case _POSSIBLE
+
+  case _RL_REWARD
+
   @_spi(RawSyntax) public init?(_ text: SyntaxText) {
     switch text.count {
     case 2:
@@ -194,6 +234,14 @@ public enum Keyword: UInt8, Hashable, Sendable {
       self.init(_length10: text)
     case 11:
       self.init(_length11: text)
+    case 13:
+      self.init(_length13: text)
+    case 14:
+      self.init(_length14: text)
+    case 17:
+      self.init(_length17: text)
+    case 18:
+      self.init(_length18: text)
     default: return nil
     }
   }
@@ -276,6 +324,12 @@ public enum Keyword: UInt8, Hashable, Sendable {
       self = .when
     case "with":
       self = .with
+    case "INIT":
+      self = .INIT
+    case "NEXT":
+      self = .NEXT
+    case "VIEW":
+      self = .VIEW
     default: return nil
     }
   }
@@ -308,6 +362,8 @@ public enum Keyword: UInt8, Hashable, Sendable {
       self = .print
     case "while":
       self = .while
+    case "ALIAS":
+      self = .ALIAS
     default: return nil
     }
   }
@@ -374,6 +430,10 @@ public enum Keyword: UInt8, Hashable, Sendable {
       self = .VARIABLE
     case "variable":
       self = .variable
+    case "PROPERTY":
+      self = .PROPERTY
+    case "SYMMETRY":
+      self = .SYMMETRY
     default: return nil
     }
   }
@@ -396,6 +456,12 @@ public enum Keyword: UInt8, Hashable, Sendable {
       self = .procedure
     case "variables":
       self = .variables
+    case "INVARIANT":
+      self = .INVARIANT
+    case "_PERIODIC":
+      self = ._PERIODIC
+    case "_POSSIBLE":
+      self = ._POSSIBLE
     default: return nil
     }
   }
@@ -404,6 +470,14 @@ public enum Keyword: UInt8, Hashable, Sendable {
     switch text {
     case "ASSUMPTION":
       self = .ASSUMPTION
+    case "CONSTRAINT":
+      self = .CONSTRAINT
+    case "INVARIANTS":
+      self = .INVARIANTS
+    case "PROPERTIES":
+      self = .PROPERTIES
+    case "_RL_REWARD":
+      self = ._RL_REWARD
     default: return nil
     }
   }
@@ -412,6 +486,44 @@ public enum Keyword: UInt8, Hashable, Sendable {
     switch text {
     case "PROPOSITION":
       self = .PROPOSITION
+    case "CONSTRAINTS":
+      self = .CONSTRAINTS
+    default: return nil
+    }
+  }
+
+  private init?(_length13 text: SyntaxText) {
+    switch text {
+    case "POSTCONDITION":
+      self = .POSTCONDITION
+    case "SPECIFICATION":
+      self = .SPECIFICATION
+    default: return nil
+    }
+  }
+
+  private init?(_length14 text: SyntaxText) {
+    switch text {
+    case "CHECK_DEADLOCK":
+      self = .CHECK_DEADLOCK
+    case "POSTCONDITIONS":
+      self = .POSTCONDITIONS
+    default: return nil
+    }
+  }
+
+  private init?(_length17 text: SyntaxText) {
+    switch text {
+    case "ACTION_CONSTRAINT":
+      self = .ACTION_CONSTRAINT
+    default: return nil
+    }
+  }
+
+  private init?(_length18 text: SyntaxText) {
+    switch text {
+    case "ACTION_CONSTRAINTS":
+      self = .ACTION_CONSTRAINTS
     default: return nil
     }
   }
@@ -501,6 +613,26 @@ public enum Keyword: UInt8, Hashable, Sendable {
     "when",
     "while",
     "with",
+    "ACTION_CONSTRAINT",
+    "ACTION_CONSTRAINTS",
+    "ALIAS",
+    "CHECK_DEADLOCK",
+    "CONSTRAINT",
+    "CONSTRAINTS",
+    "INIT",
+    "INVARIANT",
+    "INVARIANTS",
+    "NEXT",
+    "POSTCONDITION",
+    "POSTCONDITIONS",
+    "PROPERTIES",
+    "PROPERTY",
+    "SPECIFICATION",
+    "SYMMETRY",
+    "VIEW",
+    "_PERIODIC",
+    "_POSSIBLE",
+    "_RL_REWARD",
   ]
 
   @_spi(RawSyntax)

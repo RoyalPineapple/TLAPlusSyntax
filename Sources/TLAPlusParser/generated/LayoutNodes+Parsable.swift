@@ -50,6 +50,12 @@ extension AlgorithmSyntax: SyntaxParseable {
   }
 }
 
+extension ConfigFileSyntax: SyntaxParseable {
+  public static func parse(from parser: inout Parser) -> Self {
+    parse(from: &parser) { $0.parseConfigFile() }
+  }
+}
+
 extension DeclSyntax: SyntaxParseable {
   public static func parse(from parser: inout Parser) -> Self {
     parse(from: &parser) { $0.parseDeclaration() }

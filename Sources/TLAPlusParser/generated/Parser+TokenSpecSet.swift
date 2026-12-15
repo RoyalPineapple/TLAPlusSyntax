@@ -455,6 +455,464 @@ extension BoundQuantifierExprSyntax {
   }
 }
 
+extension ConfigConstantBindingSyntax {
+  @_spi(Diagnostics)
+  public enum BinderOptions: TokenSpecSet {
+    case infixOperator
+
+    case substitute
+
+    init?(lexeme: Lexer.Lexeme, experimentalFeatures: Parser.ExperimentalFeatures) {
+      switch PrepareForKeywordMatch(lexeme) {
+      case TokenSpec(.infixOperator): self = .infixOperator
+      case TokenSpec(.substitute): self = .substitute
+      default: return nil
+      }
+    }
+
+    public init?(token: TokenSyntax) {
+      switch token {
+      case TokenSpec(.infixOperator): self = .infixOperator
+      case TokenSpec(.substitute): self = .substitute
+      default: return nil
+      }
+    }
+
+    var spec: TokenSpec {
+      switch self {
+      case .infixOperator: return .infixOperator
+      case .substitute: return .substitute
+      }
+    }
+
+    /// Returns a token that satisfies the `TokenSpec` of this case.
+    ///
+    /// If the token kind of this spec has variable text, e.g. for an identifier, this returns a token with empty text.
+    @_spi(Diagnostics)
+    public var tokenSyntax: TokenSyntax {
+      switch self {
+      case .infixOperator: return .infixOperator("")
+      case .substitute: return .substitute("")
+      }
+    }
+  }
+}
+
+extension ConfigConstantsDirectiveSyntax {
+  @_spi(Diagnostics)
+  public enum KeywordOptions: TokenSpecSet {
+    case CONSTANT
+
+    case CONSTANTS
+
+    init?(lexeme: Lexer.Lexeme, experimentalFeatures: Parser.ExperimentalFeatures) {
+      switch PrepareForKeywordMatch(lexeme) {
+      case TokenSpec(.CONSTANT): self = .CONSTANT
+      case TokenSpec(.CONSTANTS): self = .CONSTANTS
+      default: return nil
+      }
+    }
+
+    public init?(token: TokenSyntax) {
+      switch token {
+      case TokenSpec(.CONSTANT): self = .CONSTANT
+      case TokenSpec(.CONSTANTS): self = .CONSTANTS
+      default: return nil
+      }
+    }
+
+    var spec: TokenSpec {
+      switch self {
+      case .CONSTANT: return .keyword(.CONSTANT)
+      case .CONSTANTS: return .keyword(.CONSTANTS)
+      }
+    }
+
+    /// Returns a token that satisfies the `TokenSpec` of this case.
+    ///
+    /// If the token kind of this spec has variable text, e.g. for an identifier, this returns a token with empty text.
+    @_spi(Diagnostics)
+    public var tokenSyntax: TokenSyntax {
+      switch self {
+      case .CONSTANT: return .keyword(.CONSTANT)
+      case .CONSTANTS: return .keyword(.CONSTANTS)
+      }
+    }
+  }
+}
+
+extension ConfigLiteralValueSyntax {
+  @_spi(Diagnostics)
+  public enum LiteralOptions: TokenSpecSet {
+    case identifier
+
+    case integerLiteral
+
+    case stringLiteral
+
+    init?(lexeme: Lexer.Lexeme, experimentalFeatures: Parser.ExperimentalFeatures) {
+      switch PrepareForKeywordMatch(lexeme) {
+      case TokenSpec(.identifier): self = .identifier
+      case TokenSpec(.integerLiteral): self = .integerLiteral
+      case TokenSpec(.stringLiteral): self = .stringLiteral
+      default: return nil
+      }
+    }
+
+    public init?(token: TokenSyntax) {
+      switch token {
+      case TokenSpec(.identifier): self = .identifier
+      case TokenSpec(.integerLiteral): self = .integerLiteral
+      case TokenSpec(.stringLiteral): self = .stringLiteral
+      default: return nil
+      }
+    }
+
+    var spec: TokenSpec {
+      switch self {
+      case .identifier: return .identifier
+      case .integerLiteral: return .integerLiteral
+      case .stringLiteral: return .stringLiteral
+      }
+    }
+
+    /// Returns a token that satisfies the `TokenSpec` of this case.
+    ///
+    /// If the token kind of this spec has variable text, e.g. for an identifier, this returns a token with empty text.
+    @_spi(Diagnostics)
+    public var tokenSyntax: TokenSyntax {
+      switch self {
+      case .identifier: return .identifier("")
+      case .integerLiteral: return .integerLiteral("")
+      case .stringLiteral: return .stringLiteral("")
+      }
+    }
+  }
+}
+
+extension ConfigNameComponentSyntax {
+  @_spi(Diagnostics)
+  public enum NameOptions: TokenSpecSet {
+    case identifier
+
+    case integerLiteral
+
+    case stringLiteral
+
+    init?(lexeme: Lexer.Lexeme, experimentalFeatures: Parser.ExperimentalFeatures) {
+      switch PrepareForKeywordMatch(lexeme) {
+      case TokenSpec(.identifier): self = .identifier
+      case TokenSpec(.integerLiteral): self = .integerLiteral
+      case TokenSpec(.stringLiteral): self = .stringLiteral
+      default: return nil
+      }
+    }
+
+    public init?(token: TokenSyntax) {
+      switch token {
+      case TokenSpec(.identifier): self = .identifier
+      case TokenSpec(.integerLiteral): self = .integerLiteral
+      case TokenSpec(.stringLiteral): self = .stringLiteral
+      default: return nil
+      }
+    }
+
+    var spec: TokenSpec {
+      switch self {
+      case .identifier: return .identifier
+      case .integerLiteral: return .integerLiteral
+      case .stringLiteral: return .stringLiteral
+      }
+    }
+
+    /// Returns a token that satisfies the `TokenSpec` of this case.
+    ///
+    /// If the token kind of this spec has variable text, e.g. for an identifier, this returns a token with empty text.
+    @_spi(Diagnostics)
+    public var tokenSyntax: TokenSyntax {
+      switch self {
+      case .identifier: return .identifier("")
+      case .integerLiteral: return .integerLiteral("")
+      case .stringLiteral: return .stringLiteral("")
+      }
+    }
+  }
+}
+
+extension ConfigNameDirectiveSyntax {
+  @_spi(Diagnostics)
+  public enum KeywordOptions: TokenSpecSet {
+    case INIT
+
+    case NEXT
+
+    case SPECIFICATION
+
+    case VIEW
+
+    case SYMMETRY
+
+    case ALIAS
+
+    case _PERIODIC
+
+    case _RL_REWARD
+
+    init?(lexeme: Lexer.Lexeme, experimentalFeatures: Parser.ExperimentalFeatures) {
+      switch PrepareForKeywordMatch(lexeme) {
+      case TokenSpec(.INIT): self = .INIT
+      case TokenSpec(.NEXT): self = .NEXT
+      case TokenSpec(.SPECIFICATION): self = .SPECIFICATION
+      case TokenSpec(.VIEW): self = .VIEW
+      case TokenSpec(.SYMMETRY): self = .SYMMETRY
+      case TokenSpec(.ALIAS): self = .ALIAS
+      case TokenSpec(._PERIODIC): self = ._PERIODIC
+      case TokenSpec(._RL_REWARD): self = ._RL_REWARD
+      default: return nil
+      }
+    }
+
+    public init?(token: TokenSyntax) {
+      switch token {
+      case TokenSpec(.INIT): self = .INIT
+      case TokenSpec(.NEXT): self = .NEXT
+      case TokenSpec(.SPECIFICATION): self = .SPECIFICATION
+      case TokenSpec(.VIEW): self = .VIEW
+      case TokenSpec(.SYMMETRY): self = .SYMMETRY
+      case TokenSpec(.ALIAS): self = .ALIAS
+      case TokenSpec(._PERIODIC): self = ._PERIODIC
+      case TokenSpec(._RL_REWARD): self = ._RL_REWARD
+      default: return nil
+      }
+    }
+
+    var spec: TokenSpec {
+      switch self {
+      case .INIT: return .keyword(.INIT)
+      case .NEXT: return .keyword(.NEXT)
+      case .SPECIFICATION: return .keyword(.SPECIFICATION)
+      case .VIEW: return .keyword(.VIEW)
+      case .SYMMETRY: return .keyword(.SYMMETRY)
+      case .ALIAS: return .keyword(.ALIAS)
+      case ._PERIODIC: return .keyword(._PERIODIC)
+      case ._RL_REWARD: return .keyword(._RL_REWARD)
+      }
+    }
+
+    /// Returns a token that satisfies the `TokenSpec` of this case.
+    ///
+    /// If the token kind of this spec has variable text, e.g. for an identifier, this returns a token with empty text.
+    @_spi(Diagnostics)
+    public var tokenSyntax: TokenSyntax {
+      switch self {
+      case .INIT: return .keyword(.INIT)
+      case .NEXT: return .keyword(.NEXT)
+      case .SPECIFICATION: return .keyword(.SPECIFICATION)
+      case .VIEW: return .keyword(.VIEW)
+      case .SYMMETRY: return .keyword(.SYMMETRY)
+      case .ALIAS: return .keyword(.ALIAS)
+      case ._PERIODIC: return .keyword(._PERIODIC)
+      case ._RL_REWARD: return .keyword(._RL_REWARD)
+      }
+    }
+  }
+}
+
+extension ConfigNameDirectiveSyntax {
+  @_spi(Diagnostics)
+  public enum NameOptions: TokenSpecSet {
+    case identifier
+
+    case integerLiteral
+
+    case stringLiteral
+
+    init?(lexeme: Lexer.Lexeme, experimentalFeatures: Parser.ExperimentalFeatures) {
+      switch PrepareForKeywordMatch(lexeme) {
+      case TokenSpec(.identifier): self = .identifier
+      case TokenSpec(.integerLiteral): self = .integerLiteral
+      case TokenSpec(.stringLiteral): self = .stringLiteral
+      default: return nil
+      }
+    }
+
+    public init?(token: TokenSyntax) {
+      switch token {
+      case TokenSpec(.identifier): self = .identifier
+      case TokenSpec(.integerLiteral): self = .integerLiteral
+      case TokenSpec(.stringLiteral): self = .stringLiteral
+      default: return nil
+      }
+    }
+
+    var spec: TokenSpec {
+      switch self {
+      case .identifier: return .identifier
+      case .integerLiteral: return .integerLiteral
+      case .stringLiteral: return .stringLiteral
+      }
+    }
+
+    /// Returns a token that satisfies the `TokenSpec` of this case.
+    ///
+    /// If the token kind of this spec has variable text, e.g. for an identifier, this returns a token with empty text.
+    @_spi(Diagnostics)
+    public var tokenSyntax: TokenSyntax {
+      switch self {
+      case .identifier: return .identifier("")
+      case .integerLiteral: return .integerLiteral("")
+      case .stringLiteral: return .stringLiteral("")
+      }
+    }
+  }
+}
+
+extension ConfigNameListDirectiveSyntax {
+  @_spi(Diagnostics)
+  public enum KeywordOptions: TokenSpecSet {
+    case INVARIANT
+
+    case INVARIANTS
+
+    case PROPERTY
+
+    case PROPERTIES
+
+    case CONSTRAINT
+
+    case CONSTRAINTS
+
+    case ACTION_CONSTRAINT
+
+    case ACTION_CONSTRAINTS
+
+    case POSTCONDITION
+
+    case POSTCONDITIONS
+
+    case _POSSIBLE
+
+    init?(lexeme: Lexer.Lexeme, experimentalFeatures: Parser.ExperimentalFeatures) {
+      switch PrepareForKeywordMatch(lexeme) {
+      case TokenSpec(.INVARIANT): self = .INVARIANT
+      case TokenSpec(.INVARIANTS): self = .INVARIANTS
+      case TokenSpec(.PROPERTY): self = .PROPERTY
+      case TokenSpec(.PROPERTIES): self = .PROPERTIES
+      case TokenSpec(.CONSTRAINT): self = .CONSTRAINT
+      case TokenSpec(.CONSTRAINTS): self = .CONSTRAINTS
+      case TokenSpec(.ACTION_CONSTRAINT): self = .ACTION_CONSTRAINT
+      case TokenSpec(.ACTION_CONSTRAINTS): self = .ACTION_CONSTRAINTS
+      case TokenSpec(.POSTCONDITION): self = .POSTCONDITION
+      case TokenSpec(.POSTCONDITIONS): self = .POSTCONDITIONS
+      case TokenSpec(._POSSIBLE): self = ._POSSIBLE
+      default: return nil
+      }
+    }
+
+    public init?(token: TokenSyntax) {
+      switch token {
+      case TokenSpec(.INVARIANT): self = .INVARIANT
+      case TokenSpec(.INVARIANTS): self = .INVARIANTS
+      case TokenSpec(.PROPERTY): self = .PROPERTY
+      case TokenSpec(.PROPERTIES): self = .PROPERTIES
+      case TokenSpec(.CONSTRAINT): self = .CONSTRAINT
+      case TokenSpec(.CONSTRAINTS): self = .CONSTRAINTS
+      case TokenSpec(.ACTION_CONSTRAINT): self = .ACTION_CONSTRAINT
+      case TokenSpec(.ACTION_CONSTRAINTS): self = .ACTION_CONSTRAINTS
+      case TokenSpec(.POSTCONDITION): self = .POSTCONDITION
+      case TokenSpec(.POSTCONDITIONS): self = .POSTCONDITIONS
+      case TokenSpec(._POSSIBLE): self = ._POSSIBLE
+      default: return nil
+      }
+    }
+
+    var spec: TokenSpec {
+      switch self {
+      case .INVARIANT: return .keyword(.INVARIANT)
+      case .INVARIANTS: return .keyword(.INVARIANTS)
+      case .PROPERTY: return .keyword(.PROPERTY)
+      case .PROPERTIES: return .keyword(.PROPERTIES)
+      case .CONSTRAINT: return .keyword(.CONSTRAINT)
+      case .CONSTRAINTS: return .keyword(.CONSTRAINTS)
+      case .ACTION_CONSTRAINT: return .keyword(.ACTION_CONSTRAINT)
+      case .ACTION_CONSTRAINTS: return .keyword(.ACTION_CONSTRAINTS)
+      case .POSTCONDITION: return .keyword(.POSTCONDITION)
+      case .POSTCONDITIONS: return .keyword(.POSTCONDITIONS)
+      case ._POSSIBLE: return .keyword(._POSSIBLE)
+      }
+    }
+
+    /// Returns a token that satisfies the `TokenSpec` of this case.
+    ///
+    /// If the token kind of this spec has variable text, e.g. for an identifier, this returns a token with empty text.
+    @_spi(Diagnostics)
+    public var tokenSyntax: TokenSyntax {
+      switch self {
+      case .INVARIANT: return .keyword(.INVARIANT)
+      case .INVARIANTS: return .keyword(.INVARIANTS)
+      case .PROPERTY: return .keyword(.PROPERTY)
+      case .PROPERTIES: return .keyword(.PROPERTIES)
+      case .CONSTRAINT: return .keyword(.CONSTRAINT)
+      case .CONSTRAINTS: return .keyword(.CONSTRAINTS)
+      case .ACTION_CONSTRAINT: return .keyword(.ACTION_CONSTRAINT)
+      case .ACTION_CONSTRAINTS: return .keyword(.ACTION_CONSTRAINTS)
+      case .POSTCONDITION: return .keyword(.POSTCONDITION)
+      case .POSTCONDITIONS: return .keyword(.POSTCONDITIONS)
+      case ._POSSIBLE: return .keyword(._POSSIBLE)
+      }
+    }
+  }
+}
+
+extension ConfigNameSyntax {
+  @_spi(Diagnostics)
+  public enum NameOptions: TokenSpecSet {
+    case identifier
+
+    case integerLiteral
+
+    case stringLiteral
+
+    init?(lexeme: Lexer.Lexeme, experimentalFeatures: Parser.ExperimentalFeatures) {
+      switch PrepareForKeywordMatch(lexeme) {
+      case TokenSpec(.identifier): self = .identifier
+      case TokenSpec(.integerLiteral): self = .integerLiteral
+      case TokenSpec(.stringLiteral): self = .stringLiteral
+      default: return nil
+      }
+    }
+
+    public init?(token: TokenSyntax) {
+      switch token {
+      case TokenSpec(.identifier): self = .identifier
+      case TokenSpec(.integerLiteral): self = .integerLiteral
+      case TokenSpec(.stringLiteral): self = .stringLiteral
+      default: return nil
+      }
+    }
+
+    var spec: TokenSpec {
+      switch self {
+      case .identifier: return .identifier
+      case .integerLiteral: return .integerLiteral
+      case .stringLiteral: return .stringLiteral
+      }
+    }
+
+    /// Returns a token that satisfies the `TokenSpec` of this case.
+    ///
+    /// If the token kind of this spec has variable text, e.g. for an identifier, this returns a token with empty text.
+    @_spi(Diagnostics)
+    public var tokenSyntax: TokenSyntax {
+      switch self {
+      case .identifier: return .identifier("")
+      case .integerLiteral: return .integerLiteral("")
+      case .stringLiteral: return .stringLiteral("")
+      }
+    }
+  }
+}
+
 extension ConstantDeclSyntax {
   @_spi(Diagnostics)
   public enum ConstantSpecifierOptions: TokenSpecSet {

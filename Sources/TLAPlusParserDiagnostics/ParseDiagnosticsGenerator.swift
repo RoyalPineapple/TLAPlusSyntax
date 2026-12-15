@@ -320,6 +320,16 @@ public class ParseDiagnosticsGenerator: SyntaxAnyVisitor {
     return .visitChildren
   }
 
+  public override func visit(_ node: ConfigFileSyntax) -> SyntaxVisitorContinueKind {
+    // TLC reports its checks only for a file that matched the grammar.
+    if !node.hasError {
+      for diagnostic in configDiagnostics(node) {
+        addDiagnostic(diagnostic)
+      }
+    }
+    return .visitChildren
+  }
+
   public override func visit(_ node: MissingStmtSyntax) -> SyntaxVisitorContinueKind {
     return handleMissingSyntax(node, additionalHandledNodes: [node.placeholder.id])
   }

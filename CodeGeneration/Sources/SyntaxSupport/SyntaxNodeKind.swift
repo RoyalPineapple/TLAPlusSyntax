@@ -48,6 +48,24 @@ public enum SyntaxNodeKind: String, CaseIterable, IdentifierConvertible, TypeCon
   case caseExpr
   case caseStep
   case chooseExpr
+  case configArgumentClause
+  case configCheckDeadlockDirective
+  case configConstantBinding
+  case configConstantBindingList
+  case configConstantsDirective
+  case configDirectiveList
+  case configFile
+  case configLiteralValue
+  case configModuleScope
+  case configName
+  case configNameComponent
+  case configNameComponentList
+  case configNameDirective
+  case configNameList
+  case configNameListDirective
+  case configSetValue
+  case configValueList
+  case configValueListElement
   case conjunctionExpr
   case conjunctionItem
   case conjunctionItemList

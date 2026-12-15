@@ -66,6 +66,32 @@ extension SyntaxKind {
       return "CASE step"
     case .chooseExpr:
       return "CHOOSE"
+    case .configArgumentClause:
+      return "arguments"
+    case .configCheckDeadlockDirective:
+      return "directive"
+    case .configConstantBinding:
+      return "constant binding"
+    case .configConstantsDirective:
+      return "directive"
+    case .configFile:
+      return "configuration file"
+    case .configLiteralValue:
+      return "value"
+    case .configModuleScope:
+      return "module scope"
+    case .configNameComponent:
+      return "name"
+    case .configNameDirective:
+      return "directive"
+    case .configNameListDirective:
+      return "directive"
+    case .configName:
+      return "name"
+    case .configSetValue:
+      return "set"
+    case .configValueListElement:
+      return "value"
     case .conjunctionExpr:
       return "conjunction list"
     case .constantDecl:

@@ -155,6 +155,31 @@ public enum Keyword: CaseIterable {
   case `while`
   case with
 
+  // The keywords of TLC's model configuration files (ModelConfig's
+  // ALL_KEYWORDS other than CONSTANT and CONSTANTS), sorted alphabetically.
+  // No lexer classifies them; the configuration parser remaps identifiers.
+
+  case ACTION_CONSTRAINT
+  case ACTION_CONSTRAINTS
+  case ALIAS
+  case CHECK_DEADLOCK
+  case CONSTRAINT
+  case CONSTRAINTS
+  case INIT
+  case INVARIANT
+  case INVARIANTS
+  case NEXT
+  case POSTCONDITION
+  case POSTCONDITIONS
+  case PROPERTIES
+  case PROPERTY
+  case SPECIFICATION
+  case SYMMETRY
+  case VIEW
+  case _PERIODIC
+  case _POSSIBLE
+  case _RL_REWARD
+
   public var spec: KeywordSpec {
     switch self {
     case .ACTION:
@@ -315,6 +340,46 @@ public enum Keyword: CaseIterable {
       return KeywordSpec("while")
     case .with:
       return KeywordSpec("with")
+    case .ACTION_CONSTRAINT:
+      return KeywordSpec("ACTION_CONSTRAINT")
+    case .ACTION_CONSTRAINTS:
+      return KeywordSpec("ACTION_CONSTRAINTS")
+    case .ALIAS:
+      return KeywordSpec("ALIAS")
+    case .CHECK_DEADLOCK:
+      return KeywordSpec("CHECK_DEADLOCK")
+    case .CONSTRAINT:
+      return KeywordSpec("CONSTRAINT")
+    case .CONSTRAINTS:
+      return KeywordSpec("CONSTRAINTS")
+    case .INIT:
+      return KeywordSpec("INIT")
+    case .INVARIANT:
+      return KeywordSpec("INVARIANT")
+    case .INVARIANTS:
+      return KeywordSpec("INVARIANTS")
+    case .NEXT:
+      return KeywordSpec("NEXT")
+    case .POSTCONDITION:
+      return KeywordSpec("POSTCONDITION")
+    case .POSTCONDITIONS:
+      return KeywordSpec("POSTCONDITIONS")
+    case .PROPERTIES:
+      return KeywordSpec("PROPERTIES")
+    case .PROPERTY:
+      return KeywordSpec("PROPERTY")
+    case .SPECIFICATION:
+      return KeywordSpec("SPECIFICATION")
+    case .SYMMETRY:
+      return KeywordSpec("SYMMETRY")
+    case .VIEW:
+      return KeywordSpec("VIEW")
+    case ._PERIODIC:
+      return KeywordSpec("_PERIODIC")
+    case ._POSSIBLE:
+      return KeywordSpec("_POSSIBLE")
+    case ._RL_REWARD:
+      return KeywordSpec("_RL_REWARD")
     }
   }
 }

@@ -8,8 +8,9 @@ let package = Package(
     .executableTarget(
       name: "ConfigProjection",
       dependencies: [
-        .product(name: "TLCParser", package: "TLAPlusSyntax"),
-        .product(name: "TLCSyntax", package: "TLAPlusSyntax"),
+        .product(name: "TLAPlusDiagnostics", package: "TLAPlusSyntax"),
+        .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
+        .product(name: "TLAPlusParserDiagnostics", package: "TLAPlusSyntax"),
         .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
       ]
     )
