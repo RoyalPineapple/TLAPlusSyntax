@@ -1,7 +1,13 @@
-# Known differences on Tools/Conformance/Models.
-# ArgumentSelector, NumericSelector: the A!B!C chain grouping described in Examples.baseline.
+# Known differences from SANY v1.7.4 on Tools/Conformance/Models.
 # NamedFrameCalls: in `[A]_V(x)` SANY's tree ends the subscript at V and keeps no
-# node for `(x)`; its semantic tree is [A]_V. TLAPlusSyntax reads the frame as V(x).
-ArgumentSelector.tla	crossings=1
+#   node for `(x)`; its semantic tree is [A]_V. TLAPlusSyntax reads the frame as V(x).
+# JunctionUnionChain, LetUnionChain, PrefixFirstUnion, QuantifiedSubsetDifference,
+# PrefixProductOverlap: TLAPlusSyntax follows the grammar of SANY master (the
+#   reference), which changed how a prefix UNION or SUBSET operand combines with
+#   \cup, \ and \X; v1.7.4 decides these the other way.
+JunctionUnionChain.tla	ours-rejects
+LetUnionChain.tla	ours-rejects
 NamedFrameCalls.tla	crossings=2
-NumericSelector.tla	crossings=1
+PrefixFirstUnion.tla	ours-rejects
+PrefixProductOverlap.tla	sany-rejects
+QuantifiedSubsetDifference.tla	ours-rejects

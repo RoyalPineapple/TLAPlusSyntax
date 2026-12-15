@@ -22,92 +22,48 @@ public struct TokenDiagnostic: Hashable, Sendable {
   }
 
   /// Each diagnostic kind is uniquely represented by a value in this enum.
+  ///
+  /// The lexer reports the characters SANY's lexer has no token for. The
+  /// parser reports the errors SANY's parser throws that leave no missing or
+  /// unexpected node in the tree, on the token SANY's message points at.
   public enum Kind: Sendable {
     // Please order these alphabetically
 
-    case editorPlaceholder
-    case equalMustHaveConsistentWhitespaceOnBothSides
-    case expectedBinaryExponentInHexFloatLiteral
-    case expectedClosingBraceInUnicodeEscape
-    case expectedDigitInFloatLiteral
-    case expectedHexCodeInUnicodeEscape
-    case expectedHexDigitInHexLiteral
-    case extraneousLeadingWhitespaceError
-    case extraneousLeadingWhitespaceWarning
-    case extraneousTrailingWhitespaceError
-    case extraneousTrailingWhitespaceWarning
-    case insufficientIndentationInMultilineStringLiteral
-    case invalidBackslashInRawIdentifier
-    case invalidBinaryDigitInIntegerLiteral
+    /// SANY's `NewSymb()`: "declared symbol with arguments before \in", on
+    /// the `\in`.
+    case boundOnDeclaratorWithArguments
     case invalidCharacter
-    case invalidDecimalDigitInIntegerLiteral
     case invalidEscapeSequenceInStringLiteral
-    case invalidFloatingPointExponentCharacter
-    case invalidFloatingPointExponentDigit
-    case invalidHexDigitInIntegerLiteral
-    case invalidIdentifierStartCharacter
-    case invalidNumberOfHexDigitsInUnicodeEscape
-    case invalidOctalDigitInIntegerLiteral
     case invalidUtf8
-    case invalidWhitespaceInRawIdentifier
-    case multilineRegexClosingNotOnNewline
+    /// SANY's `QEDStep()` and `Step()`: "step's number has bad level", on
+    /// the step number.
+    case invalidStepLevel
+    /// SANY treats U+00A0 like any character outside its grammar.
     case nonBreakingSpace
     case nulCharacter
-    case rawIdentifierCannotBeAllWhitespace
-    case rawIdentifierCannotBeEmpty
-    case rawIdentifierCannotBeOperator
-    case sourceConflictMarker
-    case spaceAtEndOfRegexLiteral
-    case spaceAtStartOfRegexLiteral
-    /// The lexer discovered an error but was not able to represent the offset of the error because it would overflow `LexerErrorOffset`.
+    /// SANY's `OperatorStack.reduceStack()`: "Precedence conflict between
+    /// ops", on the operator SANY's message locates.
+    case precedenceConflict
+    /// SANY's `Step()`: "proof of step that does not take a proof", on the
+    /// proof's first token.
+    case proofOfStepWithoutProof
     case tokenDiagnosticOffsetOverflow
-    case unexpectedBlockCommentEnd
-    case unicodeCurlyQuote
-    case unprintableAsciiCharacter
     case unterminatedBlockComment
     case unterminatedStringLiteral
 
     /// The severity of the diagnostic, i.e. whether it’s a warning or error.
-    var severity: Severity {
+    public var severity: Severity {
       switch self {
-      case .editorPlaceholder: return .error
-      case .equalMustHaveConsistentWhitespaceOnBothSides: return .error
-      case .expectedBinaryExponentInHexFloatLiteral: return .error
-      case .expectedClosingBraceInUnicodeEscape: return .error
-      case .expectedDigitInFloatLiteral: return .error
-      case .expectedHexCodeInUnicodeEscape: return .error
-      case .expectedHexDigitInHexLiteral: return .error
-      case .extraneousLeadingWhitespaceError: return .error
-      case .extraneousLeadingWhitespaceWarning: return .warning
-      case .extraneousTrailingWhitespaceError: return .error
-      case .extraneousTrailingWhitespaceWarning: return .warning
-      case .insufficientIndentationInMultilineStringLiteral: return .error
-      case .invalidBackslashInRawIdentifier: return .error
-      case .invalidBinaryDigitInIntegerLiteral: return .error
+      case .boundOnDeclaratorWithArguments: return .error
       case .invalidCharacter: return .error
-      case .invalidDecimalDigitInIntegerLiteral: return .error
       case .invalidEscapeSequenceInStringLiteral: return .error
-      case .invalidFloatingPointExponentCharacter: return .error
-      case .invalidFloatingPointExponentDigit: return .error
-      case .invalidHexDigitInIntegerLiteral: return .error
-      case .invalidIdentifierStartCharacter: return .error
-      case .invalidNumberOfHexDigitsInUnicodeEscape: return .error
-      case .invalidOctalDigitInIntegerLiteral: return .error
+      case .invalidStepLevel: return .error
       case .invalidUtf8: return .error
-      case .invalidWhitespaceInRawIdentifier: return .error
-      case .multilineRegexClosingNotOnNewline: return .error
-      case .nonBreakingSpace: return .warning
-      case .nulCharacter: return .warning
-      case .rawIdentifierCannotBeAllWhitespace: return .error
-      case .rawIdentifierCannotBeEmpty: return .error
-      case .rawIdentifierCannotBeOperator: return .error
-      case .sourceConflictMarker: return .error
-      case .spaceAtEndOfRegexLiteral: return .error
-      case .spaceAtStartOfRegexLiteral: return .error
+      case .nonBreakingSpace: return .error
+      case .nulCharacter: return .error
+      case .precedenceConflict: return .error
+      case .proofOfStepWithoutProof: return .error
       case .tokenDiagnosticOffsetOverflow: return .error
-      case .unexpectedBlockCommentEnd: return .error
-      case .unicodeCurlyQuote: return .error
-      case .unprintableAsciiCharacter: return .error
       case .unterminatedBlockComment: return .error
       case .unterminatedStringLiteral: return .error
       }

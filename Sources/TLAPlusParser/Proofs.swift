@@ -68,8 +68,8 @@ extension Parser {
   /// SANY's `correctLevel(tok)`: whether `token` is a correct step number for
   /// the current proof. The first step of a proof sets the proof's level.
   ///
-  /// SANY throws when this is false; the parser keeps the step and the
-  /// diagnostics pass reports the level.
+  /// SANY throws when this is false; the parser keeps the step and marks its
+  /// number with `invalidStepLevel`.
   @discardableResult
   mutating func correctLevel(_ token: Lexer.Lexeme) -> Bool {
     guard let current = self.proofLevelStack.last else {
@@ -167,8 +167,12 @@ extension Parser {
 
   /// SANY's `QEDStep()`.
   mutating func parseQedStep() -> RawProofStepSyntax {
-    self.correctLevel(self.currentToken)
-    let label = self.consumeAnyToken()
+    let levelIsCorrect = self.correctLevel(self.currentToken)
+    var label = self.consumeAnyToken()
+    if !levelIsCorrect {
+      // SANY: "QED step's number has bad level."
+      label = self.withDiagnostic(.invalidStepLevel, on: label)
+    }
     let qedKeyword = self.consumeAnyToken()
     var proof: RawProofSyntax? = nil
     if self.beginsProof {
@@ -183,10 +187,14 @@ extension Parser {
   }
 
   /// SANY's `Step()`. SANY rejects a proof after a step that takes none; the
-  /// parser keeps it and the diagnostics pass reports it.
+  /// parser keeps it and marks its first token with `proofOfStepWithoutProof`.
   mutating func parseStep() -> RawProofStepSyntax {
-    self.correctLevel(self.currentToken)
-    let label = self.consumeAnyToken()
+    let levelIsCorrect = self.correctLevel(self.currentToken)
+    var label = self.consumeAnyToken()
+    if !levelIsCorrect {
+      // SANY: "step's number has bad level."
+      label = self.withDiagnostic(.invalidStepLevel, on: label)
+    }
 
     let body: RawProofStepSyntax.Body
     switch self.currentToken.rawTokenKind {
@@ -213,6 +221,13 @@ extension Parser {
     var proof: RawProofSyntax? = nil
     if self.beginsProof {
       proof = self.parseProof()
+      switch body {
+      case .pick, .case, .assert:
+        break
+      default:
+        // SANY: "proof of step that does not take a proof."
+        proof = proof.map { self.withDiagnosticOnFirstToken(.proofOfStepWithoutProof, $0) }
+      }
     }
     return RawProofStepSyntax(label: label, body: body, proof: proof, arena: self.arena)
   }
@@ -510,8 +525,16 @@ extension Parser {
       declarator = self.parseNewSymbolDeclarator()
     default:
       declarator = self.parseNewSymbolDeclarator()
-      if case .identifier = declarator {
+      if case .identifier(let identifier) = declarator {
         bound = self.parseMaybeBound()
+        if let clause = bound, identifier.arity != nil {
+          // SANY: "declared symbol with arguments before \\in".
+          bound = RawBoundClauseSyntax(
+            inOperator: self.withDiagnostic(.boundOnDeclaratorWithArguments, on: clause.inOperator),
+            domain: clause.domain,
+            arena: self.arena
+          )
+        }
       }
     }
     return RawNewSymbolSyntax(

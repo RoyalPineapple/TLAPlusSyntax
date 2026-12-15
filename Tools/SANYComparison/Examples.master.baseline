@@ -1,18 +1,3 @@
 # Known differences from tla2tools master 5e4bb0c (snapshot 1.8.0-20261215.021118-145)
-# on tlaplus/Examples at c84456b.
-# A!B!C chains: grouping only, as in Examples.v1.7.4.baseline.
-# KVsnap, LevelSpec, AllocatorImplementation: current SANY reports a precedence
-# conflict between a prefix operator (SUBSET, UNION) and an infix operator of
-# overlapping precedence, such as `SUBSET Key \ {{}}`. v1.7.4 accepted these, and
-# so does TLAPlusSyntax. tlaplus/Examples master has since added parentheses.
-specifications/KeyValueStore/KVsnap.tla	sany-rejects
-specifications/LevelChecking/LevelSpec.tla	sany-rejects
-specifications/LoopInvariance/Quicksort.tla	crossings=3
-specifications/allocator/AllocatorImplementation.tla	sany-rejects
-specifications/byzpaxos/BPConProof.tla	crossings=46
-specifications/byzpaxos/PConProof.tla	crossings=2
-specifications/byzpaxos/VoteProof.tla	crossings=10
-specifications/ewd998/EWD998ChanID.tla	crossings=4
-specifications/ewd998/EWD998ChanID_export.tla	crossings=1
-specifications/ewd998/EWD998_anim.tla	crossings=2
-specifications/lamport_mutex/LamportMutex_proofs.tla	crossings=8
+# on tlaplus/Examples at c84456b. None: since the 0.2.0 parser port every file
+# brackets like SANY and is accepted or rejected like SANY.

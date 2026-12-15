@@ -273,10 +273,6 @@ extension RawSyntaxNodeProtocol {
 // MARK: - Misc
 
 extension SyntaxText {
-  var isEditorPlaceholder: Bool {
-    return self.starts(with: SyntaxText("<#")) && self.hasSuffix(SyntaxText("#>"))
-  }
-
   var isStartingWithUppercase: Bool {
     if !self.isEmpty, let firstCharacterByte = self.baseAddress?.pointee {
       return 65 <= firstCharacterByte && firstCharacterByte <= 90

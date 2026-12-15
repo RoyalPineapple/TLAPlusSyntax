@@ -82,6 +82,30 @@ extension Parser {
     self.pushOperator(op, .token(token), on: &stack)
   }
 
+  /// Records SANY's "Precedence conflict between ops" on the operator at
+  /// `index`, the operator SANY's message locates.
+  private mutating func markPrecedenceConflict(_ stack: inout OperatorStack, at index: Int) {
+    guard case .operator(let op, let node) = stack.elements[index] else {
+      return
+    }
+    switch node {
+    case .token(let token):
+      stack.elements[index] = .operator(op, .token(self.withDiagnostic(.precedenceConflict, on: token)))
+    case .functionApplication(let leftSquare, let arguments, let unexpectedBeforeRightSquare, let rightSquare):
+      stack.elements[index] = .operator(
+        op,
+        .functionApplication(
+          leftSquare: self.withDiagnostic(.precedenceConflict, on: leftSquare),
+          arguments: arguments,
+          unexpectedBeforeRightSquare: unexpectedBeforeRightSquare,
+          rightSquare: rightSquare
+        )
+      )
+    case .void:
+      break
+    }
+  }
+
   private mutating func missingOperand() -> OperatorStack.Element {
     return .expression(RawExprSyntax(RawMissingExprSyntax(placeholder: self.missingToken(.identifier), arena: self.arena)))
   }
@@ -187,7 +211,11 @@ extension Parser {
           }
           switch stack.elements[n - 2] {
           case .operator(let oL, _):
-            // A precedence conflict (neither succ nor prec) reduces too.
+            if !Operator.succ(oL, oR) && !Operator.prec(oL, oR) {
+              // SANY: "Precedence conflict between ops", at oR. Reduce as
+              // if oL bound tighter.
+              markPrecedenceConflict(&stack, at: n)
+            }
             if Operator.succ(oL, oR) || !Operator.prec(oL, oR) {
               if oL.isInfix {
                 reduceInfix(&stack)
@@ -242,8 +270,11 @@ extension Parser {
               stack.elements.insert(missingOperand(), at: n)
               continue reduction
             }
-            // A prefix reading of oR; SANY reports a conflict with oL here,
-            // which the diagnostics find in the tree.
+            // A prefix reading of oR.
+            if let mixR = Operators.mixfix(oR), Operator.succ(oL, mixR) || (oL == mixR && oL.assocLeft) {
+              // SANY: "Precedence conflict between ops", at oL.
+              markPrecedenceConflict(&stack, at: n - 1)
+            }
             break reduction
           }
           reducePostfix(&stack)
@@ -258,6 +289,11 @@ extension Parser {
             }
             let reduces = Operator.succ(oL, oR) || (oL == oR && oL.assocLeft)
             let shifts = Operator.prec(oL, oR) || (oL == oR && oL.assocRight)
+            if !reduces && !shifts {
+              // SANY: "Precedence conflict between ops", at oL. Reduce as if
+              // oL bound tighter.
+              markPrecedenceConflict(&stack, at: n - 2)
+            }
             if reduces || !shifts {
               if oL.isInfix {
                 reduceInfix(&stack)

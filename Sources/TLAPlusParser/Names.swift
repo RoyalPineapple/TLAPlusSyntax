@@ -187,3 +187,40 @@ extension Parser {
     return self.expectIdentifier()
   }
 }
+
+extension Parser {
+  /// `token` carrying `kind` at the start of its text, for the errors SANY's
+  /// parser throws that leave no missing or unexpected node in the tree. A
+  /// missing token keeps no diagnostic: its absence is the error.
+  func withDiagnostic(_ kind: TokenDiagnostic.Kind, on token: RawTokenSyntax) -> RawTokenSyntax {
+    guard token.presence == .present else {
+      return token
+    }
+    let diagnostic = TokenDiagnostic(kind, byteOffset: token.leadingTriviaByteLength)
+    return token.tokenView.withTokenDiagnostic(tokenDiagnostic: diagnostic, arena: self.arena)
+  }
+
+  /// `node` with `kind` on its first present token.
+  func withDiagnosticOnFirstToken<Node: RawSyntaxNodeProtocol>(_ kind: TokenDiagnostic.Kind, _ node: Node) -> Node {
+    return (self.withDiagnosticOnFirstPresentToken(kind, node.raw) ?? node.raw).cast(Node.self)
+  }
+
+  /// `raw` with `kind` on its first present token, or `nil` if it has none.
+  private func withDiagnosticOnFirstPresentToken(_ kind: TokenDiagnostic.Kind, _ raw: RawSyntax) -> RawSyntax? {
+    if let token = raw.as(RawTokenSyntax.self) {
+      guard token.presence == .present else {
+        return nil
+      }
+      return RawSyntax(self.withDiagnostic(kind, on: token))
+    }
+    guard let layout = raw.layoutView else {
+      return nil
+    }
+    for (index, child) in layout.children.enumerated() {
+      if let child, let marked = self.withDiagnosticOnFirstPresentToken(kind, child) {
+        return layout.replacingChild(at: index, with: marked, arena: self.arena)
+      }
+    }
+    return nil
+  }
+}

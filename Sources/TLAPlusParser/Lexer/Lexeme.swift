@@ -82,10 +82,6 @@ extension Lexer {
       return self.flags.contains(.isAtStartOfLine)
     }
 
-    var isEditorPlaceholder: Bool {
-      return self.rawTokenKind == .identifier && self.tokenText.isEditorPlaceholder
-    }
-
     init(
       tokenKind: RawTokenKind,
       flags: Flags,
