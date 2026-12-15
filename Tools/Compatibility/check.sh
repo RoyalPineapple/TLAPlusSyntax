@@ -18,7 +18,7 @@ case "$#" in
 esac
 # Swift Build emits a module directory and a single object per target.
 # SwiftPM's native layout puts per-file objects beside a Modules directory.
-targets=(TLAPlusSyntax TLAPlusDiagnostics TLAPlusParser TLAPlusParserDiagnostics TLAPlusBasicFormat TLAPlusSyntaxBuilder)
+targets=(TLAPlusSyntax TLAPlusDiagnostics TLAPlusParser TLAPlusParserDiagnostics TLAPlusBasicFormat TLAPlusSyntaxBuilder TLAPlusIDEUtils)
 objects=()
 if [[ -f "$bin/TLAPlusParser.o" ]]; then
   modules=$bin

@@ -3,7 +3,9 @@ import SwiftParser
 import SwiftBasicFormat
 import TLAPlusSyntax
 import TLAPlusParser
+import TLAPlusDiagnostics
 import TLAPlusParserDiagnostics
+import TLAPlusIDEUtils
 import TLAPlusSyntaxBuilder
 import TLAPlusBasicFormat
 
@@ -159,6 +161,20 @@ private func checkPlusCal(source: String, valueOffset: Int) {
     "PlusCal edit did not reparse in the assignment value role.")
 }
 
+private func checkModuleOptions() {
+  let text = "--algorithm M fair+ begin L: skip; while TRUE do skip; end while; end algorithm"
+  let source = "---- MODULE M ----\n(* PlusCal options (version 1.5, label)\n\(text)\n*)\n====\n"
+  let algorithm = require(TLAPlusParser.Parser.parseAlgorithm(in: source), "Missing legacy PlusCal algorithm.")
+  let body = require(algorithm.body, "Missing PlusCal body.")
+  Swift.precondition(body.fairKeyword?.text == "fair" && body.fairnessPlus != nil, "Dropped legacy fairness.")
+  Swift.precondition(algorithm.syntaxTextBytes == Array(text.utf8), "Changed the legacy algorithm.")
+
+  let options = TLAPlusParserDiagnostics.PlusCalOptions(in: source)
+  let diagnostics: [TLAPlusDiagnostics.Diagnostic] =
+    TLAPlusParserDiagnostics.ParseDiagnosticsGenerator.diagnostics(for: algorithm, plusCalOptions: options)
+  Swift.precondition(options.addsLabels && diagnostics.isEmpty, "Ignored PlusCal module options.")
+}
+
 private func checkConfiguration() {
   let prefix = "(* cfg λ (* nested *) *)\r\nCONSTANT Limits = {(* selected β *) "
   let suffix = "}\r\nINVARIANT Safe\r\n\\* cfg EOF\r\n"
@@ -212,6 +228,7 @@ checkSwift()
 let tlaPrefix = beforeAssignment + "42" + beforeOperatorBody
 checkTLAPlus(prefix: tlaPrefix, suffix: afterOperatorBody)
 checkPlusCal(source: tlaPrefix + "42" + afterOperatorBody, valueOffset: beforeAssignment.utf8.count)
+checkModuleOptions()
 checkConfiguration()
 checkFormatters()
 print("Swift, TLA+, PlusCal, and TLC configurations parsed, edited, and printed exact source in one process.")

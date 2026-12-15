@@ -78,7 +78,10 @@ final class PlusCalVersionTests: XCTestCase {
 
   func testExistingInitializerAndUnexpectedSlot() {
     let unexpected = UnexpectedNodesSyntax([Syntax(TokenSyntax.identifier("bad"))])
+    let makeBody = AlgorithmBodySyntax.init(leadingTrivia:_:bodyStart:_:statements:_:rightBrace:_:trailingTrivia:)
+    let original = makeBody(nil, unexpected, .keyword(.begin), nil, [], nil, nil, nil, nil)
     var body = AlgorithmBodySyntax(unexpected, bodyStart: .keyword(.begin))
+    XCTAssertEqual(original.description, body.description)
     XCTAssertEqual(body.unexpectedBeforeBodyStart?.description, "bad")
     XCTAssertEqual(body.description, "badbegin")
     body.unexpectedBeforeBodyStart = nil

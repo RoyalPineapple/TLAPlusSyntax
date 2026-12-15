@@ -100,6 +100,22 @@ diagnostics. Swift keeps coordinates in the diagnostic and avoids embedding
 Java exceptions in the message. Some reference errors only supply a line
 or start position, so those comparisons cannot establish full range parity.
 
+The [comparison report](../Tools/DiagnosticComparison) preserves the raw
+messages. These are the remaining wording differences by input.
+
+| Inputs | Reason |
+|---|---|
+| AndOr, ChainEq, ChainImp, ChainLt, CupCap, DotDotChain, EqualityChain, Equiv, OrAnd, PowAssoc, Precedence, SetDiff | Show the operator as written and suggest parentheses. |
+| MissingBody, TrailingToken, MissingOperand, Junction, UTF16, ProofLevel | Name the unexpected syntax, expected expression or bad proof level. The highlight supplies the token location. |
+| QuestionOp, UnterminatedComment | Report the lexical fault directly. |
+| LargeInteger, NestedSets, StringEscape | Explain TLC’s integer limit, identify the invalid `<<` before the ensuing missing brace, or report the escape separately from its line. |
+| AssignAfterIf, DoubleAssign, ElsifLabels, MacroAssignTwice, NoLabelWhile, NoLabelsProcess, ProcNoReturn, ProcVarsAfterCall, StmtAfterGoto | Report each missing label at its statement. |
+| MacroArity, MacroTwice, MacroUndefined, ReturnInProcess | Leave translator punctuation and source coordinates out of the text. |
+| ProcInDefault, CMissingSemi, DefineKeywordHead, WithBindingNoProgress | Describe the declaration, binding or missing semicolon at the recovery site. |
+
+`WithSecondAssign` and `ReturnInUniprocess` match checks made during
+translation. The report distinguishes these from syntax rejections.
+
 ## Tests
 
 The tests are the tools' own, run through ports of their Java harnesses:

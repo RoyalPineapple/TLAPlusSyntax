@@ -71,8 +71,27 @@ swift-syntax.
 The PlusCal schema keeps the optional `fairKeyword` and `fairnessPlus`
 tokens on `AlgorithmBodySyntax` for version 1.5. The previous
 `unexpectedBeforeBodyStart` property forwards to the leading recovery
-slot. The new initializer parameters have defaults. Clients that store
-the initializer as a function need to account for the added parameters.
+slot. The new initializer parameters have defaults. A forwarding
+overload retains the previous signature for clients that store the
+initializer as a function.
+
+### Incremental source files
+
+`ParseSourceFile.swift` enables registration for incremental parses.
+`TopLevel.swift` adapts SwiftParser’s `parseCodeBlockItem` boundary to
+complete units in the outer module. `Parser.swift` stores the reuse
+information in `LookaheadRanges`. `IncrementalParseTransition.swift`
+checks the original inspected range even after a previous cache hit.
+That range includes the remainder of the last inspected line because
+longest-match token recognition can read beyond the returned token.
+
+TLA+ junctions depend on the input column and SANY’s `belchDEF` can
+mark the next definition while parsing the current one. Reuse requires
+matching column, line-start status, nesting level and limit, parser
+features and relative definition marker. The parser skips registration
+for erroneous units or ambiguous marker state. On a hit it restores the
+following marker and lexer history in `Lexer/LexemeSequence.swift`.
+Nested declarations have no independent cache entries.
 
 ## Diagnostics (SwiftDiagnostics, SwiftParserDiagnostics)
 
@@ -112,8 +131,9 @@ clean nodes keep the upstream fast path.
 
 ## IDEUtils, test support and performance tests
 
-- `TLAPlusIDEUtils` takes only `FixItApplier` from SwiftIDEUtils; syntax
-  classification and name lookup are not ported yet.
+- `TLAPlusIDEUtils` keeps SwiftIDEUtils’ `@_spi(FixItApplier)` import
+  requirement. Syntax classification is a possible follow-up. Name lookup
+  falls outside the syntax layer.
 - `_TLAPlusSyntaxTestSupport` and `_TLAPlusSyntaxGenericTestSupport` are the
   swift-syntax test support modules renamed.
 - `Tests/TLAPlusParserTest` keeps swift-syntax's `assertParse` harness

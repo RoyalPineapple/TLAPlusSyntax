@@ -49,7 +49,7 @@ targets: [
 | `TLAPlusDiagnostics` | SwiftDiagnostics | Diagnostic types and `DiagnosticsFormatter` |
 | `TLAPlusSyntaxBuilder` | SwiftSyntaxBuilder | Build trees from string interpolation and result builders |
 | `TLAPlusBasicFormat` | SwiftBasicFormat | `formatted()`: spacing, newlines and aligned junction bullets |
-| `TLAPlusIDEUtils` | SwiftIDEUtils | `FixItApplier` |
+| `TLAPlusIDEUtils` | SwiftIDEUtils | `FixItApplier` (SPI) |
 
 ## Guide
 
@@ -212,6 +212,41 @@ for directive in config.directives {
 }
 ```
 
+### Apply a suggested fix
+
+Like SwiftIDEUtils, TLAPlusIDEUtils exposes `FixItApplier` through SPI.
+Opt in explicitly and use the same tree that produced the diagnostics.
+
+```swift
+@_spi(FixItApplier) import TLAPlusIDEUtils
+
+let incomplete = Parser.parseConfigFile(source: "CONSTANT S = {1, 2\nINIT Init\n")
+let problems = ParseDiagnosticsGenerator.diagnostics(for: incomplete)
+let fixed = FixItApplier.applyFixes(from: problems, filterByMessages: nil, to: incomplete)
+assert(fixed == "CONSTANT S = {1, 2}\nINIT Init\n")
+```
+
+### Reparse after an edit
+
+Keep the previous result, including its lookahead ranges. Supply the entire
+updated source and describe the edits using UTF-8 positions in the previous
+tree. Here the editor applies a single edit using the SPI imported above.
+
+```swift
+let original = Parser.parseIncrementally(source: source, parseTransition: nil)
+if let token = original.tree.tokens(viewMode: .sourceAccurate).first(where: { $0.text == "3" }) {
+  let edit = SourceEdit(range: token.trimmedRange, replacement: "10")
+  let updated = FixItApplier.apply(edits: [edit], to: original.tree)
+  let transition = IncrementalParseTransition(
+    previousIncrementalParseResult: original, edits: ConcurrentEdits(edit))
+  let result = Parser.parseIncrementally(source: updated, parseTransition: transition)
+  assert(result.tree.description == updated)
+}
+```
+
+See the [client compatibility checks](Tools/Compatibility) for the imports
+used by each product.
+
 There are three more complete clients in [Examples](Examples):
 
 - [Counter](Examples/Counter) builds a specification and its refinement.
@@ -234,7 +269,10 @@ and for TLA+ the same grouping, on:
 
 The [first-error comparison](Tools/DiagnosticComparison) checks selected
 diagnostic locations and messages and reports differences across a wider
-set of malformed inputs.
+set of malformed inputs. Highlights point to the encountered token even
+when a fix inserts text earlier. A missing label inside a macro includes a
+note at its call. See [diagnostic differences](Documentation/TLATools.md#diagnostics)
+for cases where the reference stops later or reports less detail.
 
 Known acceptance and grouping differences live in the `*.baseline` files next to each tool in
 [Tools](Tools), each with its reason. Against SANY master there is one. In
