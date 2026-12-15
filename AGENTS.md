@@ -23,9 +23,13 @@ a reference already has one.
 
 ## When a problem appears
 
-Stop and question it before you plan a fix. Ask why it happens at all: name
-the assumption behind the symptom and check it against the code, the
-reference tool or a measurement. Propose exemptions, longer limits, skips,
+Stop and question it before you plan a fix. A failing test, a parse
+difference from SANY or a slow build is first a question: why does this
+happen, and should it happen at all? Compare against what the reference or
+the design says must be true. Name the assumption behind the symptom and check
+it in the code, against the reference tool or with a measurement. Always
+prefer a systemic fix, one that removes the cause for every case, over a fix
+for the one case in front of you. Propose exemptions, longer limits, skips,
 baseline entries or workarounds only after the cause is known and cannot be
 fixed.
 
