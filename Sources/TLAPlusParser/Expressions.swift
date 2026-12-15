@@ -770,6 +770,12 @@ extension Parser {
   /// SANY's `LetIn()`: `LET LetDefinitions IN Expression`.
   mutating func parseLetIn() -> RawLetExprSyntax {
     let letKeyword = self.consumeAnyToken()
+    if self.inPlusCal {
+      // pcal.trans puts each statement's expressions in an action `Label ==`,
+      // and SANY's belchDEF after that `==` marks the head of the LET's first
+      // definition. An algorithm has no such `==`, so mark it here.
+      self.belchDEF()
+    }
     var definitions: [RawLetDefinitionListSyntax.Element] = []
     var loopProgress = LoopProgressCondition()
     while self.hasProgressed(&loopProgress) {

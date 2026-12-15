@@ -1,11 +1,14 @@
 #!/bin/sh
 # Compare which PlusCal algorithms TLAPlusParser and its diagnostics accept
-# with which ones the reference translator (pcal.trans) accepts, on the probes
-# the inputs of the retired 0.1 tests and, when given, the algorithms in a checkout of tlaplus/Examples.
+# with which ones the reference translator (pcal.trans) accepts, on the probes,
+# the inputs of the retired 0.1 tests, the algorithms of TLC's model tests
+# (test-model/pcal) and, when given, the algorithms in a checkout of
+# tlaplus/Examples.
 # Usage: Tools/PlusCalComparison/check.sh TLA2TOOLS_JAR [EXAMPLES_DIR]
 # Each file is translated in its own scratch copy, so pcal.trans never
 # rewrites the checked-in file. Differences must be listed in
-# Probes.baseline, LegacyTests.baseline or Examples.baseline as `name<TAB>pcal-rejects` or
+# Probes.baseline, LegacyTests.baseline, PCalTests.baseline or
+# Examples.baseline as `name<TAB>pcal-rejects` or
 # `name<TAB>ours-rejects`.
 set -eu
 # pcal.trans runs inside scratch folders, so the jar path must be absolute.
@@ -65,6 +68,7 @@ PY
 }
 compare Probes "$here/Probes/" "$here"/Probes/*.tla
 compare LegacyTests "$here/LegacyTests/" "$here"/LegacyTests/*.tla
+compare PCalTests "$here/PCalTests/" "$here"/PCalTests/*.tla
 if [ -n "$examples" ]; then
   root=$(cd "$examples" && pwd)
   set --

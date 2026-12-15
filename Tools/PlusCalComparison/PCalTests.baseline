@@ -1,0 +1,13 @@
+# Known differences from pcal.trans (tlaplus master 5e4bb0c) on the PlusCal
+# algorithms of TLC's model tests (test-model/pcal).
+#
+# FairSeq, FairSeq2: `PlusCal options (version 1.5)` lets a uniprocess
+#   algorithm write `fair` before its body (ParseAlgorithm.getAlgorithm, only
+#   when inputVersionNumber is 1.5). TLAPlusParser does not read the PlusCal
+#   options in the module yet, so it has no version 1.5 mode.
+# bug-05-12-10: pcal's translator rejects a call of a procedure that is not
+#   declared. That is name resolution, which TLAPlusSyntax does not do; the
+#   algorithm is well formed.
+FairSeq.tla	ours-rejects
+FairSeq2.tla	ours-rejects
+bug-05-12-10.tla	pcal-rejects
