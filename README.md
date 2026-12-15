@@ -174,9 +174,9 @@ print(next.formatted())
 ### PlusCal
 
 A module keeps embedded PlusCal in comment trivia. Parse the algorithm
-separately to visit or rewrite its statements. `algorithmOffset(in:)`
-finds the algorithm the same way pcal.trans does. Diagnostics include pcal's
-label rules.
+separately to visit or rewrite its statements. Pass the whole module to
+read its PlusCal version and label options. Use `parseAlgorithm(source:)`
+for a standalone algorithm that starts with its marker.
 
 ```swift
 let module = """
@@ -187,12 +187,21 @@ let module = """
   } *)
   ====
   """
-if let offset = Parser.algorithmOffset(in: module) {
-  let algorithm = Parser.parseAlgorithm(
-    source: String(decoding: module.utf8.dropFirst(offset), as: UTF8.self))
+if Parser.algorithmPlacementError(in: module) == nil,
+   let algorithm = Parser.parseAlgorithm(in: module) {
+  let errors = ParseDiagnosticsGenerator.diagnostics(
+    for: algorithm, plusCalOptions: PlusCalOptions(in: module))
+  assert(errors.isEmpty)
   print(algorithm.name.text)  // Loop
 }
 ```
+
+Algorithm positions start at zero. Add `Parser.algorithmOffset(in:)` to
+each diagnostic's UTF-8 offset before looking up its location in the
+module. To save an edit, replace the original algorithm's byte range,
+including its trailing trivia. [PlusCalCounter](Examples/PlusCalCounter)
+shows how to rename a label while preserving the surrounding comment
+and translation. Regenerate the translation separately with pcal.
 
 ### TLC configuration files
 

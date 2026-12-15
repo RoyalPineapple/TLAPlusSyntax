@@ -35,11 +35,13 @@ struct Inspection: Encodable {
   let errors: [String]
 }
 
-/// A file's algorithm, parsed from where pcal's `trans` finds it.
-func parseAlgorithm(in source: String) -> AlgorithmSyntax? {
-  guard let offset = Parser.algorithmOffset(in: source) else { return nil }
-  let utf8 = source.utf8
-  return Parser.parseAlgorithm(source: String(decoding: utf8[utf8.index(utf8.startIndex, offsetBy: offset)...], as: UTF8.self))
+/// A visitor over the module sees a comment. Parse a separate root at the
+/// marker and keep its UTF-8 offset for edits and file-relative diagnostics.
+func parseAlgorithm(in source: String) -> (offset: Int, algorithm: AlgorithmSyntax)? {
+  guard let offset = Parser.algorithmOffset(in: source), let algorithm = Parser.parseAlgorithm(in: source) else {
+    return nil
+  }
+  return (offset, algorithm)
 }
 
 /// A statement list's statements, with C-syntax `{ ... }` blocks opened.
@@ -60,13 +62,13 @@ func inspect(_ source: String) -> Inspection {
   if let placement = Parser.algorithmPlacementError(in: source) {
     errors.append(placement)
   }
-  guard let algorithm = parseAlgorithm(in: source) else {
+  guard let (_, algorithm) = parseAlgorithm(in: source) else {
     return Inspection(
       dialect: nil, fair: nil, body: nil, algorithmName: nil, label: nil,
       translation: hasTranslation(source), errors: errors
     )
   }
-  errors += ParseDiagnosticsGenerator.diagnostics(for: algorithm).map(\.message)
+  errors += ParseDiagnosticsGenerator.diagnostics(for: algorithm, plusCalOptions: PlusCalOptions(in: source)).map(\.message)
 
   let statements = algorithm.body?.statements ?? []
   let sole = statements.count == 1 ? statements.first : nil
@@ -178,7 +180,7 @@ struct PlusCalCounter {
 
       """
     let source = file.description
-    guard !file.hasError, let embedded = parseAlgorithm(in: source), embedded.trimmedDescription == algorithm.trimmedDescription,
+    guard !file.hasError, let (_, embedded) = parseAlgorithm(in: source), embedded.trimmedDescription == algorithm.trimmedDescription,
       inspect(source).errors.isEmpty
     else {
       throw CounterError("The constructed module must hold the algorithm unchanged and pass pcal's checks")
@@ -188,20 +190,33 @@ struct PlusCalCounter {
 
   static func renameLabel(in input: URL, output: URL) throws {
     let source = try String(contentsOf: input, encoding: .utf8)
-    guard let offset = Parser.algorithmOffset(in: source), let algorithm = parseAlgorithm(in: source),
-      hasTranslation(source)
-    else {
+    if let problem = Parser.algorithmPlacementError(in: source) {
+      throw CounterError(problem)
+    }
+    guard let (offset, algorithm) = parseAlgorithm(in: source), hasTranslation(source) else {
       throw CounterError("The input must hold a translated algorithm")
+    }
+    let diagnostics = ParseDiagnosticsGenerator.diagnostics(for: algorithm, plusCalOptions: PlusCalOptions(in: source))
+    if let error = diagnostics.first(where: { $0.diagMessage.severity == .error }) {
+      let file = Parser.parse(source: source)
+      let converter = SourceLocationConverter(fileName: input.path, tree: file)
+      let location = converter.location(for: error.position.advanced(by: offset))
+      throw CounterError("\(location.file):\(location.line):\(location.column): \(error.message)")
     }
     try verifyCounter(algorithm, label: "Advance")
     let renamed = LabelRenamer(from: "Advance", to: "Step").rewrite(algorithm).cast(AlgorithmSyntax.self)
     try verifyCounter(renamed, label: "Step")
 
-    // Splice the edited algorithm into the file. The translation is left as
-    // it is; running pcal's translator again refreshes it.
-    let utf8 = Array(source.utf8)
+    // The original extent includes trailing trivia owned by the last token.
+    // Leave the translation unchanged until the user regenerates it with pcal.
+    var edited = Array(source.utf8)
     let end = offset + algorithm.totalLength.utf8Length
-    let edited = utf8[..<offset] + Array(renamed.description.utf8) + utf8[end...]
+    edited.replaceSubrange(offset..<end, with: renamed.syntaxTextBytes)
+    let result = String(decoding: edited, as: UTF8.self)
+    guard !Parser.parse(source: result).hasError, let (_, reparsed) = parseAlgorithm(in: result) else {
+      throw CounterError("The edited module or its embedded algorithm could not be read")
+    }
+    try verifyCounter(reparsed, label: "Step")
     try Data(edited).write(to: output, options: .atomic)
     print("label renamed; translation unchanged")
   }
