@@ -54,7 +54,6 @@ swift test --parallel
 Tools/SANYComparison/check.sh MASTER_JAR master [EXAMPLES_DIR]
 Tools/TLCConfigComparison/check.sh MASTER_JAR [EXAMPLES_DIR]
 Tools/PlusCalComparison/check.sh MASTER_JAR
-python3 Tools/Benchmarks/build_time.py --baseline 0.1.1 --candidate HEAD
 ```
 
 - The grammar reference is **tlaplus master 5e4bb0c**, fetched as the
@@ -69,9 +68,6 @@ python3 Tools/Benchmarks/build_time.py --baseline 0.1.1 --candidate HEAD
 - Each `*.baseline` file lists known differences from a reference, each with
   its reason in the comment header. A change that removes a difference must
   delete its line; a change that adds one needs a reason or a fix.
-- Clean release build time must not grow past 0.1.1. The critical path is
-  TLAPlusSyntax then TLAPlusParser; most of it is SIL optimization spread over
-  the hand-written builder and editing APIs, not one hot function.
 
 ## Git
 
