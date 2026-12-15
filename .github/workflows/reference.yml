@@ -25,6 +25,9 @@ jobs:
           cd .build/reference
           curl -fsSL --retry 3 https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar -o tla2tools.jar
           echo '936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88  tla2tools.jar' | sha256sum -c -
+          # The grammar reference: tlaplus master 5e4bb0c, as a timestamped snapshot.
+          curl -fsSL --retry 3 https://central.sonatype.com/repository/maven-snapshots/org/lamport/tla2tools/1.8.0-SNAPSHOT/tla2tools-1.8.0-20261215.021118-145.jar -o tla2tools-master.jar
+          echo '0f70c7ee7842c626260664782c6076ec3eff86c3afa8b0cdb457b6d719f3bba0  tla2tools-master.jar' | sha256sum -c -
           base=https://raw.githubusercontent.com
           for file in modules except jlist; do
             curl -fsSL --retry 3 "$base/tlaplus/rfcs/f917f9c83769b99253d04f089fd40a3d9efd1beb/language_standard/tests/tlaplus_syntax/$file.txt" -o "corpus/$file.txt"
@@ -43,7 +46,9 @@ jobs:
         run: python3 Tools/Conformance/PlusCal/Procedures/check.py --jar .build/reference/tla2tools.jar
       - name: Check SANY grammar controls
         run: swift Tools/Conformance/Models/check.swift .build/reference/tla2tools.jar
-      - name: Compare parse trees with SANY
-        run: Tools/SANYComparison/check.sh .build/reference/tla2tools.jar v1.7.4
-      - name: Compare PlusCal acceptance with pcal.trans
-        run: Tools/PlusCalComparison/check.sh .build/reference/tla2tools.jar
+      - name: Compare parse trees with SANY master
+        run: Tools/SANYComparison/check.sh .build/reference/tla2tools-master.jar master
+      - name: Compare configuration files with TLC master
+        run: Tools/TLCConfigComparison/check.sh .build/reference/tla2tools-master.jar
+      - name: Compare PlusCal acceptance with pcal.trans master
+        run: Tools/PlusCalComparison/check.sh .build/reference/tla2tools-master.jar
