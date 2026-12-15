@@ -26,12 +26,14 @@ if [[ ! -f "$control" || ! -x "$control" ]]; then
   echo "Missing PlusCalSequenceControl executable: $control" >&2
   exit 1
 fi
+# KeyValueStore/KVsnap is left out: SANY master rejects its `SUBSET Key \ { {} }`
+# (see Tools/PlusCalComparison/Examples.baseline).
 for path in LearnProofs/AddTwo LearnProofs/FindHighest byzpaxos/Consensus \
     TeachingConcurrency/Simple TeachingConcurrency/SimpleRegular \
     LoopInvariance/SumSequence locks_auxiliary_vars/Lock locks_auxiliary_vars/Peterson \
     MisraReachability/Reachable barriers/Barriers LoopInvariance/Quicksort LoopInvariance/BinarySearch \
     byzpaxos/BPConProof byzpaxos/PConProof byzpaxos/VoteProof \
-    KeyValueStore/KVsnap MisraReachability/ParReach echo/Echo ewd687a/EWD687aPlusCal ewd998/EWD998PCal \
+    MisraReachability/ParReach echo/Echo ewd687a/EWD687aPlusCal ewd998/EWD998PCal \
     SlushProtocol/Slush DiningPhilosophers/DiningPhilosophers MultiPaxos-SMR/MultiPaxos \
     N-Queens/QueensPluscal LeastCircularSubstring/LeastCircularSubstring \
     TLC/TLCMC dag-consensus/Sailfish transaction_commit/2PCwithBTM \

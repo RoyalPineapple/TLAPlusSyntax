@@ -1,4 +1,0 @@
-module CTreeSitter {
-  header "shim.h"
-  export *
-}

@@ -1,5 +1,8 @@
 import Foundation
+import TLAPlusBasicFormat
+import TLAPlusDiagnostics
 import TLAPlusParser
+import TLAPlusParserDiagnostics
 import TLAPlusSyntax
 
 struct FileRecord: Encodable, Sendable {
@@ -11,52 +14,39 @@ struct FileRecord: Encodable, Sendable {
   var noDiagnostics = false
   var diagnostics: [Diagnostic] = []
   var firstFailure: Failure?
+  /// No diagnostics, and the file holds one complete module.
   var strictTypedModule = false
+  /// The tree prints the input's bytes.
   var byteEquality = false
+  /// The tokens' trivia and text, concatenated, are the input's bytes.
   var tokenByteEquality = false
+  /// Every token's position is where the previous one ends.
   var tokenPositions = false
+  /// A SyntaxVisitor visits every token, in order, with balanced callbacks.
   var traversal = false
+  /// With all trivia removed and BasicFormat applied, the file reparses
+  /// without diagnostics to the same tokens.
+  var formatRoundTrip = false
   var edit = EditReport(status: .notAttempted)
   var sany: SANYReport
 }
 
 struct Diagnostic: Encodable, Sendable {
-  let code: String
   let message: String
   let range: ByteRange
-
-  init(_ diagnostic: ParseDiagnostic) {
-    code = diagnostic.code
-    message = diagnostic.message
-    range = ByteRange(diagnostic.range)
-  }
 }
 
 struct ByteRange: Encodable, Sendable {
   let start: Int
   let end: Int
-
-  init(_ range: Range<Int>) {
-    start = range.lowerBound
-    end = range.upperBound
-  }
 }
 
 struct Failure: Encodable, Sendable {
-  struct FollowingToken: Sendable {
-    let text: String
-    let offset: Int
-  }
-
+  /// The first diagnostic's message.
   let family: String
-  let offset: Int?
-  let tokenKind: String?
+  let offset: Int
+  /// The source token at the diagnostic.
   let token: String?
-  var followingToken: FollowingToken?
-
-  private enum CodingKeys: String, CodingKey {
-    case family, offset, tokenKind, token
-  }
 }
 
 struct EditReport: Encodable, Sendable {
@@ -64,384 +54,201 @@ struct EditReport: Encodable, Sendable {
     case notAttempted, noCandidate, failed, verified
   }
 
-  let status: Status
+  var status: Status
   var originalRange: ByteRange?
   var spelling: String?
   var failure: String?
 }
 
-private struct Candidate {
-  let original: ExprSyntax
-  let replacement: ExprSyntax
-  let spelling: [UInt8]
-
-  var text: String { String(decoding: spelling, as: UTF8.self) }
-
-  init(original: ExprSyntax, atom: ExprSyntax, token: TokenSyntax) {
-    self.init(original: original, replacement: .parentheses(atom), spelling: token.spelling)
-  }
-
-  init(original: ExprSyntax, replacement: ExprSyntax, spelling: [UInt8]) {
-    self.original = original
-    self.replacement = replacement
-    self.spelling = spelling
-  }
-}
-
-private final class AuditVisitor: SyntaxVisitor {
-  var expressions: [SyntaxIdentifier] = []
-  var activeExpressions: [SyntaxIdentifier] = []
+/// Counts visits, checking that every token is visited once, in order, and
+/// that callbacks balance.
+private final class TraversalCheck: SyntaxAnyVisitor {
   var tokens: [SyntaxIdentifier] = []
-  var finishedTokens: [SyntaxIdentifier] = []
+  var depth = 0
   var balanced = true
-  var integerCandidate: Candidate?
-  var fallbackCandidate: Candidate?
 
-  override func visit(_ node: ExprSyntax) -> SyntaxVisitorContinueKind {
-    expressions.append(node.id)
-    activeExpressions.append(node.id)
-    if integerCandidate == nil,
-      let integer = node.as(IntegerLiteralExprSyntax.self),
-      let value = UInt(integer.literal.text), String(value) == integer.literal.text
-    {
-      integerCandidate = Candidate(original: node, atom: .integer(value), token: integer.literal)
-    }
-    if fallbackCandidate == nil {
-      if let boolean = node.as(BooleanLiteralExprSyntax.self) {
-        let token = boolean.literal
-        if token.text == "TRUE" || token.text == "FALSE" {
-          fallbackCandidate = Candidate(original: node, atom: .boolean(token.text == "TRUE"), token: token)
-        }
-      } else if node.expressionKind == .reference, node.parent?.kind == .operatorDeclaration,
-        let reference = node.as(DeclReferenceExprSyntax.self),
-        let name = try? IdentifierSyntax(validating: reference.baseName.text)
-      {
-        fallbackCandidate = Candidate(original: node, atom: .reference(name), token: reference.baseName)
-      }
-    }
+  override func visitAny(_ node: Syntax) -> SyntaxVisitorContinueKind {
+    depth += 1
+    if node.is(TokenSyntax.self) { tokens.append(node.id) }
     return .visitChildren
   }
 
-  override func visitPost(_ node: ExprSyntax) {
-    if activeExpressions.popLast() != node.id { balanced = false }
-  }
-
-  override func visit(_ node: TokenSyntax) -> SyntaxVisitorContinueKind {
-    tokens.append(node.id)
-    return .visitChildren
-  }
-
-  override func visitPost(_ node: TokenSyntax) {
-    finishedTokens.append(node.id)
+  override func visitAnyPost(_ node: Syntax) {
+    depth -= 1
+    if depth < 0 { balanced = false }
   }
 }
 
-func inspect(_ bytes: [UInt8], record: inout FileRecord) -> [UInt8]? {
-  let file = Parser.parse(source: bytes)
-  let tokens = file.tokens(viewMode: .sourceAccurate)
-  let module = try? file.requireSingleCompleteModule()
-  record.byteCount = bytes.count
-  record.noDiagnostics = file.diagnostics.isEmpty
-  record.diagnostics = file.diagnostics.map(Diagnostic.init)
-  record.strictTypedModule = module != nil
-  record.module = module?.name.text
-  record.byteEquality = file.syntaxTextBytes == bytes
-  record.tokenByteEquality = tokens.flatMap { $0.leadingTrivia + $0.spelling } == bytes
-  record.tokenPositions = validatePositions(of: tokens, in: bytes.count)
-  record.firstFailure = firstFailure(in: file.diagnostics, tokens: tokens, strict: module != nil)
+/// The edit target: the first number literal; failing that, the first
+/// string literal, `TRUE`/`FALSE` or bare name in a position where a
+/// parenthesized expression means the same (an operand, a junction item, a
+/// definition body).
+private final class CandidateFinder: SyntaxVisitor {
+  var number: ExprSyntax?
+  var fallback: ExprSyntax?
 
-  let visitor = AuditVisitor(viewMode: .sourceAccurate)
-  visitor.walk(file)
-  let tokenIDs = tokens.map(\.id)
-  record.traversal = visitor.balanced && visitor.activeExpressions.isEmpty
-    && visitor.expressions == expressionIDs(in: Syntax(file))
-    && visitor.tokens == tokenIDs && visitor.finishedTokens == tokenIDs
-
-  guard let module, record.byteEquality, record.tokenByteEquality, record.tokenPositions, record.traversal
-  else { return nil }
-  let existingCandidate = visitor.integerCandidate ?? visitor.fallbackCandidate
-  let preferredCandidate = existingCandidate ?? additionalCandidate(in: module, source: bytes)
-  if preferredCandidate == nil, isSeparatorWrapper(module) {
-    return editWrapper(module, source: bytes, record: &record)
+  private func isValuePosition(_ node: ExprSyntax) -> Bool {
+    guard let parent = node.parent else { return false }
+    return parent.is(InfixOperatorExprSyntax.self) || parent.is(PrefixOperatorExprSyntax.self)
+      || parent.is(PostfixOperatorExprSyntax.self) || parent.is(IfExprSyntax.self)
+      || parent.is(ConjunctionItemSyntax.self) || parent.is(DisjunctionItemSyntax.self)
+      || parent.is(ParenExprSyntax.self) || parent.is(OperatorDeclSyntax.self) || parent.is(FunctionDeclSyntax.self)
   }
-  guard let candidate = preferredCandidate ?? qualifiedDefinitionCandidate(in: module, source: bytes) else {
+
+  override func visit(_ node: NumberLiteralExprSyntax) -> SyntaxVisitorContinueKind {
+    if number == nil { number = ExprSyntax(node) }
+    return .skipChildren
+  }
+
+  override func visit(_ node: StringLiteralExprSyntax) -> SyntaxVisitorContinueKind {
+    if fallback == nil, isValuePosition(ExprSyntax(node)) { fallback = ExprSyntax(node) }
+    return .skipChildren
+  }
+
+  override func visit(_ node: GeneralIdentifierExprSyntax) -> SyntaxVisitorContinueKind {
+    if fallback == nil, node.prefixElements.isEmpty, let name = node.name, case .identifier(let text) = name.tokenKind, text != "@",
+      isValuePosition(ExprSyntax(node))
+    {
+      fallback = ExprSyntax(node)
+    }
+    return .skipChildren
+  }
+}
+
+private final class Parenthesizer: SyntaxRewriter {
+  let target: SyntaxIdentifier
+
+  init(target: SyntaxIdentifier) {
+    self.target = target
+    super.init(viewMode: .sourceAccurate)
+  }
+
+  override func visitAny(_ node: Syntax) -> Syntax? {
+    guard node.id == target, let expression = node.as(ExprSyntax.self) else { return nil }
+    return Syntax(
+      ParenExprSyntax(
+        leftParen: .leftParenToken(leadingTrivia: expression.leadingTrivia),
+        expression: expression.trimmed,
+        rightParen: .rightParenToken(trailingTrivia: expression.trailingTrivia)
+      )
+    )
+  }
+}
+
+/// The edit for a module with no expression candidate: a `----` separator
+/// line before the outer module's `====`.
+private final class SeparatorAppender: SyntaxRewriter {
+  override func visit(_ node: SourceFileSyntax) -> SourceFileSyntax {
+    let module = node.module
+    var units = Array(module.units)
+    units.append(DeclSyntax(SeparatorDeclSyntax(separator: .separator("----", leadingTrivia: module.moduleEnd.leadingTrivia))))
+    let changed = module
+      .with(\.units, UnitListSyntax(units))
+      .with(\.moduleEnd, module.moduleEnd.with(\.leadingTrivia, .newline))
+    return node.with(\.module, changed)
+  }
+}
+
+/// Removes all trivia, for the format round trip.
+private final class TriviaRemover: SyntaxRewriter {
+  override func visit(_ token: TokenSyntax) -> TokenSyntax {
+    token.with(\.leadingTrivia, []).with(\.trailingTrivia, [])
+  }
+}
+
+private func diagnose(_ file: SourceFileSyntax) -> [TLAPlusDiagnostics.Diagnostic] {
+  ParseDiagnosticsGenerator.diagnostics(for: file)
+}
+
+private func tokenTexts(_ file: SourceFileSyntax) -> [String] {
+  file.tokens(viewMode: .sourceAccurate).map(\.text)
+}
+
+/// Fills `record` for `source` and returns the edited bytes when the edit
+/// was verified.
+func inspect(_ source: [UInt8], record: inout FileRecord) -> [UInt8]? {
+  record.byteCount = source.count
+  let file = source.withUnsafeBufferPointer { Parser.parse(source: $0) }
+  let diagnostics = diagnose(file)
+  record.module = file.module.header.name.presence == .missing ? nil : file.module.header.name.text
+  record.noDiagnostics = diagnostics.isEmpty
+  record.diagnostics = diagnostics.map {
+    Diagnostic(
+      message: $0.message,
+      range: ByteRange(start: $0.position.utf8Offset, end: $0.position.utf8Offset)
+    )
+  }
+  if let first = diagnostics.min(by: { $0.position < $1.position }) {
+    let token = file.token(at: first.position)
+    record.firstFailure = Failure(family: first.message, offset: first.position.utf8Offset, token: token?.text)
+  }
+  record.strictTypedModule = diagnostics.isEmpty && !file.hasError
+
+  // Tree fidelity.
+  record.byteEquality = file.syntaxTextBytes == source
+  let tokens = Array(file.tokens(viewMode: .sourceAccurate))
+  record.tokenByteEquality = tokens.flatMap { Array($0.syntaxTextBytes) } == source
+  var offset = 0
+  var positionsMatch = true
+  for token in tokens {
+    if token.position.utf8Offset != offset { positionsMatch = false }
+    offset = token.endPosition.utf8Offset
+  }
+  record.tokenPositions = positionsMatch && offset == source.count
+  let traversal = TraversalCheck(viewMode: .sourceAccurate)
+  traversal.walk(file)
+  record.traversal = traversal.balanced && traversal.depth == 0 && traversal.tokens == tokens.map(\.id)
+
+  guard record.strictTypedModule else {
+    return nil
+  }
+
+  // Format round trip.
+  let stripped = TriviaRemover(viewMode: .sourceAccurate).rewrite(file).cast(SourceFileSyntax.self)
+  let formatted = stripped.formatted().cast(SourceFileSyntax.self)
+  let reparsed = Parser.parse(source: formatted.description)
+  record.formatRoundTrip = diagnose(reparsed).isEmpty && tokenTexts(reparsed) == tokenTexts(file)
+
+  // Edit.
+  let finder = CandidateFinder(viewMode: .sourceAccurate)
+  finder.walk(file)
+  let editedBytes: [UInt8]
+  var expected = source
+  var report: EditReport
+  let check: (SourceFileSyntax) -> Bool
+  if let candidate = finder.number ?? finder.fallback {
+    let start = candidate.positionAfterSkippingLeadingTrivia.utf8Offset
+    let end = candidate.endPositionBeforeTrailingTrivia.utf8Offset
+    report = EditReport(
+      status: .failed, originalRange: ByteRange(start: start, end: end), spelling: candidate.trimmedDescription
+    )
+    editedBytes = Parenthesizer(target: candidate.id).rewrite(file).syntaxTextBytes
+    expected.insert(UInt8(ascii: ")"), at: end)
+    expected.insert(UInt8(ascii: "("), at: start)
+    check = {
+      $0.token(at: AbsolutePosition(utf8Offset: start))?.parent?.as(ParenExprSyntax.self)?.expression
+        .trimmedDescription == candidate.trimmedDescription
+    }
+  } else if file.module.moduleEnd.presence == .present {
+    let start = file.module.moduleEnd.positionAfterSkippingLeadingTrivia.utf8Offset
+    report = EditReport(status: .failed, originalRange: ByteRange(start: start, end: start), spelling: "----")
+    editedBytes = SeparatorAppender(viewMode: .sourceAccurate).rewrite(file).syntaxTextBytes
+    expected.insert(contentsOf: Array("----\n".utf8), at: start)
+    check = { $0.module.units.last?.is(SeparatorDeclSyntax.self) == true }
+  } else {
     record.edit = EditReport(status: .noCandidate)
     return nil
   }
-  let range = candidate.original.trimmedRange
-  let offsets = range.lowerBound.utf8Offset..<range.upperBound.utf8Offset
-  do {
-    let edited = try verifyEdit(candidate, at: offsets, in: module, source: bytes)
-    record.edit = EditReport(status: .verified, originalRange: ByteRange(offsets), spelling: candidate.text)
-    return edited
-  } catch {
-    record.edit = EditReport(
-      status: .failed, originalRange: ByteRange(offsets), spelling: candidate.text,
-      failure: String(describing: error)
-    )
-    return nil
+  let editedFile = Parser.parse(source: String(decoding: editedBytes, as: UTF8.self))
+  if editedBytes != expected {
+    report.failure = "The edit changed bytes other than the inserted ones"
+  } else if !diagnose(editedFile).isEmpty {
+    report.failure = "The edited file has diagnostics"
+  } else if !check(editedFile) {
+    report.failure = "The edited file does not reparse with the edit"
+  } else {
+    report.status = .verified
   }
-}
-
-private func isSeparatorWrapper(_ module: ModuleSyntax) -> Bool {
-  if case .some(.extends) = module.declarations.first,
-    module.declarations.dropFirst().allSatisfy({ declaration in
-      let member = if case .local(let local) = declaration { local.declaration } else { declaration }
-      switch member {
-      case .definition, .function:
-        return true
-      default:
-        return false
-      }
-    })
-  {
-    return true
-  }
-
-  var instances = 0
-  for declaration in module.declarations {
-    switch declaration {
-    case .instance, .unnamedInstance:
-      instances += 1
-    case .extends, .constants, .variables:
-      break
-    default:
-      return false
-    }
-  }
-  return instances == 1
-}
-
-private func editWrapper(_ module: ModuleSyntax, source: [UInt8], record: inout FileRecord) -> [UInt8]? {
-  var insertion: ByteRange?
-  do {
-    let children = module.children(viewMode: .sourceAccurate)
-    guard let declarations = children.first(where: { $0.kind == .declarationList }),
-      let closing = children.compactMap({ TokenSyntax($0) }).last(where: {
-        $0.tokenKind == .delimiter && $0.spelling.first == 61
-      })
-    else { throw CorpusError("Could not locate the wrapper's declarations and closing delimiter.") }
-    let earlier = declarations.children(viewMode: .sourceAccurate)
-    let offset = closing.position.utf8Offset
-    guard earlier.count == module.declarations.count, offset >= 0, offset <= source.count else {
-      throw CorpusError("The wrapper declarations did not match their source layout.")
-    }
-    insertion = ByteRange(offset..<offset)
-    var expected = source
-    expected.insert(contentsOf: "\n----\n".utf8, at: offset)
-
-    let changed = try insertingSeparator(in: module)
-    let edited = changed.syntaxTextBytes
-    guard edited == expected, changed.tokens().flatMap({ $0.leadingTrivia + $0.spelling }) == expected,
-      changed.id != module.id, changed.node(at: closing.id) == nil,
-      hasAppendedSeparator(changed, after: earlier)
-    else { throw CorpusError("Appending a separator changed the wrapper outside its expected insertion.") }
-
-    let reparsed = try Parser.parse(source: edited).requireSingleCompleteModule()
-    guard reparsed.name.text == module.name.text, reparsed.syntaxTextBytes == expected,
-      hasAppendedSeparator(reparsed, after: earlier)
-    else { throw CorpusError("The appended wrapper separator did not survive strict reparsing.") }
-    record.edit = EditReport(status: .verified, originalRange: insertion, spelling: "----")
-    return edited
-  } catch {
-    record.edit = EditReport(
-      status: .failed, originalRange: insertion, spelling: "----", failure: String(describing: error)
-    )
-    return nil
-  }
-}
-
-private func hasAppendedSeparator(_ module: ModuleSyntax, after earlier: [Syntax]) -> Bool {
-  guard module.declarations.count == earlier.count + 1,
-    case .some(.separator(let separator)) = module.declarations.last,
-    separator.text == "----",
-    let list = module.children(viewMode: .sourceAccurate).first(where: { $0.kind == .declarationList })
-  else { return false }
-  let children = list.children(viewMode: .sourceAccurate)
-  return children.count == earlier.count + 1 && zip(earlier, children.dropLast()).allSatisfy { before, after in
-    before.kind == after.kind && before.syntaxTextBytes == after.syntaxTextBytes
-  }
-}
-
-private func firstFailure(in diagnostics: [ParseDiagnostic], tokens: [TokenSyntax], strict: Bool) -> Failure? {
-  if let first = diagnostics.min(by: { $0.range.lowerBound < $1.range.lowerBound }) {
-    let offset = first.range.lowerBound
-    let index = tokens.firstIndex {
-      $0.trimmedRange.upperBound.utf8Offset > offset || $0.trimmedRange.lowerBound.utf8Offset >= offset
-    }
-    let token = index.map { tokens[$0] }
-    let following = index.map { $0 + 1 }.flatMap { tokens.indices.contains($0) ? tokens[$0] : nil }
-    return Failure(
-      family: first.code, offset: offset,
-      tokenKind: token.map { String(describing: $0.tokenKind) },
-      token: token.map { $0.tokenKind == .endOfFile ? "<eof>" : $0.text },
-      followingToken: following.map { Failure.FollowingToken(text: $0.text, offset: $0.trimmedRange.lowerBound.utf8Offset) }
-    )
-  }
-  return strict ? nil : Failure(family: "strictModuleRejected", offset: nil, tokenKind: nil, token: nil)
-}
-
-private func validatePositions(of tokens: [TokenSyntax], in byteCount: Int) -> Bool {
-  var cursor = 0
-  var eofCount = 0
-  for token in tokens {
-    let start = cursor + token.leadingTrivia.count
-    let end = start + token.spelling.count
-    guard token.position.utf8Offset == cursor,
-      token.trimmedRange.lowerBound.utf8Offset == start, token.trimmedRange.upperBound.utf8Offset == end
-    else { return false }
-    if token.tokenKind == .endOfFile { eofCount += 1 }
-    cursor = end
-  }
-  return cursor == byteCount && eofCount == 1 && tokens.last?.tokenKind == .endOfFile
-}
-
-private func expressionIDs(in root: Syntax) -> [SyntaxIdentifier] {
-  var pending = [root]
-  var ids: [SyntaxIdentifier] = []
-  while let node = pending.popLast() {
-    if case .expression = node.kind { ids.append(node.id) }
-    pending.append(contentsOf: node.children(viewMode: .sourceAccurate).reversed())
-  }
-  return ids
-}
-
-private func additionalCandidate(in module: ModuleSyntax, source: [UInt8]) -> Candidate? {
-  // Keep the existing integer, boolean and definition-reference edit selections.
-  var pending = [Syntax(module)]
-  while let node = pending.popLast() {
-    if let expression = ExprSyntax(node) {
-      if let reference = expression.as(DeclReferenceExprSyntax.self), isValueReference(reference),
-        let name = try? IdentifierSyntax(validating: reference.baseName.text)
-      {
-        return Candidate(original: expression, atom: .reference(name), token: reference.baseName)
-      }
-
-      let isQualifiedPredicate = expression.expressionKind == .qualifiedReference
-        && node.parent?.kind == .expression(.quantified)
-      let isDefinitionTuple = expression.expressionKind == .tuple
-        && (node.parent?.kind == .operatorDeclaration || node.parent?.kind == .functionDeclaration)
-      if expression.expressionKind == .stringLiteral || expression.expressionKind == .builtinSet || isDefinitionTuple || isQualifiedPredicate,
-        let candidate = exactLiteralCandidate(expression, source: source)
-      {
-        return candidate
-      }
-    }
-    pending.append(contentsOf: node.children(viewMode: .sourceAccurate).reversed())
-  }
-  return nil
-}
-
-private func qualifiedDefinitionCandidate(in module: ModuleSyntax, source: [UInt8]) -> Candidate? {
-  for declaration in module.operatorDeclarations {
-    if let reference = declaration.body.as(QualifiedReferenceExprSyntax.self),
-      reference.member.tokenKind == .identifier,
-      let candidate = exactLiteralCandidate(reference.expression, source: source)
-    {
-      return candidate
-    }
-  }
-  return nil
-}
-
-private func isValueReference(_ reference: DeclReferenceExprSyntax) -> Bool {
-  guard let parent = reference.parent else { return false }
-  switch parent.kind {
-  case .functionDeclaration, .recordField, .quantifierBinding,
-    .expression(.infix), .expression(.prefix), .expression(.prime), .expression(.conditional),
-    .expression(.junctionList), .expression(.parentheses), .expression(.tuple), .expression(.setEnumeration),
-    .expression(.functionSet), .expression(.setFilter), .expression(.setMap):
-    return true
-  case .expression(.functionEvaluation):
-    return parent.as(FunctionEvaluationExprSyntax.self).map { $0.base.id != reference.id } ?? false
-  default:
-    return false
-  }
-}
-
-private func exactLiteralCandidate(_ original: ExprSyntax, source: [UInt8]) -> Candidate? {
-  let range = original.trimmedRange
-  let start = range.lowerBound.utf8Offset
-  let end = range.upperBound.utf8Offset
-  guard start >= 0, start < end, end <= source.count,
-    original.tokens().dropFirst().allSatisfy({ !$0.leadingTrivia.contains(40) && !$0.leadingTrivia.contains(92) })
-  else { return nil }
-  let spelling = Array(source[start..<end])
-
-  // Parse the wrapper around the original spelling to preserve escapes and interior spacing.
-  let wrapped = Array("---- MODULE EditCandidate ----\nValue == (".utf8) + spelling + Array(")\n====\n".utf8)
-  let file = Parser.parse(source: wrapped)
-  guard let module = try? file.requireSingleCompleteModule(),
-    let group = module.operatorDeclarations.first?.body.as(ParenthesizedExprSyntax.self),
-    group.element.expressionKind == original.expressionKind, group.element.syntaxTextBytes == spelling
-  else { return nil }
-  return Candidate(original: original, replacement: group.expression, spelling: spelling)
-}
-
-private func verifyEdit(
-  _ candidate: Candidate, at range: Range<Int>, in module: ModuleSyntax, source: [UInt8]
-) throws -> [UInt8] {
-  guard range.lowerBound >= 0, range.upperBound <= source.count,
-    source[range].elementsEqual(candidate.spelling),
-    module.node(at: candidate.original.id) == Syntax(candidate.original)
-  else { throw CorpusError("The selected occurrence did not match its source range.") }
-
-  var expected = source
-  expected.insert(41, at: range.upperBound)
-  expected.insert(40, at: range.lowerBound)
-  let changed = try module.replacing(candidate.original.id, with: candidate.replacement)
-  guard changed.syntaxTextBytes == expected, changed.node(at: candidate.original.id) == nil,
-    changed.tokens().flatMap({ $0.leadingTrivia + $0.spelling }) == expected
-  else { throw CorpusError("The structural edit changed bytes beyond the expected parentheses.") }
-
-  let edited = changed.syntaxTextBytes
-  let reparsed = try Parser.parse(source: edited).requireSingleCompleteModule()
-  guard reparsed.name.text == module.name.text, reparsed.syntaxTextBytes == edited,
-    containsEditedOccurrence(in: reparsed, candidate: candidate, at: range)
-  else { throw CorpusError("The expected typed occurrence was absent after reparsing.") }
-  if !hasSameShape(module, as: reparsed, ignoringGroupAt: candidate.original.id) {
-    throw CorpusError("Grouping the selected occurrence changed the surrounding parse.")
-  }
-  return edited
-}
-
-private func containsEditedOccurrence(in module: ModuleSyntax, candidate: Candidate, at range: Range<Int>) -> Bool {
-  var pending = [Syntax(module)]
-  while let node = pending.popLast() {
-    if node.positionAfterSkippingLeadingTrivia.utf8Offset == range.lowerBound,
-      let group = node.as(ParenthesizedExprSyntax.self),
-      group.endPosition.utf8Offset == range.upperBound + 2,
-      group.element.expressionKind == candidate.original.expressionKind,
-      group.element.syntaxTextBytes == candidate.spelling
-    {
-      return true
-    }
-    pending.append(contentsOf: node.children(viewMode: .sourceAccurate).reversed())
-  }
-  return false
-}
-
-private func hasSameShape(_ original: ModuleSyntax, as edited: ModuleSyntax, ignoringGroupAt target: SyntaxIdentifier)
-  -> Bool
-{
-  var pending = [(Syntax(original), Syntax(edited))]
-  while let (before, after) = pending.popLast() {
-    let comparable: Syntax
-    if before.id == target {
-      guard let group = after.as(ParenthesizedExprSyntax.self) else { return false }
-      comparable = Syntax(group.element)
-    } else {
-      comparable = after
-    }
-
-    guard before.kind == comparable.kind else { return false }
-    if let token = before.as(TokenSyntax.self), token.spelling != comparable.as(TokenSyntax.self)?.spelling {
-      return false
-    }
-    let children = before.children(viewMode: .sourceAccurate)
-    let editedChildren = comparable.children(viewMode: .sourceAccurate)
-    guard children.count == editedChildren.count else { return false }
-    pending.append(contentsOf: zip(children, editedChildren))
-  }
-  return true
+  record.edit = report
+  return report.status == .verified ? editedBytes : nil
 }

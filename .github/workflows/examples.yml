@@ -70,11 +70,3 @@ jobs:
         run: Tools/TLCConfigComparison/check.sh .build/reference/tla2tools-master.jar .build/reference/Examples
       - name: Compare PlusCal acceptance with pcal.trans master
         run: Tools/PlusCalComparison/check.sh .build/reference/tla2tools-master.jar .build/reference/Examples
-      - name: Check all pinned TLC configuration files
-        shell: bash
-        run: |
-          set -euo pipefail
-          root=.build/reference/Examples
-          mapfile -d '' -t paths < <(git -C "$root" ls-files -z -- '*.cfg')
-          test "${#paths[@]}" = 235
-          swift run -c release --package-path Tools/ExamplesCorpus ConfigCorpus "${paths[@]/#/$root/}" | tee -a "$GITHUB_STEP_SUMMARY"

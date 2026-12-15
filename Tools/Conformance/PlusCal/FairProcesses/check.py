@@ -18,14 +18,10 @@ from Macros import check as reference
 
 
 CASES = {
-    "KVsnap": (
-        "KeyValueStore",
-        "c05c349c4b3f07e06781e2666e73f5ed6c1185d7cc6998c852a6eebd80894582",
-        (rb"snapshotStore = [k \in Key |-> NoVal],", rb"snapshotStore = ([k \in Key |-> NoVal]),"),
-        (rb"snapshotStore = [self \in TxId |-> [k \in Key |-> NoVal]]",
-         rb"snapshotStore = [self \in TxId |-> ([k \in Key |-> NoVal])]"),
-        (rb"\A self \in TxId : WF_vars(t(self))",),
-    ),
+    # KVsnap is not checked: SANY master, the grammar reference, rejects its
+    # `SUBSET Key \ { {} }` (prefix SUBSET as an operand of \), so the
+    # parser reports a precedence conflict and makes no edit
+    # (Tools/PlusCalComparison/Examples.baseline).
     "ParReach": (
         "MisraReachability",
         "9d830d1f015a7ec320c4a93ea2af4287ee886caa09acbf1ca6434fa2d7ef9d3c",
@@ -56,10 +52,6 @@ CASES = {
     ),
 }
 DEPENDENCIES = {
-    "KVsnap": (
-        ("Util.tla", "7ffa38a940992bec344fe7d033e9ac7acc85e0180aeacee59512a26807e14254"),
-        ("ClientCentric.tla", "f3c6e377229e0aeeefbc50dcb4c39805c6aeae88e81376edd3f4765be456c1ba"),
-    ),
     "ParReach": (
         ("Reachability.tla", "00d8f9751c26e8eb5fd542fa569b123ff6fb961e71325f4765887dc3b4d1dfae"),
         ("Reachable.tla", "4ebb3f079b1bb76361b0473b26b8c833dedf6b0437f422b7b02c4514dcf32a12"),
@@ -172,7 +164,7 @@ def main():
     parser.add_argument("--jar", required=True, type=Path, help="Official v1.7.4 tla2tools.jar")
     parser.add_argument("--corpus", required=True, type=Path, help="Pinned tlaplus/Examples checkout")
     parser.add_argument("--edited-directory", required=True, type=Path,
-                        help="Edited KVsnap.tla, ParReach.tla, EWD687aPlusCal.tla, EWD998PCal.tla and Echo.tla")
+                        help="Edited ParReach.tla, EWD687aPlusCal.tla, EWD998PCal.tla and Echo.tla")
     parser.add_argument("--tlaps-library", type=Path, help="TLAPS library, default tlapm/library beside the JAR")
     parser.add_argument("--community-modules", type=Path, help="CommunityModules, default community beside the JAR")
     parser.add_argument("--extra-library", required=True, type=Path,

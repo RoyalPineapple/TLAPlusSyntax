@@ -41,6 +41,11 @@ public struct TokenDiagnostic: Hashable, Sendable {
     /// SANY's `QEDStep()` and `Step()`: "step's number has bad level", on
     /// the step number.
     case invalidStepLevel
+    /// SANY's `checkIndentation`: "Item at ... is not properly indented
+    /// inside conjunction or disjunction list item at ...", on the first
+    /// token of a junction item that does not lie right of the item's
+    /// bullet.
+    case junctionItemIndentation
     /// SANY treats U+00A0 like any character outside its grammar.
     case nonBreakingSpace
     case nulCharacter
@@ -61,6 +66,7 @@ public struct TokenDiagnostic: Hashable, Sendable {
       case .invalidCharacter: return .error
       case .invalidEscapeSequenceInStringLiteral: return .error
       case .invalidStepLevel: return .error
+      case .junctionItemIndentation: return .error
       case .invalidUtf8: return .error
       case .labelChangesParse: return .error
       case .nonBreakingSpace: return .error

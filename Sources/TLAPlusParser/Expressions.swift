@@ -261,7 +261,8 @@ extension Parser {
       var items: [RawConjunctionItemSyntax] = []
       repeat {
         let bullet = self.consumeAnyToken(remapping: .conjunctionBullet)
-        items.append(RawConjunctionItemSyntax(conjunctionBullet: bullet, expression: self.parseExpression(), arena: self.arena))
+        let expression = self.checkingIndentation(self.parseExpression(), bullet: bullet, bulletColumn: column)
+        items.append(RawConjunctionItemSyntax(conjunctionBullet: bullet, expression: expression, arena: self.arena))
       } while self.junctionListContext.isNewBullet(column: self.currentColumn, type: .init(self.currentToken))
         && self.hasProgressed(&loopProgress)
       return RawExprSyntax(
@@ -271,13 +272,65 @@ extension Parser {
       var items: [RawDisjunctionItemSyntax] = []
       repeat {
         let bullet = self.consumeAnyToken(remapping: .disjunctionBullet)
-        items.append(RawDisjunctionItemSyntax(disjunctionBullet: bullet, expression: self.parseExpression(), arena: self.arena))
+        let expression = self.checkingIndentation(self.parseExpression(), bullet: bullet, bulletColumn: column)
+        items.append(RawDisjunctionItemSyntax(disjunctionBullet: bullet, expression: expression, arena: self.arena))
       } while self.junctionListContext.isNewBullet(column: self.currentColumn, type: .init(self.currentToken))
         && self.hasProgressed(&loopProgress)
       return RawExprSyntax(
         RawDisjunctionExprSyntax(items: RawDisjunctionItemListSyntax(elements: items, arena: self.arena), arena: self.arena)
       )
     }
+  }
+}
+
+extension Parser {
+  /// SANY's `checkIndentation`, run by `JuncItem()` on the item's
+  /// expression: every node outside nested junction lists must start right
+  /// of the item's bullet. A node starts with its first token, so this
+  /// checks the tokens. Most tokens that are not right of the bullet end the
+  /// item before they are parsed; the ones a production requires (such as a
+  /// closing parenthesis) do not, and SANY rejects them here. The first such
+  /// token carries `junctionItemIndentation`.
+  ///
+  /// Columns are counted as ``Lexer/LexemeSequence/column(of:)`` counts
+  /// them, from the end of the bullet.
+  mutating func checkingIndentation(_ expression: RawExprSyntax, bullet: RawTokenSyntax, bulletColumn: Int) -> RawExprSyntax {
+    var column = bulletColumn - 1
+    func advance(over bytes: SyntaxText) {
+      for byte in bytes {
+        if byte == UInt8(ascii: "\n") || byte == UInt8(ascii: "\r") {
+          column = 0
+        } else if byte == UInt8(ascii: "\t") {
+          column += 8 - (column % 8)
+        } else if byte & 0xC0 != 0x80 {
+          column += byte >= 0xF0 ? 2 : 1
+        }
+      }
+    }
+    advance(over: bullet.tokenText)
+    bullet.tokenView.trailingTrivia { advance(over: $0) }
+
+    /// `raw` with the diagnostic on its first misplaced token, or `nil`.
+    func check(_ raw: RawSyntax, inNestedList: Bool) -> RawSyntax? {
+      if let token = raw.as(RawTokenSyntax.self) {
+        token.tokenView.leadingTrivia { advance(over: $0) }
+        let misplaced = !inNestedList && token.presence == .present && column + 1 <= bulletColumn
+        advance(over: token.tokenText)
+        token.tokenView.trailingTrivia { advance(over: $0) }
+        return misplaced ? RawSyntax(self.withDiagnostic(.junctionItemIndentation, on: token)) : nil
+      }
+      guard let layout = raw.layoutView else {
+        return nil
+      }
+      let nested = inNestedList || raw.kind == .conjunctionExpr || raw.kind == .disjunctionExpr
+      for (index, child) in layout.children.enumerated() {
+        if let child, let marked = check(child, inNestedList: nested) {
+          return layout.replacingChild(at: index, with: marked, arena: self.arena)
+        }
+      }
+      return nil
+    }
+    return check(expression.raw, inNestedList: false).map { $0.cast(RawExprSyntax.self) } ?? expression
   }
 }
 

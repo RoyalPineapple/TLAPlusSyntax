@@ -8,7 +8,8 @@ let package = Package(
     .executableTarget(
       name: "Counter",
       dependencies: [
-        .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax")
+        .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
+        .product(name: "TLAPlusSyntaxBuilder", package: "TLAPlusSyntax"),
       ]
     )
   ]

@@ -52,18 +52,13 @@ private struct GraphEvidence: Encodable {
 }
 
 private struct Inspection: Decodable {
-  struct Diagnostic: Decodable {
-    let code: String
-    let range: [Int]
-  }
-
   let dialect: String?
   let fair: Bool?
   let body: String?
   let algorithmName: String?
   let label: String?
-  let translationStatus: String
-  let diagnostics: [Diagnostic]
+  let translation: Bool
+  let errors: [String]
 }
 
 private func require(_ condition: Bool, _ description: String) throws {
@@ -194,8 +189,8 @@ private func checkCorpus(_ corpus: URL, executable: URL, evidence: URL) throws {
         let bare = directory.appendingPathComponent(serial + "-bare.tla")
         try Data((body + "\n").utf8).write(to: bare)
         let report = try inspect(bare, executable: executable, in: directory, log: serial + "-bare")
-        try require(report.algorithmName == nil && report.diagnostics.contains { $0.code == "plusCal.missingAlgorithm" },
-          "Expected a missing embedded algorithm for bare \(name)")
+        try require(report.errors.first == "Algorithm not in properly terminated comment",
+          "Expected pcal's comment placement error for bare \(name)")
       }
       let source = family == "official" ? "---- MODULE Test ----\n(*\n" + body + "\n*)\n====\n" : body + "\n"
       let path = directory.appendingPathComponent(serial + ".tla")
@@ -203,7 +198,7 @@ private func checkCorpus(_ corpus: URL, executable: URL, evidence: URL) throws {
       let observation = try inspect(path, executable: executable, in: directory, log: serial)
       let fair = name.contains("Fair Labeled")
       let expectedBody = family == "official" ? "skip" : "while x do skip"
-      try require(observation.diagnostics.isEmpty && observation.algorithmName == "Test"
+      try require(observation.errors.isEmpty && observation.algorithmName == "Test"
         && observation.dialect == expected && observation.fair == fair
         && observation.label == (fair ? "lbl" : nil) && observation.body == expectedBody,
         "\(name) must preserve its dialect, marker, label and exact statement shape")
@@ -228,8 +223,8 @@ private func translateAndCheck(
     "The PlusCal translator did not report writing its output")
   let translated = try Data(contentsOf: model)
   let report = try inspect(model, executable: executable, in: directory, log: "translated-overlay")
-  try require(report.algorithmName == "CounterPCal" && report.label == loopLabel && report.diagnostics.isEmpty
-    && report.translationStatus == "unverified", "The translated model must retain its PlusCal overlay")
+  try require(report.algorithmName == "CounterPCal" && report.label == loopLabel && report.errors.isEmpty
+    && report.translation, "The translated model must retain its PlusCal algorithm")
   try Data("SPECIFICATION Spec\nCHECK_DEADLOCK FALSE\n".utf8).write(to: config)
   _ = try hash([model, config, jar], in: directory, log: "model-check-sha256")
   let sany = try text(run(java + ["tla2sany.SANY", inputName], in: directory, log: "sany"))
@@ -294,8 +289,8 @@ private func main(_ arguments: [String]) throws {
   let stale = evidence.appendingPathComponent("stale.tla")
   let edit = try text(run([executable.path, "rename-label", translatedFile.path, stale.path],
     in: evidence, log: "rename-label"))
-  try require(edit.trimmingCharacters(in: .whitespacesAndNewlines) == "translation stale",
-    "Expected the label edit to mark the translation stale")
+  try require(edit.trimmingCharacters(in: .whitespacesAndNewlines) == "label renamed; translation unchanged",
+    "Expected the label edit to leave the translation unchanged")
   let oldLabel = Data("Advance: while".utf8)
   guard let spelling = translated.range(of: oldLabel) else { throw Failure("Missing original PlusCal label") }
   var expectedEdit = translated

@@ -1,50 +1,96 @@
+// Builds the Counter specification and its refinement with
+// TLAPlusSyntaxBuilder, the way swift-syntax's
+// CodeGenerationUsingSwiftSyntaxBuilder example builds Swift source.
+//
+//   Counter                 prints Counter.tla
+//   Counter --change-guard  prints Counter.tla with the guard bound changed to 4
+//   Counter --abstract      prints AbstractCounter.tla
+//   Counter --concrete      prints ConcreteCounter.tla
+//   Counter --shifted       prints ConcreteCounter.tla with `n <- count + 1`
+
 import TLAPlusSyntax
+import TLAPlusSyntaxBuilder
 
-let count = try IdentifierSyntax(validating: "count")
-let value = ExprSyntax.reference(count)
-let limit = ExprSyntax.integer(3)
+let limit = NumberLiteralExprSyntax(3)
 
-let counter = try ModuleSyntax(name: "Counter") {
-  try ExtendsDeclSyntax("Naturals")
-  try VariablesDeclSyntax([count])
-  try OperatorDeclSyntax("Init", body: .equal(value, .integer(0)))
-  try OperatorDeclSyntax(
-    "Next",
-    body: .conjunction([
-      .lessThan(value, limit),
-      .equal(.prime(value), .add(value, .integer(1))),
-    ])
-  )
-  try OperatorDeclSyntax("TypeOK", body: .member(value, .range(.integer(0), limit)))
+let counter: SourceFileSyntax = """
+  ---- MODULE Counter ----
+  EXTENDS Naturals
+  VARIABLE count
+  Init == count = 0
+  Next == /\\ count < \(limit)
+          /\\ count' = count + 1
+  TypeOK == count \\in 0..\(limit)
+  ====
+
+  """
+
+/// Changes the bound of every `count < bound` guard, keeping the bound's
+/// trivia, as swift-syntax's AddOneToIntegerLiterals example rewrites
+/// integer literals.
+final class GuardRewriter: SyntaxRewriter {
+  let bound: Int
+
+  init(bound: Int) {
+    self.bound = bound
+    super.init(viewMode: .sourceAccurate)
+  }
+
+  override func visit(_ node: InfixOperatorExprSyntax) -> ExprSyntax {
+    guard node.operator.text == "<", node.leftOperand.trimmedDescription == "count",
+      let literal = node.rightOperand.as(NumberLiteralExprSyntax.self)
+    else {
+      return super.visit(node)
+    }
+    let changed = literal.with(\.literal, literal.literal.with(\.tokenKind, .integerLiteral(String(bound))))
+    return ExprSyntax(node.with(\.rightOperand, ExprSyntax(changed)))
+  }
 }
 
-precondition(counter.operatorDeclarations.map(\.name.text) == ["Init", "Next", "TypeOK"])
+func refinementModules(shifted: Bool) -> (abstract: SourceFileSyntax, concrete: SourceFileSyntax) {
+  let abstract: SourceFileSyntax = """
+    ---- MODULE AbstractCounter ----
+    EXTENDS Naturals
+    VARIABLE n
+    Init == n = 0
+    Next == n' = n + 1
+    Spec == Init /\\ [][Next]_n
+    ====
 
-final class GuardFinder: SyntaxVisitor {
-  var bounds: [IntegerLiteralExprSyntax] = []
+    """
+  let mapped: ExprSyntax = shifted ? "count + 1" : "count"
+  let concrete: SourceFileSyntax = """
+    ---- MODULE ConcreteCounter ----
+    EXTENDS Naturals
+    VARIABLES count, noise
+    Init == /\\ count = 0
+            /\\ noise = 0
+    Next == /\\ count < 3
+            /\\ count' = count + 1
+            /\\ noise' = noise
+    vars == <<count, noise>>
+    Spec == Init /\\ [][Next]_vars
+    A == INSTANCE AbstractCounter WITH n <- \(mapped)
+    Refines == A!Spec
+    ====
 
-  override func visit(_ node: InfixOperatorExprSyntax) -> SyntaxVisitorContinueKind {
-    if node.operator.text == "<", let bound = node.rightOperand.as(IntegerLiteralExprSyntax.self) {
-      bounds.append(bound)
-    }
-    return .visitChildren
-  }
+    """
+  return (abstract, concrete)
+}
+
+for file in [counter, refinementModules(shifted: false).abstract, refinementModules(shifted: true).concrete] {
+  precondition(!file.hasError, "Counter's TLA+ templates must parse without errors")
 }
 
 switch Array(CommandLine.arguments.dropFirst()) {
 case ["--abstract"]:
-  print(try refinementModules(shifted: false).abstract, terminator: "")
+  print(refinementModules(shifted: false).abstract, terminator: "")
 case ["--concrete"]:
-  print(try refinementModules(shifted: false).concrete, terminator: "")
+  print(refinementModules(shifted: false).concrete, terminator: "")
 case ["--shifted"]:
-  print(try refinementModules(shifted: true).concrete, terminator: "")
+  print(refinementModules(shifted: true).concrete, terminator: "")
 case ["--change-guard"]:
-  let visitor = GuardFinder(viewMode: .sourceAccurate)
-  visitor.walk(counter)
-  precondition(visitor.bounds.count == 1)
-  let guardBound = visitor.bounds[0]
-  let changed = try counter.replacing(guardBound.id, with: .integer(4))
-  print(changed, terminator: "")
+  print(GuardRewriter(bound: 4).rewrite(counter), terminator: "")
 case []:
   print(counter, terminator: "")
 default:

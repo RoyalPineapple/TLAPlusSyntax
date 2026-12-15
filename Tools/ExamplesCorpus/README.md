@@ -11,11 +11,13 @@ Each regular `.tla` file gets one JSON record in relative path order. The scanne
 
 The summary's `rankedFailures` groups those entries by diagnostic code and token. `rankedFailureFamilies` groups related blockers, such as operator parameters. `rankedFailureDetails` divides each family by the observed form, such as `CASE`, `LAMBDA`, `BY` or an indexed LET definition. Each ranking counts a file once and sorts by frequency. A first failure can hide later gaps in the same file.
 
-The per-file record distinguishes diagnostic-free parsing, strict single-module acceptance, printer and token byte equality, token positions, and visitor traversal. The visitor's token order and expression visits are checked against the tree, including balanced callbacks. An edit requires all those checks to pass. The runner wraps the first eligible natural literal in parentheses. It can use a boolean or the bare reference that forms an operator definition's entire body when there is no eligible natural. It verifies that only those two characters were added, the previous occurrence ID is stale, and the edited module reparses strictly with the expected typed group. The summary distinguishes verified, failed, ineligible and unattempted edits.
+The per-file record distinguishes diagnostic-free parsing, strict single-module acceptance, printer and token byte equality, token positions, and SyntaxVisitor traversal. A file without diagnostics must also survive the BasicFormat round trip: with all trivia removed and BasicFormat applied, it reparses without diagnostics to the same tokens. The structural edit uses a SyntaxRewriter: it wraps the first number literal in parentheses, or else the first string, `TRUE`/`FALSE` or bare name in an operand, junction item or definition body. A module with none of these gets a `----` separator line before its `====`. The runner verifies that only the inserted bytes changed and that the edited module reparses without diagnostics with the edit in place. The summary distinguishes verified, failed, ineligible and unattempted edits.
+
+The three `recovered` rows in [Examples.tsv](Examples.tsv) (KVsnap, LevelSpec, AllocatorImplementation) are modules that SANY master, the grammar reference, rejects: prefix `SUBSET` or `UNION` as an operand of `\` or `\cup` is a precedence conflict there (see [SANYComparison](../SANYComparison)).
 
 Corpus findings appear in the report. Command, inventory and output errors exit with a failure status.
 
-The strict scan is serial by default. Pass `--jobs 2` or `--jobs 3` to validate files concurrently, including when SANY is enabled. Both modes write the same ordered file records and summary for the same validation results. Each active SANY check has its own Java process and temporary module copies. Start with two jobs on a two-core runner and account for other reference checks that may also be running. `--document-edits` runs serially.
+The strict scan is serial by default. Pass `--jobs 2` or `--jobs 3` to validate files concurrently, including when SANY is enabled. Both modes write the same ordered file records and summary for the same validation results. Each active SANY check has its own Java process and temporary module copies. Start with two jobs on a two-core runner and account for other reference checks that may also be running.
 
 ## Optional SANY
 
@@ -40,7 +42,7 @@ swift run --package-path Tools/ExamplesCorpus ExamplesCorpus \
   --corpus Tools/ExamplesCorpus/Tests/ExamplesCorpusTests/Fixtures
 ~~~
 
-The fixture run produces three file records. Two are strict modules, one has a verified edit, and one strict module has no eligible edit. The remaining file retains its bytes and reports a missing module terminator. The edited fixture imports a sibling and can exercise the opt-in SANY path.
+The fixture run produces three file records. Two are strict modules: one gets a parenthesized literal, the other a separator line. The remaining file retains its bytes and reports a missing module terminator. The edited fixture imports a sibling and can exercise the opt-in SANY path.
 
 ## Per-file regression check
 

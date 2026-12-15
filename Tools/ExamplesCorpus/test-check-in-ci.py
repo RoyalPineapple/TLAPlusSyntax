@@ -29,24 +29,22 @@ if entry == "swift":
     else:
         entry = Path(args[0]).name
 elif entry == "ExamplesCorpus":
-    entry = "edits" if "--document-edits" in args else "strict"
-elif entry == "DocumentCorpus":
-    entry = "self-check" if args == ["--self-check"] else "documents"
+    entry = "strict"
 elif entry == "python3":
     entry = Path(args[0]).parent.name
     edits = (args[args.index("--edited-directory") + 1] if "--edited-directory" in args
              else Path(args[args.index("--edited") + 1]).parent)
-    assert len(list(Path(edits).glob("*.tla"))) == 35
+    assert len(list(Path(edits).glob("*.tla"))) == 34
 
 with Path(os.environ["FAKE_CALLS"]).open("a") as log:
     log.write(json.dumps([entry, args]) + "\n")
 if entry == os.environ.get("FAKE_FAIL"):
     print(f"failing {entry}", file=sys.stderr)
     raise SystemExit(37)
-if entry in {"strict", "edits"} and os.environ.get("FAKE_BARRIER") == "1":
+if entry in {"strict", "check-examples.swift"} and os.environ.get("FAKE_BARRIER") == "1":
     directory = Path(os.environ["FAKE_BIN"])
     (directory / f"{entry}.ready").touch()
-    peer = directory / ("strict.ready" if entry == "edits" else "edits.ready")
+    peer = directory / ("strict.ready" if entry == "check-examples.swift" else "check-examples.swift.ready")
     deadline = time.monotonic() + 4
     while not peer.exists() and time.monotonic() < deadline:
         time.sleep(0.01)
@@ -54,8 +52,6 @@ if entry in {"strict", "edits"} and os.environ.get("FAKE_BARRIER") == "1":
 
 if entry == "bin-path":
     print(os.environ["FAKE_BIN"])
-elif entry == "edits":
-    print("different" if os.environ.get("FAKE_FAIL") == "diff" else "document verdict")
 elif entry == "PlusCalSequenceControl":
     Path(args[1]).write_text(f"Edited {args[0]}\n")
 else:
@@ -70,10 +66,9 @@ def scenario(failure="", standalone=False, omit=""):
         tool_dir.mkdir(parents=True)
         for script in ("check-in-ci.sh", "check-pluscal-edits.sh"):
             shutil.copy2(ROOT / script, tool_dir / script)
-        (tool_dir / "DocumentEdits.tsv").write_text("document verdict\n")
         fake_bin = site / "fake"
         fake_bin.mkdir()
-        for name in ("swift", "python3", "ExamplesCorpus", "DocumentCorpus", "PlusCalCorpus", "PlusCalSequenceControl"):
+        for name in ("swift", "python3", "ExamplesCorpus", "PlusCalSequenceControl"):
             if name == omit:
                 continue
             program = fake_bin / name
@@ -97,15 +92,13 @@ def scenario(failure="", standalone=False, omit=""):
         if failure or omit:
             assert result.returncode != 0, (failure, omit, result)
             if failure == "build" or omit:
-                assert "strict" not in names and "edits" not in names
+                assert "strict" not in names and "check-examples.swift" not in names
             else:
-                assert "strict" in names and "edits" in names
+                assert "strict" in names and "check-examples.swift" in names
                 assert "exit 0" in result.stdout, result.stdout
                 assert "exit 1" in result.stdout or "exit 37" in result.stdout, result.stdout
                 if failure == "check.swift":
                     assert "projects.swift" not in names and "PProcesses" in names
-                if failure == "diff":
-                    assert "self-check" not in names and "projects.swift" in names
                 if failure == "Macros":
                     assert "PProcesses" not in names and "projects.swift" in names
             print(f"failed closed: {failure or f'missing {omit}'}")
@@ -114,18 +107,16 @@ def scenario(failure="", standalone=False, omit=""):
         assert result.returncode == 0, result
         assert names.count("build") == 1 and names.count("bin-path") == 1
         assert "--product" in commands[0][1] if standalone else "--product" not in commands[0][1]
-        assert names.count("PlusCalSequenceControl") == 35, names
+        assert names.count("PlusCalSequenceControl") == 34, names
         assert [name for name in names if name in CONTROLS] == CONTROLS
         if not standalone:
             assert all(names.count(name) == 1 for name in (
-                "strict", "edits", "self-check", "documents", "PlusCalCorpus",
-                "check.swift", "projects.swift", "check-documents.swift", "check-examples.swift",
+                "strict", "check.swift", "projects.swift", "check-examples.swift",
             )), names
-            assert summary.read_text() == "check.swift\nprojects.swift\ncheck-documents.swift\n"
+            assert summary.read_text() == "check.swift\nprojects.swift\n"
             strict = next(args for name, args in commands if name == "strict")
             assert strict[strict.index("--jobs") + 1] == "3"
-            assert all("--jobs" not in args for name, args in commands if name == "edits")
-            print("both parallel lanes ran; all 35 edits, 11 reference checks and summaries retained")
+            print("both parallel lanes ran; all 34 edits, 11 reference checks and summaries retained")
         else:
             print("standalone PlusCal path retained its build and all controls")
 
@@ -133,8 +124,7 @@ def scenario(failure="", standalone=False, omit=""):
 scenario()
 scenario(standalone=True)
 scenario("build")
-scenario(omit="PlusCalCorpus")
+scenario(omit="PlusCalSequenceControl")
 scenario("strict")
 scenario("check.swift")
-scenario("diff")
 scenario("Macros")
