@@ -1,6 +1,6 @@
 #!/bin/sh
 # Compare TLAPlusSyntax's trees with SANY's on the probes, the SANY grammar
-# controls and, when given, a checkout of tlaplus/Examples.
+# controls, the modules of the retired 0.1 tests and, when given, a checkout of tlaplus/Examples.
 # Usage: Tools/SANYComparison/check.sh TLA2TOOLS_JAR BASELINE_SET [EXAMPLES_DIR]
 # BASELINE_SET names the reference release the baselines were recorded with:
 # master for the pinned tla2tools master snapshot (the reference), or v1.7.4.
@@ -25,6 +25,7 @@ compare() {
 }
 compare Probes "$here/Probes/" "$here"/Probes/*.tla
 compare Models Tools/Conformance/Models/ Tools/Conformance/Models/*.tla
+compare LegacyTests "$here/LegacyTests/" "$here"/LegacyTests/*/*.tla
 if [ -n "$examples" ]; then
   root=$(cd "$examples" && pwd)
   set --

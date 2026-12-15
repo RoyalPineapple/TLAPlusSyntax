@@ -23,6 +23,7 @@ compare() {
     --strip-prefix "$prefix" --expect "$here/$name.master.baseline" || status=1
 }
 compare Probes "$here/Probes/" "$here"/Probes/*.cfg
+compare LegacyTests "$here/LegacyTests/" "$here"/LegacyTests/*.cfg
 if [ -n "$examples" ]; then
   root=$(cd "$examples" && pwd)
   set --

@@ -10,10 +10,8 @@ let package = Package(
     .library(name: "TLAPlusBasicFormat", targets: ["TLAPlusBasicFormat"]),
     .library(name: "TLAPlusDiagnostics", targets: ["TLAPlusDiagnostics"]),
     .library(name: "TLAPlusParserDiagnostics", targets: ["TLAPlusParserDiagnostics"]),
-    .library(name: "PlusCalSyntax", targets: ["PlusCalSyntax"]),
-    .library(name: "PlusCalParser", targets: ["PlusCalParser"]),
-    .library(name: "TLCSyntax", targets: ["TLCSyntax"]),
-    .library(name: "TLCParser", targets: ["TLCParser"]),
+    .library(name: "TLAPlusIDEUtils", targets: ["TLAPlusIDEUtils"]),
+    .library(name: "_TLAPlusSyntaxTestSupport", targets: ["_TLAPlusSyntaxTestSupport"]),
   ],
   targets: [
     .target(
@@ -31,21 +29,20 @@ let package = Package(
       name: "TLAPlusParserDiagnostics",
       dependencies: ["TLAPlusBasicFormat", "TLAPlusDiagnostics", "TLAPlusParser", "TLAPlusSyntax"]
     ),
-    .target(name: "PlusCalSyntax", dependencies: ["TLAPlusSyntax"]),
-    .target(name: "PlusCalParser", dependencies: ["PlusCalSyntax", "TLAPlusParser", "TLAPlusSyntax"]),
-    .target(name: "TLCSyntax", dependencies: ["TLAPlusSyntax"]),
-    .target(name: "TLCParser", dependencies: ["TLCSyntax", "TLAPlusParser", "TLAPlusSyntax"]),
-    .testTarget(name: "TLCSyntaxTests", dependencies: ["TLCSyntax", "TLAPlusSyntax"]),
-    .testTarget(name: "TLCParserTests", dependencies: ["TLCParser", "TLCSyntax", "TLAPlusSyntax"]),
-    .testTarget(name: "PlusCalSyntaxTests", dependencies: ["PlusCalSyntax", "TLAPlusSyntax"]),
-    .testTarget(
-      name: "PlusCalParserTests",
-      dependencies: ["PlusCalParser", "PlusCalSyntax", "TLAPlusParser", "TLAPlusSyntax"]
+    .target(name: "TLAPlusIDEUtils", dependencies: ["TLAPlusDiagnostics", "TLAPlusSyntax"]),
+    .target(name: "_TLAPlusSyntaxGenericTestSupport"),
+    .target(
+      name: "_TLAPlusSyntaxTestSupport",
+      dependencies: [
+        "_TLAPlusSyntaxGenericTestSupport", "TLAPlusParser", "TLAPlusSyntax",
+      ]
     ),
-    .testTarget(name: "TLAPlusParserTests", dependencies: ["TLAPlusParser", "TLAPlusSyntax"]),
     .testTarget(
-      name: "TLAPlusSyntaxBuilderTests", dependencies: ["TLAPlusSyntaxBuilder", "TLAPlusParser", "TLAPlusSyntax"]
+      name: "TLAPlusParserTest",
+      dependencies: [
+        "_TLAPlusSyntaxTestSupport", "TLAPlusBasicFormat", "TLAPlusDiagnostics", "TLAPlusIDEUtils", "TLAPlusParser",
+        "TLAPlusParserDiagnostics", "TLAPlusSyntax",
+      ]
     ),
-    .testTarget(name: "TLAPlusSyntaxTests", dependencies: ["TLAPlusSyntax"]),
   ]
 )

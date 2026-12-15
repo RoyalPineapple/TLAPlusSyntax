@@ -171,7 +171,7 @@ extension Parser {
     var elements: [RawAlgorithmVariableSyntax] = []
     var loopProgress = LoopProgressCondition()
     while !self.atVariablesEnd(procedureVariables: procedureVariables), self.hasProgressed(&loopProgress) {
-      let (unexpectedBeforeName, name) = self.expectIdentifier()
+      let (unexpectedBeforeName, name) = self.expectAlgorithmToken()
       var binder: RawTokenSyntax? = nil
       var initialValue: RawExprSyntax? = nil
       if procedureVariables ? self.atOperator("=") : self.atBinder {
@@ -195,6 +195,17 @@ extension Parser {
       variables: RawAlgorithmVariableListSyntax(elements: elements, arena: self.arena),
       arena: self.arena
     )
+  }
+
+  /// pcal's `GetAlgToken()` where a name is expected: pcal takes whatever
+  /// token comes next as the name, so a token that is not an identifier is
+  /// consumed as unexpected before a missing name.
+  mutating func expectAlgorithmToken() -> (RawUnexpectedNodesSyntax?, RawTokenSyntax) {
+    let (unexpected, name) = self.expectIdentifier()
+    if unexpected != nil || !name.isMissing || self.at(.endOfFile) {
+      return (unexpected, name)
+    }
+    return (RawUnexpectedNodesSyntax([self.consumeAnyToken()], arena: self.arena), name)
   }
 
   mutating func atVariablesEnd(procedureVariables: Bool) -> Bool {

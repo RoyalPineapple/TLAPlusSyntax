@@ -166,9 +166,14 @@ extension Parser {
         elements.append(RawDeclSyntax(missing))
         break
       }
-      if let unit = self.parseUnit() {
+      let unitStart = self.lexemes.offsetToStart(self.currentToken)
+      if let unit = self.parseUnit(), self.lexemes.offsetToStart(self.currentToken) != unitStart {
         elements.append(unit)
       } else {
+        // A unit that consumed nothing (for example a definition head
+        // `belchDEF` placed at a token that cannot start one) is dropped,
+        // and its tokens are skipped as unexpected, so the list always
+        // progresses.
         // Not a unit: skip tokens up to the next unit or the module's end.
         elements.append(RawDeclSyntax(self.parseUnexpectedUnitTokens()))
       }

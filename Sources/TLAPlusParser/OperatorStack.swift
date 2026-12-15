@@ -70,6 +70,9 @@ extension Parser {
   /// SANY's `pushOnStack` followed by `reduceStack` (which SANY skips while the
   /// stack holds one element).
   mutating func pushOperator(_ op: Operator, _ node: OperatorStack.OperatorNode, on stack: inout OperatorStack) {
+    if op.identifier != Operator.missing.identifier {
+      self.lastOperator = op
+    }
     stack.elements.append(.operator(op, node))
     if stack.elements.count != 1 {
       self.reduceStack(&stack)

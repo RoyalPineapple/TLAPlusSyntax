@@ -33,6 +33,81 @@ extension Parser {
     return nil
   }
 
+  /// pcal's `trans` checks on where the algorithm sits in a `.tla` file,
+  /// made before it parses the algorithm. Returns pcal's message, or `nil`
+  /// when the file passes them:
+  ///
+  /// - the file has `--algorithm` or `--fair` (see ``algorithmOffset(in:)``);
+  /// - a `BEGIN TRANSLATION` line is followed by an `END TRANSLATION` line;
+  /// - without a `BEGIN TRANSLATION` line, the comment that holds the
+  ///   algorithm ends (pcal inserts the translation after it).
+  public static func algorithmPlacementError(in source: String) -> String? {
+    let lines = source.split(separator: "\n", omittingEmptySubsequences: false).map { Array($0.unicodeScalars) }
+    guard let offset = algorithmOffset(in: source) else {
+      return "Beginning of algorithm string --algorithm not found."
+    }
+    if let begin = findTokenPair(lines, from: 0, "BEGIN", "TRANSLATION") {
+      if findTokenPair(lines, from: begin + 1, "END", "TRANSLATION") == nil {
+        return "No line containing `END TRANSLATION"
+      }
+      return nil
+    }
+    // The line and column just after `--algorithm` or `--fair`.
+    let prefix = Array(source.utf8.prefix(offset))
+    var line = prefix.filter { $0 == UInt8(ascii: "\n") }.count
+    let lineStart = prefix.lastIndex(of: UInt8(ascii: "\n")).map { $0 + 1 } ?? 0
+    var column = String(decoding: prefix[lineStart...], as: UTF8.self).unicodeScalars.count
+    column += lines[line][column...].starts(with: "--algorithm".unicodeScalars) ? 11 : 6
+    var depth = 1
+    while line < lines.count {
+      let text = lines[line]
+      while column < text.count - 1 {
+        if text[column] == "(" && text[column + 1] == "*" {
+          depth += 1
+          column += 2
+        } else if text[column] == "*" && text[column + 1] == ")" {
+          depth -= 1
+          column += 2
+          if depth == 0 {
+            return nil
+          }
+        } else {
+          column += 1
+        }
+      }
+      line += 1
+      column = 0
+    }
+    return "Algorithm not in properly terminated comment"
+  }
+
+  /// pcal's `findTokenPair`: the first line at or after `from` with `first`,
+  /// one or more spaces, and `second` (at its first occurrence in the line).
+  private static func findTokenPair(
+    _ lines: [[Unicode.Scalar]],
+    from: Int,
+    _ first: String,
+    _ second: String
+  ) -> Int? {
+    func index(of word: String, in line: [Unicode.Scalar]) -> Int? {
+      let target = Array(word.unicodeScalars)
+      guard line.count >= target.count else { return nil }
+      return (0...(line.count - target.count)).first { Array(line[$0..<$0 + target.count]) == target }
+    }
+    for number in from..<max(from, lines.count) {
+      let line = lines[number]
+      guard let column = index(of: first, in: line) else { continue }
+      var next = column + first.unicodeScalars.count
+      while next < line.count && line[next] == " " {
+        next += 1
+      }
+      if next < line.count && index(of: second, in: line) == next {
+        return number
+      }
+    }
+    return nil
+  }
+
   /// Parse a PlusCal algorithm that starts at the beginning of `source` with
   /// `--algorithm` or `--fair`.
   ///

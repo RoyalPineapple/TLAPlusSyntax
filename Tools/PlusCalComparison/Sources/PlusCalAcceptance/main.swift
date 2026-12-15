@@ -13,10 +13,14 @@ for path in CommandLine.arguments.dropFirst() {
     continue
   }
   let source = String(decoding: data, as: UTF8.self)
-  guard let offset = Parser.algorithmOffset(in: source) else {
+  if let problem = Parser.algorithmPlacementError(in: source) {
+    if ProcessInfo.processInfo.environment["SHOW"] != nil {
+      FileHandle.standardError.write("\(path): \(problem)\n".data(using: .utf8)!)
+    }
     print("\(path)\tREJECT")
     continue
   }
+  let offset = Parser.algorithmOffset(in: source)!
   let algorithm = Parser.parseAlgorithm(source: String(decoding: data[offset...], as: UTF8.self))
   let errors = ParseDiagnosticsGenerator.diagnostics(for: algorithm).filter { $0.diagMessage.severity == .error }
   if ProcessInfo.processInfo.environment["SHOW"] != nil {

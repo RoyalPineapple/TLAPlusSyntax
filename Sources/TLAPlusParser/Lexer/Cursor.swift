@@ -927,6 +927,12 @@ extension Lexer.Cursor {
       self.advance(by: spelling.utf8.count)
       return Lexer.Result(kind)
     }
+    // pcal's Tokenize knows the Unicode symbols of PcalBuiltInSymbols, which
+    // lack SANY's `∷`; anything else is an "Illegal lexeme".
+    if self.input.starts(with: "∷".utf8) {
+      self.advance(by: "∷".utf8.count)
+      return Lexer.Result(.unknown, error: LexingDiagnostic(.invalidCharacter, position: start))
+    }
     let result = self.lexNormal()
     guard result.tokenKind == .identifier else {
       return result

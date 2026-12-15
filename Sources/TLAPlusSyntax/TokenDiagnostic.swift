@@ -35,6 +35,9 @@ public struct TokenDiagnostic: Hashable, Sendable {
     case invalidCharacter
     case invalidEscapeSequenceInStringLiteral
     case invalidUtf8
+    /// SANY's `labelDoesNotChangeParse`: "Removing label would change
+    /// expression parsing", on the label's `::`.
+    case labelChangesParse
     /// SANY's `QEDStep()` and `Step()`: "step's number has bad level", on
     /// the step number.
     case invalidStepLevel
@@ -59,6 +62,7 @@ public struct TokenDiagnostic: Hashable, Sendable {
       case .invalidEscapeSequenceInStringLiteral: return .error
       case .invalidStepLevel: return .error
       case .invalidUtf8: return .error
+      case .labelChangesParse: return .error
       case .nonBreakingSpace: return .error
       case .nulCharacter: return .error
       case .precedenceConflict: return .error

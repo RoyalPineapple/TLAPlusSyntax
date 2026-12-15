@@ -139,6 +139,10 @@ public struct Parser {
   /// Whether the lexer is in PlusCal mode (see `parseAlgorithm`).
   var inPlusCal = false
 
+  /// SANY's `lastOp`: the operator of the last prefix, infix or postfix
+  /// operator or function application the parser read.
+  var lastOperator: Operator? = nil
+
   /// pcal's `cSyntax`: the PlusCal algorithm being parsed uses braces rather
   /// than `begin` and `end`.
   var plusCalUsesBraces = false

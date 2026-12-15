@@ -73,6 +73,7 @@ public enum StaticTokenError: String, DiagnosticMessage {
   case invalidUtf8 = "invalid UTF-8 found in source file"
   case nonBreakingSpace = "non-breaking space (U+00A0) used instead of regular space"
   case nulCharacter = "nul character embedded in middle of file"
+  case labelChangesParse = "removing this label would change how the expression parses; add parentheses"
   case proofOfStepWithoutProof = "proof of step that does not take a proof"
   case tokenDiagnosticOffsetOverflow =
     "the lexer discovered an error in this token but was not able to represent its offset due to overflow; please split the token"
@@ -114,6 +115,7 @@ extension TLAPlusSyntax.TokenDiagnostic {
     case .nonBreakingSpace: return StaticTokenError.nonBreakingSpace
     case .nulCharacter: return StaticTokenError.nulCharacter
     case .precedenceConflict: return PrecedenceConflictError(operatorText: token.text)
+    case .labelChangesParse: return StaticTokenError.labelChangesParse
     case .proofOfStepWithoutProof: return StaticTokenError.proofOfStepWithoutProof
     case .tokenDiagnosticOffsetOverflow: return StaticTokenError.tokenDiagnosticOffsetOverflow
     case .unterminatedBlockComment: return StaticTokenError.unterminatedBlockComment

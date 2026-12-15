@@ -209,8 +209,17 @@ extension Parser {
     } else {
       label = .name(self.missingGeneralIdentifier())
     }
-    let colonColon = self.consumeAnyToken()
+    var colonColon = self.consumeAnyToken()
     let body = self.parseExpression()
+    // SANY's `labelDoesNotChangeParse`: an infix or postfix body whose last
+    // operator would not bind tighter than the operator before the label.
+    if body.is(RawInfixOperatorExprSyntax.self) || body.is(RawPostfixOperatorExprSyntax.self),
+      case .operator(let stackOperator, _)? = stack.elements.last,
+      let labelOperator = self.lastOperator,
+      !Operator.prec(stackOperator, labelOperator)
+    {
+      colonColon = self.withDiagnostic(.labelChangesParse, on: colonColon)
+    }
     stack.elements.append(
       .expression(
         RawExprSyntax(
