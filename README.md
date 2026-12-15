@@ -49,7 +49,7 @@ targets: [
 | `TLAPlusDiagnostics` | SwiftDiagnostics | Diagnostic types and `DiagnosticsFormatter` |
 | `TLAPlusSyntaxBuilder` | SwiftSyntaxBuilder | Build trees from string interpolation and result builders |
 | `TLAPlusBasicFormat` | SwiftBasicFormat | `formatted()`: spacing, newlines and aligned junction bullets |
-| `TLAPlusIDEUtils` | SwiftIDEUtils | `FixItApplier` (SPI) |
+| `TLAPlusIDEUtils` | SwiftIDEUtils | Syntax classification and `FixItApplier` (SPI) |
 
 ## Guide
 
@@ -210,6 +210,20 @@ let config = Parser.parseConfigFile(source: "INIT Init\nNEXT Next\nCONSTANT N = 
 for directive in config.directives {
   print(directive.trimmedDescription)  // INIT Init, NEXT Next, CONSTANT N = 3
 }
+```
+
+### Classify source for highlighting
+
+`classifications` groups adjacent ranges of the same kind. The ranges use
+absolute UTF-8 positions, including when you query a subtree. A module
+classifies its embedded PlusCal as a comment. Query the parsed algorithm
+separately for the tokens inside it.
+
+```swift
+import TLAPlusIDEUtils
+
+let numbers = file.classifications.filter { $0.kind == .integerLiteral }
+assert(numbers.count == 3)
 ```
 
 ### Apply a suggested fix

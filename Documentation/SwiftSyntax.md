@@ -34,7 +34,9 @@ The 0.2.0 port starts from the schema half of [swift-syntax 604.0.0](https://git
 
 | Upstream | Adaptation |
 |---|---|
-| SwiftSyntaxCompatibility, EditorPlaceholder, CustomTraits, Trivia+commentValue | Not taken: deprecated Swift renames, `<#placeholder#>` editing, trait conformances for Swift declarations, Swift doc comments |
+| SwiftSyntaxCompatibility, CustomTraits, Trivia+commentValue | Deprecated Swift renames, Swift declaration traits and Swift doc comments are omitted. |
+| EditorPlaceholder | `TokenSyntax.isEditorPlaceholder` recognizes the identifier markers emitted by the missing-node initializers. Typed Swift placeholder expansion is omitted. |
+| SyntaxSupport/Traits, generated/SyntaxTraits | `NamedDeclSyntax` covers functions and PlusCal macros, procedures and processes with direct name tokens. `WithStatementsSyntax` uses `StmtListSyntax`. |
 | Convenience | Literal values for TLA+ numbers (`\b`, `\o`, `\h`) and decimals; Swift-only conveniences dropped |
 | Identifier | No backticks or `$0` identifiers in TLA+ |
 | MissingNodeInitializers | Missing declarations, expressions, proofs and syntax |
@@ -65,6 +67,9 @@ swift-syntax.
 |---|---|
 | Lexer/Cursor | TLA+ tokens; nested `(* *)` comments; columns counted in UTF-16 units with tabs to eight-column stops, as SANY's JavaCC stream does |
 | Parser, TokenConsumer | Entry points include `parse(source:)`, `parseAlgorithm(source:)`, `parseAlgorithm(in:)` and `parseConfigFile(source:)` |
+| IsValidIdentifier | `String.isValidTLAPlusIdentifier(for:)` uses the TLA+ variable and field-selector productions. |
+| StringLiteralRepresentedLiteralValue | A TLA+ string has one token. Decode its six escapes and return nil for malformed literals. |
+| CollectionNodes+Parsable, generated/LayoutNodes+Parsable | The PlusCal counterparts of code blocks and statement lists are `BlockStmtSyntax` and `StmtListSyntax`. |
 | Expressions (precedence) | No `SequenceExpr` folding pass: the parser reduces operators with SANY's `OperatorStack` while parsing |
 | TokenDiagnostic | Kinds are TLA+ lexer errors plus the errors SANY's parser throws (precedence conflict, step levels, `@` misuse, ...), attached to the token SANY reports |
 
@@ -77,9 +82,9 @@ initializer as a function.
 
 ### Incremental source files
 
-`ParseSourceFile.swift` enables registration for incremental parses.
 `TopLevel.swift` adapts SwiftParser’s `parseCodeBlockItem` boundary to
-complete units in the outer module. `Parser.swift` stores the reuse
+complete units in outer and nested modules. Both direct source-file parsing
+and the incremental entry points register units. `Parser.swift` stores the reuse
 information in `LookaheadRanges`. `IncrementalParseTransition.swift`
 checks the original inspected range even after a previous cache hit.
 That range includes the remainder of the last inspected line because
@@ -91,7 +96,9 @@ matching column, line-start status, nesting level and limit, parser
 features and relative definition marker. The parser skips registration
 for erroneous units or ambiguous marker state. On a hit it restores the
 following marker and lexer history in `Lexer/LexemeSequence.swift`.
-Nested declarations have no independent cache entries.
+When a whole nested module is reused, its children retain their entries
+so the next edit can invalidate the module and still reuse unaffected
+units inside it.
 
 ## Diagnostics (SwiftDiagnostics, SwiftParserDiagnostics)
 
@@ -100,6 +107,13 @@ SwiftParserDiagnostics with messages reworded to SANY's, pcal's or TLC's text.
 It adds `PlusCalChecks.swift` (pcal's label and statement-sequence checks) and
 `ConfigChecks.swift` (TLC's value checks), which run as part of
 `ParseDiagnosticsGenerator`.
+
+`ParseDiagnosticsGenerator.swift` retains SwiftParserDiagnostics’ single
+argument `diagnostics(for:)` and adds a separate overload for PlusCal options.
+Together with `ParserDiagnosticMessages.swift`, `LexerDiagnosticMessages.swift`
+and `Lexer/Cursor.swift`, it adapts repairs for split names, duplicate
+semicolons and malformed quotes, and identifies missing PlusCal conditions.
+A prime after a TLA+ expression remains a postfix operator.
 
 ## BasicFormat (SwiftBasicFormat)
 
@@ -120,7 +134,12 @@ of the list's bullet column to preserve grouping. The PlusCal introducers
 `TLAPlusSyntaxBuilder` is SwiftSyntaxBuilder renamed: string interpolation,
 result builders, `ValidatingSyntaxNodes` and convenience initializers, with
 TLA+ literals. Interpolation in the middle of a line keeps the line's column,
-so an interpolated junction stays aligned.
+so an interpolated junction stays aligned. `Syntax+StringInterpolation.swift`
+counts the entire line when earlier substitutions precede whitespace.
+`ResultBuilderExtensions.swift` lifts concrete PlusCal statements and
+sequences into `StmtListBuilder`. The generator emits statement closures
+and preserves the original parameters-only macro builder. Both statement
+lists and braced blocks support interpolation.
 
 SwiftSyntaxBuilder's `ValidatingSyntaxNodes.swift` uses `hasError` to decide
 when to generate diagnostics. Here, `init(validating:)` also runs the default
@@ -131,8 +150,13 @@ clean nodes keep the upstream fast path.
 
 ## IDEUtils, test support and performance tests
 
-- `TLAPlusIDEUtils` keeps SwiftIDEUtils’ `@_spi(FixItApplier)` import
-  requirement. Syntax classification is a possible follow-up. Name lookup
+- `TLAPlusIDEUtils` ports SwiftIDEUtils’ `SyntaxClassification.swift`,
+  `SyntaxClassifier.swift` and `Syntax+Classifications.swift`. The categories
+  follow TLA+ token kinds. Real numerals use the parent’s child key paths
+  to color their three tokens as one literal. The visitor merges adjacent
+  runs and keeps upstream behavior at touching token and trivia boundaries.
+  PlusCal in module trivia is a comment until parsed as an algorithm.
+  `FixItApplier.swift` still requires `@_spi(FixItApplier)`. Name lookup
   falls outside the syntax layer.
 - `_TLAPlusSyntaxTestSupport` and `_TLAPlusSyntaxGenericTestSupport` are the
   swift-syntax test support modules renamed.
