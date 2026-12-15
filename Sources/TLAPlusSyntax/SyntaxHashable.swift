@@ -8,6 +8,8 @@
 // See https://swift.org/LICENSE.txt for license information
 // See https://swift.org/CONTRIBUTORS.txt for the list of Swift project authors
 //
+// Adapted for TLAPlusSyntax from TLAPlusSyntax 604.0.0.
+//
 //===----------------------------------------------------------------------===//
 
 /// Protocol that provides a common Hashable implementation for all syntax nodes

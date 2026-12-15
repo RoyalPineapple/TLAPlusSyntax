@@ -14,7 +14,8 @@ let package = Package(
   ],
   targets: [
     .target(name: "TLAPlusSyntaxBuilder", dependencies: ["TLAPlusSyntax", "TLAPlusParser"]),
-    .target(name: "TLAPlusSyntax"),
+    .target(name: "_TLAPlusSyntaxCShims"),
+    .target(name: "TLAPlusSyntax", dependencies: ["_TLAPlusSyntaxCShims"]),
     .target(name: "TLAPlusParser", dependencies: ["TLAPlusSyntax"]),
     .target(name: "PlusCalSyntax", dependencies: ["TLAPlusSyntax"]),
     .target(name: "PlusCalParser", dependencies: ["PlusCalSyntax", "TLAPlusParser", "TLAPlusSyntax"]),

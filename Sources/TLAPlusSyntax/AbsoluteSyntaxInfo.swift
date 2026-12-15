@@ -8,35 +8,35 @@
 // See https://swift.org/LICENSE.txt for license information
 // See https://swift.org/CONTRIBUTORS.txt for the list of Swift project authors
 //
+// Adapted for TLAPlusSyntax from TLAPlusSyntax 604.0.0.
+//
 //===----------------------------------------------------------------------===//
-
-// TLAPlusSyntax adaptation: Use Int and checked arithmetic for offsets and counts.
 
 /// `AbsoluteSyntaxInfo` represents the information that relates a `RawSyntax`
 /// to a source file tree, like its absolute source offset.
 struct AbsoluteSyntaxInfo: Sendable {
   /// The UTF-8 offset at which the syntax node’s leading trivia start in the source file.
-  let offset: Int
+  let offset: UInt32
 
   /// Index in parent's layout. Note that this counts `nil` children.
-  let layoutIndexInParent: Int
+  let layoutIndexInParent: UInt32
 
   /// Index of the node when traversing the syntax tree using a depth-first traversal.
   /// This skips `nil` children in the parent's layout.
-  let indexInTree: Int
+  let indexInTree: UInt32
 
-  @inline(__always)
   func advancedBySibling(_ raw: RawSyntax?) -> AbsoluteSyntaxInfo {
     if let raw {
+      // '&+' operations are safe because we have the preconditions in 'forRoot(_:)'.
       return AbsoluteSyntaxInfo(
-        offset: offset + raw.byteLength,
-        layoutIndexInParent: layoutIndexInParent + 1,
-        indexInTree: indexInTree + raw.totalNodes
+        offset: offset &+ UInt32(truncatingIfNeeded: raw.totalLength.utf8Length),
+        layoutIndexInParent: layoutIndexInParent &+ 1,
+        indexInTree: indexInTree &+ UInt32(truncatingIfNeeded: raw.totalNodes)
       )
     } else {
       return AbsoluteSyntaxInfo(
         offset: offset,
-        layoutIndexInParent: layoutIndexInParent + 1,
+        layoutIndexInParent: layoutIndexInParent &+ 1,
         indexInTree: indexInTree
       )
     }
@@ -46,13 +46,16 @@ struct AbsoluteSyntaxInfo: Sendable {
     return AbsoluteSyntaxInfo(
       offset: offset,
       layoutIndexInParent: 0,
-      indexInTree: indexInTree + 1
+      indexInTree: indexInTree &+ 1
     )
   }
 
-  static func forRoot(_ raw: RawSyntax, offset: Int = 0) -> AbsoluteSyntaxInfo {
+  static func forRoot(_ raw: RawSyntax) -> AbsoluteSyntaxInfo {
+    // These checks ensure the safety of the unchecked arithmetic operations in 'advancedBySibling(_:)'.
+    precondition(raw.totalLength.utf8Length <= UInt32.max, "too long")
+    precondition(raw.totalNodes <= UInt32.max, "too many nodes")
     return AbsoluteSyntaxInfo(
-      offset: offset,
+      offset: 0,
       layoutIndexInParent: 0,
       indexInTree: 0
     )

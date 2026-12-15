@@ -44,6 +44,20 @@ The 0.2.0 port starts from the schema half of [swift-syntax 604.0.0](https://git
 | SyntaxSupport (all files) | No swift-syntax import: `TokenSyntax`, `TypeSyntax` and attribute values are `String`; doc-comment `Trivia` is `DocComment` (Utils.swift) |
 | Tests/ValidateSyntaxNodes | Keyword children are named after the lowercased spelling; expected failures list the TLA+ exceptions |
 
+## Runtime at 604.0.0
+
+`Sources/TLAPlusSyntax` is swift-syntax 604.0.0's `Sources/SwiftSyntax`, renamed, plus the generated nodes. `_TLAPlusSyntaxCShims` is `_SwiftSyntaxCShims` with only the atomics and platform mutex the runtime uses. Adaptations:
+
+| Upstream | Adaptation |
+|---|---|
+| SwiftSyntaxCompatibility, EditorPlaceholder, CustomTraits, Trivia+commentValue | Not taken: deprecated Swift renames, `<#placeholder#>` editing, trait conformances for Swift declarations, Swift doc comments |
+| Convenience | Literal values for TLA+ numbers (`\b`, `\o`, `\h`) and decimals; Swift-only conveniences dropped |
+| Identifier | No backticks or `$0` identifiers in TLA+ |
+| MissingNodeInitializers | Missing declarations, expressions, proofs and syntax |
+| SourceLocation | No `#sourceLocation`: presumed locations equal physical ones |
+| RawSyntax | No `hasSequenceExpr` flag: the parser resolves precedence as SANY does |
+| Trivia, SourceLocation | TLA+ trivia pieces (module prose; no doc comments, vertical tabs, backslashes or pounds) |
+
 Deliberate differences from SANY's tree, recorded in the node documentation:
 
 - `moduleHeader` keeps `----`, `MODULE` and the closing dashes as separate tokens; SANY lexes `---- MODULE` as one token.

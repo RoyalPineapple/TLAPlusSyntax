@@ -8,9 +8,9 @@
 // See https://swift.org/LICENSE.txt for license information
 // See https://swift.org/CONTRIBUTORS.txt for the list of Swift project authors
 //
+// Adapted for TLAPlusSyntax from TLAPlusSyntax 604.0.0.
+//
 //===----------------------------------------------------------------------===//
-
-// TLAPlusSyntax adaptation: Drop deprecated initializers and use native Range construction.
 
 /// A textual edit to the original source represented by a range and a
 /// replacement.
@@ -27,9 +27,18 @@ public struct SourceEdit: Equatable, Sendable {
   /// The length of the edit replacement in UTF8 bytes.
   public var replacementLength: SourceLength { return SourceLength(utf8Length: replacementBytes.count) }
 
+  @available(*, deprecated, renamed: "range.lowerBound.utf8Offset")
+  public var offset: Int { return range.offset }
+
+  @available(*, deprecated, renamed: "replacementLength")
+  public var length: Int { return range.length.utf8Length }
+
+  @available(*, deprecated, renamed: "range.upperBound.utf8Offset")
+  public var endOffset: Int { return range.endOffset }
+
   /// After the edit has been applied the range of the replacement text.
   public var replacementRange: Range<AbsolutePosition> {
-    return range.lowerBound..<(range.lowerBound + replacementLength)
+    return Range(position: range.lowerBound, length: replacementLength)
   }
 
   /// Create an edit to replace `range` in the original source with
@@ -42,6 +51,29 @@ public struct SourceEdit: Equatable, Sendable {
   public init(range: Range<AbsolutePosition>, replacement: [UInt8]) {
     self.range = range
     self.replacementBytes = replacement
+  }
+
+  @available(*, deprecated, message: "Use SourceEdit(range:replacement:) instead")
+  public init(range: ByteSourceRange, replacementLength: Int) {
+    self.range = AbsolutePosition(utf8Offset: range.offset)..<AbsolutePosition(utf8Offset: range.endOffset)
+    self.replacementBytes = Array(repeating: UInt8(ascii: " "), count: replacementLength)
+  }
+
+  @available(*, deprecated, message: "Use SourceEdit(range:replacement:) instead")
+  public init(offset: Int, length: Int, replacementLength: Int) {
+    self.range = AbsolutePosition(utf8Offset: offset)..<AbsolutePosition(utf8Offset: offset + length)
+    self.replacementBytes = Array(repeating: UInt8(ascii: " "), count: replacementLength)
+  }
+
+  @available(*, deprecated, message: "Use SourceEdit(range:replacement:) instead")
+  public init(offset: Int, length: Int, replacement: [UInt8]) {
+    self.range = AbsolutePosition(utf8Offset: offset)..<AbsolutePosition(utf8Offset: offset + length)
+    self.replacementBytes = replacement
+  }
+
+  @available(*, deprecated, message: "Use SourceEdit(range:replacement:) instead")
+  public init(offset: Int, length: Int, replacement: String) {
+    self.init(offset: offset, length: length, replacement: Array(replacement.utf8))
   }
 
   public func intersectsOrTouchesRange(_ other: Range<AbsolutePosition>) -> Bool {

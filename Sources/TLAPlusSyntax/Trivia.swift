@@ -8,37 +8,27 @@
 // See https://swift.org/LICENSE.txt for license information
 // See https://swift.org/CONTRIBUTORS.txt for the list of Swift project authors
 //
+// Adapted for TLAPlusSyntax from TLAPlusSyntax 604.0.0.
+//
 //===----------------------------------------------------------------------===//
 
-// Adapted from SwiftSyntax Trivia.swift and generated/TriviaPieces.swift
-// at 51d9b4a7. TLA+ comments nest, and trivia can contain malformed UTF-8.
-
-/// Comments include their delimiters. A line comment excludes its newline.
-public enum TriviaPiece: Equatable, Sendable {
-  case spaces(Int)
-  case tabs(Int)
-  case newlines(Int)
-  case carriageReturns(Int)
-  case carriageReturnLineFeeds(Int)
-  case lineComment(String)
-  case blockComment(String)
-  case unexpectedBytes([UInt8])
-
-  fileprivate func append(to bytes: inout [UInt8]) {
-    switch self {
-    case .spaces(let n): bytes.append(contentsOf: repeatElement(32, count: max(n, 0)))
-    case .tabs(let n): bytes.append(contentsOf: repeatElement(9, count: max(n, 0)))
-    case .newlines(let n): bytes.append(contentsOf: repeatElement(10, count: max(n, 0)))
-    case .carriageReturns(let n): bytes.append(contentsOf: repeatElement(13, count: max(n, 0)))
-    case .carriageReturnLineFeeds(let n):
-      for _ in 0..<max(n, 0) { bytes += [13, 10] }
-    case .lineComment(let comment), .blockComment(let comment): bytes.append(contentsOf: comment.utf8)
-    case .unexpectedBytes(let raw): bytes.append(contentsOf: raw)
-    }
-  }
+public enum TriviaPosition {
+  case leading
+  case trailing
 }
 
-/// Ordered whitespace and comments, including any unrecognized source bytes.
+/// Trivia represent pieces of the source code that are not relevant to represent
+/// its semantic structure.
+///
+/// The standard examples of trivia are spaces, newlines and comments.
+///
+/// The TLAPlusSyntax tree retains trivia to maintain round-tripness of the source
+/// code, ensuring that printing the entire syntax tree be rendered back into
+/// text that is byte-for-byte identical to the original source.
+///
+/// Each ``TokenSyntax`` can have multiple ``TriviaPiece``s as either leading or
+/// trailing trivia, which occur before or after the token’s content, respectively.
+/// ``Trivia`` represents a collection of these ``TriviaPiece``s
 public struct Trivia: Sendable {
   /// The pieces this trivia consists of. Each ``TriviaPiece`` can represent
   /// multiple characters, such as an entire comment or 4 spaces.
@@ -54,11 +44,16 @@ public struct Trivia: Sendable {
     pieces.isEmpty
   }
 
-  public var syntaxTextBytes: [UInt8] {
-    pieces.reduce(into: []) { bytes, piece in piece.append(to: &bytes) }
+  /// The length of all the pieces in this ``Trivia``.
+  public var sourceLength: SourceLength {
+    return pieces.map({ $0.sourceLength }).reduce(.zero, +)
   }
 
-  public var sourceLength: SourceLength { SourceLength(utf8Length: syntaxTextBytes.count) }
+  /// Get the number of bytes this trivia needs to be represented as UTF-8.
+  @available(*, deprecated, renamed: "sourceLength.utf8Length")
+  public var byteSize: Int {
+    return sourceLength.utf8Length
+  }
 
   /// Creates a new ``Trivia`` by appending the provided ``TriviaPiece`` to the end.
   public func appending(_ piece: TriviaPiece) -> Trivia {
@@ -72,6 +67,33 @@ public struct Trivia: Sendable {
     var copy = pieces
     copy.append(contentsOf: trivia.pieces)
     return Trivia(pieces: copy)
+  }
+
+  /// Creates a new ``Trivia`` by merging in the given trivia. Only includes one
+  /// copy of a common prefix of `self` and `trivia`.
+  public func merging(_ trivia: Trivia?) -> Trivia {
+    guard let trivia else {
+      return self
+    }
+
+    let lhs = self.decomposed
+    let rhs = trivia.decomposed
+    for infixLength in (0...Swift.min(lhs.count, rhs.count)).reversed() {
+      if lhs.suffix(infixLength) == rhs.suffix(infixLength) {
+        return lhs.appending(Trivia(pieces: Array(rhs.dropFirst(infixLength))))
+      }
+    }
+    return lhs.appending(rhs)
+  }
+
+  /// Creates a new ``Trivia`` by merging the leading and trailing ``Trivia``
+  /// of `triviaOf` into the end of `self`. Only includes one copy of any
+  /// common prefixes.
+  public func merging(triviaOf node: (some SyntaxProtocol)?) -> Trivia {
+    guard let node else {
+      return self
+    }
+    return merging(node.leadingTrivia).merging(node.trailingTrivia)
   }
 
   /// Concatenates two collections of ``Trivia`` into one collection.
@@ -116,87 +138,99 @@ extension Trivia: ExpressibleByArrayLiteral {
   }
 }
 
-extension Trivia: CustomStringConvertible {
-  public var description: String { String(decoding: syntaxTextBytes, as: UTF8.self) }
-}
-
-extension Trivia {
-  public static var space: Self { .spaces(1) }
-  public static var tab: Self { .tabs(1) }
-  public static var newline: Self { .newlines(1) }
-  public static var carriageReturnLineFeed: Self { .carriageReturnLineFeeds(1) }
-  public static func spaces(_ count: Int) -> Self { [.spaces(count)] }
-  public static func tabs(_ count: Int) -> Self { [.tabs(count)] }
-  public static func newlines(_ count: Int) -> Self { [.newlines(count)] }
-  public static func carriageReturns(_ count: Int) -> Self { [.carriageReturns(count)] }
-  public static func carriageReturnLineFeeds(_ count: Int) -> Self { [.carriageReturnLineFeeds(count)] }
-  public static func lineComment(_ text: String) -> Self { [.lineComment(text)] }
-  public static func blockComment(_ text: String) -> Self { [.blockComment(text)] }
-
-  /// Decompose the bytes of a token's leading trivia without invoking the parser.
-  public init(bytes: [UInt8]) {
-    var pieces: [TriviaPiece] = []
-    var i = 0
-    func pair(_ first: UInt8, _ second: UInt8) -> Bool {
-      i + 1 < bytes.count && bytes[i] == first && bytes[i + 1] == second
+extension Trivia: TextOutputStreamable {
+  /// Prints the provided trivia as they would be written in a source file.
+  ///
+  /// - Parameter stream: The stream to which to print the trivia.
+  public func write(to stream: inout some TextOutputStream) {
+    for piece in pieces {
+      piece.write(to: &stream)
     }
-    while i < bytes.count {
-      let start = i
-      if i == 0, bytes.starts(with: [0xEF, 0xBB, 0xBF]) {
-        pieces.append(.unexpectedBytes(Array(bytes.prefix(3))))
-        i += 3
-      } else if pair(13, 10) {
-        repeat { i += 2 } while pair(13, 10)
-        pieces.append(.carriageReturnLineFeeds((i - start) / 2))
-      } else if pair(92, 42) || pair(40, 42) {
-        let line = bytes[i] == 92
-        i += 2
-        var closed = line
-        if line {
-          while i < bytes.count, bytes[i] != 10, bytes[i] != 13 { i += 1 }
-        } else {
-          var depth = 1
-          while i < bytes.count && depth > 0 {
-            if pair(40, 42) {
-              i += 2
-              depth += 1
-            } else if pair(42, 41) {
-              i += 2
-              depth -= 1
-            } else {
-              i += 1
-            }
-          }
-          closed = depth == 0
-        }
-        let raw = bytes[start..<i]
-        let text = String(decoding: raw, as: UTF8.self)
-        if closed, text.utf8.elementsEqual(raw) {
-          pieces.append(line ? .lineComment(text) : .blockComment(text))
-        } else {
-          pieces.append(.unexpectedBytes(Array(raw)))
-        }
-      } else {
-        let byte = bytes[i]
-        repeat { i += 1 } while i < bytes.count && bytes[i] == byte && !pair(13, 10) && !pair(92, 42) && !pair(40, 42)
-        switch byte {
-        case 32: pieces.append(.spaces(i - start))
-        case 9: pieces.append(.tabs(i - start))
-        case 10: pieces.append(.newlines(i - start))
-        case 13: pieces.append(.carriageReturns(i - start))
-        default: pieces.append(.unexpectedBytes(Array(bytes[start..<i])))
-        }
-      }
-    }
-    self.init(pieces: pieces)
   }
 }
 
-extension TokenSyntax {
-  /// The structured form of the existing byte-oriented leadingTrivia property.
-  public var leadingTriviaPieces: Trivia { Trivia(bytes: leadingTrivia) }
+extension Trivia: CustomStringConvertible {
+  /// The trivia’s representation in source code.
+  public var description: String {
+    var description = ""
+    self.write(to: &description)
+    return description
+  }
+}
 
-  public func withLeadingTrivia(_ trivia: Trivia) -> Self {
-    Self(Syntax(root: _syntaxNode.raw.withLeadingTrivia(trivia.syntaxTextBytes)))!
+extension Trivia: CustomDebugStringConvertible {
+  /// A debug description that shows the individual trivia pieces.
+  ///
+  /// Do not rely on this output being stable.
+  public var debugDescription: String {
+    if count == 1, let first {
+      return first.debugDescription
+    }
+    return "[" + map(\.debugDescription).joined(separator: ", ") + "]"
+  }
+}
+
+extension Trivia {
+  /// Decomposes the trivia into pieces that all have count 1
+  @_spi(RawSyntax)
+  public var decomposed: Trivia {
+    let pieces = self.flatMap({ (piece: TriviaPiece) -> [TriviaPiece] in
+      switch piece {
+      case .spaces(let count):
+        return Array(repeating: TriviaPiece.spaces(1), count: count)
+      case .tabs(let count):
+        return Array(repeating: TriviaPiece.tabs(1), count: count)
+      case .formfeeds(let count):
+        return Array(repeating: TriviaPiece.formfeeds(1), count: count)
+      case .newlines(let count):
+        return Array(repeating: TriviaPiece.newlines(1), count: count)
+      case .carriageReturns(let count):
+        return Array(repeating: TriviaPiece.carriageReturns(1), count: count)
+      case .carriageReturnLineFeeds(let count):
+        return Array(repeating: TriviaPiece.carriageReturnLineFeeds(1), count: count)
+      case .lineComment, .blockComment, .moduleProse, .unexpectedText:
+        return [piece]
+      }
+    })
+    return Trivia(pieces: pieces)
+  }
+}
+
+extension RawTriviaPiece: TextOutputStreamable {
+  /// Write the source representation of this trivia piece to `target`.
+  public func write(to target: inout some TextOutputStream) {
+    TriviaPiece(raw: self).write(to: &target)
+  }
+}
+
+extension RawTriviaPiece: CustomDebugStringConvertible {
+  /// A debug description of this trivia piece.
+  ///
+  /// Do not rely on this output being stable.
+  public var debugDescription: String {
+    TriviaPiece(raw: self).debugDescription
+  }
+}
+
+package extension Trivia {
+  func trimmingPrefix(
+    while predicate: (TriviaPiece) -> Bool
+  ) -> Trivia {
+    Trivia(pieces: self.drop(while: predicate))
+  }
+
+  func trimmingSuffix(
+    while predicate: (TriviaPiece) -> Bool
+  ) -> Trivia {
+    Trivia(
+      pieces: self[...]
+        .reversed()
+        .drop(while: predicate)
+        .reversed()
+    )
+  }
+
+  var startsWithNewline: Bool {
+    self.first?.isNewline ?? false
   }
 }
