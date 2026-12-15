@@ -23,8 +23,9 @@ adapted file says so in its header.
   `SwitchExprSyntax`, `SwitchCaseSyntax` and `IfConfigDeclSyntax` builders.
 - `Tests/ValidateSyntaxNodes` runs upstream's naming checks on the schema.
   The expected failures list each TLA+ exception with its reason.
-- `Legacy/` holds the script generators that produce the current 0.1 nodes.
-  `generate.sh` runs them.
+- `generate.sh` runs the generator; `generate.sh --check` generates into a
+  scratch folder and fails if any checked-in file differs, as upstream's
+  `swift-syntax-dev-utils verify-source-code` does.
 
 Run the generator, then the schema checks:
 

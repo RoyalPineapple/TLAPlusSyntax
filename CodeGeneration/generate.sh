@@ -1,21 +1,22 @@
 #!/bin/sh
+# Regenerate the `generated` folders under Sources, or with --check, generate
+# into a scratch folder and fail if any generated file differs. The check
+# plays the role of swift-syntax's `swift-syntax-dev-utils verify-source-code`.
 set -eu
 cd "$(dirname "$0")/.."
-mkdir -p .build
-draft=$(mktemp .build/generate.XXXXXX)
-trap 'rm -f "$draft" "$draft.formatted"' EXIT
-generate() {
-  schema=$1
-  dest=$2
-  swift "CodeGeneration/Legacy/$schema/main.swift" > "$draft"
-  swift format --configuration .swift-format - < "$draft" > "$draft.formatted"
-  case "$mode" in
-    --check) diff -u "$dest" "$draft.formatted" ;;
-    "") mkdir -p "$(dirname "$dest")"; cp "$draft.formatted" "$dest" ;;
-    *) echo "usage: $0 [--check]" >&2; exit 2 ;;
-  esac
-}
 mode="${1:-}"
-generate generate-tlaplus-syntax Sources/TLAPlusSyntax/generated/SyntaxNodes.swift
-generate generate-pluscal-syntax Sources/PlusCalSyntax/generated/StatementNodes.swift
-generate generate-tlc-syntax Sources/TLCSyntax/generated/DirectiveNodes.swift
+case "$mode" in
+  "") exec swift run --package-path CodeGeneration generate-tlaplus-syntax ;;
+  --check) ;;
+  *) echo "usage: $0 [--check]" >&2; exit 2 ;;
+esac
+mkdir -p .build
+scratch=$(mktemp -d .build/generate.XXXXXX)
+trap 'rm -rf "$scratch"' EXIT
+swift run --package-path CodeGeneration generate-tlaplus-syntax "$scratch"
+status=0
+for module in "$scratch"/*; do
+  name=$(basename "$module")
+  diff -ru "Sources/$name/generated" "$module/generated" || status=1
+done
+exit "$status"
