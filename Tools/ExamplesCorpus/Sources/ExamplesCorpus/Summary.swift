@@ -34,6 +34,8 @@ struct Summary {
     let tokenPositions: Int
     let traversal: Int
     let formatRoundTrip: Int
+    let sourceFormatRoundTrip: Int
+    let formatStable: Int
     let edit: EditCounts
     let sany: [String: Int]
     let rankedFailureFamilies: [RankedFamily]
@@ -54,6 +56,8 @@ struct Summary {
   private var tokenPositions = 0
   private var traversal = 0
   private var formatRoundTrip = 0
+  private var sourceFormatRoundTrip = 0
+  private var formatStable = 0
   private var edit = EditCounts()
   private var sany = Dictionary(uniqueKeysWithValues: SANYReport.Status.allCases.map { ($0.rawValue, 0) })
   private var families: [String: RankedFamily] = [:]
@@ -69,6 +73,8 @@ struct Summary {
     if result.tokenPositions { tokenPositions += 1 }
     if result.traversal { traversal += 1 }
     if result.formatRoundTrip { formatRoundTrip += 1 }
+    if result.sourceFormatRoundTrip { sourceFormatRoundTrip += 1 }
+    if result.formatStable { formatStable += 1 }
     switch result.edit.status {
     case .verified: edit.verified += 1
     case .failed: edit.failed += 1
@@ -99,7 +105,8 @@ struct Summary {
     return Report(
       files: files, readFailures: readFailures, noDiagnostics: noDiagnostics, strictTypedModules: strictTypedModules,
       byteEquality: byteEquality, tokenByteEquality: tokenByteEquality, tokenPositions: tokenPositions,
-      traversal: traversal, formatRoundTrip: formatRoundTrip, edit: edit, sany: sany,
+      traversal: traversal, formatRoundTrip: formatRoundTrip,
+      sourceFormatRoundTrip: sourceFormatRoundTrip, formatStable: formatStable, edit: edit, sany: sany,
       rankedFailureFamilies: familyRanks, rankedFailureDetails: detailRanks
     )
   }

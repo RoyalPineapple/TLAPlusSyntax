@@ -83,6 +83,13 @@ It adds `PlusCalChecks.swift` (pcal's label and statement-sequence checks) and
 owns the columns that decide a parse: junction bullets and the token after a
 bullet are aligned, as SANY's `JunctionListContext` requires.
 
+In `BasicFormat.swift`, a leading junction bullet supplies indentation
+for its list only. The formatter records the original indentation before
+aligning bullets, so another pass does not indent comments and expressions
+again. An operator following a finished list must stay at or to the left
+of the list's bullet column to preserve grouping. The PlusCal introducers
+`--algorithm` and `--fair` stay contiguous for pcal's marker search.
+
 ## Builder (SwiftSyntaxBuilder)
 
 `TLAPlusSyntaxBuilder` is SwiftSyntaxBuilder renamed: string interpolation,

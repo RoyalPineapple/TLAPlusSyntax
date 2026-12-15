@@ -1,5 +1,7 @@
 import Foundation
 import Testing
+import TLAPlusParser
+import TLAPlusSyntax
 
 @testable import ExamplesCorpus
 
@@ -20,13 +22,14 @@ import Testing
   let broken = records[0].record
   #expect(!broken.noDiagnostics)
   #expect(!broken.strictTypedModule)
+  #expect(!broken.formatRoundTrip && !broken.sourceFormatRoundTrip && !broken.formatStable)
   #expect(broken.byteEquality && broken.tokenByteEquality && broken.traversal)
   #expect(broken.firstFailure != nil)
   #expect(broken.edit.status == .notAttempted)
 
   let fixture = records[1].record
   #expect(fixture.noDiagnostics && fixture.strictTypedModule && fixture.traversal && fixture.tokenPositions)
-  #expect(fixture.formatRoundTrip)
+  #expect(fixture.formatRoundTrip && fixture.sourceFormatRoundTrip && fixture.formatStable)
   #expect(fixture.edit.status == .verified)
   let edited = try #require(records[1].edited)
   #expect(String(decoding: edited, as: UTF8.self) == [
@@ -46,10 +49,43 @@ import Testing
   #expect(summary.report.strictTypedModules == 2)
   #expect(summary.report.byteEquality == 3)
   #expect(summary.report.traversal == 3)
+  #expect(summary.report.formatRoundTrip == 2)
+  #expect(summary.report.sourceFormatRoundTrip == 2)
+  #expect(summary.report.formatStable == 2)
   #expect(summary.report.edit.verified == 2)
   #expect(summary.report.edit.notAttempted == 1)
   #expect(summary.report.rankedFailureFamilies.map(\.firstPath) == ["Broken.tla"])
   #expect(summary.report.rankedFailureDetails.map(\.firstPath) == ["Broken.tla"])
+}
+
+@Test func tokenSpellingAloneDoesNotDetermineJunctionGrouping() {
+  func parse(indent: String) -> SourceFileSyntax {
+    Parser.parse(source: "---- MODULE M ----\nX == /\\ A\n     /\\ B\n\(indent)/\\ C\n====\n")
+  }
+  // The aligned third bullet starts a new item. Farther right it joins B and C.
+  let flat = parse(indent: "     ")
+  let nested = parse(indent: "          ")
+  #expect(!flat.hasError && !nested.hasError)
+  #expect(flat.tokens(viewMode: .all).map(\.text) == nested.tokens(viewMode: .all).map(\.text))
+  #expect(!sameStructure(Syntax(flat), Syntax(nested)))
+}
+
+@Test func formattingRetainsProseAndEmbeddedAlgorithm() {
+  let source = """
+    Introductory prose
+    ---- MODULE M ----
+    (* --algorithm M { { L: skip; } } *)
+    X == 1 \\* Keep this
+    ====
+    Closing prose
+    """
+  var record = FileRecord(path: "M.tla", sany: .disabled)
+  _ = inspect(Array(source.utf8), record: &record)
+  #expect(record.sourceFormatRoundTrip && record.formatStable)
+  let original = Parser.parse(source: source)
+  let edited = Parser.parse(source: source.replacingOccurrences(of: "skip", with: "return"))
+  #expect(sameStructure(Syntax(original), Syntax(edited)))
+  #expect(contentTrivia(original) != contentTrivia(edited))
 }
 
 @Test(arguments: ["TRUE", "state"])

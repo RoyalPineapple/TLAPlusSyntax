@@ -8,12 +8,14 @@ struct Record: Decodable {
   }
   let path: String
   let noDiagnostics, strictTypedModule, byteEquality, tokenByteEquality, tokenPositions, traversal, formatRoundTrip: Bool
+  let sourceFormatRoundTrip, formatStable: Bool
   let edit, sany: Probe
 }
 
 struct Report: Decodable {
   struct Blocker: Decodable { let count: Int; let family, firstPath: String }
   let files: Int
+  let formatRoundTrip, sourceFormatRoundTrip, formatStable: Int
   struct Detail: Decodable { let count: Int; let family, detail, firstPath: String }
   let rankedFailureFamilies: [Blocker]
   let rankedFailureDetails: [Detail]
@@ -47,8 +49,11 @@ for line in lines {
   let row = try decoder.decode(Record.self, from: Data(line.utf8))
   guard results[row.path] == nil else { fail("Duplicate input " + row.path) }
   guard row.byteEquality, row.tokenByteEquality, row.tokenPositions, row.traversal,
-    row.noDiagnostics == row.strictTypedModule, row.formatRoundTrip == row.strictTypedModule
+    row.noDiagnostics == row.strictTypedModule
   else { fail("Tree fidelity failure in " + row.path) }
+  guard row.formatRoundTrip == row.strictTypedModule else { fail("Construction changed syntax in " + row.path) }
+  guard row.sourceFormatRoundTrip == row.strictTypedModule else { fail("Formatting changed syntax or comments in " + row.path) }
+  guard row.formatStable == row.strictTypedModule else { fail("Second format changed bytes in " + row.path) }
   switch (row.strictTypedModule, row.edit.status, row.sany.status) {
   case (false, "notAttempted", "notAttempted"): results[row.path] = .recovered
   case (true, "noCandidate", "notAttempted"): results[row.path] = .typed
@@ -63,11 +68,15 @@ for line in lines {
 }
 let typed = results.values.filter { $0 >= .typed }.count
 let edits = results.values.filter { $0 >= .edited }.count
+guard report.formatRoundTrip == typed, report.sourceFormatRoundTrip == typed, report.formatStable == typed else {
+  fail("Formatting counts do not match the typed modules")
+}
 guard report.rankedFailureFamilies.reduce(0, { $0 + $1.count }) == results.count - typed else {
   fail("Failure groups do not account for every rejected module")
 }
 print("## TLA+ Examples\n")
-print("Checked \(results.count) files. All reproduced the original bytes and passed traversal; every file without diagnostics survived the BasicFormat round trip.\n")
+print("Checked \(results.count) files. All reproduced the original bytes and passed traversal.\n")
+print("Preserved structure after construction \(report.formatRoundTrip) · Preserved source structure and comments \(report.sourceFormatRoundTrip) · Stable second format \(report.formatStable)\n")
 print("Strict typed reads \(typed) · Verified edits \(edits) · SANY accepted pairs \(edits - rejected) · SANY rejected originals \(rejected)\n")
 if rejected > 0 {
   print("### SANY rejections before editing\n")

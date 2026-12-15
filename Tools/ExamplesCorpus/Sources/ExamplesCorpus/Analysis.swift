@@ -24,9 +24,12 @@ struct FileRecord: Encodable, Sendable {
   var tokenPositions = false
   /// A SyntaxVisitor visits every token, in order, with balanced callbacks.
   var traversal = false
-  /// With all trivia removed and BasicFormat applied, the file reparses
-  /// without diagnostics to the same tokens.
+  /// Formatting a tree stripped of trivia preserves its structure.
   var formatRoundTrip = false
+  /// Formatting the original preserves the tree, including comments and module prose.
+  var sourceFormatRoundTrip = false
+  /// Formatting the reparsed result a second time produces identical bytes.
+  var formatStable = false
   var edit = EditReport(status: .notAttempted)
   var sany: SANYReport
 }
@@ -160,8 +163,24 @@ private func diagnose(_ file: SourceFileSyntax) -> [TLAPlusDiagnostics.Diagnosti
   ParseDiagnosticsGenerator.diagnostics(for: file)
 }
 
-private func tokenTexts(_ file: SourceFileSyntax) -> [String] {
-  file.tokens(viewMode: .sourceAccurate).map(\.text)
+/// Child indices are layout slots. Comparing them distinguishes absent optional
+/// children even when the remaining children have identical kinds and text.
+func sameStructure(_ lhs: Syntax, _ rhs: Syntax) -> Bool {
+  guard lhs.kind == rhs.kind else { return false }
+  if let left = lhs.as(TokenSyntax.self), let right = rhs.as(TokenSyntax.self) {
+    return left.presence == right.presence && left.tokenKind == right.tokenKind
+      && left.text.utf8.elementsEqual(right.text.utf8)
+  }
+  let left = lhs.children(viewMode: .all)
+  let right = rhs.children(viewMode: .all)
+  return left.indices.elementsEqual(right.indices) && left.elementsEqual(right, by: sameStructure)
+}
+
+/// This includes the complete text of embedded PlusCal algorithms.
+func contentTrivia(_ file: SourceFileSyntax) -> [TriviaPiece] {
+  file.tokens(viewMode: .sourceAccurate).flatMap {
+    ($0.leadingTrivia + $0.trailingTrivia).filter { !$0.isWhitespace }
+  }
 }
 
 /// Fills `record` for `source` and returns the edited bytes when the edit
@@ -203,11 +222,15 @@ func inspect(_ source: [UInt8], record: inout FileRecord) -> [UInt8]? {
     return nil
   }
 
-  // Format round trip.
+  // Construction and editing exercise different formatting paths.
   let stripped = TriviaRemover(viewMode: .sourceAccurate).rewrite(file).cast(SourceFileSyntax.self)
-  let formatted = stripped.formatted().cast(SourceFileSyntax.self)
-  let reparsed = Parser.parse(source: formatted.description)
-  record.formatRoundTrip = diagnose(reparsed).isEmpty && tokenTexts(reparsed) == tokenTexts(file)
+  let rebuilt = Parser.parse(source: stripped.formatted().description)
+  record.formatRoundTrip = diagnose(rebuilt).isEmpty && sameStructure(Syntax(file), Syntax(rebuilt))
+  let formatted = file.formatted().description
+  let reparsed = Parser.parse(source: formatted)
+  record.sourceFormatRoundTrip = diagnose(reparsed).isEmpty && sameStructure(Syntax(file), Syntax(reparsed))
+    && contentTrivia(file) == contentTrivia(reparsed)
+  record.formatStable = reparsed.formatted().description.utf8.elementsEqual(formatted.utf8)
 
   // Edit.
   let finder = CandidateFinder(viewMode: .sourceAccurate)
