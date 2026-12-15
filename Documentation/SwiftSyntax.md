@@ -64,9 +64,15 @@ swift-syntax.
 | Upstream | Adaptation |
 |---|---|
 | Lexer/Cursor | TLA+ tokens; nested `(* *)` comments; columns counted in UTF-16 units with tabs to eight-column stops, as SANY's JavaCC stream does |
-| Parser, TokenConsumer | Unchanged infrastructure; entry points `parse(source:)`, `parseAlgorithm(source:)`, `parseConfigFile(source:)` |
+| Parser, TokenConsumer | Entry points include `parse(source:)`, `parseAlgorithm(source:)`, `parseAlgorithm(in:)` and `parseConfigFile(source:)` |
 | Expressions (precedence) | No `SequenceExpr` folding pass: the parser reduces operators with SANY's `OperatorStack` while parsing |
 | TokenDiagnostic | Kinds are TLA+ lexer errors plus the errors SANY's parser throws (precedence conflict, step levels, `@` misuse, ...), attached to the token SANY reports |
+
+The PlusCal schema keeps the optional `fairKeyword` and `fairnessPlus`
+tokens on `AlgorithmBodySyntax` for version 1.5. The previous
+`unexpectedBeforeBodyStart` property forwards to the leading recovery
+slot. The new initializer parameters have defaults. Clients that store
+the initializer as a function need to account for the added parameters.
 
 ## Diagnostics (SwiftDiagnostics, SwiftParserDiagnostics)
 

@@ -12,6 +12,15 @@
 //
 //===----------------------------------------------------------------------===//
 
+extension AlgorithmBodySyntax {
+  /// The original leading recovery slot, now before the optional PlusCal
+  /// 1.5 modifier. This also preserves callers of the unlabeled initializer.
+  public var unexpectedBeforeBodyStart: UnexpectedNodesSyntax? {
+    get { unexpectedBeforeFairKeyword }
+    set { unexpectedBeforeFairKeyword = newValue }
+  }
+}
+
 // TLAPlusSyntax keeps upstream's literal-value conveniences, for TLA+ numbers
 // (`\b`, `\o`, `\h` prefixes, either case, as in SANY's tla+.jj) and decimal
 // literals. The Swift-only conveniences (enum case parameters, labeled

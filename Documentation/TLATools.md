@@ -18,6 +18,7 @@ sources and methods it ports in its header.
 | SANY proof level checks in `tla+.jj` | `Proofs.swift` | `pushProofLevel`, `popProofLevel`, `correctLevel`, `beginsProof`. |
 | pcal `ParseAlgorithm.java` | `PlusCal.swift` | Both dialects. The parser stops at the algorithm's end, like pcal. |
 | pcal `trans.java` | `ParseAlgorithm.swift` | Algorithm and translation markers, nested comment termination and text following the closing comment. |
+| pcal `trans.java`, `ParseAlgorithm.FindToken`, `ProcessOptions`, `getAlgorithm` and `PcalParams.VersionToNumber` | `ParseAlgorithm.swift`, `PlusCal.swift`, `PlusCalOptions+Module.swift` | Module options select the body grammar and label checks. |
 | pcal label and statement checks | `PlusCalChecks.swift` in TLAPlusParserDiagnostics | Missing and misplaced labels, label names, statement sequences; `PlusCalOptions.addsLabels` is `-label`. |
 | TLC `ModelConfig.java` | `Config.swift` | `parse` and `parseValue`. |
 | TLC value checks | `ConfigChecks.swift` in TLAPlusParserDiagnostics | 32-bit integers, no string escapes, no negative literals. |
@@ -63,10 +64,15 @@ These change the tree's shape. Only the `ModelConfig` name rule also changes wha
 - PlusCal and `.cfg` files share the TLA+ schema and parser ("one tree, one
   parser"), where the tools have three separate parsers.
 
-Not ported yet: pcal reads `PlusCal options (version 1.5)` from the module and,
-in that mode only, lets a uniprocess algorithm write `fair` before its body.
-TLAPlusParser has no version 1.5 mode, so it rejects `FairSeq` and `FairSeq2`
-of TLC's tests (listed in `PCalTests.baseline`).
+### PlusCal module options
+
+`Parser.parseAlgorithm(in:)` reads the first `PlusCal options` declaration
+in the file, including text after the algorithm. Version 1.5 permits
+`fair` or `fair+` before a uniprocess body in either dialect. This is
+independent of a `--fair algorithm` marker or a fair process.
+`Parser.parseAlgorithm(source:)` parses standalone text with the default
+grammar. Pass `PlusCalOptions(in:)` to diagnostics to honor `label`.
+The parser leaves command-line option errors and translation to pcal.
 
 ## Tests
 

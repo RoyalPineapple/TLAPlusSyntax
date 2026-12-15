@@ -107,6 +107,49 @@ extension ActionExprSyntax {
 
 extension AlgorithmBodySyntax {
   @_spi(Diagnostics)
+  public enum FairnessPlusOptions: TokenSpecSet {
+    case infixOperator
+
+    case prefixOperator
+
+    init?(lexeme: Lexer.Lexeme, experimentalFeatures: Parser.ExperimentalFeatures) {
+      switch PrepareForKeywordMatch(lexeme) {
+      case TokenSpec(.infixOperator): self = .infixOperator
+      case TokenSpec(.prefixOperator): self = .prefixOperator
+      default: return nil
+      }
+    }
+
+    public init?(token: TokenSyntax) {
+      switch token {
+      case TokenSpec(.infixOperator): self = .infixOperator
+      case TokenSpec(.prefixOperator): self = .prefixOperator
+      default: return nil
+      }
+    }
+
+    var spec: TokenSpec {
+      switch self {
+      case .infixOperator: return .infixOperator
+      case .prefixOperator: return .prefixOperator
+      }
+    }
+
+    /// Returns a token that satisfies the `TokenSpec` of this case.
+    ///
+    /// If the token kind of this spec has variable text, e.g. for an identifier, this returns a token with empty text.
+    @_spi(Diagnostics)
+    public var tokenSyntax: TokenSyntax {
+      switch self {
+      case .infixOperator: return .infixOperator("")
+      case .prefixOperator: return .prefixOperator("")
+      }
+    }
+  }
+}
+
+extension AlgorithmBodySyntax {
+  @_spi(Diagnostics)
   public enum BodyStartOptions: TokenSpecSet {
     case begin
 

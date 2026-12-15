@@ -222,25 +222,41 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
   }
 
   func validateAlgorithmBodySyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
-    assert(layout.count == 7)
+    assert(layout.count == 11)
 
     assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
 
-    assertNoError(
-      kind,
-      1,
-      verify(layout[1], as: RawTokenSyntax.self, tokenChoices: [.keyword("begin"), .tokenKind(.leftBrace)])
-    )
+    assertNoError(kind, 1, verify(layout[1], as: RawTokenSyntax?.self, tokenChoices: [.keyword("fair")]))
 
     assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
 
-    assertNoError(kind, 3, verify(layout[3], as: RawStmtListSyntax.self))
+    assertNoError(
+      kind,
+      3,
+      verify(
+        layout[3],
+        as: RawTokenSyntax?.self,
+        tokenChoices: [.tokenKind(.infixOperator), .tokenKind(.prefixOperator)]
+      )
+    )
 
     assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
 
-    assertNoError(kind, 5, verify(layout[5], as: RawTokenSyntax?.self, tokenChoices: [.tokenKind(.rightBrace)]))
+    assertNoError(
+      kind,
+      5,
+      verify(layout[5], as: RawTokenSyntax.self, tokenChoices: [.keyword("begin"), .tokenKind(.leftBrace)])
+    )
 
     assertNoError(kind, 6, verify(layout[6], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 7, verify(layout[7], as: RawStmtListSyntax.self))
+
+    assertNoError(kind, 8, verify(layout[8], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 9, verify(layout[9], as: RawTokenSyntax?.self, tokenChoices: [.tokenKind(.rightBrace)]))
+
+    assertNoError(kind, 10, verify(layout[10], as: RawUnexpectedNodesSyntax?.self))
   }
 
   func validateAlgorithmSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {

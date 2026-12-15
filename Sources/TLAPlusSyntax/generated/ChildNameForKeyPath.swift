@@ -36,8 +36,16 @@ public func childName(_ keyPath: AnyKeyPath) -> String? {
     return "subscript"
   case \ActionExprSyntax.unexpectedAfterSubscript:
     return "unexpectedAfterSubscript"
-  case \AlgorithmBodySyntax.unexpectedBeforeBodyStart:
-    return "unexpectedBeforeBodyStart"
+  case \AlgorithmBodySyntax.unexpectedBeforeFairKeyword:
+    return "unexpectedBeforeFairKeyword"
+  case \AlgorithmBodySyntax.fairKeyword:
+    return "fairKeyword"
+  case \AlgorithmBodySyntax.unexpectedBetweenFairKeywordAndFairnessPlus:
+    return "unexpectedBetweenFairKeywordAndFairnessPlus"
+  case \AlgorithmBodySyntax.fairnessPlus:
+    return "fairnessPlus"
+  case \AlgorithmBodySyntax.unexpectedBetweenFairnessPlusAndBodyStart:
+    return "unexpectedBetweenFairnessPlusAndBodyStart"
   case \AlgorithmBodySyntax.bodyStart:
     return "bodyStart"
   case \AlgorithmBodySyntax.unexpectedBetweenBodyStartAndStatements:

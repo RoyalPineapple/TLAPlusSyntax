@@ -23,7 +23,7 @@ extension Parser {
 
   /// pcal's `getAlgorithm`: `--algorithm` or `--fair algorithm`, the name,
   /// declarations, definitions, macros, procedures, and processes or a body.
-  mutating func parseAlgorithm() -> RawAlgorithmSyntax {
+  mutating func parseAlgorithm(version15: Bool = false) -> RawAlgorithmSyntax {
     self.enterPlusCal()
     let (unexpectedBeforeDashes, dashes) = self.expectOperator("--")
     let fairKeyword = self.consume(if: .keyword(.fair))
@@ -50,12 +50,19 @@ extension Parser {
         processes.append(self.parseProcessDeclaration())
       }
     } else {
+      // ParseAlgorithm.getAlgorithm permits fair and fair+ here only in 1.5.
+      // Test for a process first, since it can have the same prefix.
+      let bodyFair = version15 ? self.consume(if: .keyword(.fair)) : nil
+      let fairnessPlus = bodyFair != nil && self.atOperator("+") ? self.consumeAnyToken() : nil
       let (unexpectedBeforeBodyStart, bodyStart) = self.expectBodyStart()
       let statements = self.parseStatementList()
       let (unexpectedBeforeRightBrace, rightBrace) =
         self.plusCalUsesBraces ? self.expect(.rightBrace) : (nil, nil)
       body = RawAlgorithmBodySyntax(
-        unexpectedBeforeBodyStart,
+        bodyFair == nil ? unexpectedBeforeBodyStart : nil,
+        fairKeyword: bodyFair,
+        fairnessPlus: fairnessPlus,
+        bodyFair == nil ? nil : unexpectedBeforeBodyStart,
         bodyStart: bodyStart,
         statements: statements,
         unexpectedBeforeRightBrace,
