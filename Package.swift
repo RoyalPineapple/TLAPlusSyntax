@@ -30,6 +30,7 @@ let package = Package(
       dependencies: ["TLAPlusBasicFormat", "TLAPlusDiagnostics", "TLAPlusParser", "TLAPlusSyntax"]
     ),
     .target(name: "TLAPlusIDEUtils", dependencies: ["TLAPlusDiagnostics", "TLAPlusSyntax"]),
+    .target(name: "_InstructionCounter"),
     .target(name: "_TLAPlusSyntaxGenericTestSupport"),
     .target(
       name: "_TLAPlusSyntaxTestSupport",
@@ -43,6 +44,11 @@ let package = Package(
         "_TLAPlusSyntaxTestSupport", "TLAPlusBasicFormat", "TLAPlusDiagnostics", "TLAPlusIDEUtils", "TLAPlusParser",
         "TLAPlusParserDiagnostics", "TLAPlusSyntax",
       ]
+    ),
+    .testTarget(
+      name: "PerformanceTest",
+      dependencies: ["_InstructionCounter", "_TLAPlusSyntaxTestSupport", "TLAPlusParser", "TLAPlusSyntax"],
+      exclude: ["Inputs"]
     ),
   ]
 )
