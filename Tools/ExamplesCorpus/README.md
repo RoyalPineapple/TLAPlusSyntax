@@ -13,7 +13,7 @@ The summary's `rankedFailures` groups those entries by diagnostic code and token
 
 The per-file record distinguishes diagnostic-free parsing, strict single-module acceptance, printer and token byte equality, token positions, and SyntaxVisitor traversal. A file without diagnostics must also survive the BasicFormat round trip: with all trivia removed and BasicFormat applied, it reparses without diagnostics to the same tokens. The structural edit uses a SyntaxRewriter: it wraps the first number literal in parentheses, or else the first string, `TRUE`/`FALSE` or bare name in an operand, junction item or definition body. A module with none of these gets a `----` separator line before its `====`. The runner verifies that only the inserted bytes changed and that the edited module reparses without diagnostics with the edit in place. The summary distinguishes verified, failed, ineligible and unattempted edits.
 
-The three `recovered` rows in [Examples.tsv](Examples.tsv) (KVsnap, LevelSpec, AllocatorImplementation) are modules that SANY master, the grammar reference, rejects: prefix `SUBSET` or `UNION` as an operand of `\` or `\cup` is a precedence conflict there (see [SANYComparison](../SANYComparison)).
+The three `recovered` rows in [Examples.tsv](Examples.tsv) (KVsnap, LevelSpec, AllocatorImplementation) are modules that SANY master, the grammar reference, rejects: prefix `SUBSET` or `UNION` as an operand of `\` or `\cup` is a precedence conflict there (see [SANYComparison](../SANYComparison)). MCKVsnap and AllocatorImplementation_proof extend two of them, so SANY rejects their originals too and they are `edited` rather than `accepted`. The SANY checks use the reference jar, tlaplus master 5e4bb0c.
 
 Corpus findings appear in the report. Command, inventory and output errors exit with a failure status.
 
@@ -26,7 +26,7 @@ Pass absolute paths to Java and the reference JAR and enable SANY explicitly.
 ~~~sh
 swift run -c release --package-path Tools/ExamplesCorpus ExamplesCorpus \
   --corpus .build/reference/Examples --sany \
-  --java /absolute/path/to/java --jar "$PWD/.build/reference/tla2tools.jar" \
+  --java /absolute/path/to/java --jar "$PWD/.build/reference/tla2tools-master.jar" \
   > .build/examples-corpus-sany.jsonl
 ~~~
 
@@ -101,7 +101,7 @@ scripts="$PWD/Tools/ExamplesCorpus"
 (cd "$refs/tlaps" && shasum -a 256 -c "$scripts/TLAPS.sha256")
 swift run -c release --package-path Tools/ExamplesCorpus ExamplesCorpus \
   --corpus .build/reference/Examples --sany --java "$JAVA_HOME/bin/java" \
-  --jar "$PWD/.build/reference/tla2tools.jar" --tlaps-library "$refs/tlaps" \
+  --jar "$PWD/.build/reference/tla2tools-master.jar" --tlaps-library "$refs/tlaps" \
   --community-modules "$refs/community" > .build/examples.jsonl
 swift Tools/ExamplesCorpus/check.swift check .build/examples.jsonl
 swift Tools/ExamplesCorpus/projects.swift .build/reference/Examples .build/examples.jsonl
