@@ -1,32 +1,41 @@
 #!/bin/sh
-# Compare which PlusCal algorithms PlusCalParser accepts with which ones the
-# reference translator (pcal.trans) accepts.
-# Usage: Tools/PlusCalComparison/check.sh TLA2TOOLS_JAR
-# Each probe is translated in its own scratch copy, so pcal.trans never
+# Compare which PlusCal algorithms TLAPlusParser and its diagnostics accept
+# with which ones the reference translator (pcal.trans) accepts, on the probes
+# and, when given, the algorithms in a checkout of tlaplus/Examples.
+# Usage: Tools/PlusCalComparison/check.sh TLA2TOOLS_JAR [EXAMPLES_DIR]
+# Each file is translated in its own scratch copy, so pcal.trans never
 # rewrites the checked-in file. Differences must be listed in
-# Probes.baseline as `name<TAB>pcal-rejects` or `name<TAB>ours-rejects`.
+# Probes.baseline or Examples.baseline as `name<TAB>pcal-rejects` or
+# `name<TAB>ours-rejects`.
 set -eu
 jar=$1
+examples=${2:-}
 here=Tools/PlusCalComparison
 cd "$(dirname "$0")/../.."
 swift build -c release --package-path "$here" >/dev/null
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-"$here/.build/release/PlusCalAcceptance" "$here"/Probes/*.tla > "$work/ours"
-: > "$work/pcal"
-for probe in "$here"/Probes/*.tla; do
-  name=$(basename "$probe")
-  mkdir "$work/$name.d"
-  cp "$probe" "$work/$name.d/$name"
-  if java -cp "$jar" pcal.trans -nocfg "$work/$name.d/$name" >/dev/null 2>&1; then
-    printf '%s\tACCEPT\n' "$name" >> "$work/pcal"
-  else
-    printf '%s\tREJECT\n' "$name" >> "$work/pcal"
-  fi
-done
-python3 -I - "$work/pcal" "$work/ours" "$here/Probes.baseline" <<'PY'
-import os, sys
-def table(path, strip=False):
+status=0
+compare() {
+  name=$1; prefix=$2; shift 2
+  "$here/.build/release/PlusCalAcceptance" "$@" > "$work/$name.ours"
+  : > "$work/$name.pcal"
+  n=0
+  for file in "$@"; do
+    n=$((n + 1))
+    mkdir "$work/$name.$n.d"
+    base=$(basename "$file")
+    cp "$file" "$work/$name.$n.d/$base"
+    if (cd "$work/$name.$n.d" && java -cp "$jar" pcal.trans -nocfg "$base" >/dev/null 2>&1); then
+      printf '%s\tACCEPT\n' "$file" >> "$work/$name.pcal"
+    else
+      printf '%s\tREJECT\n' "$file" >> "$work/$name.pcal"
+    fi
+  done
+  echo "== $name"
+  python3 -I - "$work/$name.pcal" "$work/$name.ours" "$here/$name.baseline" "$prefix" <<'PY' || status=1
+import sys
+def table(path, prefix=""):
     rows = {}
     with open(path, encoding="utf-8") as handle:
         for line in handle:
@@ -34,17 +43,34 @@ def table(path, strip=False):
             if not line or line.startswith("#"):
                 continue
             name, value = line.split("\t")
-            rows[os.path.basename(name) if strip else name] = value
+            rows[name[len(prefix):] if prefix and name.startswith(prefix) else name] = value
     return rows
-pcal, ours, expected = table(sys.argv[1]), table(sys.argv[2], True), table(sys.argv[3])
+prefix = sys.argv[4]
+pcal, ours, expected = table(sys.argv[1], prefix), table(sys.argv[2], prefix), table(sys.argv[3])
 failed = False
 for name in sorted(pcal):
     got = {("ACCEPT", "ACCEPT"): "same", ("REJECT", "REJECT"): "same",
-           ("REJECT", "ACCEPT"): "pcal-rejects", ("ACCEPT", "REJECT"): "ours-rejects"}[(pcal[name], ours.get(name, "MISSING"))] if name in ours else "missing"
+           ("REJECT", "ACCEPT"): "pcal-rejects", ("ACCEPT", "REJECT"): "ours-rejects"}.get((pcal[name], ours.get(name)), "missing")
     want = expected.get(name, "same")
     if got != want:
         failed = True
         print(f"DIFFERS: {name}: expected {want}, got {got}")
+for name in sorted(set(expected) - set(pcal)):
+    failed = True
+    print(f"STALE BASELINE: {name}")
 print(f"files: {len(pcal)}")
 sys.exit(1 if failed else 0)
 PY
+}
+compare Probes "$here/Probes/" "$here"/Probes/*.tla
+if [ -n "$examples" ]; then
+  root=$(cd "$examples" && pwd)
+  set --
+  while IFS= read -r path; do
+    if grep -q -e '--algorithm' -e '--fair' "$root/$path"; then set -- "$@" "$root/$path"; fi
+  done <<LIST
+$(git -C "$root" ls-files -- '*.tla')
+LIST
+  compare Examples "$root/" "$@"
+fi
+exit $status

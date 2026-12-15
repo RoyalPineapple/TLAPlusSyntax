@@ -68,6 +68,8 @@ jobs:
         run: Tools/SANYComparison/check.sh .build/reference/tla2tools-master.jar master .build/reference/Examples
       - name: Compare Examples configuration files with TLC master
         run: Tools/TLCConfigComparison/check.sh .build/reference/tla2tools-master.jar .build/reference/Examples
+      - name: Compare PlusCal acceptance with pcal.trans master
+        run: Tools/PlusCalComparison/check.sh .build/reference/tla2tools-master.jar .build/reference/Examples
       - name: Check all pinned TLC configuration files
         shell: bash
         run: |

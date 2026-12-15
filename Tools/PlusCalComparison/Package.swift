@@ -8,8 +8,10 @@ let package = Package(
     .executableTarget(
       name: "PlusCalAcceptance",
       dependencies: [
-        .product(name: "PlusCalParser", package: "TLAPlusSyntax"),
-        .product(name: "PlusCalSyntax", package: "TLAPlusSyntax"),
+        .product(name: "TLAPlusDiagnostics", package: "TLAPlusSyntax"),
+        .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
+        .product(name: "TLAPlusParserDiagnostics", package: "TLAPlusSyntax"),
+        .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
       ]
     )
   ]

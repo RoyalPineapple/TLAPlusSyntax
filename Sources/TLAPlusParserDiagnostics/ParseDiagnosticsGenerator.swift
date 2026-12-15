@@ -82,14 +82,19 @@ public class ParseDiagnosticsGenerator: SyntaxAnyVisitor {
   /// Useful to stop any diagnostics after a maximum nesting level overflow was detected.
   private var suppressRemainingDiagnostics: Bool = false
 
+  /// The pcal options for the algorithms in the tree.
+  private var plusCalOptions = PlusCalOptions()
+
   private init() {
     super.init(viewMode: .all)
   }
 
   public static func diagnostics(
-    for tree: some SyntaxProtocol
+    for tree: some SyntaxProtocol,
+    plusCalOptions: PlusCalOptions = PlusCalOptions()
   ) -> [Diagnostic] {
     let diagProducer = ParseDiagnosticsGenerator()
+    diagProducer.plusCalOptions = plusCalOptions
     diagProducer.walk(tree)
     diagProducer.diagnostics.sort {
       if $0.position != $1.position {
@@ -303,6 +308,16 @@ public class ParseDiagnosticsGenerator: SyntaxAnyVisitor {
 
   public override func visit(_ node: MissingProofSyntax) -> SyntaxVisitorContinueKind {
     return handleMissingSyntax(node, additionalHandledNodes: [node.placeholder.id])
+  }
+
+  public override func visit(_ node: AlgorithmSyntax) -> SyntaxVisitorContinueKind {
+    // pcal reports its checks only for an algorithm that matched the grammar.
+    if !node.hasError {
+      for diagnostic in plusCalDiagnostics(node, options: plusCalOptions) {
+        addDiagnostic(diagnostic)
+      }
+    }
+    return .visitChildren
   }
 
   public override func visit(_ node: MissingStmtSyntax) -> SyntaxVisitorContinueKind {

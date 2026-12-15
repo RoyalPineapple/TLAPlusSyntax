@@ -54,7 +54,7 @@ jobs:
           status=0
           Tools/SANYComparison/check.sh .build/reference/tla2tools-newest.jar master .build/reference/Examples || status=1
           Tools/TLCConfigComparison/check.sh .build/reference/tla2tools-newest.jar .build/reference/Examples || status=1
-          Tools/PlusCalComparison/check.sh .build/reference/tla2tools-newest.jar || status=1
+          Tools/PlusCalComparison/check.sh .build/reference/tla2tools-newest.jar .build/reference/Examples || status=1
           exit $status
       - name: Compare v1.7.4 with its baselines
         if: always()
@@ -62,5 +62,5 @@ jobs:
           set -u
           status=0
           Tools/SANYComparison/check.sh .build/reference/tla2tools.jar v1.7.4 .build/reference/Examples || status=1
-          Tools/PlusCalComparison/check.sh .build/reference/tla2tools.jar || status=1
+          Tools/PlusCalComparison/check.sh .build/reference/tla2tools.jar .build/reference/Examples || status=1
           exit $status

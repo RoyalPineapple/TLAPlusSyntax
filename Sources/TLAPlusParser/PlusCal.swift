@@ -470,7 +470,15 @@ extension Parser {
   /// In the p-syntax, they are a statement sequence.
   mutating func parseStatementBody() -> RawStmtListSyntax {
     if self.plusCalUsesBraces {
-      return RawStmtListSyntax(elements: [self.parsePlusCalStatement()], arena: self.arena)
+      // pcal's `GetCStmt`: one statement, where a `call` takes a following
+      // `return` or `goto` with it (`GetCallOrCallReturnOrCallGoto`).
+      let statement = self.parsePlusCalStatement()
+      var elements = [statement]
+      let call = statement.as(RawLabeledStmtSyntax.self)?.statement ?? statement
+      if call.is(RawCallStmtSyntax.self), self.at(.keyword(.return)) || self.at(.keyword(.goto)) {
+        elements.append(self.parseUnlabeledStatement())
+      }
+      return RawStmtListSyntax(elements: elements, arena: self.arena)
     }
     return self.parseStatementList()
   }
