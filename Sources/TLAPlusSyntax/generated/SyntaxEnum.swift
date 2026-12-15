@@ -95,15 +95,15 @@ public enum SyntaxEnum: Sendable {
 
   case configNameDirective(ConfigNameDirectiveSyntax)
 
-  case configNameListDirective(ConfigNameListDirectiveSyntax)
-
   case configNameList(ConfigNameListSyntax)
 
   case configName(ConfigNameSyntax)
 
+  case configNamesDirective(ConfigNamesDirectiveSyntax)
+
   case configSetValue(ConfigSetValueSyntax)
 
-  case configValueListElement(ConfigValueListElementSyntax)
+  case configValueElement(ConfigValueElementSyntax)
 
   case configValueList(ConfigValueListSyntax)
 
@@ -480,16 +480,16 @@ extension Syntax {
       return .configNameComponent(ConfigNameComponentSyntax(self)!)
     case .configNameDirective:
       return .configNameDirective(ConfigNameDirectiveSyntax(self)!)
-    case .configNameListDirective:
-      return .configNameListDirective(ConfigNameListDirectiveSyntax(self)!)
     case .configNameList:
       return .configNameList(ConfigNameListSyntax(self)!)
     case .configName:
       return .configName(ConfigNameSyntax(self)!)
+    case .configNamesDirective:
+      return .configNamesDirective(ConfigNamesDirectiveSyntax(self)!)
     case .configSetValue:
       return .configSetValue(ConfigSetValueSyntax(self)!)
-    case .configValueListElement:
-      return .configValueListElement(ConfigValueListElementSyntax(self)!)
+    case .configValueElement:
+      return .configValueElement(ConfigValueElementSyntax(self)!)
     case .configValueList:
       return .configValueList(ConfigValueListSyntax(self)!)
     case .conjunctionExpr:

@@ -8,7 +8,8 @@
 # Probes.baseline, LegacyTests.baseline or Examples.baseline as `name<TAB>pcal-rejects` or
 # `name<TAB>ours-rejects`.
 set -eu
-jar=$1
+# pcal.trans runs inside scratch folders, so the jar path must be absolute.
+jar=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 examples=${2:-}
 here=Tools/PlusCalComparison
 cd "$(dirname "$0")/../.."

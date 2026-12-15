@@ -38,13 +38,13 @@ for path in CommandLine.arguments.dropFirst() {
   for directive in file.directives {
     switch directive {
     case .configNameDirective(let named):
-      switch named.keyword.text {
-      case "INIT", "NEXT", "SPECIFICATION", "VIEW", "SYMMETRY": single[named.keyword.text] = named.name.text
+      switch named.directiveSpecifier.text {
+      case "INIT", "NEXT", "SPECIFICATION", "VIEW", "SYMMETRY": single[named.directiveSpecifier.text] = named.name.text
       default: break
       }
-    case .configNameListDirective(let list):
+    case .configNamesDirective(let list):
       let field: String
-      switch list.keyword.text {
+      switch list.directiveSpecifier.text {
       case "INVARIANT", "INVARIANTS": field = "INVARIANT"
       case "PROPERTY", "PROPERTIES": field = "PROPERTY"
       case "CONSTRAINT", "CONSTRAINTS": field = "CONSTRAINT"
@@ -56,7 +56,7 @@ for path in CommandLine.arguments.dropFirst() {
       checkDeadlock = check.value.text == "TRUE"
     case .configConstantsDirective(let constants):
       for binding in constants.bindings {
-        let name = binding.name.map(\.name.text).joined(separator: "!")
+        let name = binding.nameComponents.map(\.name.text).joined(separator: "!")
         let module = binding.moduleScope.map(\.module.text)
         if binding.binder.text == "<-" {
           lines.append("override \(name) <-\(module.map { "[\($0)]" } ?? "") \(compact(binding.value))")

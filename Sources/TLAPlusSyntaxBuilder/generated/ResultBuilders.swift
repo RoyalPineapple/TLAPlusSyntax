@@ -110,7 +110,7 @@ public struct ConfigDirectiveListBuilder: ListBuilder {
     buildExpression(.init(expression))
   }
 
-  public static func buildExpression(_ expression: ConfigNameListDirectiveSyntax) -> Component {
+  public static func buildExpression(_ expression: ConfigNamesDirectiveSyntax) -> Component {
     buildExpression(.init(expression))
   }
 

@@ -181,6 +181,14 @@ extension ArityClauseSyntax: ParenthesizedSyntax {}
 
 extension BlockStmtSyntax: BracedSyntax {}
 
+extension CallStmtSyntax: ParenthesizedSyntax {}
+
+extension ConfigArgumentClauseSyntax: ParenthesizedSyntax {}
+
+extension ConfigSetValueSyntax: BracedSyntax {}
+
+extension ConfigValueElementSyntax: WithTrailingCommaSyntax {}
+
 extension ConstantItemSyntax: WithTrailingCommaSyntax {}
 
 extension ExceptSpecSyntax: WithTrailingCommaSyntax {}
@@ -190,6 +198,10 @@ extension ExpressionElementSyntax: WithTrailingCommaSyntax {}
 extension FairnessExprSyntax: ParenthesizedSyntax {}
 
 extension HypothesisSyntax: WithTrailingCommaSyntax {}
+
+extension MacroCallStmtSyntax: ParenthesizedSyntax {}
+
+extension MacroDeclSyntax: ParenthesizedSyntax {}
 
 extension MissingDeclSyntax: MissingNodeSyntax {}
 
@@ -212,6 +224,8 @@ extension ParameterSyntax: WithTrailingCommaSyntax {}
 extension ParenExprSyntax: ParenthesizedSyntax {}
 
 extension PlaceholderSyntax: WithTrailingCommaSyntax {}
+
+extension ProcedureDeclSyntax: ParenthesizedSyntax {}
 
 extension ProcedureParameterSyntax: WithTrailingCommaSyntax {}
 

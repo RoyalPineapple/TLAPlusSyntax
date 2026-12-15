@@ -62,10 +62,10 @@ public enum SyntaxNodeKind: String, CaseIterable, IdentifierConvertible, TypeCon
   case configNameComponentList
   case configNameDirective
   case configNameList
-  case configNameListDirective
+  case configNamesDirective
   case configSetValue
+  case configValueElement
   case configValueList
-  case configValueListElement
   case conjunctionExpr
   case conjunctionItem
   case conjunctionItemList

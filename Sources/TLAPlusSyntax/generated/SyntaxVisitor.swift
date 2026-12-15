@@ -464,17 +464,6 @@ open class SyntaxVisitor {
   ///   - node: the node we just finished visiting.
   open func visitPost(_ node: ConfigNameDirectiveSyntax) {}
 
-  /// Visiting ``ConfigNameListDirectiveSyntax`` specifically.
-  ///   - Parameter node: the node we are visiting.
-  ///   - Returns: how should we continue visiting.
-  open func visit(_ node: ConfigNameListDirectiveSyntax) -> SyntaxVisitorContinueKind {
-    return .visitChildren
-  }
-
-  /// The function called after visiting ``ConfigNameListDirectiveSyntax`` and its descendants.
-  ///   - node: the node we just finished visiting.
-  open func visitPost(_ node: ConfigNameListDirectiveSyntax) {}
-
   /// Visiting ``ConfigNameListSyntax`` specifically.
   ///   - Parameter node: the node we are visiting.
   ///   - Returns: how should we continue visiting.
@@ -497,6 +486,17 @@ open class SyntaxVisitor {
   ///   - node: the node we just finished visiting.
   open func visitPost(_ node: ConfigNameSyntax) {}
 
+  /// Visiting ``ConfigNamesDirectiveSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: ConfigNamesDirectiveSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``ConfigNamesDirectiveSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: ConfigNamesDirectiveSyntax) {}
+
   /// Visiting ``ConfigSetValueSyntax`` specifically.
   ///   - Parameter node: the node we are visiting.
   ///   - Returns: how should we continue visiting.
@@ -508,16 +508,16 @@ open class SyntaxVisitor {
   ///   - node: the node we just finished visiting.
   open func visitPost(_ node: ConfigSetValueSyntax) {}
 
-  /// Visiting ``ConfigValueListElementSyntax`` specifically.
+  /// Visiting ``ConfigValueElementSyntax`` specifically.
   ///   - Parameter node: the node we are visiting.
   ///   - Returns: how should we continue visiting.
-  open func visit(_ node: ConfigValueListElementSyntax) -> SyntaxVisitorContinueKind {
+  open func visit(_ node: ConfigValueElementSyntax) -> SyntaxVisitorContinueKind {
     return .visitChildren
   }
 
-  /// The function called after visiting ``ConfigValueListElementSyntax`` and its descendants.
+  /// The function called after visiting ``ConfigValueElementSyntax`` and its descendants.
   ///   - node: the node we just finished visiting.
-  open func visitPost(_ node: ConfigValueListElementSyntax) {}
+  open func visitPost(_ node: ConfigValueElementSyntax) {}
 
   /// Visiting ``ConfigValueListSyntax`` specifically.
   ///   - Parameter node: the node we are visiting.
@@ -2445,14 +2445,6 @@ open class SyntaxVisitor {
   }
 
   @inline(never)
-  private func visitConfigNameListDirectiveSyntaxImpl(_ node: Syntax) {
-    if visit(ConfigNameListDirectiveSyntax(unsafeCasting: node)) == .visitChildren {
-      visitChildren(node)
-    }
-    visitPost(ConfigNameListDirectiveSyntax(unsafeCasting: node))
-  }
-
-  @inline(never)
   private func visitConfigNameListSyntaxImpl(_ node: Syntax) {
     if visit(ConfigNameListSyntax(unsafeCasting: node)) == .visitChildren {
       visitChildren(node)
@@ -2469,6 +2461,14 @@ open class SyntaxVisitor {
   }
 
   @inline(never)
+  private func visitConfigNamesDirectiveSyntaxImpl(_ node: Syntax) {
+    if visit(ConfigNamesDirectiveSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(ConfigNamesDirectiveSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
   private func visitConfigSetValueSyntaxImpl(_ node: Syntax) {
     if visit(ConfigSetValueSyntax(unsafeCasting: node)) == .visitChildren {
       visitChildren(node)
@@ -2477,11 +2477,11 @@ open class SyntaxVisitor {
   }
 
   @inline(never)
-  private func visitConfigValueListElementSyntaxImpl(_ node: Syntax) {
-    if visit(ConfigValueListElementSyntax(unsafeCasting: node)) == .visitChildren {
+  private func visitConfigValueElementSyntaxImpl(_ node: Syntax) {
+    if visit(ConfigValueElementSyntax(unsafeCasting: node)) == .visitChildren {
       visitChildren(node)
     }
-    visitPost(ConfigValueListElementSyntax(unsafeCasting: node))
+    visitPost(ConfigValueElementSyntax(unsafeCasting: node))
   }
 
   @inline(never)
@@ -3750,16 +3750,16 @@ open class SyntaxVisitor {
       return self.visitConfigNameComponentSyntaxImpl(_:)
     case .configNameDirective:
       return self.visitConfigNameDirectiveSyntaxImpl(_:)
-    case .configNameListDirective:
-      return self.visitConfigNameListDirectiveSyntaxImpl(_:)
     case .configNameList:
       return self.visitConfigNameListSyntaxImpl(_:)
     case .configName:
       return self.visitConfigNameSyntaxImpl(_:)
+    case .configNamesDirective:
+      return self.visitConfigNamesDirectiveSyntaxImpl(_:)
     case .configSetValue:
       return self.visitConfigSetValueSyntaxImpl(_:)
-    case .configValueListElement:
-      return self.visitConfigValueListElementSyntaxImpl(_:)
+    case .configValueElement:
+      return self.visitConfigValueElementSyntaxImpl(_:)
     case .configValueList:
       return self.visitConfigValueListSyntaxImpl(_:)
     case .conjunctionExpr:
@@ -4139,16 +4139,16 @@ open class SyntaxVisitor {
       self.visitConfigNameComponentSyntaxImpl(node)
     case .configNameDirective:
       self.visitConfigNameDirectiveSyntaxImpl(node)
-    case .configNameListDirective:
-      self.visitConfigNameListDirectiveSyntaxImpl(node)
     case .configNameList:
       self.visitConfigNameListSyntaxImpl(node)
     case .configName:
       self.visitConfigNameSyntaxImpl(node)
+    case .configNamesDirective:
+      self.visitConfigNamesDirectiveSyntaxImpl(node)
     case .configSetValue:
       self.visitConfigSetValueSyntaxImpl(node)
-    case .configValueListElement:
-      self.visitConfigValueListElementSyntaxImpl(node)
+    case .configValueElement:
+      self.visitConfigValueElementSyntaxImpl(node)
     case .configValueList:
       self.visitConfigValueListSyntaxImpl(node)
     case .conjunctionExpr:

@@ -265,6 +265,77 @@ class ValidateSyntaxNodes: XCTestCase {
           node: .exceptSpec,
           message: "child 'equal' has a token as its only token choice and should thus be named 'operator'"
         ),
+        ValidationFailure(
+          node: .procedureParameter,
+          message: "child 'equal' has a token as its only token choice and should thus be named 'operator'"
+        ),
+        // pcal binds a variable, process or `with` name with `=` or `\\in`.
+        ValidationFailure(
+          node: .algorithmVariable,
+          message: "child 'binder' has a token as its only token choice and should thus be named 'operator'"
+        ),
+        ValidationFailure(
+          node: .processDecl,
+          message: "child 'binder' has a token as its only token choice and should thus be named 'operator'"
+        ),
+        ValidationFailure(
+          node: .withBinding,
+          message: "child 'binder' has a token as its only token choice and should thus be named 'operator'"
+        ),
+        // pcal's `--algorithm` starts with `--`, which the lexer reads as an operator.
+        ValidationFailure(
+          node: .algorithm,
+          message: "child 'dashes' has a token as its only token choice and should thus be named 'operator'"
+        ),
+        // P-syntax closes a block with `end X`; the opening `X` keyword already
+        // has that name.
+        ValidationFailure(
+          node: .algorithm,
+          message: "child 'endAlgorithmKeyword' has a single keyword as its only token choice and should thus be named 'algorithmKeyword'"
+        ),
+        ValidationFailure(
+          node: .defineBlock,
+          message: "child 'endDefineKeyword' has a single keyword as its only token choice and should thus be named 'defineKeyword'"
+        ),
+        ValidationFailure(
+          node: .eitherStmt,
+          message: "child 'endEitherKeyword' has a single keyword as its only token choice and should thus be named 'eitherKeyword'"
+        ),
+        ValidationFailure(
+          node: .ifStmt,
+          message: "child 'endIfKeyword' has a single keyword as its only token choice and should thus be named 'ifKeyword'"
+        ),
+        ValidationFailure(
+          node: .macroDecl,
+          message: "child 'endMacroKeyword' has a single keyword as its only token choice and should thus be named 'macroKeyword'"
+        ),
+        ValidationFailure(
+          node: .procedureDecl,
+          message: "child 'endProcedureKeyword' has a single keyword as its only token choice and should thus be named 'procedureKeyword'"
+        ),
+        ValidationFailure(
+          node: .processDecl,
+          message: "child 'endProcessKeyword' has a single keyword as its only token choice and should thus be named 'processKeyword'"
+        ),
+        ValidationFailure(
+          node: .whileStmt,
+          message: "child 'endWhileKeyword' has a single keyword as its only token choice and should thus be named 'whileKeyword'"
+        ),
+        ValidationFailure(
+          node: .withStmt,
+          message: "child 'endWithKeyword' has a single keyword as its only token choice and should thus be named 'withKeyword'"
+        ),
+        // `||` separates the assignments of a multiple assignment, named like
+        // `trailingComma`.
+        ValidationFailure(
+          node: .singleAssignment,
+          message: "child 'trailingBar' has a token as its only token choice and should thus be named 'doubleBar'"
+        ),
+        // TLC's keyword is `CHECK_DEADLOCK`; the child uses Swift's camel case.
+        ValidationFailure(
+          node: .configCheckDeadlockDirective,
+          message: "child 'keyword' has a single keyword as its only token choice and should thus be named 'check_deadlockKeyword'"
+        ),
       ]
     )
   }

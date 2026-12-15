@@ -46,9 +46,9 @@ public struct RawEitherStmtSyntax: RawStmtSyntaxNodeProtocol {
   public init(
     _ unexpectedBeforeEitherKeyword: RawUnexpectedNodesSyntax? = nil,
     eitherKeyword: RawTokenSyntax,
-    _ unexpectedBetweenEitherKeywordAndBody: RawUnexpectedNodesSyntax? = nil,
-    body: RawStmtListSyntax,
-    _ unexpectedBetweenBodyAndOrClauses: RawUnexpectedNodesSyntax? = nil,
+    _ unexpectedBetweenEitherKeywordAndStatements: RawUnexpectedNodesSyntax? = nil,
+    statements: RawStmtListSyntax,
+    _ unexpectedBetweenStatementsAndOrClauses: RawUnexpectedNodesSyntax? = nil,
     orClauses: RawOrClauseListSyntax,
     _ unexpectedBetweenOrClausesAndEndKeyword: RawUnexpectedNodesSyntax? = nil,
     endKeyword: RawTokenSyntax?,
@@ -67,9 +67,9 @@ public struct RawEitherStmtSyntax: RawStmtSyntaxNodeProtocol {
       layout.initialize(repeating: nil)
       layout[0] = unexpectedBeforeEitherKeyword?.raw
       layout[1] = eitherKeyword.raw
-      layout[2] = unexpectedBetweenEitherKeywordAndBody?.raw
-      layout[3] = body.raw
-      layout[4] = unexpectedBetweenBodyAndOrClauses?.raw
+      layout[2] = unexpectedBetweenEitherKeywordAndStatements?.raw
+      layout[3] = statements.raw
+      layout[4] = unexpectedBetweenStatementsAndOrClauses?.raw
       layout[5] = orClauses.raw
       layout[6] = unexpectedBetweenOrClausesAndEndKeyword?.raw
       layout[7] = endKeyword?.raw
@@ -91,15 +91,15 @@ public struct RawEitherStmtSyntax: RawStmtSyntaxNodeProtocol {
     layoutView.children[1].map(RawTokenSyntax.init(raw:))!
   }
 
-  public var unexpectedBetweenEitherKeywordAndBody: RawUnexpectedNodesSyntax? {
+  public var unexpectedBetweenEitherKeywordAndStatements: RawUnexpectedNodesSyntax? {
     layoutView.children[2].map(RawUnexpectedNodesSyntax.init(raw:))
   }
 
-  public var body: RawStmtListSyntax {
+  public var statements: RawStmtListSyntax {
     layoutView.children[3].map(RawStmtListSyntax.init(raw:))!
   }
 
-  public var unexpectedBetweenBodyAndOrClauses: RawUnexpectedNodesSyntax? {
+  public var unexpectedBetweenStatementsAndOrClauses: RawUnexpectedNodesSyntax? {
     layoutView.children[4].map(RawUnexpectedNodesSyntax.init(raw:))
   }
 
@@ -166,9 +166,9 @@ public struct RawElseClauseSyntax: RawSyntaxNodeProtocol {
   public init(
     _ unexpectedBeforeElseKeyword: RawUnexpectedNodesSyntax? = nil,
     elseKeyword: RawTokenSyntax,
-    _ unexpectedBetweenElseKeywordAndBody: RawUnexpectedNodesSyntax? = nil,
-    body: RawStmtListSyntax,
-    _ unexpectedAfterBody: RawUnexpectedNodesSyntax? = nil,
+    _ unexpectedBetweenElseKeywordAndStatements: RawUnexpectedNodesSyntax? = nil,
+    statements: RawStmtListSyntax,
+    _ unexpectedAfterStatements: RawUnexpectedNodesSyntax? = nil,
     arena: __shared RawSyntaxArena
   ) {
     let raw = RawSyntax.makeLayout(
@@ -179,9 +179,9 @@ public struct RawElseClauseSyntax: RawSyntaxNodeProtocol {
       layout.initialize(repeating: nil)
       layout[0] = unexpectedBeforeElseKeyword?.raw
       layout[1] = elseKeyword.raw
-      layout[2] = unexpectedBetweenElseKeywordAndBody?.raw
-      layout[3] = body.raw
-      layout[4] = unexpectedAfterBody?.raw
+      layout[2] = unexpectedBetweenElseKeywordAndStatements?.raw
+      layout[3] = statements.raw
+      layout[4] = unexpectedAfterStatements?.raw
     }
 
     self.init(unchecked: raw)
@@ -195,15 +195,15 @@ public struct RawElseClauseSyntax: RawSyntaxNodeProtocol {
     layoutView.children[1].map(RawTokenSyntax.init(raw:))!
   }
 
-  public var unexpectedBetweenElseKeywordAndBody: RawUnexpectedNodesSyntax? {
+  public var unexpectedBetweenElseKeywordAndStatements: RawUnexpectedNodesSyntax? {
     layoutView.children[2].map(RawUnexpectedNodesSyntax.init(raw:))
   }
 
-  public var body: RawStmtListSyntax {
+  public var statements: RawStmtListSyntax {
     layoutView.children[3].map(RawStmtListSyntax.init(raw:))!
   }
 
-  public var unexpectedAfterBody: RawUnexpectedNodesSyntax? {
+  public var unexpectedAfterStatements: RawUnexpectedNodesSyntax? {
     layoutView.children[4].map(RawUnexpectedNodesSyntax.init(raw:))
   }
 }
@@ -2490,9 +2490,9 @@ public struct RawIfStmtSyntax: RawStmtSyntaxNodeProtocol {
   }
 
   public init(
-    _ unexpectedBeforeIfKeyword: RawUnexpectedNodesSyntax? = nil,
-    ifKeyword: RawTokenSyntax,
-    _ unexpectedBetweenIfKeywordAndLeftParen: RawUnexpectedNodesSyntax? = nil,
+    _ unexpectedBeforeIfSpecifier: RawUnexpectedNodesSyntax? = nil,
+    ifSpecifier: RawTokenSyntax,
+    _ unexpectedBetweenIfSpecifierAndLeftParen: RawUnexpectedNodesSyntax? = nil,
     leftParen: RawTokenSyntax?,
     _ unexpectedBetweenLeftParenAndCondition: RawUnexpectedNodesSyntax? = nil,
     condition: some RawExprSyntaxNodeProtocol,
@@ -2500,9 +2500,9 @@ public struct RawIfStmtSyntax: RawStmtSyntaxNodeProtocol {
     rightParen: RawTokenSyntax?,
     _ unexpectedBetweenRightParenAndThenKeyword: RawUnexpectedNodesSyntax? = nil,
     thenKeyword: RawTokenSyntax?,
-    _ unexpectedBetweenThenKeywordAndBody: RawUnexpectedNodesSyntax? = nil,
-    body: RawStmtListSyntax,
-    _ unexpectedBetweenBodyAndElseBody: RawUnexpectedNodesSyntax? = nil,
+    _ unexpectedBetweenThenKeywordAndStatements: RawUnexpectedNodesSyntax? = nil,
+    statements: RawStmtListSyntax,
+    _ unexpectedBetweenStatementsAndElseBody: RawUnexpectedNodesSyntax? = nil,
     elseBody: ElseBody?,
     _ unexpectedBetweenElseBodyAndEndKeyword: RawUnexpectedNodesSyntax? = nil,
     endKeyword: RawTokenSyntax?,
@@ -2519,9 +2519,9 @@ public struct RawIfStmtSyntax: RawStmtSyntaxNodeProtocol {
       arena: arena
     ) { layout in
       layout.initialize(repeating: nil)
-      layout[0] = unexpectedBeforeIfKeyword?.raw
-      layout[1] = ifKeyword.raw
-      layout[2] = unexpectedBetweenIfKeywordAndLeftParen?.raw
+      layout[0] = unexpectedBeforeIfSpecifier?.raw
+      layout[1] = ifSpecifier.raw
+      layout[2] = unexpectedBetweenIfSpecifierAndLeftParen?.raw
       layout[3] = leftParen?.raw
       layout[4] = unexpectedBetweenLeftParenAndCondition?.raw
       layout[5] = condition.raw
@@ -2529,9 +2529,9 @@ public struct RawIfStmtSyntax: RawStmtSyntaxNodeProtocol {
       layout[7] = rightParen?.raw
       layout[8] = unexpectedBetweenRightParenAndThenKeyword?.raw
       layout[9] = thenKeyword?.raw
-      layout[10] = unexpectedBetweenThenKeywordAndBody?.raw
-      layout[11] = body.raw
-      layout[12] = unexpectedBetweenBodyAndElseBody?.raw
+      layout[10] = unexpectedBetweenThenKeywordAndStatements?.raw
+      layout[11] = statements.raw
+      layout[12] = unexpectedBetweenStatementsAndElseBody?.raw
       layout[13] = elseBody?.raw
       layout[14] = unexpectedBetweenElseBodyAndEndKeyword?.raw
       layout[15] = endKeyword?.raw
@@ -2545,15 +2545,15 @@ public struct RawIfStmtSyntax: RawStmtSyntaxNodeProtocol {
     self.init(unchecked: raw)
   }
 
-  public var unexpectedBeforeIfKeyword: RawUnexpectedNodesSyntax? {
+  public var unexpectedBeforeIfSpecifier: RawUnexpectedNodesSyntax? {
     layoutView.children[0].map(RawUnexpectedNodesSyntax.init(raw:))
   }
 
-  public var ifKeyword: RawTokenSyntax {
+  public var ifSpecifier: RawTokenSyntax {
     layoutView.children[1].map(RawTokenSyntax.init(raw:))!
   }
 
-  public var unexpectedBetweenIfKeywordAndLeftParen: RawUnexpectedNodesSyntax? {
+  public var unexpectedBetweenIfSpecifierAndLeftParen: RawUnexpectedNodesSyntax? {
     layoutView.children[2].map(RawUnexpectedNodesSyntax.init(raw:))
   }
 
@@ -2585,15 +2585,15 @@ public struct RawIfStmtSyntax: RawStmtSyntaxNodeProtocol {
     layoutView.children[9].map(RawTokenSyntax.init(raw:))
   }
 
-  public var unexpectedBetweenThenKeywordAndBody: RawUnexpectedNodesSyntax? {
+  public var unexpectedBetweenThenKeywordAndStatements: RawUnexpectedNodesSyntax? {
     layoutView.children[10].map(RawUnexpectedNodesSyntax.init(raw:))
   }
 
-  public var body: RawStmtListSyntax {
+  public var statements: RawStmtListSyntax {
     layoutView.children[11].map(RawStmtListSyntax.init(raw:))!
   }
 
-  public var unexpectedBetweenBodyAndElseBody: RawUnexpectedNodesSyntax? {
+  public var unexpectedBetweenStatementsAndElseBody: RawUnexpectedNodesSyntax? {
     layoutView.children[12].map(RawUnexpectedNodesSyntax.init(raw:))
   }
 

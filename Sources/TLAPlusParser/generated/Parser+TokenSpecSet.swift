@@ -193,7 +193,7 @@ extension AlgorithmVariableSyntax {
 
 extension AlgorithmVariablesSyntax {
   @_spi(Diagnostics)
-  public enum VariablesKeywordOptions: TokenSpecSet {
+  public enum VariablesSpecifierOptions: TokenSpecSet {
     case variable
 
     case variables
@@ -371,7 +371,7 @@ extension AssumptionDeclSyntax {
 
 extension AwaitStmtSyntax {
   @_spi(Diagnostics)
-  public enum AwaitKeywordOptions: TokenSpecSet {
+  public enum AwaitSpecifierOptions: TokenSpecSet {
     case await
 
     case when
@@ -500,7 +500,7 @@ extension ConfigConstantBindingSyntax {
 
 extension ConfigConstantsDirectiveSyntax {
   @_spi(Diagnostics)
-  public enum KeywordOptions: TokenSpecSet {
+  public enum ConstantsSpecifierOptions: TokenSpecSet {
     case CONSTANT
 
     case CONSTANTS
@@ -641,7 +641,7 @@ extension ConfigNameComponentSyntax {
 
 extension ConfigNameDirectiveSyntax {
   @_spi(Diagnostics)
-  public enum KeywordOptions: TokenSpecSet {
+  public enum DirectiveSpecifierOptions: TokenSpecSet {
     case INIT
 
     case NEXT
@@ -767,9 +767,58 @@ extension ConfigNameDirectiveSyntax {
   }
 }
 
-extension ConfigNameListDirectiveSyntax {
+extension ConfigNameSyntax {
   @_spi(Diagnostics)
-  public enum KeywordOptions: TokenSpecSet {
+  public enum NameOptions: TokenSpecSet {
+    case identifier
+
+    case integerLiteral
+
+    case stringLiteral
+
+    init?(lexeme: Lexer.Lexeme, experimentalFeatures: Parser.ExperimentalFeatures) {
+      switch PrepareForKeywordMatch(lexeme) {
+      case TokenSpec(.identifier): self = .identifier
+      case TokenSpec(.integerLiteral): self = .integerLiteral
+      case TokenSpec(.stringLiteral): self = .stringLiteral
+      default: return nil
+      }
+    }
+
+    public init?(token: TokenSyntax) {
+      switch token {
+      case TokenSpec(.identifier): self = .identifier
+      case TokenSpec(.integerLiteral): self = .integerLiteral
+      case TokenSpec(.stringLiteral): self = .stringLiteral
+      default: return nil
+      }
+    }
+
+    var spec: TokenSpec {
+      switch self {
+      case .identifier: return .identifier
+      case .integerLiteral: return .integerLiteral
+      case .stringLiteral: return .stringLiteral
+      }
+    }
+
+    /// Returns a token that satisfies the `TokenSpec` of this case.
+    ///
+    /// If the token kind of this spec has variable text, e.g. for an identifier, this returns a token with empty text.
+    @_spi(Diagnostics)
+    public var tokenSyntax: TokenSyntax {
+      switch self {
+      case .identifier: return .identifier("")
+      case .integerLiteral: return .integerLiteral("")
+      case .stringLiteral: return .stringLiteral("")
+      }
+    }
+  }
+}
+
+extension ConfigNamesDirectiveSyntax {
+  @_spi(Diagnostics)
+  public enum DirectiveSpecifierOptions: TokenSpecSet {
     case INVARIANT
 
     case INVARIANTS
@@ -859,55 +908,6 @@ extension ConfigNameListDirectiveSyntax {
       case .POSTCONDITION: return .keyword(.POSTCONDITION)
       case .POSTCONDITIONS: return .keyword(.POSTCONDITIONS)
       case ._POSSIBLE: return .keyword(._POSSIBLE)
-      }
-    }
-  }
-}
-
-extension ConfigNameSyntax {
-  @_spi(Diagnostics)
-  public enum NameOptions: TokenSpecSet {
-    case identifier
-
-    case integerLiteral
-
-    case stringLiteral
-
-    init?(lexeme: Lexer.Lexeme, experimentalFeatures: Parser.ExperimentalFeatures) {
-      switch PrepareForKeywordMatch(lexeme) {
-      case TokenSpec(.identifier): self = .identifier
-      case TokenSpec(.integerLiteral): self = .integerLiteral
-      case TokenSpec(.stringLiteral): self = .stringLiteral
-      default: return nil
-      }
-    }
-
-    public init?(token: TokenSyntax) {
-      switch token {
-      case TokenSpec(.identifier): self = .identifier
-      case TokenSpec(.integerLiteral): self = .integerLiteral
-      case TokenSpec(.stringLiteral): self = .stringLiteral
-      default: return nil
-      }
-    }
-
-    var spec: TokenSpec {
-      switch self {
-      case .identifier: return .identifier
-      case .integerLiteral: return .integerLiteral
-      case .stringLiteral: return .stringLiteral
-      }
-    }
-
-    /// Returns a token that satisfies the `TokenSpec` of this case.
-    ///
-    /// If the token kind of this spec has variable text, e.g. for an identifier, this returns a token with empty text.
-    @_spi(Diagnostics)
-    public var tokenSyntax: TokenSyntax {
-      switch self {
-      case .identifier: return .identifier("")
-      case .integerLiteral: return .integerLiteral("")
-      case .stringLiteral: return .stringLiteral("")
       }
     }
   }
@@ -1214,7 +1214,7 @@ extension IdPrefixElementSyntax {
 
 extension IfStmtSyntax {
   @_spi(Diagnostics)
-  public enum IfKeywordOptions: TokenSpecSet {
+  public enum IfSpecifierOptions: TokenSpecSet {
     case `if`
 
     case elsif

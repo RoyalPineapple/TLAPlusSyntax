@@ -155,7 +155,7 @@ public let PLUSCAL_NODES: [Node] = [
     documentation: "`variable` or `variables` and the declared variables. pcal: GetVarDecls, GetPVarDecls.",
     children: [
       Child(
-        name: "variablesKeyword",
+        name: "variablesSpecifier",
         kind: .token(choices: [.keyword(.variable), .keyword(.variables)])
       ),
       Child(
@@ -257,6 +257,7 @@ public let PLUSCAL_NODES: [Node] = [
     base: .syntax,
     nameForDiagnostics: "macro",
     documentation: "A macro. pcal: GetMacro; AST.Macro.",
+    traits: ["Parenthesized"],
     children: [
       Child(
         name: "macroKeyword",
@@ -319,6 +320,7 @@ public let PLUSCAL_NODES: [Node] = [
     base: .syntax,
     nameForDiagnostics: "procedure",
     documentation: "A procedure. pcal: GetProcedure; AST.Procedure.",
+    traits: ["Parenthesized"],
     children: [
       Child(
         name: "procedureKeyword",
@@ -393,7 +395,7 @@ public let PLUSCAL_NODES: [Node] = [
         kind: .token(choices: [.token(.identifier)])
       ),
       Child(
-        name: "equals",
+        name: "equal",
         kind: .token(choices: [.token(.infixOperator)]),
         isOptional: true
       ),
@@ -454,7 +456,7 @@ public let PLUSCAL_NODES: [Node] = [
         documentation: "`=` or `\\in`."
       ),
       Child(
-        name: "identifier",
+        name: "value",
         kind: .node(kind: .expr),
         documentation: "The process identifier, or the set of identifiers after `\\in`."
       ),
@@ -667,7 +669,7 @@ public let PLUSCAL_NODES: [Node] = [
     documentation: "`if` or `elsif`. pcal: GetIf; AST.LabelIf.",
     children: [
       Child(
-        name: "ifKeyword",
+        name: "ifSpecifier",
         kind: .token(choices: [.keyword(.if), .keyword(.elsif)])
       ),
       Child(
@@ -690,7 +692,7 @@ public let PLUSCAL_NODES: [Node] = [
         isOptional: true
       ),
       Child(
-        name: "body",
+        name: "statements",
         kind: .collection(kind: .stmtList, collectionElementName: "Statement")
       ),
       Child(
@@ -736,7 +738,7 @@ public let PLUSCAL_NODES: [Node] = [
         kind: .token(choices: [.keyword(.else)])
       ),
       Child(
-        name: "body",
+        name: "statements",
         kind: .collection(kind: .stmtList, collectionElementName: "Statement")
       ),
     ]
@@ -753,7 +755,7 @@ public let PLUSCAL_NODES: [Node] = [
         kind: .token(choices: [.keyword(.either)])
       ),
       Child(
-        name: "body",
+        name: "statements",
         kind: .collection(kind: .stmtList, collectionElementName: "Statement")
       ),
       Child(
@@ -797,7 +799,7 @@ public let PLUSCAL_NODES: [Node] = [
         kind: .token(choices: [.keyword(.or)])
       ),
       Child(
-        name: "body",
+        name: "statements",
         kind: .collection(kind: .stmtList, collectionElementName: "Statement")
       ),
     ]
@@ -833,7 +835,7 @@ public let PLUSCAL_NODES: [Node] = [
         isOptional: true
       ),
       Child(
-        name: "body",
+        name: "statements",
         kind: .collection(kind: .stmtList, collectionElementName: "Statement")
       ),
       Child(
@@ -919,7 +921,7 @@ public let PLUSCAL_NODES: [Node] = [
         isOptional: true
       ),
       Child(
-        name: "body",
+        name: "statements",
         kind: .collection(kind: .stmtList, collectionElementName: "Statement")
       ),
       Child(
@@ -947,7 +949,7 @@ public let PLUSCAL_NODES: [Node] = [
     documentation: "`await` or `when`. pcal: GetWhen; AST.When.",
     children: [
       Child(
-        name: "awaitKeyword",
+        name: "awaitSpecifier",
         kind: .token(choices: [.keyword(.await), .keyword(.when)])
       ),
       Child(
@@ -1029,6 +1031,7 @@ public let PLUSCAL_NODES: [Node] = [
     base: .stmt,
     nameForDiagnostics: "call statement",
     documentation: "`call`. A `return` or `goto` right after it makes pcal's AST.CallReturn or AST.CallGoto. pcal: GetCall.",
+    traits: ["Parenthesized"],
     children: [
       Child(
         name: "callKeyword",
@@ -1103,6 +1106,7 @@ public let PLUSCAL_NODES: [Node] = [
     base: .stmt,
     nameForDiagnostics: "macro call",
     documentation: "A call of a macro. pcal: GetMacroCall; AST.MacroCall.",
+    traits: ["Parenthesized"],
     children: [
       Child(
         name: "macro",

@@ -256,12 +256,12 @@ private struct PlusCalChecker {
       if either.orClauses.isEmpty {
         error(either.eitherKeyword, "`either' statement has no `or'")
       }
-      for clause in either.orClauses where clause.body.isEmpty {
+      for clause in either.orClauses where clause.statements.isEmpty {
         error(clause.orKeyword, "`either' statement with empty `or' clause")
       }
-    } else if let loop = statement.as(WhileStmtSyntax.self), loop.body.isEmpty {
+    } else if let loop = statement.as(WhileStmtSyntax.self), loop.statements.isEmpty {
       error(loop.whileKeyword, "Missing body of while statement")
-    } else if let with = statement.as(WithStmtSyntax.self), with.body.isEmpty {
+    } else if let with = statement.as(WithStmtSyntax.self), with.statements.isEmpty {
       error(with.withKeyword, "Missing body of with statement")
     }
   }
@@ -356,7 +356,7 @@ private struct PlusCalChecker {
         var thenAssigned: Set<String> = []
         var elseAssigned: Set<String> = []
         nextStepNeedsLabel = innerAddLabels(
-          expand(ifStmt.body, inMacro: nil, depth: 0),
+          expand(ifStmt.statements, inMacro: nil, depth: 0),
           firstLabeled: false,
           inWith: inWith,
           inAssigned: outAssigned,
@@ -373,7 +373,7 @@ private struct PlusCalChecker {
         outAssigned = thenAssigned.union(elseAssigned)
       } else if let either = statement.as(EitherStmtSyntax.self) {
         var newOutAssigned: Set<String> = []
-        for clause in [either.body] + either.orClauses.map(\.body) {
+        for clause in [either.statements] + either.orClauses.map(\.statements) {
           var orAssigned: Set<String> = []
           nextStepNeedsLabel =
             innerAddLabels(
@@ -396,7 +396,7 @@ private struct PlusCalChecker {
         outAssigned = []
         var newOutAssigned: Set<String> = []
         _ = innerAddLabels(
-          expand(loop.body, inMacro: nil, depth: 0),
+          expand(loop.statements, inMacro: nil, depth: 0),
           firstLabeled: false,
           inWith: false,
           inAssigned: outAssigned,
@@ -406,7 +406,7 @@ private struct PlusCalChecker {
       } else if let with = statement.as(WithStmtSyntax.self) {
         var newOutAssigned: Set<String> = []
         nextStepNeedsLabel = innerAddLabels(
-          expand(with.body, inMacro: nil, depth: 0),
+          expand(with.statements, inMacro: nil, depth: 0),
           firstLabeled: false,
           inWith: true,
           inAssigned: inWith ? inAssigned : [],
@@ -424,7 +424,7 @@ private struct PlusCalChecker {
           } else if let variable = previouslyAssigned.intersection(outAssigned).sorted().first {
             // The translator (PcalTLAGen) then finds the variable assigned
             // twice in one step.
-            let assignment = expand(with.body, inMacro: nil, depth: 0).first {
+            let assignment = expand(with.statements, inMacro: nil, depth: 0).first {
               assignedVariables($0).contains(variable)
             }
             error(assignment?.location ?? step.location, "Multiple assignment to \(variable)")
@@ -488,7 +488,7 @@ private struct PlusCalChecker {
   mutating func elseSteps(_ ifStmt: IfStmtSyntax) -> [PlusCalStep] {
     switch ifStmt.elseBody {
     case .else(let clause)?:
-      return expand(clause.body, inMacro: nil, depth: 0)
+      return expand(clause.statements, inMacro: nil, depth: 0)
     case .elsif(let elsif)?:
       return [PlusCalStep(statement: StmtSyntax(elsif), location: Syntax(elsif))]
     case nil:
@@ -510,16 +510,16 @@ private struct PlusCalChecker {
           error(step.location, "`return' statement not in procedure")
         }
       } else if let ifStmt = statement.as(IfStmtSyntax.self) {
-        classify(expand(ifStmt.body, inMacro: nil, depth: 0))
+        classify(expand(ifStmt.statements, inMacro: nil, depth: 0))
         classify(elseSteps(ifStmt))
       } else if let either = statement.as(EitherStmtSyntax.self) {
-        for clause in [either.body] + either.orClauses.map(\.body) {
+        for clause in [either.statements] + either.orClauses.map(\.statements) {
           classify(expand(clause, inMacro: nil, depth: 0))
         }
       } else if let loop = statement.as(WhileStmtSyntax.self) {
-        classify(expand(loop.body, inMacro: nil, depth: 0))
+        classify(expand(loop.statements, inMacro: nil, depth: 0))
       } else if let with = statement.as(WithStmtSyntax.self) {
-        classify(expand(with.body, inMacro: nil, depth: 0))
+        classify(expand(with.statements, inMacro: nil, depth: 0))
       }
     }
   }

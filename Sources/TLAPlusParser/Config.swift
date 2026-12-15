@@ -66,7 +66,7 @@ extension Parser {
     return RawConfigFileSyntax(
       directives: RawConfigDirectiveListSyntax(elements: directives, arena: self.arena),
       unexpectedBeforeEndOfFileToken,
-      endOfFileToken: endOfFile,
+      endOfFile: endOfFile,
       arena: self.arena
     )
   }
@@ -81,7 +81,7 @@ extension Parser {
       return .configNameDirective(
         RawConfigNameDirectiveSyntax(
           unexpected,
-          keyword: keywordToken,
+          directiveSpecifier: keywordToken,
           unexpectedBeforeName,
           name: name,
           arena: self.arena
@@ -107,7 +107,7 @@ extension Parser {
       return .configConstantsDirective(
         RawConfigConstantsDirectiveSyntax(
           unexpected,
-          keyword: keywordToken,
+          constantsSpecifier: keywordToken,
           bindings: RawConfigConstantBindingListSyntax(elements: bindings, arena: self.arena),
           arena: self.arena
         )
@@ -119,10 +119,10 @@ extension Parser {
         let (unexpectedBeforeName, name) = self.expectConfigName()
         names.append(RawConfigNameSyntax(unexpectedBeforeName, name: name, arena: self.arena))
       }
-      return .configNameListDirective(
-        RawConfigNameListDirectiveSyntax(
+      return .configNamesDirective(
+        RawConfigNamesDirectiveSyntax(
           unexpected,
-          keyword: keywordToken,
+          directiveSpecifier: keywordToken,
           names: RawConfigNameListSyntax(elements: names, arena: self.arena),
           arena: self.arena
         )
@@ -166,7 +166,7 @@ extension Parser {
       let moduleScope = self.at(.leftSquare) ? self.parseConfigModuleScope() : nil
       let (unexpectedBeforeValue, value) = self.expectConfigName()
       return RawConfigConstantBindingSyntax(
-        name: nameList,
+        nameComponents: nameList,
         arguments: nil,
         binder: substitute,
         moduleScope: moduleScope,
@@ -180,7 +180,7 @@ extension Parser {
     let (unexpectedBeforeBinder, binder) = self.expectConfigEquals()
     let moduleScope = self.at(.leftSquare) ? self.parseConfigModuleScope() : nil
     return RawConfigConstantBindingSyntax(
-      name: nameList,
+      nameComponents: nameList,
       arguments: arguments,
       unexpectedBeforeBinder,
       binder: binder,
@@ -227,14 +227,14 @@ extension Parser {
 
   /// Values separated by commas.
   mutating func parseConfigValueList() -> RawConfigValueListSyntax {
-    var elements: [RawConfigValueListElementSyntax] = []
+    var elements: [RawConfigValueElementSyntax] = []
     var loopProgress = LoopProgressCondition()
     repeat {
       let value = self.parseConfigValue()
       let comma = self.consume(if: .comma)
       elements.append(
-        RawConfigValueListElementSyntax(
-          value: RawConfigValueListElementSyntax.Value(value)!,
+        RawConfigValueElementSyntax(
+          value: RawConfigValueElementSyntax.Value(value)!,
           trailingComma: comma,
           arena: self.arena
         )

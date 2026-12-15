@@ -29,7 +29,7 @@ public let CONFIG_NODES: [Node] = [
         kind: .collection(kind: .configDirectiveList, collectionElementName: "Directive")
       ),
       Child(
-        name: "endOfFileToken",
+        name: "endOfFile",
         kind: .token(choices: [.token(.endOfFile)])
       ),
     ]
@@ -41,7 +41,7 @@ public let CONFIG_NODES: [Node] = [
     nameForDiagnostics: nil,
     documentation: "The directives of a configuration file, in order.",
     elementChoices: [
-      .configNameDirective, .configNameListDirective, .configCheckDeadlockDirective, .configConstantsDirective,
+      .configNameDirective, .configNamesDirective, .configCheckDeadlockDirective, .configConstantsDirective,
     ]
   ),
 
@@ -53,7 +53,7 @@ public let CONFIG_NODES: [Node] = [
       "A directive that names one definition: `INIT`, `NEXT`, `SPECIFICATION`, `VIEW`, `SYMMETRY`, `ALIAS`, `_PERIODIC` or `_RL_REWARD`. TLC reads the next token, whatever it is, as the name.",
     children: [
       Child(
-        name: "keyword",
+        name: "directiveSpecifier",
         kind: .token(choices: [
           .keyword(.INIT), .keyword(.NEXT), .keyword(.SPECIFICATION), .keyword(.VIEW), .keyword(.SYMMETRY),
           .keyword(.ALIAS), .keyword(._PERIODIC), .keyword(._RL_REWARD),
@@ -67,14 +67,14 @@ public let CONFIG_NODES: [Node] = [
   ),
 
   Node(
-    kind: .configNameListDirective,
+    kind: .configNamesDirective,
     base: .syntax,
     nameForDiagnostics: "directive",
     documentation:
       "A directive that names definitions until the next keyword: `INVARIANT`, `PROPERTY`, `CONSTRAINT`, `ACTION_CONSTRAINT`, `POSTCONDITION` (each also plural) or `_POSSIBLE`.",
     children: [
       Child(
-        name: "keyword",
+        name: "directiveSpecifier",
         kind: .token(choices: [
           .keyword(.INVARIANT), .keyword(.INVARIANTS), .keyword(.PROPERTY), .keyword(.PROPERTIES),
           .keyword(.CONSTRAINT), .keyword(.CONSTRAINTS), .keyword(.ACTION_CONSTRAINT),
@@ -135,7 +135,7 @@ public let CONFIG_NODES: [Node] = [
     documentation: "`CONSTANT` or `CONSTANTS` and the bindings that follow, until the next keyword.",
     children: [
       Child(
-        name: "keyword",
+        name: "constantsSpecifier",
         kind: .token(choices: [.keyword(.CONSTANT), .keyword(.CONSTANTS)])
       ),
       Child(
@@ -161,7 +161,7 @@ public let CONFIG_NODES: [Node] = [
       "An assignment `c = v`, `f(a, b) = v` or `c = [M] v`, or a replacement `c <- d` or `c <- [M] d`. The name may be qualified as `A!B!c`.",
     children: [
       Child(
-        name: "name",
+        name: "nameComponents",
         kind: .collection(kind: .configNameComponentList, collectionElementName: "Component")
       ),
       Child(
@@ -229,6 +229,7 @@ public let CONFIG_NODES: [Node] = [
     base: .syntax,
     nameForDiagnostics: "arguments",
     documentation: "`(a, b)` in `f(a, b) = v`.",
+    traits: ["Parenthesized"],
     children: [
       Child(
         name: "leftParen",
@@ -271,14 +272,15 @@ public let CONFIG_NODES: [Node] = [
     base: .syntaxCollection,
     nameForDiagnostics: nil,
     documentation: "Values separated by commas.",
-    elementChoices: [.configValueListElement]
+    elementChoices: [.configValueElement]
   ),
 
   Node(
-    kind: .configValueListElement,
+    kind: .configValueElement,
     base: .syntax,
     nameForDiagnostics: "value",
     documentation: "A value and the comma after it.",
+    traits: ["WithTrailingComma"],
     children: [
       Child(
         name: "value",
@@ -320,6 +322,7 @@ public let CONFIG_NODES: [Node] = [
     base: .syntax,
     nameForDiagnostics: "set",
     documentation: "`{a, b}`: a set of values. TLC: parseValue.",
+    traits: ["Braced"],
     children: [
       Child(
         name: "leftBrace",

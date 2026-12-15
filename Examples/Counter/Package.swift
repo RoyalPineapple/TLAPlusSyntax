@@ -3,6 +3,7 @@ import PackageDescription
 
 let package = Package(
   name: "Counter",
+  platforms: [.macOS(.v10_15)],
   dependencies: [.package(name: "TLAPlusSyntax", path: "../..")],
   targets: [
     .executableTarget(

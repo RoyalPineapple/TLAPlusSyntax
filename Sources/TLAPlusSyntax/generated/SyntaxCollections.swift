@@ -314,7 +314,7 @@ public struct ConfigConstantBindingListSyntax: SyntaxCollection, SyntaxHashable 
 ///
 /// ### Children
 ///
-/// (``ConfigNameDirectiveSyntax`` | ``ConfigNameListDirectiveSyntax`` | ``ConfigCheckDeadlockDirectiveSyntax`` | ``ConfigConstantsDirectiveSyntax``) `*`
+/// (``ConfigNameDirectiveSyntax`` | ``ConfigNamesDirectiveSyntax`` | ``ConfigCheckDeadlockDirectiveSyntax`` | ``ConfigConstantsDirectiveSyntax``) `*`
 ///
 /// ### Contained in
 ///
@@ -325,7 +325,7 @@ public struct ConfigDirectiveListSyntax: SyntaxCollection, SyntaxHashable {
     case configNameDirective(ConfigNameDirectiveSyntax)
 
     /// A directive that names definitions until the next keyword: `INVARIANT`, `PROPERTY`, `CONSTRAINT`, `ACTION_CONSTRAINT`, `POSTCONDITION` (each also plural) or `_POSSIBLE`.
-    case configNameListDirective(ConfigNameListDirectiveSyntax)
+    case configNamesDirective(ConfigNamesDirectiveSyntax)
 
     /// `CHECK_DEADLOCK TRUE` or `CHECK_DEADLOCK FALSE`.
     case configCheckDeadlockDirective(ConfigCheckDeadlockDirectiveSyntax)
@@ -337,7 +337,7 @@ public struct ConfigDirectiveListSyntax: SyntaxCollection, SyntaxHashable {
       switch self {
       case .configNameDirective(let node):
         return node._syntaxNode
-      case .configNameListDirective(let node):
+      case .configNamesDirective(let node):
         return node._syntaxNode
       case .configCheckDeadlockDirective(let node):
         return node._syntaxNode
@@ -350,8 +350,8 @@ public struct ConfigDirectiveListSyntax: SyntaxCollection, SyntaxHashable {
       self = .configNameDirective(node)
     }
 
-    public init(_ node: ConfigNameListDirectiveSyntax) {
-      self = .configNameListDirective(node)
+    public init(_ node: ConfigNamesDirectiveSyntax) {
+      self = .configNamesDirective(node)
     }
 
     public init(_ node: ConfigCheckDeadlockDirectiveSyntax) {
@@ -365,8 +365,8 @@ public struct ConfigDirectiveListSyntax: SyntaxCollection, SyntaxHashable {
     public init?(_ node: __shared some SyntaxProtocol) {
       if let node = node.as(ConfigNameDirectiveSyntax.self) {
         self = .configNameDirective(node)
-      } else if let node = node.as(ConfigNameListDirectiveSyntax.self) {
-        self = .configNameListDirective(node)
+      } else if let node = node.as(ConfigNamesDirectiveSyntax.self) {
+        self = .configNamesDirective(node)
       } else if let node = node.as(ConfigCheckDeadlockDirectiveSyntax.self) {
         self = .configCheckDeadlockDirective(node)
       } else if let node = node.as(ConfigConstantsDirectiveSyntax.self) {
@@ -378,7 +378,7 @@ public struct ConfigDirectiveListSyntax: SyntaxCollection, SyntaxHashable {
 
     public static var structure: SyntaxNodeStructure {
       return .choices([
-        .node(ConfigNameDirectiveSyntax.self), .node(ConfigNameListDirectiveSyntax.self),
+        .node(ConfigNameDirectiveSyntax.self), .node(ConfigNamesDirectiveSyntax.self),
         .node(ConfigCheckDeadlockDirectiveSyntax.self), .node(ConfigConstantsDirectiveSyntax.self),
       ])
     }
@@ -405,26 +405,26 @@ public struct ConfigDirectiveListSyntax: SyntaxCollection, SyntaxHashable {
       return self.as(ConfigNameDirectiveSyntax.self)!
     }
 
-    /// Checks if the current syntax node can be cast to ``ConfigNameListDirectiveSyntax``.
+    /// Checks if the current syntax node can be cast to ``ConfigNamesDirectiveSyntax``.
     ///
     /// - Returns: `true` if the node can be cast, `false` otherwise.
-    public func `is`(_ syntaxType: ConfigNameListDirectiveSyntax.Type) -> Bool {
+    public func `is`(_ syntaxType: ConfigNamesDirectiveSyntax.Type) -> Bool {
       return self.as(syntaxType) != nil
     }
 
-    /// Attempts to cast the current syntax node to ``ConfigNameListDirectiveSyntax``.
+    /// Attempts to cast the current syntax node to ``ConfigNamesDirectiveSyntax``.
     ///
-    /// - Returns: An instance of ``ConfigNameListDirectiveSyntax``, or `nil` if the cast fails.
-    public func `as`(_ syntaxType: ConfigNameListDirectiveSyntax.Type) -> ConfigNameListDirectiveSyntax? {
-      return ConfigNameListDirectiveSyntax.init(self)
+    /// - Returns: An instance of ``ConfigNamesDirectiveSyntax``, or `nil` if the cast fails.
+    public func `as`(_ syntaxType: ConfigNamesDirectiveSyntax.Type) -> ConfigNamesDirectiveSyntax? {
+      return ConfigNamesDirectiveSyntax.init(self)
     }
 
-    /// Force-casts the current syntax node to ``ConfigNameListDirectiveSyntax``.
+    /// Force-casts the current syntax node to ``ConfigNamesDirectiveSyntax``.
     ///
-    /// - Returns: An instance of ``ConfigNameListDirectiveSyntax``.
+    /// - Returns: An instance of ``ConfigNamesDirectiveSyntax``.
     /// - Warning: This function will crash if the cast is not possible. Use `as` to safely attempt a cast.
-    public func cast(_ syntaxType: ConfigNameListDirectiveSyntax.Type) -> ConfigNameListDirectiveSyntax {
-      return self.as(ConfigNameListDirectiveSyntax.self)!
+    public func cast(_ syntaxType: ConfigNamesDirectiveSyntax.Type) -> ConfigNamesDirectiveSyntax {
+      return self.as(ConfigNamesDirectiveSyntax.self)!
     }
 
     /// Checks if the current syntax node can be cast to ``ConfigCheckDeadlockDirectiveSyntax``.
@@ -495,7 +495,7 @@ public struct ConfigDirectiveListSyntax: SyntaxCollection, SyntaxHashable {
 ///
 /// ### Contained in
 ///
-///  - ``ConfigConstantBindingSyntax``.``ConfigConstantBindingSyntax/name``
+///  - ``ConfigConstantBindingSyntax``.``ConfigConstantBindingSyntax/nameComponents``
 public struct ConfigNameComponentListSyntax: SyntaxCollection, SyntaxHashable {
   public typealias Element = ConfigNameComponentSyntax
 
@@ -522,7 +522,7 @@ public struct ConfigNameComponentListSyntax: SyntaxCollection, SyntaxHashable {
 ///
 /// ### Contained in
 ///
-///  - ``ConfigNameListDirectiveSyntax``.``ConfigNameListDirectiveSyntax/names``
+///  - ``ConfigNamesDirectiveSyntax``.``ConfigNamesDirectiveSyntax/names``
 public struct ConfigNameListSyntax: SyntaxCollection, SyntaxHashable {
   public typealias Element = ConfigNameSyntax
 
@@ -545,14 +545,14 @@ public struct ConfigNameListSyntax: SyntaxCollection, SyntaxHashable {
 ///
 /// ### Children
 ///
-/// ``ConfigValueListElementSyntax`` `*`
+/// ``ConfigValueElementSyntax`` `*`
 ///
 /// ### Contained in
 ///
 ///  - ``ConfigArgumentClauseSyntax``.``ConfigArgumentClauseSyntax/arguments``
 ///  - ``ConfigSetValueSyntax``.``ConfigSetValueSyntax/elements``
 public struct ConfigValueListSyntax: SyntaxCollection, SyntaxHashable {
-  public typealias Element = ConfigValueListElementSyntax
+  public typealias Element = ConfigValueElementSyntax
 
   public let _syntaxNode: Syntax
 
@@ -1624,15 +1624,15 @@ public struct SingleAssignmentListSyntax: SyntaxCollection, SyntaxHashable {
 ///
 ///  - ``AlgorithmBodySyntax``.``AlgorithmBodySyntax/statements``
 ///  - ``BlockStmtSyntax``.``BlockStmtSyntax/statements``
-///  - ``EitherStmtSyntax``.``EitherStmtSyntax/body``
-///  - ``ElseClauseSyntax``.``ElseClauseSyntax/body``
-///  - ``IfStmtSyntax``.``IfStmtSyntax/body``
+///  - ``EitherStmtSyntax``.``EitherStmtSyntax/statements``
+///  - ``ElseClauseSyntax``.``ElseClauseSyntax/statements``
+///  - ``IfStmtSyntax``.``IfStmtSyntax/statements``
 ///  - ``MacroDeclSyntax``.``MacroDeclSyntax/statements``
-///  - ``OrClauseSyntax``.``OrClauseSyntax/body``
+///  - ``OrClauseSyntax``.``OrClauseSyntax/statements``
 ///  - ``ProcedureDeclSyntax``.``ProcedureDeclSyntax/statements``
 ///  - ``ProcessDeclSyntax``.``ProcessDeclSyntax/statements``
-///  - ``WhileStmtSyntax``.``WhileStmtSyntax/body``
-///  - ``WithStmtSyntax``.``WithStmtSyntax/body``
+///  - ``WhileStmtSyntax``.``WhileStmtSyntax/statements``
+///  - ``WithStmtSyntax``.``WithStmtSyntax/statements``
 public struct StmtListSyntax: SyntaxCollection, SyntaxHashable {
   public typealias Element = StmtSyntax
 

@@ -191,7 +191,7 @@ extension Parser {
       )
     }
     return RawAlgorithmVariablesSyntax(
-      variablesKeyword: variablesKeyword,
+      variablesSpecifier: variablesKeyword,
       variables: RawAlgorithmVariableListSyntax(elements: elements, arena: self.arena),
       arena: self.arena
     )
@@ -371,7 +371,7 @@ extension Parser {
         RawProcedureParameterSyntax(
           unexpectedBeforeParameter,
           name: parameterName,
-          equals: equals,
+          equal: equals,
           initialValue: initialValue,
           trailingComma: trailingComma,
           arena: self.arena
@@ -434,7 +434,7 @@ extension Parser {
       name: name,
       unexpectedBeforeBinder,
       binder: binder,
-      identifier: identifier,
+      value: identifier,
       unexpectedBeforeRightParen,
       rightParen: rightParen,
       variables: variables,
@@ -536,7 +536,7 @@ extension Parser {
       let awaitKeyword = self.consumeAnyToken(remapping: .keyword)
       return RawStmtSyntax(
         RawAwaitStmtSyntax(
-          awaitKeyword: awaitKeyword,
+          awaitSpecifier: awaitKeyword,
           condition: self.parseExpression(),
           semicolon: self.consumeSemicolon(),
           arena: self.arena
@@ -651,7 +651,7 @@ extension Parser {
     var elseBody: RawIfStmtSyntax.ElseBody? = nil
     if let elseKeyword = self.consume(if: .keyword(.else)) {
       elseBody = .else(
-        RawElseClauseSyntax(elseKeyword: elseKeyword, body: self.parseStatementBody(), arena: self.arena)
+        RawElseClauseSyntax(elseKeyword: elseKeyword, statements: self.parseStatementBody(), arena: self.arena)
       )
     } else if !self.plusCalUsesBraces, self.at(.keyword(.elsif)) {
       elseBody = .elsif(self.parseIfStatement())
@@ -667,7 +667,7 @@ extension Parser {
       semicolon = self.consumeSemicolon()
     }
     return RawIfStmtSyntax(
-      ifKeyword: ifKeyword,
+      ifSpecifier: ifKeyword,
       unexpectedBeforeLeftParen,
       leftParen: leftParen,
       condition: condition,
@@ -675,7 +675,7 @@ extension Parser {
       rightParen: rightParen,
       unexpectedBeforeThen,
       thenKeyword: thenKeyword,
-      body: body,
+      statements: body,
       elseBody: elseBody,
       unexpectedBeforeEnd,
       endKeyword: endKeyword,
@@ -693,7 +693,7 @@ extension Parser {
     var clauses: [RawOrClauseSyntax] = []
     var loopProgress = LoopProgressCondition()
     while let orKeyword = self.consume(if: .keyword(.or)), self.hasProgressed(&loopProgress) {
-      clauses.append(RawOrClauseSyntax(orKeyword: orKeyword, body: self.parseStatementBody(), arena: self.arena))
+      clauses.append(RawOrClauseSyntax(orKeyword: orKeyword, statements: self.parseStatementBody(), arena: self.arena))
     }
     var unexpectedBeforeEnd: RawUnexpectedNodesSyntax? = nil
     var endKeyword: RawTokenSyntax? = nil
@@ -707,7 +707,7 @@ extension Parser {
     }
     return RawEitherStmtSyntax(
       eitherKeyword: eitherKeyword,
-      body: body,
+      statements: body,
       orClauses: RawOrClauseListSyntax(elements: clauses, arena: self.arena),
       unexpectedBeforeEnd,
       endKeyword: endKeyword,
@@ -770,7 +770,7 @@ extension Parser {
       rightParen: rightParen,
       unexpectedBeforeDo,
       doKeyword: doKeyword,
-      body: body,
+      statements: body,
       unexpectedBeforeEnd,
       endKeyword: endKeyword,
       unexpectedBeforeEndWith,
@@ -806,7 +806,7 @@ extension Parser {
       rightParen: rightParen,
       unexpectedBeforeDo,
       doKeyword: doKeyword,
-      body: body,
+      statements: body,
       unexpectedBeforeEnd,
       endKeyword: endKeyword,
       unexpectedBeforeEndWhile,

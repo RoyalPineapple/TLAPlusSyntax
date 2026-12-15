@@ -76,8 +76,8 @@ func inspect(_ source: String) -> Inspection {
   if let statement = labeled?.statement ?? sole {
     if statement.is(SkipStmtSyntax.self) {
       body = "skip"
-    } else if let loop = statement.as(WhileStmtSyntax.self), openedStatements(loop.body).count == 1,
-      openedStatements(loop.body).first?.is(SkipStmtSyntax.self) == true
+    } else if let loop = statement.as(WhileStmtSyntax.self), openedStatements(loop.statements).count == 1,
+      openedStatements(loop.statements).first?.is(SkipStmtSyntax.self) == true
     {
       body = "while " + loop.condition.trimmedDescription + " do skip"
     }
@@ -120,7 +120,7 @@ func verifyCounter(_ algorithm: AlgorithmSyntax, label: String) throws {
     algorithm.body?.statements.count == 1,
     let start = algorithm.body?.statements.first?.as(LabeledStmtSyntax.self), start.label.text == label,
     let loop = start.statement.as(WhileStmtSyntax.self), loop.condition.trimmedDescription == "count < 3",
-    openedStatements(loop.body).count == 1, let assignment = openedStatements(loop.body).first?.as(AssignmentStmtSyntax.self),
+    openedStatements(loop.statements).count == 1, let assignment = openedStatements(loop.statements).first?.as(AssignmentStmtSyntax.self),
     assignment.assignments.trimmedDescription == "count := count + 1"
   else {
     throw CounterError("The algorithm does not describe the expected Counter loop and assignment")

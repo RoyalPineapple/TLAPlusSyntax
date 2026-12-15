@@ -95,15 +95,15 @@ public enum SyntaxKind: Sendable {
 
   case configNameDirective
 
-  case configNameListDirective
-
   case configNameList
 
   case configName
 
+  case configNamesDirective
+
   case configSetValue
 
-  case configValueListElement
+  case configValueElement
 
   case configValueList
 
@@ -579,16 +579,16 @@ public enum SyntaxKind: Sendable {
       return ConfigNameComponentSyntax.self
     case .configNameDirective:
       return ConfigNameDirectiveSyntax.self
-    case .configNameListDirective:
-      return ConfigNameListDirectiveSyntax.self
     case .configNameList:
       return ConfigNameListSyntax.self
     case .configName:
       return ConfigNameSyntax.self
+    case .configNamesDirective:
+      return ConfigNamesDirectiveSyntax.self
     case .configSetValue:
       return ConfigSetValueSyntax.self
-    case .configValueListElement:
-      return ConfigValueListElementSyntax.self
+    case .configValueElement:
+      return ConfigValueElementSyntax.self
     case .configValueList:
       return ConfigValueListSyntax.self
     case .conjunctionExpr:

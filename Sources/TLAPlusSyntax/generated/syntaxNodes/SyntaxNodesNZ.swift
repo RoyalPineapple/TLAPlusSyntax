@@ -1289,7 +1289,7 @@ public struct OperatorReferenceExprSyntax: ExprSyntaxProtocol, SyntaxHashable, _
 /// ### Children
 ///
 ///  - `orKeyword`: `or`
-///  - `body`: ``StmtListSyntax``
+///  - `statements`: ``StmtListSyntax``
 ///
 /// ### Contained in
 ///
@@ -1314,9 +1314,9 @@ public struct OrClauseSyntax: SyntaxProtocol, SyntaxHashable, _LeafSyntaxNodePro
     leadingTrivia: Trivia? = nil,
     _ unexpectedBeforeOrKeyword: UnexpectedNodesSyntax? = nil,
     orKeyword: TokenSyntax = .keyword(.or),
-    _ unexpectedBetweenOrKeywordAndBody: UnexpectedNodesSyntax? = nil,
-    body: StmtListSyntax,
-    _ unexpectedAfterBody: UnexpectedNodesSyntax? = nil,
+    _ unexpectedBetweenOrKeywordAndStatements: UnexpectedNodesSyntax? = nil,
+    statements: StmtListSyntax,
+    _ unexpectedAfterStatements: UnexpectedNodesSyntax? = nil,
     trailingTrivia: Trivia? = nil
   ) {
     // Extend the lifetime of all parameters so their arenas don't get destroyed
@@ -1324,12 +1324,15 @@ public struct OrClauseSyntax: SyntaxProtocol, SyntaxHashable, _LeafSyntaxNodePro
     self = withExtendedLifetime(
       (
         RawSyntaxArena(),
-        (unexpectedBeforeOrKeyword, orKeyword, unexpectedBetweenOrKeywordAndBody, body, unexpectedAfterBody)
+        (
+          unexpectedBeforeOrKeyword, orKeyword, unexpectedBetweenOrKeywordAndStatements, statements,
+          unexpectedAfterStatements
+        )
       )
     ) { (arena, _) in
       let layout: [RawSyntax?] = [
-        unexpectedBeforeOrKeyword?.raw, orKeyword.raw, unexpectedBetweenOrKeywordAndBody?.raw, body.raw,
-        unexpectedAfterBody?.raw,
+        unexpectedBeforeOrKeyword?.raw, orKeyword.raw, unexpectedBetweenOrKeywordAndStatements?.raw, statements.raw,
+        unexpectedAfterStatements?.raw,
       ]
       let raw = RawSyntax.makeLayout(
         kind: SyntaxKind.orClause,
@@ -1369,7 +1372,7 @@ public struct OrClauseSyntax: SyntaxProtocol, SyntaxHashable, _LeafSyntaxNodePro
     }
   }
 
-  public var unexpectedBetweenOrKeywordAndBody: UnexpectedNodesSyntax? {
+  public var unexpectedBetweenOrKeywordAndStatements: UnexpectedNodesSyntax? {
     get {
       return Syntax(self).child(at: 2)?.cast(UnexpectedNodesSyntax.self)
     }
@@ -1381,7 +1384,7 @@ public struct OrClauseSyntax: SyntaxProtocol, SyntaxHashable, _LeafSyntaxNodePro
     }
   }
 
-  public var body: StmtListSyntax {
+  public var statements: StmtListSyntax {
     get {
       return Syntax(self).child(at: 3)!.cast(StmtListSyntax.self)
     }
@@ -1393,7 +1396,7 @@ public struct OrClauseSyntax: SyntaxProtocol, SyntaxHashable, _LeafSyntaxNodePro
     }
   }
 
-  public var unexpectedAfterBody: UnexpectedNodesSyntax? {
+  public var unexpectedAfterStatements: UnexpectedNodesSyntax? {
     get {
       return Syntax(self).child(at: 4)?.cast(UnexpectedNodesSyntax.self)
     }
@@ -1406,8 +1409,8 @@ public struct OrClauseSyntax: SyntaxProtocol, SyntaxHashable, _LeafSyntaxNodePro
   }
 
   public static let structure: SyntaxNodeStructure = .layout([
-    \Self.unexpectedBeforeOrKeyword, \Self.orKeyword, \Self.unexpectedBetweenOrKeywordAndBody, \Self.body,
-    \Self.unexpectedAfterBody,
+    \Self.unexpectedBeforeOrKeyword, \Self.orKeyword, \Self.unexpectedBetweenOrKeywordAndStatements, \Self.statements,
+    \Self.unexpectedAfterStatements,
   ])
 }
 
@@ -3991,7 +3994,7 @@ public struct ProcedureDeclSyntax: SyntaxProtocol, SyntaxHashable, _LeafSyntaxNo
 /// ### Children
 ///
 ///  - `name`: `<identifier>`
-///  - `equals`: `<infixOperator>`?
+///  - `equal`: `<infixOperator>`?
 ///  - `initialValue`: ``ExprSyntax``?
 ///  - `trailingComma`: `,`?
 ///
@@ -4018,9 +4021,9 @@ public struct ProcedureParameterSyntax: SyntaxProtocol, SyntaxHashable, _LeafSyn
     leadingTrivia: Trivia? = nil,
     _ unexpectedBeforeName: UnexpectedNodesSyntax? = nil,
     name: TokenSyntax,
-    _ unexpectedBetweenNameAndEquals: UnexpectedNodesSyntax? = nil,
-    equals: TokenSyntax? = nil,
-    _ unexpectedBetweenEqualsAndInitialValue: UnexpectedNodesSyntax? = nil,
+    _ unexpectedBetweenNameAndEqual: UnexpectedNodesSyntax? = nil,
+    equal: TokenSyntax? = nil,
+    _ unexpectedBetweenEqualAndInitialValue: UnexpectedNodesSyntax? = nil,
     initialValue: (some ExprSyntaxProtocol)? = ExprSyntax?.none,
     _ unexpectedBetweenInitialValueAndTrailingComma: UnexpectedNodesSyntax? = nil,
     trailingComma: TokenSyntax? = nil,
@@ -4033,14 +4036,14 @@ public struct ProcedureParameterSyntax: SyntaxProtocol, SyntaxHashable, _LeafSyn
       (
         RawSyntaxArena(),
         (
-          unexpectedBeforeName, name, unexpectedBetweenNameAndEquals, equals, unexpectedBetweenEqualsAndInitialValue,
+          unexpectedBeforeName, name, unexpectedBetweenNameAndEqual, equal, unexpectedBetweenEqualAndInitialValue,
           initialValue, unexpectedBetweenInitialValueAndTrailingComma, trailingComma, unexpectedAfterTrailingComma
         )
       )
     ) { (arena, _) in
       let layout: [RawSyntax?] = [
-        unexpectedBeforeName?.raw, name.raw, unexpectedBetweenNameAndEquals?.raw, equals?.raw,
-        unexpectedBetweenEqualsAndInitialValue?.raw, initialValue?.raw,
+        unexpectedBeforeName?.raw, name.raw, unexpectedBetweenNameAndEqual?.raw, equal?.raw,
+        unexpectedBetweenEqualAndInitialValue?.raw, initialValue?.raw,
         unexpectedBetweenInitialValueAndTrailingComma?.raw, trailingComma?.raw, unexpectedAfterTrailingComma?.raw,
       ]
       let raw = RawSyntax.makeLayout(
@@ -4081,7 +4084,7 @@ public struct ProcedureParameterSyntax: SyntaxProtocol, SyntaxHashable, _LeafSyn
     }
   }
 
-  public var unexpectedBetweenNameAndEquals: UnexpectedNodesSyntax? {
+  public var unexpectedBetweenNameAndEqual: UnexpectedNodesSyntax? {
     get {
       return Syntax(self).child(at: 2)?.cast(UnexpectedNodesSyntax.self)
     }
@@ -4096,7 +4099,7 @@ public struct ProcedureParameterSyntax: SyntaxProtocol, SyntaxHashable, _LeafSyn
   /// ### Tokens
   ///
   /// For syntax trees generated by the parser, this is guaranteed to be `<infixOperator>`.
-  public var equals: TokenSyntax? {
+  public var equal: TokenSyntax? {
     get {
       return Syntax(self).child(at: 3)?.cast(TokenSyntax.self)
     }
@@ -4108,7 +4111,7 @@ public struct ProcedureParameterSyntax: SyntaxProtocol, SyntaxHashable, _LeafSyn
     }
   }
 
-  public var unexpectedBetweenEqualsAndInitialValue: UnexpectedNodesSyntax? {
+  public var unexpectedBetweenEqualAndInitialValue: UnexpectedNodesSyntax? {
     get {
       return Syntax(self).child(at: 4)?.cast(UnexpectedNodesSyntax.self)
     }
@@ -4172,8 +4175,8 @@ public struct ProcedureParameterSyntax: SyntaxProtocol, SyntaxHashable, _LeafSyn
   }
 
   public static let structure: SyntaxNodeStructure = .layout([
-    \Self.unexpectedBeforeName, \Self.name, \Self.unexpectedBetweenNameAndEquals, \Self.equals,
-    \Self.unexpectedBetweenEqualsAndInitialValue, \Self.initialValue,
+    \Self.unexpectedBeforeName, \Self.name, \Self.unexpectedBetweenNameAndEqual, \Self.equal,
+    \Self.unexpectedBetweenEqualAndInitialValue, \Self.initialValue,
     \Self.unexpectedBetweenInitialValueAndTrailingComma, \Self.trailingComma, \Self.unexpectedAfterTrailingComma,
   ])
 }
@@ -4190,7 +4193,7 @@ public struct ProcedureParameterSyntax: SyntaxProtocol, SyntaxHashable, _LeafSyn
 ///  - `leftParen`: `(`?
 ///  - `name`: `<identifier>`
 ///  - `binder`: `<infixOperator>`
-///  - `identifier`: ``ExprSyntax``
+///  - `value`: ``ExprSyntax``
 ///  - `rightParen`: `)`?
 ///  - `variables`: ``AlgorithmVariablesSyntax``?
 ///  - `bodyStart`: (`begin` | `{`)
@@ -4219,7 +4222,7 @@ public struct ProcessDeclSyntax: SyntaxProtocol, SyntaxHashable, _LeafSyntaxNode
   ///   - leadingTrivia: Trivia to be prepended to the leading trivia of the node’s first token. If the node is empty, there is no token to attach the trivia to and the parameter is ignored.
   ///   - fairnessPlus: The `+` of `fair+`, strong fairness.
   ///   - binder: `=` or `\in`.
-  ///   - identifier: The process identifier, or the set of identifiers after `\in`.
+  ///   - value: The process identifier, or the set of identifiers after `\in`.
   ///   - bodyStart: `begin` in the p-syntax, `{` in the c-syntax.
   ///   - bodyEnd: `end` in the p-syntax, `}` in the c-syntax.
   ///   - endProcessKeyword: The `process` of `end process` in the p-syntax.
@@ -4238,9 +4241,9 @@ public struct ProcessDeclSyntax: SyntaxProtocol, SyntaxHashable, _LeafSyntaxNode
     name: TokenSyntax,
     _ unexpectedBetweenNameAndBinder: UnexpectedNodesSyntax? = nil,
     binder: TokenSyntax,
-    _ unexpectedBetweenBinderAndIdentifier: UnexpectedNodesSyntax? = nil,
-    identifier: some ExprSyntaxProtocol,
-    _ unexpectedBetweenIdentifierAndRightParen: UnexpectedNodesSyntax? = nil,
+    _ unexpectedBetweenBinderAndValue: UnexpectedNodesSyntax? = nil,
+    value: some ExprSyntaxProtocol,
+    _ unexpectedBetweenValueAndRightParen: UnexpectedNodesSyntax? = nil,
     rightParen: TokenSyntax? = nil,
     _ unexpectedBetweenRightParenAndVariables: UnexpectedNodesSyntax? = nil,
     variables: AlgorithmVariablesSyntax? = nil,
@@ -4266,7 +4269,7 @@ public struct ProcessDeclSyntax: SyntaxProtocol, SyntaxHashable, _LeafSyntaxNode
           unexpectedBeforeFairKeyword, fairKeyword, unexpectedBetweenFairKeywordAndFairnessPlus, fairnessPlus,
           unexpectedBetweenFairnessPlusAndProcessKeyword, processKeyword, unexpectedBetweenProcessKeywordAndLeftParen,
           leftParen, unexpectedBetweenLeftParenAndName, name, unexpectedBetweenNameAndBinder, binder,
-          unexpectedBetweenBinderAndIdentifier, identifier, unexpectedBetweenIdentifierAndRightParen, rightParen,
+          unexpectedBetweenBinderAndValue, value, unexpectedBetweenValueAndRightParen, rightParen,
           unexpectedBetweenRightParenAndVariables, variables, unexpectedBetweenVariablesAndBodyStart, bodyStart,
           unexpectedBetweenBodyStartAndStatements, statements, unexpectedBetweenStatementsAndBodyEnd, bodyEnd,
           unexpectedBetweenBodyEndAndEndProcessKeyword, endProcessKeyword,
@@ -4278,13 +4281,12 @@ public struct ProcessDeclSyntax: SyntaxProtocol, SyntaxHashable, _LeafSyntaxNode
         unexpectedBeforeFairKeyword?.raw, fairKeyword?.raw, unexpectedBetweenFairKeywordAndFairnessPlus?.raw,
         fairnessPlus?.raw, unexpectedBetweenFairnessPlusAndProcessKeyword?.raw, processKeyword.raw,
         unexpectedBetweenProcessKeywordAndLeftParen?.raw, leftParen?.raw, unexpectedBetweenLeftParenAndName?.raw,
-        name.raw, unexpectedBetweenNameAndBinder?.raw, binder.raw, unexpectedBetweenBinderAndIdentifier?.raw,
-        identifier.raw, unexpectedBetweenIdentifierAndRightParen?.raw, rightParen?.raw,
-        unexpectedBetweenRightParenAndVariables?.raw, variables?.raw, unexpectedBetweenVariablesAndBodyStart?.raw,
-        bodyStart.raw, unexpectedBetweenBodyStartAndStatements?.raw, statements.raw,
-        unexpectedBetweenStatementsAndBodyEnd?.raw, bodyEnd.raw, unexpectedBetweenBodyEndAndEndProcessKeyword?.raw,
-        endProcessKeyword?.raw, unexpectedBetweenEndProcessKeywordAndSemicolon?.raw, semicolon?.raw,
-        unexpectedAfterSemicolon?.raw,
+        name.raw, unexpectedBetweenNameAndBinder?.raw, binder.raw, unexpectedBetweenBinderAndValue?.raw, value.raw,
+        unexpectedBetweenValueAndRightParen?.raw, rightParen?.raw, unexpectedBetweenRightParenAndVariables?.raw,
+        variables?.raw, unexpectedBetweenVariablesAndBodyStart?.raw, bodyStart.raw,
+        unexpectedBetweenBodyStartAndStatements?.raw, statements.raw, unexpectedBetweenStatementsAndBodyEnd?.raw,
+        bodyEnd.raw, unexpectedBetweenBodyEndAndEndProcessKeyword?.raw, endProcessKeyword?.raw,
+        unexpectedBetweenEndProcessKeywordAndSemicolon?.raw, semicolon?.raw, unexpectedAfterSemicolon?.raw,
       ]
       let raw = RawSyntax.makeLayout(
         kind: SyntaxKind.processDecl,
@@ -4465,7 +4467,7 @@ public struct ProcessDeclSyntax: SyntaxProtocol, SyntaxHashable, _LeafSyntaxNode
     }
   }
 
-  public var unexpectedBetweenBinderAndIdentifier: UnexpectedNodesSyntax? {
+  public var unexpectedBetweenBinderAndValue: UnexpectedNodesSyntax? {
     get {
       return Syntax(self).child(at: 12)?.cast(UnexpectedNodesSyntax.self)
     }
@@ -4478,7 +4480,7 @@ public struct ProcessDeclSyntax: SyntaxProtocol, SyntaxHashable, _LeafSyntaxNode
   }
 
   /// The process identifier, or the set of identifiers after `\in`.
-  public var identifier: ExprSyntax {
+  public var value: ExprSyntax {
     get {
       return Syntax(self).child(at: 13)!.cast(ExprSyntax.self)
     }
@@ -4490,7 +4492,7 @@ public struct ProcessDeclSyntax: SyntaxProtocol, SyntaxHashable, _LeafSyntaxNode
     }
   }
 
-  public var unexpectedBetweenIdentifierAndRightParen: UnexpectedNodesSyntax? {
+  public var unexpectedBetweenValueAndRightParen: UnexpectedNodesSyntax? {
     get {
       return Syntax(self).child(at: 14)?.cast(UnexpectedNodesSyntax.self)
     }
@@ -4699,13 +4701,12 @@ public struct ProcessDeclSyntax: SyntaxProtocol, SyntaxHashable, _LeafSyntaxNode
     \Self.unexpectedBeforeFairKeyword, \Self.fairKeyword, \Self.unexpectedBetweenFairKeywordAndFairnessPlus,
     \Self.fairnessPlus, \Self.unexpectedBetweenFairnessPlusAndProcessKeyword, \Self.processKeyword,
     \Self.unexpectedBetweenProcessKeywordAndLeftParen, \Self.leftParen, \Self.unexpectedBetweenLeftParenAndName,
-    \Self.name, \Self.unexpectedBetweenNameAndBinder, \Self.binder, \Self.unexpectedBetweenBinderAndIdentifier,
-    \Self.identifier, \Self.unexpectedBetweenIdentifierAndRightParen, \Self.rightParen,
-    \Self.unexpectedBetweenRightParenAndVariables, \Self.variables, \Self.unexpectedBetweenVariablesAndBodyStart,
-    \Self.bodyStart, \Self.unexpectedBetweenBodyStartAndStatements, \Self.statements,
-    \Self.unexpectedBetweenStatementsAndBodyEnd, \Self.bodyEnd, \Self.unexpectedBetweenBodyEndAndEndProcessKeyword,
-    \Self.endProcessKeyword, \Self.unexpectedBetweenEndProcessKeywordAndSemicolon, \Self.semicolon,
-    \Self.unexpectedAfterSemicolon,
+    \Self.name, \Self.unexpectedBetweenNameAndBinder, \Self.binder, \Self.unexpectedBetweenBinderAndValue, \Self.value,
+    \Self.unexpectedBetweenValueAndRightParen, \Self.rightParen, \Self.unexpectedBetweenRightParenAndVariables,
+    \Self.variables, \Self.unexpectedBetweenVariablesAndBodyStart, \Self.bodyStart,
+    \Self.unexpectedBetweenBodyStartAndStatements, \Self.statements, \Self.unexpectedBetweenStatementsAndBodyEnd,
+    \Self.bodyEnd, \Self.unexpectedBetweenBodyEndAndEndProcessKeyword, \Self.endProcessKeyword,
+    \Self.unexpectedBetweenEndProcessKeywordAndSemicolon, \Self.semicolon, \Self.unexpectedAfterSemicolon,
   ])
 }
 
@@ -10243,7 +10244,7 @@ public struct VariableDeclSyntax: DeclSyntaxProtocol, SyntaxHashable, _LeafDeclS
 ///  - `condition`: ``ExprSyntax``
 ///  - `rightParen`: `)`?
 ///  - `doKeyword`: `do`?
-///  - `body`: ``StmtListSyntax``
+///  - `statements`: ``StmtListSyntax``
 ///  - `endKeyword`: `end`?
 ///  - `endWhileKeyword`: `while`?
 ///  - `semicolon`: `;`?
@@ -10275,9 +10276,9 @@ public struct WhileStmtSyntax: StmtSyntaxProtocol, SyntaxHashable, _LeafStmtSynt
     rightParen: TokenSyntax? = nil,
     _ unexpectedBetweenRightParenAndDoKeyword: UnexpectedNodesSyntax? = nil,
     doKeyword: TokenSyntax? = nil,
-    _ unexpectedBetweenDoKeywordAndBody: UnexpectedNodesSyntax? = nil,
-    body: StmtListSyntax,
-    _ unexpectedBetweenBodyAndEndKeyword: UnexpectedNodesSyntax? = nil,
+    _ unexpectedBetweenDoKeywordAndStatements: UnexpectedNodesSyntax? = nil,
+    statements: StmtListSyntax,
+    _ unexpectedBetweenStatementsAndEndKeyword: UnexpectedNodesSyntax? = nil,
     endKeyword: TokenSyntax? = nil,
     _ unexpectedBetweenEndKeywordAndEndWhileKeyword: UnexpectedNodesSyntax? = nil,
     endWhileKeyword: TokenSyntax? = nil,
@@ -10294,8 +10295,8 @@ public struct WhileStmtSyntax: StmtSyntaxProtocol, SyntaxHashable, _LeafStmtSynt
         (
           unexpectedBeforeWhileKeyword, whileKeyword, unexpectedBetweenWhileKeywordAndLeftParen, leftParen,
           unexpectedBetweenLeftParenAndCondition, condition, unexpectedBetweenConditionAndRightParen, rightParen,
-          unexpectedBetweenRightParenAndDoKeyword, doKeyword, unexpectedBetweenDoKeywordAndBody, body,
-          unexpectedBetweenBodyAndEndKeyword, endKeyword, unexpectedBetweenEndKeywordAndEndWhileKeyword,
+          unexpectedBetweenRightParenAndDoKeyword, doKeyword, unexpectedBetweenDoKeywordAndStatements, statements,
+          unexpectedBetweenStatementsAndEndKeyword, endKeyword, unexpectedBetweenEndKeywordAndEndWhileKeyword,
           endWhileKeyword, unexpectedBetweenEndWhileKeywordAndSemicolon, semicolon, unexpectedAfterSemicolon
         )
       )
@@ -10304,8 +10305,9 @@ public struct WhileStmtSyntax: StmtSyntaxProtocol, SyntaxHashable, _LeafStmtSynt
         unexpectedBeforeWhileKeyword?.raw, whileKeyword.raw, unexpectedBetweenWhileKeywordAndLeftParen?.raw,
         leftParen?.raw, unexpectedBetweenLeftParenAndCondition?.raw, condition.raw,
         unexpectedBetweenConditionAndRightParen?.raw, rightParen?.raw, unexpectedBetweenRightParenAndDoKeyword?.raw,
-        doKeyword?.raw, unexpectedBetweenDoKeywordAndBody?.raw, body.raw, unexpectedBetweenBodyAndEndKeyword?.raw,
-        endKeyword?.raw, unexpectedBetweenEndKeywordAndEndWhileKeyword?.raw, endWhileKeyword?.raw,
+        doKeyword?.raw, unexpectedBetweenDoKeywordAndStatements?.raw, statements.raw,
+        unexpectedBetweenStatementsAndEndKeyword?.raw, endKeyword?.raw,
+        unexpectedBetweenEndKeywordAndEndWhileKeyword?.raw, endWhileKeyword?.raw,
         unexpectedBetweenEndWhileKeywordAndSemicolon?.raw, semicolon?.raw, unexpectedAfterSemicolon?.raw,
       ]
       let raw = RawSyntax.makeLayout(
@@ -10451,7 +10453,7 @@ public struct WhileStmtSyntax: StmtSyntaxProtocol, SyntaxHashable, _LeafStmtSynt
     }
   }
 
-  public var unexpectedBetweenDoKeywordAndBody: UnexpectedNodesSyntax? {
+  public var unexpectedBetweenDoKeywordAndStatements: UnexpectedNodesSyntax? {
     get {
       return Syntax(self).child(at: 10)?.cast(UnexpectedNodesSyntax.self)
     }
@@ -10463,7 +10465,7 @@ public struct WhileStmtSyntax: StmtSyntaxProtocol, SyntaxHashable, _LeafStmtSynt
     }
   }
 
-  public var body: StmtListSyntax {
+  public var statements: StmtListSyntax {
     get {
       return Syntax(self).child(at: 11)!.cast(StmtListSyntax.self)
     }
@@ -10475,7 +10477,7 @@ public struct WhileStmtSyntax: StmtSyntaxProtocol, SyntaxHashable, _LeafStmtSynt
     }
   }
 
-  public var unexpectedBetweenBodyAndEndKeyword: UnexpectedNodesSyntax? {
+  public var unexpectedBetweenStatementsAndEndKeyword: UnexpectedNodesSyntax? {
     get {
       return Syntax(self).child(at: 12)?.cast(UnexpectedNodesSyntax.self)
     }
@@ -10572,8 +10574,9 @@ public struct WhileStmtSyntax: StmtSyntaxProtocol, SyntaxHashable, _LeafStmtSynt
     \Self.unexpectedBeforeWhileKeyword, \Self.whileKeyword, \Self.unexpectedBetweenWhileKeywordAndLeftParen,
     \Self.leftParen, \Self.unexpectedBetweenLeftParenAndCondition, \Self.condition,
     \Self.unexpectedBetweenConditionAndRightParen, \Self.rightParen, \Self.unexpectedBetweenRightParenAndDoKeyword,
-    \Self.doKeyword, \Self.unexpectedBetweenDoKeywordAndBody, \Self.body, \Self.unexpectedBetweenBodyAndEndKeyword,
-    \Self.endKeyword, \Self.unexpectedBetweenEndKeywordAndEndWhileKeyword, \Self.endWhileKeyword,
+    \Self.doKeyword, \Self.unexpectedBetweenDoKeywordAndStatements, \Self.statements,
+    \Self.unexpectedBetweenStatementsAndEndKeyword, \Self.endKeyword,
+    \Self.unexpectedBetweenEndKeywordAndEndWhileKeyword, \Self.endWhileKeyword,
     \Self.unexpectedBetweenEndWhileKeywordAndSemicolon, \Self.semicolon, \Self.unexpectedAfterSemicolon,
   ])
 }
@@ -10920,7 +10923,7 @@ public struct WithClauseSyntax: SyntaxProtocol, SyntaxHashable, _LeafSyntaxNodeP
 ///  - `bindings`: ``WithBindingListSyntax``
 ///  - `rightParen`: `)`?
 ///  - `doKeyword`: `do`?
-///  - `body`: ``StmtListSyntax``
+///  - `statements`: ``StmtListSyntax``
 ///  - `endKeyword`: `end`?
 ///  - `endWithKeyword`: `with`?
 ///  - `semicolon`: `;`?
@@ -10952,9 +10955,9 @@ public struct WithStmtSyntax: StmtSyntaxProtocol, SyntaxHashable, _LeafStmtSynta
     rightParen: TokenSyntax? = nil,
     _ unexpectedBetweenRightParenAndDoKeyword: UnexpectedNodesSyntax? = nil,
     doKeyword: TokenSyntax? = nil,
-    _ unexpectedBetweenDoKeywordAndBody: UnexpectedNodesSyntax? = nil,
-    body: StmtListSyntax,
-    _ unexpectedBetweenBodyAndEndKeyword: UnexpectedNodesSyntax? = nil,
+    _ unexpectedBetweenDoKeywordAndStatements: UnexpectedNodesSyntax? = nil,
+    statements: StmtListSyntax,
+    _ unexpectedBetweenStatementsAndEndKeyword: UnexpectedNodesSyntax? = nil,
     endKeyword: TokenSyntax? = nil,
     _ unexpectedBetweenEndKeywordAndEndWithKeyword: UnexpectedNodesSyntax? = nil,
     endWithKeyword: TokenSyntax? = nil,
@@ -10971,9 +10974,9 @@ public struct WithStmtSyntax: StmtSyntaxProtocol, SyntaxHashable, _LeafStmtSynta
         (
           unexpectedBeforeWithKeyword, withKeyword, unexpectedBetweenWithKeywordAndLeftParen, leftParen,
           unexpectedBetweenLeftParenAndBindings, bindings, unexpectedBetweenBindingsAndRightParen, rightParen,
-          unexpectedBetweenRightParenAndDoKeyword, doKeyword, unexpectedBetweenDoKeywordAndBody, body,
-          unexpectedBetweenBodyAndEndKeyword, endKeyword, unexpectedBetweenEndKeywordAndEndWithKeyword, endWithKeyword,
-          unexpectedBetweenEndWithKeywordAndSemicolon, semicolon, unexpectedAfterSemicolon
+          unexpectedBetweenRightParenAndDoKeyword, doKeyword, unexpectedBetweenDoKeywordAndStatements, statements,
+          unexpectedBetweenStatementsAndEndKeyword, endKeyword, unexpectedBetweenEndKeywordAndEndWithKeyword,
+          endWithKeyword, unexpectedBetweenEndWithKeywordAndSemicolon, semicolon, unexpectedAfterSemicolon
         )
       )
     ) { (arena, _) in
@@ -10981,8 +10984,9 @@ public struct WithStmtSyntax: StmtSyntaxProtocol, SyntaxHashable, _LeafStmtSynta
         unexpectedBeforeWithKeyword?.raw, withKeyword.raw, unexpectedBetweenWithKeywordAndLeftParen?.raw,
         leftParen?.raw, unexpectedBetweenLeftParenAndBindings?.raw, bindings.raw,
         unexpectedBetweenBindingsAndRightParen?.raw, rightParen?.raw, unexpectedBetweenRightParenAndDoKeyword?.raw,
-        doKeyword?.raw, unexpectedBetweenDoKeywordAndBody?.raw, body.raw, unexpectedBetweenBodyAndEndKeyword?.raw,
-        endKeyword?.raw, unexpectedBetweenEndKeywordAndEndWithKeyword?.raw, endWithKeyword?.raw,
+        doKeyword?.raw, unexpectedBetweenDoKeywordAndStatements?.raw, statements.raw,
+        unexpectedBetweenStatementsAndEndKeyword?.raw, endKeyword?.raw,
+        unexpectedBetweenEndKeywordAndEndWithKeyword?.raw, endWithKeyword?.raw,
         unexpectedBetweenEndWithKeywordAndSemicolon?.raw, semicolon?.raw, unexpectedAfterSemicolon?.raw,
       ]
       let raw = RawSyntax.makeLayout(
@@ -11128,7 +11132,7 @@ public struct WithStmtSyntax: StmtSyntaxProtocol, SyntaxHashable, _LeafStmtSynta
     }
   }
 
-  public var unexpectedBetweenDoKeywordAndBody: UnexpectedNodesSyntax? {
+  public var unexpectedBetweenDoKeywordAndStatements: UnexpectedNodesSyntax? {
     get {
       return Syntax(self).child(at: 10)?.cast(UnexpectedNodesSyntax.self)
     }
@@ -11140,7 +11144,7 @@ public struct WithStmtSyntax: StmtSyntaxProtocol, SyntaxHashable, _LeafStmtSynta
     }
   }
 
-  public var body: StmtListSyntax {
+  public var statements: StmtListSyntax {
     get {
       return Syntax(self).child(at: 11)!.cast(StmtListSyntax.self)
     }
@@ -11152,7 +11156,7 @@ public struct WithStmtSyntax: StmtSyntaxProtocol, SyntaxHashable, _LeafStmtSynta
     }
   }
 
-  public var unexpectedBetweenBodyAndEndKeyword: UnexpectedNodesSyntax? {
+  public var unexpectedBetweenStatementsAndEndKeyword: UnexpectedNodesSyntax? {
     get {
       return Syntax(self).child(at: 12)?.cast(UnexpectedNodesSyntax.self)
     }
@@ -11249,8 +11253,9 @@ public struct WithStmtSyntax: StmtSyntaxProtocol, SyntaxHashable, _LeafStmtSynta
     \Self.unexpectedBeforeWithKeyword, \Self.withKeyword, \Self.unexpectedBetweenWithKeywordAndLeftParen,
     \Self.leftParen, \Self.unexpectedBetweenLeftParenAndBindings, \Self.bindings,
     \Self.unexpectedBetweenBindingsAndRightParen, \Self.rightParen, \Self.unexpectedBetweenRightParenAndDoKeyword,
-    \Self.doKeyword, \Self.unexpectedBetweenDoKeywordAndBody, \Self.body, \Self.unexpectedBetweenBodyAndEndKeyword,
-    \Self.endKeyword, \Self.unexpectedBetweenEndKeywordAndEndWithKeyword, \Self.endWithKeyword,
+    \Self.doKeyword, \Self.unexpectedBetweenDoKeywordAndStatements, \Self.statements,
+    \Self.unexpectedBetweenStatementsAndEndKeyword, \Self.endKeyword,
+    \Self.unexpectedBetweenEndKeywordAndEndWithKeyword, \Self.endWithKeyword,
     \Self.unexpectedBetweenEndWithKeywordAndSemicolon, \Self.semicolon, \Self.unexpectedAfterSemicolon,
   ])
 }

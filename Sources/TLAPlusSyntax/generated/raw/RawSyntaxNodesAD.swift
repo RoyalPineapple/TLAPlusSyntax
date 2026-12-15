@@ -583,9 +583,9 @@ public struct RawAlgorithmVariablesSyntax: RawSyntaxNodeProtocol {
   }
 
   public init(
-    _ unexpectedBeforeVariablesKeyword: RawUnexpectedNodesSyntax? = nil,
-    variablesKeyword: RawTokenSyntax,
-    _ unexpectedBetweenVariablesKeywordAndVariables: RawUnexpectedNodesSyntax? = nil,
+    _ unexpectedBeforeVariablesSpecifier: RawUnexpectedNodesSyntax? = nil,
+    variablesSpecifier: RawTokenSyntax,
+    _ unexpectedBetweenVariablesSpecifierAndVariables: RawUnexpectedNodesSyntax? = nil,
     variables: RawAlgorithmVariableListSyntax,
     _ unexpectedAfterVariables: RawUnexpectedNodesSyntax? = nil,
     arena: __shared RawSyntaxArena
@@ -596,9 +596,9 @@ public struct RawAlgorithmVariablesSyntax: RawSyntaxNodeProtocol {
       arena: arena
     ) { layout in
       layout.initialize(repeating: nil)
-      layout[0] = unexpectedBeforeVariablesKeyword?.raw
-      layout[1] = variablesKeyword.raw
-      layout[2] = unexpectedBetweenVariablesKeywordAndVariables?.raw
+      layout[0] = unexpectedBeforeVariablesSpecifier?.raw
+      layout[1] = variablesSpecifier.raw
+      layout[2] = unexpectedBetweenVariablesSpecifierAndVariables?.raw
       layout[3] = variables.raw
       layout[4] = unexpectedAfterVariables?.raw
     }
@@ -606,15 +606,15 @@ public struct RawAlgorithmVariablesSyntax: RawSyntaxNodeProtocol {
     self.init(unchecked: raw)
   }
 
-  public var unexpectedBeforeVariablesKeyword: RawUnexpectedNodesSyntax? {
+  public var unexpectedBeforeVariablesSpecifier: RawUnexpectedNodesSyntax? {
     layoutView.children[0].map(RawUnexpectedNodesSyntax.init(raw:))
   }
 
-  public var variablesKeyword: RawTokenSyntax {
+  public var variablesSpecifier: RawTokenSyntax {
     layoutView.children[1].map(RawTokenSyntax.init(raw:))!
   }
 
-  public var unexpectedBetweenVariablesKeywordAndVariables: RawUnexpectedNodesSyntax? {
+  public var unexpectedBetweenVariablesSpecifierAndVariables: RawUnexpectedNodesSyntax? {
     layoutView.children[2].map(RawUnexpectedNodesSyntax.init(raw:))
   }
 
@@ -1506,9 +1506,9 @@ public struct RawAwaitStmtSyntax: RawStmtSyntaxNodeProtocol {
   }
 
   public init(
-    _ unexpectedBeforeAwaitKeyword: RawUnexpectedNodesSyntax? = nil,
-    awaitKeyword: RawTokenSyntax,
-    _ unexpectedBetweenAwaitKeywordAndCondition: RawUnexpectedNodesSyntax? = nil,
+    _ unexpectedBeforeAwaitSpecifier: RawUnexpectedNodesSyntax? = nil,
+    awaitSpecifier: RawTokenSyntax,
+    _ unexpectedBetweenAwaitSpecifierAndCondition: RawUnexpectedNodesSyntax? = nil,
     condition: some RawExprSyntaxNodeProtocol,
     _ unexpectedBetweenConditionAndSemicolon: RawUnexpectedNodesSyntax? = nil,
     semicolon: RawTokenSyntax?,
@@ -1521,9 +1521,9 @@ public struct RawAwaitStmtSyntax: RawStmtSyntaxNodeProtocol {
       arena: arena
     ) { layout in
       layout.initialize(repeating: nil)
-      layout[0] = unexpectedBeforeAwaitKeyword?.raw
-      layout[1] = awaitKeyword.raw
-      layout[2] = unexpectedBetweenAwaitKeywordAndCondition?.raw
+      layout[0] = unexpectedBeforeAwaitSpecifier?.raw
+      layout[1] = awaitSpecifier.raw
+      layout[2] = unexpectedBetweenAwaitSpecifierAndCondition?.raw
       layout[3] = condition.raw
       layout[4] = unexpectedBetweenConditionAndSemicolon?.raw
       layout[5] = semicolon?.raw
@@ -1533,15 +1533,15 @@ public struct RawAwaitStmtSyntax: RawStmtSyntaxNodeProtocol {
     self.init(unchecked: raw)
   }
 
-  public var unexpectedBeforeAwaitKeyword: RawUnexpectedNodesSyntax? {
+  public var unexpectedBeforeAwaitSpecifier: RawUnexpectedNodesSyntax? {
     layoutView.children[0].map(RawUnexpectedNodesSyntax.init(raw:))
   }
 
-  public var awaitKeyword: RawTokenSyntax {
+  public var awaitSpecifier: RawTokenSyntax {
     layoutView.children[1].map(RawTokenSyntax.init(raw:))!
   }
 
-  public var unexpectedBetweenAwaitKeywordAndCondition: RawUnexpectedNodesSyntax? {
+  public var unexpectedBetweenAwaitSpecifierAndCondition: RawUnexpectedNodesSyntax? {
     layoutView.children[2].map(RawUnexpectedNodesSyntax.init(raw:))
   }
 
@@ -2772,9 +2772,9 @@ public struct RawConfigConstantBindingSyntax: RawSyntaxNodeProtocol {
   }
 
   public init(
-    _ unexpectedBeforeName: RawUnexpectedNodesSyntax? = nil,
-    name: RawConfigNameComponentListSyntax,
-    _ unexpectedBetweenNameAndArguments: RawUnexpectedNodesSyntax? = nil,
+    _ unexpectedBeforeNameComponents: RawUnexpectedNodesSyntax? = nil,
+    nameComponents: RawConfigNameComponentListSyntax,
+    _ unexpectedBetweenNameComponentsAndArguments: RawUnexpectedNodesSyntax? = nil,
     arguments: RawConfigArgumentClauseSyntax?,
     _ unexpectedBetweenArgumentsAndBinder: RawUnexpectedNodesSyntax? = nil,
     binder: RawTokenSyntax,
@@ -2791,9 +2791,9 @@ public struct RawConfigConstantBindingSyntax: RawSyntaxNodeProtocol {
       arena: arena
     ) { layout in
       layout.initialize(repeating: nil)
-      layout[0] = unexpectedBeforeName?.raw
-      layout[1] = name.raw
-      layout[2] = unexpectedBetweenNameAndArguments?.raw
+      layout[0] = unexpectedBeforeNameComponents?.raw
+      layout[1] = nameComponents.raw
+      layout[2] = unexpectedBetweenNameComponentsAndArguments?.raw
       layout[3] = arguments?.raw
       layout[4] = unexpectedBetweenArgumentsAndBinder?.raw
       layout[5] = binder.raw
@@ -2807,15 +2807,15 @@ public struct RawConfigConstantBindingSyntax: RawSyntaxNodeProtocol {
     self.init(unchecked: raw)
   }
 
-  public var unexpectedBeforeName: RawUnexpectedNodesSyntax? {
+  public var unexpectedBeforeNameComponents: RawUnexpectedNodesSyntax? {
     layoutView.children[0].map(RawUnexpectedNodesSyntax.init(raw:))
   }
 
-  public var name: RawConfigNameComponentListSyntax {
+  public var nameComponents: RawConfigNameComponentListSyntax {
     layoutView.children[1].map(RawConfigNameComponentListSyntax.init(raw:))!
   }
 
-  public var unexpectedBetweenNameAndArguments: RawUnexpectedNodesSyntax? {
+  public var unexpectedBetweenNameComponentsAndArguments: RawUnexpectedNodesSyntax? {
     layoutView.children[2].map(RawUnexpectedNodesSyntax.init(raw:))
   }
 
@@ -2880,9 +2880,9 @@ public struct RawConfigConstantsDirectiveSyntax: RawSyntaxNodeProtocol {
   }
 
   public init(
-    _ unexpectedBeforeKeyword: RawUnexpectedNodesSyntax? = nil,
-    keyword: RawTokenSyntax,
-    _ unexpectedBetweenKeywordAndBindings: RawUnexpectedNodesSyntax? = nil,
+    _ unexpectedBeforeConstantsSpecifier: RawUnexpectedNodesSyntax? = nil,
+    constantsSpecifier: RawTokenSyntax,
+    _ unexpectedBetweenConstantsSpecifierAndBindings: RawUnexpectedNodesSyntax? = nil,
     bindings: RawConfigConstantBindingListSyntax,
     _ unexpectedAfterBindings: RawUnexpectedNodesSyntax? = nil,
     arena: __shared RawSyntaxArena
@@ -2893,9 +2893,9 @@ public struct RawConfigConstantsDirectiveSyntax: RawSyntaxNodeProtocol {
       arena: arena
     ) { layout in
       layout.initialize(repeating: nil)
-      layout[0] = unexpectedBeforeKeyword?.raw
-      layout[1] = keyword.raw
-      layout[2] = unexpectedBetweenKeywordAndBindings?.raw
+      layout[0] = unexpectedBeforeConstantsSpecifier?.raw
+      layout[1] = constantsSpecifier.raw
+      layout[2] = unexpectedBetweenConstantsSpecifierAndBindings?.raw
       layout[3] = bindings.raw
       layout[4] = unexpectedAfterBindings?.raw
     }
@@ -2903,15 +2903,15 @@ public struct RawConfigConstantsDirectiveSyntax: RawSyntaxNodeProtocol {
     self.init(unchecked: raw)
   }
 
-  public var unexpectedBeforeKeyword: RawUnexpectedNodesSyntax? {
+  public var unexpectedBeforeConstantsSpecifier: RawUnexpectedNodesSyntax? {
     layoutView.children[0].map(RawUnexpectedNodesSyntax.init(raw:))
   }
 
-  public var keyword: RawTokenSyntax {
+  public var constantsSpecifier: RawTokenSyntax {
     layoutView.children[1].map(RawTokenSyntax.init(raw:))!
   }
 
-  public var unexpectedBetweenKeywordAndBindings: RawUnexpectedNodesSyntax? {
+  public var unexpectedBetweenConstantsSpecifierAndBindings: RawUnexpectedNodesSyntax? {
     layoutView.children[2].map(RawUnexpectedNodesSyntax.init(raw:))
   }
 
@@ -2931,7 +2931,7 @@ public struct RawConfigDirectiveListSyntax: RawSyntaxNodeProtocol {
     case configNameDirective(RawConfigNameDirectiveSyntax)
 
     /// A directive that names definitions until the next keyword: `INVARIANT`, `PROPERTY`, `CONSTRAINT`, `ACTION_CONSTRAINT`, `POSTCONDITION` (each also plural) or `_POSSIBLE`.
-    case configNameListDirective(RawConfigNameListDirectiveSyntax)
+    case configNamesDirective(RawConfigNamesDirectiveSyntax)
 
     /// `CHECK_DEADLOCK TRUE` or `CHECK_DEADLOCK FALSE`.
     case configCheckDeadlockDirective(RawConfigCheckDeadlockDirectiveSyntax)
@@ -2940,7 +2940,7 @@ public struct RawConfigDirectiveListSyntax: RawSyntaxNodeProtocol {
     case configConstantsDirective(RawConfigConstantsDirectiveSyntax)
 
     public static func isKindOf(_ raw: RawSyntax) -> Bool {
-      RawConfigNameDirectiveSyntax.isKindOf(raw) || RawConfigNameListDirectiveSyntax.isKindOf(raw)
+      RawConfigNameDirectiveSyntax.isKindOf(raw) || RawConfigNamesDirectiveSyntax.isKindOf(raw)
         || RawConfigCheckDeadlockDirectiveSyntax.isKindOf(raw) || RawConfigConstantsDirectiveSyntax.isKindOf(raw)
     }
 
@@ -2948,7 +2948,7 @@ public struct RawConfigDirectiveListSyntax: RawSyntaxNodeProtocol {
       switch self {
       case .configNameDirective(let node):
         return node.raw
-      case .configNameListDirective(let node):
+      case .configNamesDirective(let node):
         return node.raw
       case .configCheckDeadlockDirective(let node):
         return node.raw
@@ -2960,8 +2960,8 @@ public struct RawConfigDirectiveListSyntax: RawSyntaxNodeProtocol {
     public init?(_ node: __shared some RawSyntaxNodeProtocol) {
       if let node = node.as(RawConfigNameDirectiveSyntax.self) {
         self = .configNameDirective(node)
-      } else if let node = node.as(RawConfigNameListDirectiveSyntax.self) {
-        self = .configNameListDirective(node)
+      } else if let node = node.as(RawConfigNamesDirectiveSyntax.self) {
+        self = .configNamesDirective(node)
       } else if let node = node.as(RawConfigCheckDeadlockDirectiveSyntax.self) {
         self = .configCheckDeadlockDirective(node)
       } else if let node = node.as(RawConfigConstantsDirectiveSyntax.self) {
@@ -3047,9 +3047,9 @@ public struct RawConfigFileSyntax: RawSyntaxNodeProtocol {
   public init(
     _ unexpectedBeforeDirectives: RawUnexpectedNodesSyntax? = nil,
     directives: RawConfigDirectiveListSyntax,
-    _ unexpectedBetweenDirectivesAndEndOfFileToken: RawUnexpectedNodesSyntax? = nil,
-    endOfFileToken: RawTokenSyntax,
-    _ unexpectedAfterEndOfFileToken: RawUnexpectedNodesSyntax? = nil,
+    _ unexpectedBetweenDirectivesAndEndOfFile: RawUnexpectedNodesSyntax? = nil,
+    endOfFile: RawTokenSyntax,
+    _ unexpectedAfterEndOfFile: RawUnexpectedNodesSyntax? = nil,
     arena: __shared RawSyntaxArena
   ) {
     let raw = RawSyntax.makeLayout(
@@ -3060,9 +3060,9 @@ public struct RawConfigFileSyntax: RawSyntaxNodeProtocol {
       layout.initialize(repeating: nil)
       layout[0] = unexpectedBeforeDirectives?.raw
       layout[1] = directives.raw
-      layout[2] = unexpectedBetweenDirectivesAndEndOfFileToken?.raw
-      layout[3] = endOfFileToken.raw
-      layout[4] = unexpectedAfterEndOfFileToken?.raw
+      layout[2] = unexpectedBetweenDirectivesAndEndOfFile?.raw
+      layout[3] = endOfFile.raw
+      layout[4] = unexpectedAfterEndOfFile?.raw
     }
 
     self.init(unchecked: raw)
@@ -3076,15 +3076,15 @@ public struct RawConfigFileSyntax: RawSyntaxNodeProtocol {
     layoutView.children[1].map(RawConfigDirectiveListSyntax.init(raw:))!
   }
 
-  public var unexpectedBetweenDirectivesAndEndOfFileToken: RawUnexpectedNodesSyntax? {
+  public var unexpectedBetweenDirectivesAndEndOfFile: RawUnexpectedNodesSyntax? {
     layoutView.children[2].map(RawUnexpectedNodesSyntax.init(raw:))
   }
 
-  public var endOfFileToken: RawTokenSyntax {
+  public var endOfFile: RawTokenSyntax {
     layoutView.children[3].map(RawTokenSyntax.init(raw:))!
   }
 
-  public var unexpectedAfterEndOfFileToken: RawUnexpectedNodesSyntax? {
+  public var unexpectedAfterEndOfFile: RawUnexpectedNodesSyntax? {
     layoutView.children[4].map(RawUnexpectedNodesSyntax.init(raw:))
   }
 }
@@ -3380,9 +3380,9 @@ public struct RawConfigNameDirectiveSyntax: RawSyntaxNodeProtocol {
   }
 
   public init(
-    _ unexpectedBeforeKeyword: RawUnexpectedNodesSyntax? = nil,
-    keyword: RawTokenSyntax,
-    _ unexpectedBetweenKeywordAndName: RawUnexpectedNodesSyntax? = nil,
+    _ unexpectedBeforeDirectiveSpecifier: RawUnexpectedNodesSyntax? = nil,
+    directiveSpecifier: RawTokenSyntax,
+    _ unexpectedBetweenDirectiveSpecifierAndName: RawUnexpectedNodesSyntax? = nil,
     name: RawTokenSyntax,
     _ unexpectedAfterName: RawUnexpectedNodesSyntax? = nil,
     arena: __shared RawSyntaxArena
@@ -3393,9 +3393,9 @@ public struct RawConfigNameDirectiveSyntax: RawSyntaxNodeProtocol {
       arena: arena
     ) { layout in
       layout.initialize(repeating: nil)
-      layout[0] = unexpectedBeforeKeyword?.raw
-      layout[1] = keyword.raw
-      layout[2] = unexpectedBetweenKeywordAndName?.raw
+      layout[0] = unexpectedBeforeDirectiveSpecifier?.raw
+      layout[1] = directiveSpecifier.raw
+      layout[2] = unexpectedBetweenDirectiveSpecifierAndName?.raw
       layout[3] = name.raw
       layout[4] = unexpectedAfterName?.raw
     }
@@ -3403,15 +3403,15 @@ public struct RawConfigNameDirectiveSyntax: RawSyntaxNodeProtocol {
     self.init(unchecked: raw)
   }
 
-  public var unexpectedBeforeKeyword: RawUnexpectedNodesSyntax? {
+  public var unexpectedBeforeDirectiveSpecifier: RawUnexpectedNodesSyntax? {
     layoutView.children[0].map(RawUnexpectedNodesSyntax.init(raw:))
   }
 
-  public var keyword: RawTokenSyntax {
+  public var directiveSpecifier: RawTokenSyntax {
     layoutView.children[1].map(RawTokenSyntax.init(raw:))!
   }
 
-  public var unexpectedBetweenKeywordAndName: RawUnexpectedNodesSyntax? {
+  public var unexpectedBetweenDirectiveSpecifierAndName: RawUnexpectedNodesSyntax? {
     layoutView.children[2].map(RawUnexpectedNodesSyntax.init(raw:))
   }
 
@@ -3420,78 +3420,6 @@ public struct RawConfigNameDirectiveSyntax: RawSyntaxNodeProtocol {
   }
 
   public var unexpectedAfterName: RawUnexpectedNodesSyntax? {
-    layoutView.children[4].map(RawUnexpectedNodesSyntax.init(raw:))
-  }
-}
-
-@_spi(RawSyntax)
-public struct RawConfigNameListDirectiveSyntax: RawSyntaxNodeProtocol {
-  @_spi(RawSyntax)
-  public var layoutView: RawSyntaxLayoutView {
-    return raw.layoutView!
-  }
-
-  public static func isKindOf(_ raw: RawSyntax) -> Bool {
-    return raw.kind == .configNameListDirective
-  }
-
-  public var raw: RawSyntax
-
-  init(raw: RawSyntax) {
-    precondition(Self.isKindOf(raw))
-    self.raw = raw
-  }
-
-  private init(unchecked raw: RawSyntax) {
-    self.raw = raw
-  }
-
-  public init?(_ other: some RawSyntaxNodeProtocol) {
-    guard Self.isKindOf(other.raw) else { return nil }
-    self.init(unchecked: other.raw)
-  }
-
-  public init(
-    _ unexpectedBeforeKeyword: RawUnexpectedNodesSyntax? = nil,
-    keyword: RawTokenSyntax,
-    _ unexpectedBetweenKeywordAndNames: RawUnexpectedNodesSyntax? = nil,
-    names: RawConfigNameListSyntax,
-    _ unexpectedAfterNames: RawUnexpectedNodesSyntax? = nil,
-    arena: __shared RawSyntaxArena
-  ) {
-    let raw = RawSyntax.makeLayout(
-      kind: .configNameListDirective,
-      uninitializedCount: 5,
-      arena: arena
-    ) { layout in
-      layout.initialize(repeating: nil)
-      layout[0] = unexpectedBeforeKeyword?.raw
-      layout[1] = keyword.raw
-      layout[2] = unexpectedBetweenKeywordAndNames?.raw
-      layout[3] = names.raw
-      layout[4] = unexpectedAfterNames?.raw
-    }
-
-    self.init(unchecked: raw)
-  }
-
-  public var unexpectedBeforeKeyword: RawUnexpectedNodesSyntax? {
-    layoutView.children[0].map(RawUnexpectedNodesSyntax.init(raw:))
-  }
-
-  public var keyword: RawTokenSyntax {
-    layoutView.children[1].map(RawTokenSyntax.init(raw:))!
-  }
-
-  public var unexpectedBetweenKeywordAndNames: RawUnexpectedNodesSyntax? {
-    layoutView.children[2].map(RawUnexpectedNodesSyntax.init(raw:))
-  }
-
-  public var names: RawConfigNameListSyntax {
-    layoutView.children[3].map(RawConfigNameListSyntax.init(raw:))!
-  }
-
-  public var unexpectedAfterNames: RawUnexpectedNodesSyntax? {
     layoutView.children[4].map(RawUnexpectedNodesSyntax.init(raw:))
   }
 }
@@ -3604,6 +3532,78 @@ public struct RawConfigNameSyntax: RawSyntaxNodeProtocol {
 }
 
 @_spi(RawSyntax)
+public struct RawConfigNamesDirectiveSyntax: RawSyntaxNodeProtocol {
+  @_spi(RawSyntax)
+  public var layoutView: RawSyntaxLayoutView {
+    return raw.layoutView!
+  }
+
+  public static func isKindOf(_ raw: RawSyntax) -> Bool {
+    return raw.kind == .configNamesDirective
+  }
+
+  public var raw: RawSyntax
+
+  init(raw: RawSyntax) {
+    precondition(Self.isKindOf(raw))
+    self.raw = raw
+  }
+
+  private init(unchecked raw: RawSyntax) {
+    self.raw = raw
+  }
+
+  public init?(_ other: some RawSyntaxNodeProtocol) {
+    guard Self.isKindOf(other.raw) else { return nil }
+    self.init(unchecked: other.raw)
+  }
+
+  public init(
+    _ unexpectedBeforeDirectiveSpecifier: RawUnexpectedNodesSyntax? = nil,
+    directiveSpecifier: RawTokenSyntax,
+    _ unexpectedBetweenDirectiveSpecifierAndNames: RawUnexpectedNodesSyntax? = nil,
+    names: RawConfigNameListSyntax,
+    _ unexpectedAfterNames: RawUnexpectedNodesSyntax? = nil,
+    arena: __shared RawSyntaxArena
+  ) {
+    let raw = RawSyntax.makeLayout(
+      kind: .configNamesDirective,
+      uninitializedCount: 5,
+      arena: arena
+    ) { layout in
+      layout.initialize(repeating: nil)
+      layout[0] = unexpectedBeforeDirectiveSpecifier?.raw
+      layout[1] = directiveSpecifier.raw
+      layout[2] = unexpectedBetweenDirectiveSpecifierAndNames?.raw
+      layout[3] = names.raw
+      layout[4] = unexpectedAfterNames?.raw
+    }
+
+    self.init(unchecked: raw)
+  }
+
+  public var unexpectedBeforeDirectiveSpecifier: RawUnexpectedNodesSyntax? {
+    layoutView.children[0].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+
+  public var directiveSpecifier: RawTokenSyntax {
+    layoutView.children[1].map(RawTokenSyntax.init(raw:))!
+  }
+
+  public var unexpectedBetweenDirectiveSpecifierAndNames: RawUnexpectedNodesSyntax? {
+    layoutView.children[2].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+
+  public var names: RawConfigNameListSyntax {
+    layoutView.children[3].map(RawConfigNameListSyntax.init(raw:))!
+  }
+
+  public var unexpectedAfterNames: RawUnexpectedNodesSyntax? {
+    layoutView.children[4].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+}
+
+@_spi(RawSyntax)
 public struct RawConfigSetValueSyntax: RawSyntaxNodeProtocol {
   @_spi(RawSyntax)
   public var layoutView: RawSyntaxLayoutView {
@@ -3688,7 +3688,7 @@ public struct RawConfigSetValueSyntax: RawSyntaxNodeProtocol {
 }
 
 @_spi(RawSyntax)
-public struct RawConfigValueListElementSyntax: RawSyntaxNodeProtocol {
+public struct RawConfigValueElementSyntax: RawSyntaxNodeProtocol {
   public enum Value: RawSyntaxNodeProtocol {
     case literal(RawConfigLiteralValueSyntax)
 
@@ -3724,7 +3724,7 @@ public struct RawConfigValueListElementSyntax: RawSyntaxNodeProtocol {
   }
 
   public static func isKindOf(_ raw: RawSyntax) -> Bool {
-    return raw.kind == .configValueListElement
+    return raw.kind == .configValueElement
   }
 
   public var raw: RawSyntax
@@ -3752,7 +3752,7 @@ public struct RawConfigValueListElementSyntax: RawSyntaxNodeProtocol {
     arena: __shared RawSyntaxArena
   ) {
     let raw = RawSyntax.makeLayout(
-      kind: .configValueListElement,
+      kind: .configValueElement,
       uninitializedCount: 5,
       arena: arena
     ) { layout in
@@ -3815,7 +3815,7 @@ public struct RawConfigValueListSyntax: RawSyntaxNodeProtocol {
     self.init(unchecked: other.raw)
   }
 
-  public init(elements: [RawConfigValueListElementSyntax], arena: __shared RawSyntaxArena) {
+  public init(elements: [RawConfigValueElementSyntax], arena: __shared RawSyntaxArena) {
     let raw = RawSyntax.makeLayout(
       kind: .configValueList,
       uninitializedCount: elements.count,
@@ -3830,8 +3830,8 @@ public struct RawConfigValueListSyntax: RawSyntaxNodeProtocol {
     self.init(unchecked: raw)
   }
 
-  public var elements: [RawConfigValueListElementSyntax] {
-    layoutView.children.map { RawConfigValueListElementSyntax(raw: $0!) }
+  public var elements: [RawConfigValueElementSyntax] {
+    layoutView.children.map { RawConfigValueElementSyntax(raw: $0!) }
   }
 }
 

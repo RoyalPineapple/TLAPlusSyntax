@@ -84,13 +84,13 @@ extension SyntaxKind {
       return "name"
     case .configNameDirective:
       return "directive"
-    case .configNameListDirective:
-      return "directive"
     case .configName:
       return "name"
+    case .configNamesDirective:
+      return "directive"
     case .configSetValue:
       return "set"
-    case .configValueListElement:
+    case .configValueElement:
       return "value"
     case .conjunctionExpr:
       return "conjunction list"

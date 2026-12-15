@@ -368,14 +368,6 @@ open class SyntaxAnyVisitor: SyntaxVisitor {
     visitAnyPost(node._syntaxNode)
   }
 
-  override open func visit(_ node: ConfigNameListDirectiveSyntax) -> SyntaxVisitorContinueKind {
-    return visitAny(node._syntaxNode)
-  }
-
-  override open func visitPost(_ node: ConfigNameListDirectiveSyntax) {
-    visitAnyPost(node._syntaxNode)
-  }
-
   override open func visit(_ node: ConfigNameListSyntax) -> SyntaxVisitorContinueKind {
     return visitAny(node._syntaxNode)
   }
@@ -392,6 +384,14 @@ open class SyntaxAnyVisitor: SyntaxVisitor {
     visitAnyPost(node._syntaxNode)
   }
 
+  override open func visit(_ node: ConfigNamesDirectiveSyntax) -> SyntaxVisitorContinueKind {
+    return visitAny(node._syntaxNode)
+  }
+
+  override open func visitPost(_ node: ConfigNamesDirectiveSyntax) {
+    visitAnyPost(node._syntaxNode)
+  }
+
   override open func visit(_ node: ConfigSetValueSyntax) -> SyntaxVisitorContinueKind {
     return visitAny(node._syntaxNode)
   }
@@ -400,11 +400,11 @@ open class SyntaxAnyVisitor: SyntaxVisitor {
     visitAnyPost(node._syntaxNode)
   }
 
-  override open func visit(_ node: ConfigValueListElementSyntax) -> SyntaxVisitorContinueKind {
+  override open func visit(_ node: ConfigValueElementSyntax) -> SyntaxVisitorContinueKind {
     return visitAny(node._syntaxNode)
   }
 
-  override open func visitPost(_ node: ConfigValueListElementSyntax) {
+  override open func visitPost(_ node: ConfigValueElementSyntax) {
     visitAnyPost(node._syntaxNode)
   }
 

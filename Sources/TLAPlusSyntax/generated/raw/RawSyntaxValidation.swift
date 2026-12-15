@@ -876,7 +876,7 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
         index,
         [
           verify(element, as: RawConfigNameDirectiveSyntax.self),
-          verify(element, as: RawConfigNameListDirectiveSyntax.self),
+          verify(element, as: RawConfigNamesDirectiveSyntax.self),
           verify(element, as: RawConfigCheckDeadlockDirectiveSyntax.self),
           verify(element, as: RawConfigConstantsDirectiveSyntax.self),
         ]
@@ -995,7 +995,31 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
     assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
   }
 
-  func validateConfigNameListDirectiveSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+  func validateConfigNameListSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    for (index, element) in layout.enumerated() {
+      assertNoError(kind, index, verify(element, as: RawConfigNameSyntax.self))
+    }
+  }
+
+  func validateConfigNameSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 3)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(
+      kind,
+      1,
+      verify(
+        layout[1],
+        as: RawTokenSyntax.self,
+        tokenChoices: [.tokenKind(.identifier), .tokenKind(.integerLiteral), .tokenKind(.stringLiteral)]
+      )
+    )
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+  }
+
+  func validateConfigNamesDirectiveSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
     assert(layout.count == 5)
 
     assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
@@ -1021,30 +1045,6 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
     assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
   }
 
-  func validateConfigNameListSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
-    for (index, element) in layout.enumerated() {
-      assertNoError(kind, index, verify(element, as: RawConfigNameSyntax.self))
-    }
-  }
-
-  func validateConfigNameSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
-    assert(layout.count == 3)
-
-    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
-
-    assertNoError(
-      kind,
-      1,
-      verify(
-        layout[1],
-        as: RawTokenSyntax.self,
-        tokenChoices: [.tokenKind(.identifier), .tokenKind(.integerLiteral), .tokenKind(.stringLiteral)]
-      )
-    )
-
-    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
-  }
-
   func validateConfigSetValueSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
     assert(layout.count == 7)
 
@@ -1063,7 +1063,7 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
     assertNoError(kind, 6, verify(layout[6], as: RawUnexpectedNodesSyntax?.self))
   }
 
-  func validateConfigValueListElementSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+  func validateConfigValueElementSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
     assert(layout.count == 5)
 
     assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
@@ -1085,7 +1085,7 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
 
   func validateConfigValueListSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
     for (index, element) in layout.enumerated() {
-      assertNoError(kind, index, verify(element, as: RawConfigValueListElementSyntax.self))
+      assertNoError(kind, index, verify(element, as: RawConfigValueElementSyntax.self))
     }
   }
 
@@ -3793,16 +3793,16 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
     validateConfigNameComponentSyntax(kind: kind, layout: layout)
   case .configNameDirective:
     validateConfigNameDirectiveSyntax(kind: kind, layout: layout)
-  case .configNameListDirective:
-    validateConfigNameListDirectiveSyntax(kind: kind, layout: layout)
   case .configNameList:
     validateConfigNameListSyntax(kind: kind, layout: layout)
   case .configName:
     validateConfigNameSyntax(kind: kind, layout: layout)
+  case .configNamesDirective:
+    validateConfigNamesDirectiveSyntax(kind: kind, layout: layout)
   case .configSetValue:
     validateConfigSetValueSyntax(kind: kind, layout: layout)
-  case .configValueListElement:
-    validateConfigValueListElementSyntax(kind: kind, layout: layout)
+  case .configValueElement:
+    validateConfigValueElementSyntax(kind: kind, layout: layout)
   case .configValueList:
     validateConfigValueListSyntax(kind: kind, layout: layout)
   case .conjunctionExpr:

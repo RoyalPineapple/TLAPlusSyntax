@@ -37,7 +37,7 @@ extension ParseDiagnosticsGenerator {
     for directive in node.directives {
       let keyword: TokenSyntax
       switch directive {
-      case .configNameDirective(let named): keyword = named.keyword
+      case .configNameDirective(let named): keyword = named.directiveSpecifier
       case .configCheckDeadlockDirective(let check):
         keyword = check.keyword
         if check.value.text != "TRUE" && check.value.text != "FALSE" {

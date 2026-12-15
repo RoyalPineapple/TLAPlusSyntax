@@ -126,12 +126,12 @@ public func childName(_ keyPath: AnyKeyPath) -> String? {
     return "separator"
   case \AlgorithmVariableSyntax.unexpectedAfterSeparator:
     return "unexpectedAfterSeparator"
-  case \AlgorithmVariablesSyntax.unexpectedBeforeVariablesKeyword:
-    return "unexpectedBeforeVariablesKeyword"
-  case \AlgorithmVariablesSyntax.variablesKeyword:
-    return "variablesKeyword"
-  case \AlgorithmVariablesSyntax.unexpectedBetweenVariablesKeywordAndVariables:
-    return "unexpectedBetweenVariablesKeywordAndVariables"
+  case \AlgorithmVariablesSyntax.unexpectedBeforeVariablesSpecifier:
+    return "unexpectedBeforeVariablesSpecifier"
+  case \AlgorithmVariablesSyntax.variablesSpecifier:
+    return "variablesSpecifier"
+  case \AlgorithmVariablesSyntax.unexpectedBetweenVariablesSpecifierAndVariables:
+    return "unexpectedBetweenVariablesSpecifierAndVariables"
   case \AlgorithmVariablesSyntax.variables:
     return "variables"
   case \AlgorithmVariablesSyntax.unexpectedAfterVariables:
@@ -240,12 +240,12 @@ public func childName(_ keyPath: AnyKeyPath) -> String? {
     return "body"
   case \AssumptionDeclSyntax.unexpectedAfterBody:
     return "unexpectedAfterBody"
-  case \AwaitStmtSyntax.unexpectedBeforeAwaitKeyword:
-    return "unexpectedBeforeAwaitKeyword"
-  case \AwaitStmtSyntax.awaitKeyword:
-    return "awaitKeyword"
-  case \AwaitStmtSyntax.unexpectedBetweenAwaitKeywordAndCondition:
-    return "unexpectedBetweenAwaitKeywordAndCondition"
+  case \AwaitStmtSyntax.unexpectedBeforeAwaitSpecifier:
+    return "unexpectedBeforeAwaitSpecifier"
+  case \AwaitStmtSyntax.awaitSpecifier:
+    return "awaitSpecifier"
+  case \AwaitStmtSyntax.unexpectedBetweenAwaitSpecifierAndCondition:
+    return "unexpectedBetweenAwaitSpecifierAndCondition"
   case \AwaitStmtSyntax.condition:
     return "condition"
   case \AwaitStmtSyntax.unexpectedBetweenConditionAndSemicolon:
@@ -432,12 +432,12 @@ public func childName(_ keyPath: AnyKeyPath) -> String? {
     return "value"
   case \ConfigCheckDeadlockDirectiveSyntax.unexpectedAfterValue:
     return "unexpectedAfterValue"
-  case \ConfigConstantBindingSyntax.unexpectedBeforeName:
-    return "unexpectedBeforeName"
-  case \ConfigConstantBindingSyntax.name:
-    return "name"
-  case \ConfigConstantBindingSyntax.unexpectedBetweenNameAndArguments:
-    return "unexpectedBetweenNameAndArguments"
+  case \ConfigConstantBindingSyntax.unexpectedBeforeNameComponents:
+    return "unexpectedBeforeNameComponents"
+  case \ConfigConstantBindingSyntax.nameComponents:
+    return "nameComponents"
+  case \ConfigConstantBindingSyntax.unexpectedBetweenNameComponentsAndArguments:
+    return "unexpectedBetweenNameComponentsAndArguments"
   case \ConfigConstantBindingSyntax.arguments:
     return "arguments"
   case \ConfigConstantBindingSyntax.unexpectedBetweenArgumentsAndBinder:
@@ -454,12 +454,12 @@ public func childName(_ keyPath: AnyKeyPath) -> String? {
     return "value"
   case \ConfigConstantBindingSyntax.unexpectedAfterValue:
     return "unexpectedAfterValue"
-  case \ConfigConstantsDirectiveSyntax.unexpectedBeforeKeyword:
-    return "unexpectedBeforeKeyword"
-  case \ConfigConstantsDirectiveSyntax.keyword:
-    return "keyword"
-  case \ConfigConstantsDirectiveSyntax.unexpectedBetweenKeywordAndBindings:
-    return "unexpectedBetweenKeywordAndBindings"
+  case \ConfigConstantsDirectiveSyntax.unexpectedBeforeConstantsSpecifier:
+    return "unexpectedBeforeConstantsSpecifier"
+  case \ConfigConstantsDirectiveSyntax.constantsSpecifier:
+    return "constantsSpecifier"
+  case \ConfigConstantsDirectiveSyntax.unexpectedBetweenConstantsSpecifierAndBindings:
+    return "unexpectedBetweenConstantsSpecifierAndBindings"
   case \ConfigConstantsDirectiveSyntax.bindings:
     return "bindings"
   case \ConfigConstantsDirectiveSyntax.unexpectedAfterBindings:
@@ -468,12 +468,12 @@ public func childName(_ keyPath: AnyKeyPath) -> String? {
     return "unexpectedBeforeDirectives"
   case \ConfigFileSyntax.directives:
     return "directives"
-  case \ConfigFileSyntax.unexpectedBetweenDirectivesAndEndOfFileToken:
-    return "unexpectedBetweenDirectivesAndEndOfFileToken"
-  case \ConfigFileSyntax.endOfFileToken:
-    return "endOfFileToken"
-  case \ConfigFileSyntax.unexpectedAfterEndOfFileToken:
-    return "unexpectedAfterEndOfFileToken"
+  case \ConfigFileSyntax.unexpectedBetweenDirectivesAndEndOfFile:
+    return "unexpectedBetweenDirectivesAndEndOfFile"
+  case \ConfigFileSyntax.endOfFile:
+    return "endOfFile"
+  case \ConfigFileSyntax.unexpectedAfterEndOfFile:
+    return "unexpectedAfterEndOfFile"
   case \ConfigLiteralValueSyntax.unexpectedBeforeLiteral:
     return "unexpectedBeforeLiteral"
   case \ConfigLiteralValueSyntax.literal:
@@ -504,32 +504,32 @@ public func childName(_ keyPath: AnyKeyPath) -> String? {
     return "name"
   case \ConfigNameComponentSyntax.unexpectedAfterName:
     return "unexpectedAfterName"
-  case \ConfigNameDirectiveSyntax.unexpectedBeforeKeyword:
-    return "unexpectedBeforeKeyword"
-  case \ConfigNameDirectiveSyntax.keyword:
-    return "keyword"
-  case \ConfigNameDirectiveSyntax.unexpectedBetweenKeywordAndName:
-    return "unexpectedBetweenKeywordAndName"
+  case \ConfigNameDirectiveSyntax.unexpectedBeforeDirectiveSpecifier:
+    return "unexpectedBeforeDirectiveSpecifier"
+  case \ConfigNameDirectiveSyntax.directiveSpecifier:
+    return "directiveSpecifier"
+  case \ConfigNameDirectiveSyntax.unexpectedBetweenDirectiveSpecifierAndName:
+    return "unexpectedBetweenDirectiveSpecifierAndName"
   case \ConfigNameDirectiveSyntax.name:
     return "name"
   case \ConfigNameDirectiveSyntax.unexpectedAfterName:
     return "unexpectedAfterName"
-  case \ConfigNameListDirectiveSyntax.unexpectedBeforeKeyword:
-    return "unexpectedBeforeKeyword"
-  case \ConfigNameListDirectiveSyntax.keyword:
-    return "keyword"
-  case \ConfigNameListDirectiveSyntax.unexpectedBetweenKeywordAndNames:
-    return "unexpectedBetweenKeywordAndNames"
-  case \ConfigNameListDirectiveSyntax.names:
-    return "names"
-  case \ConfigNameListDirectiveSyntax.unexpectedAfterNames:
-    return "unexpectedAfterNames"
   case \ConfigNameSyntax.unexpectedBeforeName:
     return "unexpectedBeforeName"
   case \ConfigNameSyntax.name:
     return "name"
   case \ConfigNameSyntax.unexpectedAfterName:
     return "unexpectedAfterName"
+  case \ConfigNamesDirectiveSyntax.unexpectedBeforeDirectiveSpecifier:
+    return "unexpectedBeforeDirectiveSpecifier"
+  case \ConfigNamesDirectiveSyntax.directiveSpecifier:
+    return "directiveSpecifier"
+  case \ConfigNamesDirectiveSyntax.unexpectedBetweenDirectiveSpecifierAndNames:
+    return "unexpectedBetweenDirectiveSpecifierAndNames"
+  case \ConfigNamesDirectiveSyntax.names:
+    return "names"
+  case \ConfigNamesDirectiveSyntax.unexpectedAfterNames:
+    return "unexpectedAfterNames"
   case \ConfigSetValueSyntax.unexpectedBeforeLeftBrace:
     return "unexpectedBeforeLeftBrace"
   case \ConfigSetValueSyntax.leftBrace:
@@ -544,15 +544,15 @@ public func childName(_ keyPath: AnyKeyPath) -> String? {
     return "rightBrace"
   case \ConfigSetValueSyntax.unexpectedAfterRightBrace:
     return "unexpectedAfterRightBrace"
-  case \ConfigValueListElementSyntax.unexpectedBeforeValue:
+  case \ConfigValueElementSyntax.unexpectedBeforeValue:
     return "unexpectedBeforeValue"
-  case \ConfigValueListElementSyntax.value:
+  case \ConfigValueElementSyntax.value:
     return "value"
-  case \ConfigValueListElementSyntax.unexpectedBetweenValueAndTrailingComma:
+  case \ConfigValueElementSyntax.unexpectedBetweenValueAndTrailingComma:
     return "unexpectedBetweenValueAndTrailingComma"
-  case \ConfigValueListElementSyntax.trailingComma:
+  case \ConfigValueElementSyntax.trailingComma:
     return "trailingComma"
-  case \ConfigValueListElementSyntax.unexpectedAfterTrailingComma:
+  case \ConfigValueElementSyntax.unexpectedAfterTrailingComma:
     return "unexpectedAfterTrailingComma"
   case \ConjunctionExprSyntax.unexpectedBeforeItems:
     return "unexpectedBeforeItems"
@@ -660,12 +660,12 @@ public func childName(_ keyPath: AnyKeyPath) -> String? {
     return "unexpectedBeforeEitherKeyword"
   case \EitherStmtSyntax.eitherKeyword:
     return "eitherKeyword"
-  case \EitherStmtSyntax.unexpectedBetweenEitherKeywordAndBody:
-    return "unexpectedBetweenEitherKeywordAndBody"
-  case \EitherStmtSyntax.body:
-    return "body"
-  case \EitherStmtSyntax.unexpectedBetweenBodyAndOrClauses:
-    return "unexpectedBetweenBodyAndOrClauses"
+  case \EitherStmtSyntax.unexpectedBetweenEitherKeywordAndStatements:
+    return "unexpectedBetweenEitherKeywordAndStatements"
+  case \EitherStmtSyntax.statements:
+    return "statements"
+  case \EitherStmtSyntax.unexpectedBetweenStatementsAndOrClauses:
+    return "unexpectedBetweenStatementsAndOrClauses"
   case \EitherStmtSyntax.orClauses:
     return "orClauses"
   case \EitherStmtSyntax.unexpectedBetweenOrClausesAndEndKeyword:
@@ -686,12 +686,12 @@ public func childName(_ keyPath: AnyKeyPath) -> String? {
     return "unexpectedBeforeElseKeyword"
   case \ElseClauseSyntax.elseKeyword:
     return "elseKeyword"
-  case \ElseClauseSyntax.unexpectedBetweenElseKeywordAndBody:
-    return "unexpectedBetweenElseKeywordAndBody"
-  case \ElseClauseSyntax.body:
-    return "body"
-  case \ElseClauseSyntax.unexpectedAfterBody:
-    return "unexpectedAfterBody"
+  case \ElseClauseSyntax.unexpectedBetweenElseKeywordAndStatements:
+    return "unexpectedBetweenElseKeywordAndStatements"
+  case \ElseClauseSyntax.statements:
+    return "statements"
+  case \ElseClauseSyntax.unexpectedAfterStatements:
+    return "unexpectedAfterStatements"
   case \ExceptExprSyntax.unexpectedBeforeLeftSquare:
     return "unexpectedBeforeLeftSquare"
   case \ExceptExprSyntax.leftSquare:
@@ -1022,12 +1022,12 @@ public func childName(_ keyPath: AnyKeyPath) -> String? {
     return "elseBody"
   case \IfExprSyntax.unexpectedAfterElseBody:
     return "unexpectedAfterElseBody"
-  case \IfStmtSyntax.unexpectedBeforeIfKeyword:
-    return "unexpectedBeforeIfKeyword"
-  case \IfStmtSyntax.ifKeyword:
-    return "ifKeyword"
-  case \IfStmtSyntax.unexpectedBetweenIfKeywordAndLeftParen:
-    return "unexpectedBetweenIfKeywordAndLeftParen"
+  case \IfStmtSyntax.unexpectedBeforeIfSpecifier:
+    return "unexpectedBeforeIfSpecifier"
+  case \IfStmtSyntax.ifSpecifier:
+    return "ifSpecifier"
+  case \IfStmtSyntax.unexpectedBetweenIfSpecifierAndLeftParen:
+    return "unexpectedBetweenIfSpecifierAndLeftParen"
   case \IfStmtSyntax.leftParen:
     return "leftParen"
   case \IfStmtSyntax.unexpectedBetweenLeftParenAndCondition:
@@ -1042,12 +1042,12 @@ public func childName(_ keyPath: AnyKeyPath) -> String? {
     return "unexpectedBetweenRightParenAndThenKeyword"
   case \IfStmtSyntax.thenKeyword:
     return "thenKeyword"
-  case \IfStmtSyntax.unexpectedBetweenThenKeywordAndBody:
-    return "unexpectedBetweenThenKeywordAndBody"
-  case \IfStmtSyntax.body:
-    return "body"
-  case \IfStmtSyntax.unexpectedBetweenBodyAndElseBody:
-    return "unexpectedBetweenBodyAndElseBody"
+  case \IfStmtSyntax.unexpectedBetweenThenKeywordAndStatements:
+    return "unexpectedBetweenThenKeywordAndStatements"
+  case \IfStmtSyntax.statements:
+    return "statements"
+  case \IfStmtSyntax.unexpectedBetweenStatementsAndElseBody:
+    return "unexpectedBetweenStatementsAndElseBody"
   case \IfStmtSyntax.elseBody:
     return "elseBody"
   case \IfStmtSyntax.unexpectedBetweenElseBodyAndEndKeyword:
@@ -1476,12 +1476,12 @@ public func childName(_ keyPath: AnyKeyPath) -> String? {
     return "unexpectedBeforeOrKeyword"
   case \OrClauseSyntax.orKeyword:
     return "orKeyword"
-  case \OrClauseSyntax.unexpectedBetweenOrKeywordAndBody:
-    return "unexpectedBetweenOrKeywordAndBody"
-  case \OrClauseSyntax.body:
-    return "body"
-  case \OrClauseSyntax.unexpectedAfterBody:
-    return "unexpectedAfterBody"
+  case \OrClauseSyntax.unexpectedBetweenOrKeywordAndStatements:
+    return "unexpectedBetweenOrKeywordAndStatements"
+  case \OrClauseSyntax.statements:
+    return "statements"
+  case \OrClauseSyntax.unexpectedAfterStatements:
+    return "unexpectedAfterStatements"
   case \OtherArmSyntax.unexpectedBeforeCaseSeparator:
     return "unexpectedBeforeCaseSeparator"
   case \OtherArmSyntax.caseSeparator:
@@ -1690,12 +1690,12 @@ public func childName(_ keyPath: AnyKeyPath) -> String? {
     return "unexpectedBeforeName"
   case \ProcedureParameterSyntax.name:
     return "name"
-  case \ProcedureParameterSyntax.unexpectedBetweenNameAndEquals:
-    return "unexpectedBetweenNameAndEquals"
-  case \ProcedureParameterSyntax.equals:
-    return "equals"
-  case \ProcedureParameterSyntax.unexpectedBetweenEqualsAndInitialValue:
-    return "unexpectedBetweenEqualsAndInitialValue"
+  case \ProcedureParameterSyntax.unexpectedBetweenNameAndEqual:
+    return "unexpectedBetweenNameAndEqual"
+  case \ProcedureParameterSyntax.equal:
+    return "equal"
+  case \ProcedureParameterSyntax.unexpectedBetweenEqualAndInitialValue:
+    return "unexpectedBetweenEqualAndInitialValue"
   case \ProcedureParameterSyntax.initialValue:
     return "initialValue"
   case \ProcedureParameterSyntax.unexpectedBetweenInitialValueAndTrailingComma:
@@ -1728,12 +1728,12 @@ public func childName(_ keyPath: AnyKeyPath) -> String? {
     return "unexpectedBetweenNameAndBinder"
   case \ProcessDeclSyntax.binder:
     return "binder"
-  case \ProcessDeclSyntax.unexpectedBetweenBinderAndIdentifier:
-    return "unexpectedBetweenBinderAndIdentifier"
-  case \ProcessDeclSyntax.identifier:
-    return "identifier"
-  case \ProcessDeclSyntax.unexpectedBetweenIdentifierAndRightParen:
-    return "unexpectedBetweenIdentifierAndRightParen"
+  case \ProcessDeclSyntax.unexpectedBetweenBinderAndValue:
+    return "unexpectedBetweenBinderAndValue"
+  case \ProcessDeclSyntax.value:
+    return "value"
+  case \ProcessDeclSyntax.unexpectedBetweenValueAndRightParen:
+    return "unexpectedBetweenValueAndRightParen"
   case \ProcessDeclSyntax.rightParen:
     return "rightParen"
   case \ProcessDeclSyntax.unexpectedBetweenRightParenAndVariables:
@@ -2188,12 +2188,12 @@ public func childName(_ keyPath: AnyKeyPath) -> String? {
     return "unexpectedBetweenRightParenAndDoKeyword"
   case \WhileStmtSyntax.doKeyword:
     return "doKeyword"
-  case \WhileStmtSyntax.unexpectedBetweenDoKeywordAndBody:
-    return "unexpectedBetweenDoKeywordAndBody"
-  case \WhileStmtSyntax.body:
-    return "body"
-  case \WhileStmtSyntax.unexpectedBetweenBodyAndEndKeyword:
-    return "unexpectedBetweenBodyAndEndKeyword"
+  case \WhileStmtSyntax.unexpectedBetweenDoKeywordAndStatements:
+    return "unexpectedBetweenDoKeywordAndStatements"
+  case \WhileStmtSyntax.statements:
+    return "statements"
+  case \WhileStmtSyntax.unexpectedBetweenStatementsAndEndKeyword:
+    return "unexpectedBetweenStatementsAndEndKeyword"
   case \WhileStmtSyntax.endKeyword:
     return "endKeyword"
   case \WhileStmtSyntax.unexpectedBetweenEndKeywordAndEndWhileKeyword:
@@ -2254,12 +2254,12 @@ public func childName(_ keyPath: AnyKeyPath) -> String? {
     return "unexpectedBetweenRightParenAndDoKeyword"
   case \WithStmtSyntax.doKeyword:
     return "doKeyword"
-  case \WithStmtSyntax.unexpectedBetweenDoKeywordAndBody:
-    return "unexpectedBetweenDoKeywordAndBody"
-  case \WithStmtSyntax.body:
-    return "body"
-  case \WithStmtSyntax.unexpectedBetweenBodyAndEndKeyword:
-    return "unexpectedBetweenBodyAndEndKeyword"
+  case \WithStmtSyntax.unexpectedBetweenDoKeywordAndStatements:
+    return "unexpectedBetweenDoKeywordAndStatements"
+  case \WithStmtSyntax.statements:
+    return "statements"
+  case \WithStmtSyntax.unexpectedBetweenStatementsAndEndKeyword:
+    return "unexpectedBetweenStatementsAndEndKeyword"
   case \WithStmtSyntax.endKeyword:
     return "endKeyword"
   case \WithStmtSyntax.unexpectedBetweenEndKeywordAndEndWithKeyword:

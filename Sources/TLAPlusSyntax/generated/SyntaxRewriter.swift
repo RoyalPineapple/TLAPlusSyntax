@@ -374,13 +374,6 @@ open class SyntaxRewriter {
     return ConfigNameDirectiveSyntax(unsafeCasting: visitChildren(node._syntaxNode))
   }
 
-  /// Visit a ``ConfigNameListDirectiveSyntax``.
-  ///   - Parameter node: the node that is being visited
-  ///   - Returns: the rewritten node
-  open func visit(_ node: ConfigNameListDirectiveSyntax) -> ConfigNameListDirectiveSyntax {
-    return ConfigNameListDirectiveSyntax(unsafeCasting: visitChildren(node._syntaxNode))
-  }
-
   /// Visit a ``ConfigNameListSyntax``.
   ///   - Parameter node: the node that is being visited
   ///   - Returns: the rewritten node
@@ -395,6 +388,13 @@ open class SyntaxRewriter {
     return ConfigNameSyntax(unsafeCasting: visitChildren(node._syntaxNode))
   }
 
+  /// Visit a ``ConfigNamesDirectiveSyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: ConfigNamesDirectiveSyntax) -> ConfigNamesDirectiveSyntax {
+    return ConfigNamesDirectiveSyntax(unsafeCasting: visitChildren(node._syntaxNode))
+  }
+
   /// Visit a ``ConfigSetValueSyntax``.
   ///   - Parameter node: the node that is being visited
   ///   - Returns: the rewritten node
@@ -402,11 +402,11 @@ open class SyntaxRewriter {
     return ConfigSetValueSyntax(unsafeCasting: visitChildren(node._syntaxNode))
   }
 
-  /// Visit a ``ConfigValueListElementSyntax``.
+  /// Visit a ``ConfigValueElementSyntax``.
   ///   - Parameter node: the node that is being visited
   ///   - Returns: the rewritten node
-  open func visit(_ node: ConfigValueListElementSyntax) -> ConfigValueListElementSyntax {
-    return ConfigValueListElementSyntax(unsafeCasting: visitChildren(node._syntaxNode))
+  open func visit(_ node: ConfigValueElementSyntax) -> ConfigValueElementSyntax {
+    return ConfigValueElementSyntax(unsafeCasting: visitChildren(node._syntaxNode))
   }
 
   /// Visit a ``ConfigValueListSyntax``.
@@ -1653,11 +1653,6 @@ open class SyntaxRewriter {
   }
 
   @inline(never)
-  private func visitConfigNameListDirectiveSyntaxImpl(_ node: Syntax) -> Syntax {
-    Syntax(visit(ConfigNameListDirectiveSyntax(unsafeCasting: node)))
-  }
-
-  @inline(never)
   private func visitConfigNameListSyntaxImpl(_ node: Syntax) -> Syntax {
     Syntax(visit(ConfigNameListSyntax(unsafeCasting: node)))
   }
@@ -1668,13 +1663,18 @@ open class SyntaxRewriter {
   }
 
   @inline(never)
+  private func visitConfigNamesDirectiveSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(ConfigNamesDirectiveSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
   private func visitConfigSetValueSyntaxImpl(_ node: Syntax) -> Syntax {
     Syntax(visit(ConfigSetValueSyntax(unsafeCasting: node)))
   }
 
   @inline(never)
-  private func visitConfigValueListElementSyntaxImpl(_ node: Syntax) -> Syntax {
-    Syntax(visit(ConfigValueListElementSyntax(unsafeCasting: node)))
+  private func visitConfigValueElementSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(ConfigValueElementSyntax(unsafeCasting: node)))
   }
 
   @inline(never)
@@ -2508,16 +2508,16 @@ open class SyntaxRewriter {
       return self.visitConfigNameComponentSyntaxImpl(_:)
     case .configNameDirective:
       return self.visitConfigNameDirectiveSyntaxImpl(_:)
-    case .configNameListDirective:
-      return self.visitConfigNameListDirectiveSyntaxImpl(_:)
     case .configNameList:
       return self.visitConfigNameListSyntaxImpl(_:)
     case .configName:
       return self.visitConfigNameSyntaxImpl(_:)
+    case .configNamesDirective:
+      return self.visitConfigNamesDirectiveSyntaxImpl(_:)
     case .configSetValue:
       return self.visitConfigSetValueSyntaxImpl(_:)
-    case .configValueListElement:
-      return self.visitConfigValueListElementSyntaxImpl(_:)
+    case .configValueElement:
+      return self.visitConfigValueElementSyntaxImpl(_:)
     case .configValueList:
       return self.visitConfigValueListSyntaxImpl(_:)
     case .conjunctionExpr:
@@ -2897,16 +2897,16 @@ open class SyntaxRewriter {
       return visitConfigNameComponentSyntaxImpl(node)
     case .configNameDirective:
       return visitConfigNameDirectiveSyntaxImpl(node)
-    case .configNameListDirective:
-      return visitConfigNameListDirectiveSyntaxImpl(node)
     case .configNameList:
       return visitConfigNameListSyntaxImpl(node)
     case .configName:
       return visitConfigNameSyntaxImpl(node)
+    case .configNamesDirective:
+      return visitConfigNamesDirectiveSyntaxImpl(node)
     case .configSetValue:
       return visitConfigSetValueSyntaxImpl(node)
-    case .configValueListElement:
-      return visitConfigValueListElementSyntaxImpl(node)
+    case .configValueElement:
+      return visitConfigValueElementSyntaxImpl(node)
     case .configValueList:
       return visitConfigValueListSyntaxImpl(node)
     case .conjunctionExpr:
