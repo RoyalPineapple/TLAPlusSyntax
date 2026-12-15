@@ -9,8 +9,8 @@
 //===----------------------------------------------------------------------===//
 
 #if compiler(>=6)
-public import TLAPlusDiagnostics
-public import TLAPlusSyntax
+internal import TLAPlusDiagnostics
+internal import TLAPlusSyntax
 #else
 import TLAPlusDiagnostics
 import TLAPlusSyntax
