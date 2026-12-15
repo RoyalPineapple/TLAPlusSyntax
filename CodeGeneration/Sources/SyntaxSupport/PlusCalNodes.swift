@@ -132,6 +132,18 @@ public let PLUSCAL_NODES: [Node] = [
     documentation: "The statements of a uniprocess algorithm.",
     children: [
       Child(
+        name: "fairKeyword",
+        kind: .token(choices: [.keyword(.fair)]),
+        documentation: "The optional `fair` before a uniprocess body in PlusCal 1.5.",
+        isOptional: true
+      ),
+      Child(
+        name: "fairnessPlus",
+        kind: .token(choices: [.token(.infixOperator), .token(.prefixOperator)]),
+        documentation: "The optional `+` after the PlusCal 1.5 body modifier.",
+        isOptional: true
+      ),
+      Child(
         name: "bodyStart",
         kind: .token(choices: [.keyword(.begin), .token(.leftBrace)])
       ),

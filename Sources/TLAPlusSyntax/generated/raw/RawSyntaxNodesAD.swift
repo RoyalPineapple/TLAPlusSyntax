@@ -140,7 +140,11 @@ public struct RawAlgorithmBodySyntax: RawSyntaxNodeProtocol {
   }
 
   public init(
-    _ unexpectedBeforeBodyStart: RawUnexpectedNodesSyntax? = nil,
+    _ unexpectedBeforeFairKeyword: RawUnexpectedNodesSyntax? = nil,
+    fairKeyword: RawTokenSyntax?,
+    _ unexpectedBetweenFairKeywordAndFairnessPlus: RawUnexpectedNodesSyntax? = nil,
+    fairnessPlus: RawTokenSyntax?,
+    _ unexpectedBetweenFairnessPlusAndBodyStart: RawUnexpectedNodesSyntax? = nil,
     bodyStart: RawTokenSyntax,
     _ unexpectedBetweenBodyStartAndStatements: RawUnexpectedNodesSyntax? = nil,
     statements: RawStmtListSyntax,
@@ -151,48 +155,68 @@ public struct RawAlgorithmBodySyntax: RawSyntaxNodeProtocol {
   ) {
     let raw = RawSyntax.makeLayout(
       kind: .algorithmBody,
-      uninitializedCount: 7,
+      uninitializedCount: 11,
       arena: arena
     ) { layout in
       layout.initialize(repeating: nil)
-      layout[0] = unexpectedBeforeBodyStart?.raw
-      layout[1] = bodyStart.raw
-      layout[2] = unexpectedBetweenBodyStartAndStatements?.raw
-      layout[3] = statements.raw
-      layout[4] = unexpectedBetweenStatementsAndRightBrace?.raw
-      layout[5] = rightBrace?.raw
-      layout[6] = unexpectedAfterRightBrace?.raw
+      layout[0] = unexpectedBeforeFairKeyword?.raw
+      layout[1] = fairKeyword?.raw
+      layout[2] = unexpectedBetweenFairKeywordAndFairnessPlus?.raw
+      layout[3] = fairnessPlus?.raw
+      layout[4] = unexpectedBetweenFairnessPlusAndBodyStart?.raw
+      layout[5] = bodyStart.raw
+      layout[6] = unexpectedBetweenBodyStartAndStatements?.raw
+      layout[7] = statements.raw
+      layout[8] = unexpectedBetweenStatementsAndRightBrace?.raw
+      layout[9] = rightBrace?.raw
+      layout[10] = unexpectedAfterRightBrace?.raw
     }
 
     self.init(unchecked: raw)
   }
 
-  public var unexpectedBeforeBodyStart: RawUnexpectedNodesSyntax? {
+  public var unexpectedBeforeFairKeyword: RawUnexpectedNodesSyntax? {
     layoutView.children[0].map(RawUnexpectedNodesSyntax.init(raw:))
   }
 
-  public var bodyStart: RawTokenSyntax {
-    layoutView.children[1].map(RawTokenSyntax.init(raw:))!
+  public var fairKeyword: RawTokenSyntax? {
+    layoutView.children[1].map(RawTokenSyntax.init(raw:))
   }
 
-  public var unexpectedBetweenBodyStartAndStatements: RawUnexpectedNodesSyntax? {
+  public var unexpectedBetweenFairKeywordAndFairnessPlus: RawUnexpectedNodesSyntax? {
     layoutView.children[2].map(RawUnexpectedNodesSyntax.init(raw:))
   }
 
-  public var statements: RawStmtListSyntax {
-    layoutView.children[3].map(RawStmtListSyntax.init(raw:))!
+  public var fairnessPlus: RawTokenSyntax? {
+    layoutView.children[3].map(RawTokenSyntax.init(raw:))
   }
 
-  public var unexpectedBetweenStatementsAndRightBrace: RawUnexpectedNodesSyntax? {
+  public var unexpectedBetweenFairnessPlusAndBodyStart: RawUnexpectedNodesSyntax? {
     layoutView.children[4].map(RawUnexpectedNodesSyntax.init(raw:))
   }
 
+  public var bodyStart: RawTokenSyntax {
+    layoutView.children[5].map(RawTokenSyntax.init(raw:))!
+  }
+
+  public var unexpectedBetweenBodyStartAndStatements: RawUnexpectedNodesSyntax? {
+    layoutView.children[6].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+
+  public var statements: RawStmtListSyntax {
+    layoutView.children[7].map(RawStmtListSyntax.init(raw:))!
+  }
+
+  public var unexpectedBetweenStatementsAndRightBrace: RawUnexpectedNodesSyntax? {
+    layoutView.children[8].map(RawUnexpectedNodesSyntax.init(raw:))
+  }
+
   public var rightBrace: RawTokenSyntax? {
-    layoutView.children[5].map(RawTokenSyntax.init(raw:))
+    layoutView.children[9].map(RawTokenSyntax.init(raw:))
   }
 
   public var unexpectedAfterRightBrace: RawUnexpectedNodesSyntax? {
-    layoutView.children[6].map(RawUnexpectedNodesSyntax.init(raw:))
+    layoutView.children[10].map(RawUnexpectedNodesSyntax.init(raw:))
   }
 }
 

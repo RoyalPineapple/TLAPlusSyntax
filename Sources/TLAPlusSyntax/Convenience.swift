@@ -12,6 +12,42 @@
 //
 //===----------------------------------------------------------------------===//
 
+extension AlgorithmBodySyntax {
+  /// Preserve references to the original initializer as a function value.
+  /// The generated initializer supplies defaults for ordinary calls.
+  public init(
+    leadingTrivia: Trivia?,
+    _ unexpectedBeforeBodyStart: UnexpectedNodesSyntax?,
+    bodyStart: TokenSyntax,
+    _ unexpectedBetweenBodyStartAndStatements: UnexpectedNodesSyntax?,
+    statements: StmtListSyntax,
+    _ unexpectedBetweenStatementsAndRightBrace: UnexpectedNodesSyntax?,
+    rightBrace: TokenSyntax?,
+    _ unexpectedAfterRightBrace: UnexpectedNodesSyntax?,
+    trailingTrivia: Trivia?
+  ) {
+    self.init(
+      leadingTrivia: leadingTrivia,
+      unexpectedBeforeBodyStart,
+      fairKeyword: nil,
+      bodyStart: bodyStart,
+      unexpectedBetweenBodyStartAndStatements,
+      statements: statements,
+      unexpectedBetweenStatementsAndRightBrace,
+      rightBrace: rightBrace,
+      unexpectedAfterRightBrace,
+      trailingTrivia: trailingTrivia
+    )
+  }
+
+  /// The original leading recovery slot, now before the optional PlusCal
+  /// 1.5 modifier. This also preserves callers of the unlabeled initializer.
+  public var unexpectedBeforeBodyStart: UnexpectedNodesSyntax? {
+    get { unexpectedBeforeFairKeyword }
+    set { unexpectedBeforeFairKeyword = newValue }
+  }
+}
+
 // TLAPlusSyntax keeps upstream's literal-value conveniences, for TLA+ numbers
 // (`\b`, `\o`, `\h` prefixes, either case, as in SANY's tla+.jj) and decimal
 // literals. The Swift-only conveniences (enum case parameters, labeled

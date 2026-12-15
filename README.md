@@ -49,7 +49,7 @@ targets: [
 | `TLAPlusDiagnostics` | SwiftDiagnostics | Diagnostic types and `DiagnosticsFormatter` |
 | `TLAPlusSyntaxBuilder` | SwiftSyntaxBuilder | Build trees from string interpolation and result builders |
 | `TLAPlusBasicFormat` | SwiftBasicFormat | `formatted()`: spacing, newlines and aligned junction bullets |
-| `TLAPlusIDEUtils` | SwiftIDEUtils | `FixItApplier` |
+| `TLAPlusIDEUtils` | SwiftIDEUtils | `FixItApplier` (SPI) |
 
 ## Guide
 
@@ -174,9 +174,9 @@ print(next.formatted())
 ### PlusCal
 
 A module keeps embedded PlusCal in comment trivia. Parse the algorithm
-separately to visit or rewrite its statements. `algorithmOffset(in:)`
-finds the algorithm the same way pcal.trans does. Diagnostics include pcal's
-label rules.
+separately to visit or rewrite its statements. Pass the whole module to
+read its PlusCal version and label options. Use `parseAlgorithm(source:)`
+for a standalone algorithm that starts with its marker.
 
 ```swift
 let module = """
@@ -187,12 +187,21 @@ let module = """
   } *)
   ====
   """
-if let offset = Parser.algorithmOffset(in: module) {
-  let algorithm = Parser.parseAlgorithm(
-    source: String(decoding: module.utf8.dropFirst(offset), as: UTF8.self))
+if Parser.algorithmPlacementError(in: module) == nil,
+   let algorithm = Parser.parseAlgorithm(in: module) {
+  let errors = ParseDiagnosticsGenerator.diagnostics(
+    for: algorithm, plusCalOptions: PlusCalOptions(in: module))
+  assert(errors.isEmpty)
   print(algorithm.name.text)  // Loop
 }
 ```
+
+Algorithm positions start at zero. Add `Parser.algorithmOffset(in:)` to
+each diagnostic's UTF-8 offset before looking up its location in the
+module. To save an edit, replace the original algorithm's byte range,
+including its trailing trivia. [PlusCalCounter](Examples/PlusCalCounter)
+shows how to rename a label while preserving the surrounding comment
+and translation. Regenerate the translation separately with pcal.
 
 ### TLC configuration files
 
@@ -202,6 +211,41 @@ for directive in config.directives {
   print(directive.trimmedDescription)  // INIT Init, NEXT Next, CONSTANT N = 3
 }
 ```
+
+### Apply a suggested fix
+
+Like SwiftIDEUtils, TLAPlusIDEUtils exposes `FixItApplier` through SPI.
+Opt in explicitly and use the same tree that produced the diagnostics.
+
+```swift
+@_spi(FixItApplier) import TLAPlusIDEUtils
+
+let incomplete = Parser.parseConfigFile(source: "CONSTANT S = {1, 2\nINIT Init\n")
+let problems = ParseDiagnosticsGenerator.diagnostics(for: incomplete)
+let fixed = FixItApplier.applyFixes(from: problems, filterByMessages: nil, to: incomplete)
+assert(fixed == "CONSTANT S = {1, 2}\nINIT Init\n")
+```
+
+### Reparse after an edit
+
+Keep the previous result, including its lookahead ranges. Supply the entire
+updated source and describe the edits using UTF-8 positions in the previous
+tree. Here the editor applies a single edit using the SPI imported above.
+
+```swift
+let original = Parser.parseIncrementally(source: source, parseTransition: nil)
+if let token = original.tree.tokens(viewMode: .sourceAccurate).first(where: { $0.text == "3" }) {
+  let edit = SourceEdit(range: token.trimmedRange, replacement: "10")
+  let updated = FixItApplier.apply(edits: [edit], to: original.tree)
+  let transition = IncrementalParseTransition(
+    previousIncrementalParseResult: original, edits: ConcurrentEdits(edit))
+  let result = Parser.parseIncrementally(source: updated, parseTransition: transition)
+  assert(result.tree.description == updated)
+}
+```
+
+See the [client compatibility checks](Tools/Compatibility) for the imports
+used by each product.
 
 There are three more complete clients in [Examples](Examples):
 
@@ -225,7 +269,10 @@ and for TLA+ the same grouping, on:
 
 The [first-error comparison](Tools/DiagnosticComparison) checks selected
 diagnostic locations and messages and reports differences across a wider
-set of malformed inputs.
+set of malformed inputs. Highlights point to the encountered token even
+when a fix inserts text earlier. A missing label inside a macro includes a
+note at its call. See [diagnostic differences](Documentation/TLATools.md#diagnostics)
+for cases where the reference stops later or reports less detail.
 
 Known acceptance and grouping differences live in the `*.baseline` files next to each tool in
 [Tools](Tools), each with its reason. Against SANY master there is one. In

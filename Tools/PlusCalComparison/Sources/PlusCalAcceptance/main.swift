@@ -20,9 +20,11 @@ for path in CommandLine.arguments.dropFirst() {
     print("\(path)\tREJECT")
     continue
   }
-  let offset = Parser.algorithmOffset(in: source)!
-  let algorithm = Parser.parseAlgorithm(source: String(decoding: data[offset...], as: UTF8.self))
-  let errors = ParseDiagnosticsGenerator.diagnostics(for: algorithm).filter { $0.diagMessage.severity == .error }
+  guard let algorithm = Parser.parseAlgorithm(in: source) else {
+    fatalError("Missing algorithm after placement check in \(path)")
+  }
+  let errors = ParseDiagnosticsGenerator.diagnostics(for: algorithm, plusCalOptions: .init(in: source))
+    .filter { $0.diagMessage.severity == .error }
   if ProcessInfo.processInfo.environment["SHOW"] != nil {
     for error in errors {
       FileHandle.standardError.write("\(path): \(error.debugDescription)\n".data(using: .utf8)!)

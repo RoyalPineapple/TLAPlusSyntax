@@ -18,26 +18,80 @@
 @_spi(RawSyntax) import TLAPlusSyntax
 #endif
 
-extension Parser {
-  mutating func loadCurrentSyntaxNodeFromCache(for kind: SyntaxKind) -> Syntax? {
-    guard parseLookup != nil else {
-      return nil
-    }
-
-    let currentOffset = self.lexemes.offsetToStart(self.currentToken)
-    if let node = parseLookup!.lookUp(AbsolutePosition(utf8Offset: currentOffset), kind: kind) {
-      self.lexemes.advance(by: node.totalLength.utf8Length, currentToken: &self.currentToken)
-      return node
-    }
-
-    return nil
+/// The parser can skip a complete outer module unit only when its input
+/// context matches. All offsets are relative to the start of its leading
+/// trivia so that edits before the unit can shift it.
+struct IncrementalUnit: Sendable {
+  struct Context: Equatable, Sendable {
+    let column: Int
+    let atStartOfLine: Bool
+    let nestingLevel: Int
+    let maximumNestingLevel: Int
+    let experimentalFeatures: Parser.ExperimentalFeatures
+    let definitionBreak: Int?
   }
 
-  mutating func registerNodeForIncrementalParse(node: RawSyntax, startToken: Lexer.Lexeme) {
-    lookaheadRanges.registerNodeForIncrementalParse(
-      node: node,
-      lookaheadLength: lexemes.lookaheadTracker.pointee.furthestOffset - self.lexemes.offsetToStart(startToken)
+  let context: Context
+  let lookaheadLength: Int
+  let followingDefinitionBreak: Int?
+  let lastToken: Lexer.LexemeSequence.PreviousToken
+}
+
+extension Parser {
+  /// Like SwiftParser's parseCodeBlockItem, but units have several possible
+  /// declaration kinds and SANY's belchDEF can mark a later definition.
+  mutating func parseIncrementalUnit(at offset: Int) -> RawDeclSyntax? {
+    // A normal belchDEF scan leaves at most one marker pending. Avoid
+    // copying or comparing a growing list of markers during recovery.
+    guard currentToken.cursor.currentState == .normal, proofLevelStack.isEmpty, definitionBreaks.count <= 1 else {
+      return parseUnit()
+    }
+    let context = IncrementalUnit.Context(
+      column: currentColumn,
+      atStartOfLine: currentToken.isAtStartOfLine,
+      nestingLevel: nestingLevel,
+      maximumNestingLevel: maximumNestingLevel,
+      experimentalFeatures: experimentalFeatures,
+      definitionBreak: definitionBreaks.first.map { $0 - offset }
     )
+    if let (node, entry) = parseLookup?.lookUp(AbsolutePosition(utf8Offset: offset), context: context),
+      let unit = RawDeclSyntax(node.raw), entry.lookaheadLength <= currentToken.cursor.input.count
+    {
+      lexemes.advance(by: unit.raw.byteLength, previousToken: entry.lastToken, currentToken: &currentToken)
+      definitionBreaks.removeAll(keepingCapacity: true)
+      if let next = entry.followingDefinitionBreak { definitionBreaks.append(offset + next) }
+      // Keep the *original* inspected range even though this parse skipped
+      // the scan. The next edit may touch a token beyond the reused unit.
+      lookaheadRanges.units[node.raw.id] = entry
+      lexemes.lookaheadTracker.pointee.recordFurthestOffset(offset + entry.lookaheadLength)
+      parseLookup?.reusedCallback?(node)
+      return unit
+    }
+
+    guard let unit = parseUnit() else { return nil }
+    let end = lexemes.offsetToStart(currentToken)
+    guard end > offset, !unit.hasError, unit.raw.byteLength == end - offset,
+      definitionBreaks.count <= 1, nestingLevel == context.nestingLevel, proofLevelStack.isEmpty, currentToken.cursor.currentState == .normal
+    else { return unit }
+
+    // Longest-match lexing can inspect beyond the last returned token
+    // (e.g. '<' followed by digits that might become a proof step). No
+    // such spelling crosses a newline. Include the rest of that line.
+    var inspected = max(end, lexemes.lookaheadTracker.pointee.furthestOffset) - offset
+    let input = currentToken.cursor.input
+    while inspected - unit.raw.byteLength < input.count {
+      let byte = input[inspected - unit.raw.byteLength]
+      if byte == UInt8(ascii: "\n") || byte == UInt8(ascii: "\r") { break }
+      inspected += 1
+    }
+    lexemes.lookaheadTracker.pointee.recordFurthestOffset(offset + inspected)
+    lookaheadRanges.units[unit.raw.id] = IncrementalUnit(
+      context: context,
+      lookaheadLength: inspected,
+      followingDefinitionBreak: definitionBreaks.first.flatMap { $0 >= end ? $0 - offset : nil },
+      lastToken: .init(currentToken.cursor)
+    )
+    return unit
   }
 }
 
@@ -120,60 +174,29 @@ struct IncrementalParseLookup {
   ///
   /// - Parameters:
   ///   - position: The position in the source string that is currently parsed.
-  ///   - kind: The `CSyntaxKind` that the parser expects at this position.
-  /// - Returns: A ``Syntax`` node from the previous parse invocation,
-  ///            representing the contents of this region, if it is still valid
-  ///            to re-use. `nil` otherwise.
-  fileprivate mutating func lookUp(_ newPosition: AbsolutePosition, kind: SyntaxKind) -> Syntax? {
-    guard let prevPosition = translateToPreEditPosition(newPosition) else {
-      return nil
-    }
-    let node = cursorLookup(prevPosition: prevPosition, kind: kind)
-    if let node {
-      reusedCallback?(node)
-    }
-    return node
-  }
-
-  fileprivate mutating func cursorLookup(
-    prevPosition: AbsolutePosition,
-    kind: SyntaxKind
-  ) -> Syntax? {
-    guard !cursor.finished else { return nil }
-
-    while true {
-      if nodeAtCursorCanBeReused(prevPosition: prevPosition, kind: kind) {
-        return cursor.node
+  ///   - context: Parser state at the new unit boundary.
+  fileprivate mutating func lookUp(
+    _ newPosition: AbsolutePosition,
+    context: IncrementalUnit.Context
+  ) -> (Syntax, IncrementalUnit)? {
+    guard !cursor.finished, let position = translateToPreEditPosition(newPosition) else { return nil }
+    repeat {
+      let node = cursor.node
+      // Unlike SwiftParser's kind-only fast path after the last edit, even
+      // an unchanged suffix needs its column and DEFBREAK context checked.
+      if node.position == position,
+        let entry = transition.previousIncrementalParseResult.lookaheadRanges.units[node.raw.id],
+        entry.context == context, nodeAtCursorCanBeReused(lookaheadLength: entry.lookaheadLength)
+      {
+        return (node, entry)
       }
-      guard cursor.advanceToNextNode(at: prevPosition) else { return nil }
-    }
+    } while cursor.advanceToNextNode(at: position)
+    return nil
   }
 
-  fileprivate func nodeAtCursorCanBeReused(
-    prevPosition: AbsolutePosition,
-    kind: SyntaxKind
-  ) -> Bool {
+  fileprivate func nodeAtCursorCanBeReused(lookaheadLength: Int) -> Bool {
     let node = cursor.node
-    if node.position != prevPosition {
-      return false
-    }
-    if node.raw.kind != kind {
-      return false
-    }
-
-    // Fast path check: if parser is past all the edits then any matching node
-    // can be re-used.
-    if !edits.edits.isEmpty && edits.edits.last!.range.upperBound < node.position {
-      return true
-    }
-
-    guard
-      let nodeAffectRangeLength = transition.previousIncrementalParseResult.lookaheadRanges.lookaheadRanges[node.raw.id]
-    else {
-      return false
-    }
-
-    let nodeAffectRange = node.position..<node.position.advanced(by: nodeAffectRangeLength)
+    let nodeAffectRange = node.position..<node.position.advanced(by: lookaheadLength)
 
     for edit in edits.edits {
       // Check if this node or the trivia of the next node has been edited. If

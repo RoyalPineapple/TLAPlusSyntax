@@ -21,6 +21,7 @@ func diagnose(_ path: String, _ grammar: String) throws -> Result {
   let source = String(decoding: data, as: UTF8.self)
   let tree: Syntax
   var base = 0
+  var options = PlusCalOptions()
   switch grammar {
   case "SANY":
     tree = Syntax(TLAPlusParser.Parser.parse(source: source))
@@ -30,15 +31,18 @@ func diagnose(_ path: String, _ grammar: String) throws -> Result {
     if let problem = TLAPlusParser.Parser.algorithmPlacementError(in: source) {
       return Result(path: path, accepted: false, message: problem, rule: "placement")
     }
-    guard let offset = TLAPlusParser.Parser.algorithmOffset(in: source) else {
+    guard let offset = TLAPlusParser.Parser.algorithmOffset(in: source),
+      let algorithm = TLAPlusParser.Parser.parseAlgorithm(in: source)
+    else {
       fatalError("Missing algorithm after placement check in \(path)")
     }
     base = offset
-    tree = Syntax(TLAPlusParser.Parser.parseAlgorithm(source: String(decoding: data[offset...], as: UTF8.self)))
+    options = PlusCalOptions(in: source)
+    tree = Syntax(algorithm)
   default:
     fatalError("Unknown grammar \(grammar)")
   }
-  guard let error = ParseDiagnosticsGenerator.diagnostics(for: tree).first(where: { $0.diagMessage.severity == .error })
+  guard let error = ParseDiagnosticsGenerator.diagnostics(for: tree, plusCalOptions: options).first(where: { $0.diagMessage.severity == .error })
   else { return Result(path: path, accepted: true) }
 
   let start = base + error.position.utf8Offset

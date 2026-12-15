@@ -303,6 +303,18 @@ public struct MissingNodesError: ParserError {
   }
 
   public var message: String {
+    switch missingNodes.first?.keyPathInParent {
+    case \ConfigConstantBindingSyntax.binder:
+      return "It was expecting = or <-, but did not find it."
+    case \ConfigSetValueSyntax.rightBrace:
+      return "It was expecting }, but did not find it."
+    case \ConfigNameDirectiveSyntax.name:
+      if let directive = missingNodes.first?.parent?.as(ConfigNameDirectiveSyntax.self) {
+        return "The keyword \(directive.directiveSpecifier.text) was not followed by an identifier."
+      }
+    default:
+      break
+    }
     let (anchor, description) = nodesDescriptionAndCommonParent(missingNodes, format: true)
     var message = "expected \(description)"
     if let afterClause {
@@ -410,11 +422,25 @@ extension ParseDiagnosticsGenerator {
       notes.append(Note(node: Syntax(startToken), message: MatchingOpeningTokenNote(openingToken: startToken)))
     }
 
+    // The reference parsers diagnose the input encountered while looking
+    // for an operand, binder or closing brace. Keep the insertion edit on
+    // the missing node even when trivia separates it from that input.
+    let next = node.nextToken(viewMode: .sourceAccurate)
+    let reportEncounteredToken = node.is(MissingExprSyntax.self)
+      || node.keyPathInParent == \ConfigConstantBindingSyntax.binder
+      || node.keyPathInParent == \ConfigSetValueSyntax.rightBrace
     let position: AbsolutePosition
+    var highlights: [Syntax]?
     if let overridePosition {
       position = overridePosition
-    } else if node.shouldBeInsertedAfterNextTokenTrivia, let nextToken = node.nextToken(viewMode: .sourceAccurate) {
-      position = nextToken.positionAfterSkippingLeadingTrivia
+    } else if let next, next.tokenKind == .endOfFile, next.hasError {
+      // Let a lexical error in the final trivia precede any missing closer.
+      position = next.positionAfterSkippingLeadingTrivia
+    } else if reportEncounteredToken, let next {
+      position = next.positionAfterSkippingLeadingTrivia
+      highlights = [Syntax(next)]
+    } else if node.shouldBeInsertedAfterNextTokenTrivia, let next {
+      position = next.positionAfterSkippingLeadingTrivia
     } else if node.shouldBeInsertedBeforePreviousTokenTrivia,
       let previousToken = node.previousToken(viewMode: .sourceAccurate)
     {
@@ -427,6 +453,7 @@ extension ParseDiagnosticsGenerator {
       node,
       position: position,
       MissingNodesError(missingNodes: missingNodes),
+      highlights: highlights,
       notes: notes,
       fixIts: [fixIt],
       handledNodes: additionalHandledNodes + missingNodes.map(\.id)

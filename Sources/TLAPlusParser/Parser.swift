@@ -117,6 +117,9 @@ public struct Parser {
   /// See comments in ``IncrementalParseLookup``
   var parseLookup: IncrementalParseLookup?
 
+  /// Only the incremental source-file entry points need to build a reuse table.
+  var recordUnitRanges = false
+
   /// See comments in ``LookaheadRanges``
   public internal(set) var lookaheadRanges = LookaheadRanges()
 
@@ -844,14 +847,7 @@ class LookaheadTrackerOwner {
 
 /// Record the lookahead ranges for syntax nodes.
 public struct LookaheadRanges: Sendable {
-  /// For each node that is recorded for re-use, the number of UTF-8 bytes that the parser looked ahead to parse the node, measured from the start of the node’s leading trivia.
-  ///
-  /// This information can be used to determine whether a node can be reused in incremental parse. A node can only be re-used if no byte in its looked range has changed.
-  var lookaheadRanges: [RawSyntax.ID: Int] = [:]
+  var units: [RawSyntax.ID: IncrementalUnit] = [:]
 
   public init() {}
-
-  mutating func registerNodeForIncrementalParse(node: RawSyntax, lookaheadLength: Int) {
-    self.lookaheadRanges[node.id] = lookaheadLength
-  }
 }

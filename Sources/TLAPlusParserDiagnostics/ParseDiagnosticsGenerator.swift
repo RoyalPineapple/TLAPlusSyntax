@@ -147,7 +147,9 @@ public class ParseDiagnosticsGenerator: SyntaxAnyVisitor {
     if suppressRemainingDiagnostics {
       return
     }
-    diagnostics.removeAll(where: { handledNodes.contains($0.node.id) })
+    if !handledNodes.isEmpty {
+      diagnostics.removeAll(where: { handledNodes.contains($0.node.id) })
+    }
     diagnostics.append(diagnostic)
     self.handledNodes.append(contentsOf: handledNodes)
   }
@@ -269,7 +271,15 @@ public class ParseDiagnosticsGenerator: SyntaxAnyVisitor {
       suppressRemainingDiagnostics = true
       return .skipChildren
     }
-    addDiagnostic(node, UnexpectedNodesError(unexpectedNodes: node), highlights: [Syntax(node)])
+    // A lexer error in skipped input is more specific than the generic
+    // unexpected-code diagnostic for the entire recovery region.
+    let errors = node.tokens(viewMode: .sourceAccurate).filter { $0.tokenDiagnostic?.severity == .error }
+    if !errors.isEmpty {
+      for token in errors { _ = visit(token) }
+      return .skipChildren
+    }
+    let first = node.firstToken(viewMode: .sourceAccurate)
+    addDiagnostic(node, UnexpectedNodesError(unexpectedNodes: node), highlights: first.map { [Syntax($0)] })
     return .skipChildren
   }
 

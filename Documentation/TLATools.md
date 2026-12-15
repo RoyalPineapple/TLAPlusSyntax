@@ -18,6 +18,7 @@ sources and methods it ports in its header.
 | SANY proof level checks in `tla+.jj` | `Proofs.swift` | `pushProofLevel`, `popProofLevel`, `correctLevel`, `beginsProof`. |
 | pcal `ParseAlgorithm.java` | `PlusCal.swift` | Both dialects. The parser stops at the algorithm's end, like pcal. |
 | pcal `trans.java` | `ParseAlgorithm.swift` | Algorithm and translation markers, nested comment termination and text following the closing comment. |
+| pcal `trans.java`, `ParseAlgorithm.FindToken`, `ProcessOptions`, `getAlgorithm` and `PcalParams.VersionToNumber` | `ParseAlgorithm.swift`, `PlusCal.swift`, `PlusCalOptions+Module.swift` | Module options select the body grammar and label checks. |
 | pcal label and statement checks | `PlusCalChecks.swift` in TLAPlusParserDiagnostics | Missing and misplaced labels, label names, statement sequences; `PlusCalOptions.addsLabels` is `-label`. |
 | TLC `ModelConfig.java` | `Config.swift` | `parse` and `parseValue`. |
 | TLC value checks | `ConfigChecks.swift` in TLAPlusParserDiagnostics | 32-bit integers, no string escapes, no negative literals. |
@@ -63,10 +64,57 @@ These change the tree's shape. Only the `ModelConfig` name rule also changes wha
 - PlusCal and `.cfg` files share the TLA+ schema and parser ("one tree, one
   parser"), where the tools have three separate parsers.
 
-Not ported yet: pcal reads `PlusCal options (version 1.5)` from the module and,
-in that mode only, lets a uniprocess algorithm write `fair` before its body.
-TLAPlusParser has no version 1.5 mode, so it rejects `FairSeq` and `FairSeq2`
-of TLC's tests (listed in `PCalTests.baseline`).
+### PlusCal module options
+
+`Parser.parseAlgorithm(in:)` reads the first `PlusCal options` declaration
+in the file, including text after the algorithm. Version 1.5 permits
+`fair` or `fair+` before a uniprocess body in either dialect. This is
+independent of a `--fair algorithm` marker or a fair process.
+`Parser.parseAlgorithm(source:)` parses standalone text with the default
+grammar. Pass `PlusCalOptions(in:)` to diagnostics to honor `label`.
+The parser leaves command-line option errors and translation to pcal.
+
+### Diagnostics
+
+`ParseAlgorithm.getAlgorithm` checks duplicate macros, expands calls
+and adds labels. The Swift checker follows `ExpandMacrosInStmtSeq`,
+`ExpandMacroCall` and `InnerAddLabels` locally. It needs the macro's arity
+and substituted variables to check whether two assignments require
+separate labels. A missing label inside a macro points at its statement
+with a note at the call. Resolving a procedure declaration is downstream
+work, as recorded for `bug-05-12-10` in the PlusCal comparison.
+
+The first-error comparison records four deliberate location differences.
+
+| Input | Swift location | Reference location |
+|---|---|---|
+| QuestionOp | Invalid `?` | Space after it where JavaCC fails |
+| CMissingSemi | Before the next assignment | After pcal reads its name into the preceding expression |
+| DefineKeywordHead | Start of the malformed definition | Following `begin` |
+| WithBindingNoProgress | Invalid binding name `]` | Following `{` where pcal expects a binder |
+
+A diagnostic can highlight the next token while its fix inserts punctuation
+before a newline. Operator messages use the source spelling and explain
+grouping. Several pcal messages listing missing labels become separate
+diagnostics. Swift keeps coordinates in the diagnostic and avoids embedding
+Java exceptions in the message. Some reference errors only supply a line
+or start position, so those comparisons cannot establish full range parity.
+
+The [comparison report](../Tools/DiagnosticComparison) preserves the raw
+messages. These are the remaining wording differences by input.
+
+| Inputs | Reason |
+|---|---|
+| AndOr, ChainEq, ChainImp, ChainLt, CupCap, DotDotChain, EqualityChain, Equiv, OrAnd, PowAssoc, Precedence, SetDiff | Show the operator as written and suggest parentheses. |
+| MissingBody, TrailingToken, MissingOperand, Junction, UTF16, ProofLevel | Name the unexpected syntax, expected expression or bad proof level. The highlight supplies the token location. |
+| QuestionOp, UnterminatedComment | Report the lexical fault directly. |
+| LargeInteger, NestedSets, StringEscape | Explain TLC’s integer limit, identify the invalid `<<` before the ensuing missing brace, or report the escape separately from its line. |
+| AssignAfterIf, DoubleAssign, ElsifLabels, MacroAssignTwice, NoLabelWhile, NoLabelsProcess, ProcNoReturn, ProcVarsAfterCall, StmtAfterGoto | Report each missing label at its statement. |
+| MacroArity, MacroTwice, MacroUndefined, ReturnInProcess | Leave translator punctuation and source coordinates out of the text. |
+| ProcInDefault, CMissingSemi, DefineKeywordHead, WithBindingNoProgress | Describe the declaration, binding or missing semicolon at the recovery site. |
+
+`WithSecondAssign` and `ReturnInUniprocess` match checks made during
+translation. The report distinguishes these from syntax rejections.
 
 ## Tests
 
