@@ -4,12 +4,12 @@ Copyright (c) 2026 Alex Odawa
 Original work is licensed under the Apache License, Version 2.0, with the
 Runtime Library Exception in LICENSE.txt. Third-party notices follow.
 
-SwiftSyntax and SwiftParser
-https://github.com/swiftlang/swift-syntax/tree/51d9b4a7d007e6e63c95ab1ce9e34c3cced6ffee
-Copyright (c) 2014 - 2023 Apple Inc. and the Swift project authors
+swift-syntax (runtime, parser infrastructure, diagnostics, BasicFormat,
+builder, IDEUtils, test support and performance tests)
+https://github.com/swiftlang/swift-syntax/tree/050f1a346fbbac0ca2cfb15a95274f7bd1cf0ccf (tag 604.0.0)
 Copyright (c) 2014 - 2024 Apple Inc. and the Swift project authors
 Apache License, Version 2.0 with Runtime Library Exception (LICENSES/SwiftSyntax.txt).
-See Documentation/SwiftSyntax.md for the source files and modifications.
+See Documentation/SwiftSyntax.md for the modules taken and their adaptations.
 
 SwiftSyntax CodeGeneration (SyntaxSupport node schema framework)
 https://github.com/swiftlang/swift-syntax/tree/050f1a346fbbac0ca2cfb15a95274f7bd1cf0ccf (tag 604.0.0)
@@ -18,19 +18,15 @@ Apache License, Version 2.0 with Runtime Library Exception (LICENSES/SwiftSyntax
 CodeGeneration/ is adapted from this release; each changed file says so in
 its header, and the first commit that adds it holds the upstream text.
 
-TLA+ tools (SANY)
-https://github.com/tlaplus/tlaplus/tree/308bdb6df1b3f4e3cea97d274c9624d41c70d884
-The generator and generated syntax use operator spellings, precedence and
-associativity from tla2sany/parser/Operators.java. Fixed punctuation
-and delimiter spellings follow javacc/tla+.jj. Configuration directive
-spellings follow tlc2/tool/impl/ModelConfig.java.
+TLA+ tools (SANY, pcal.trans, TLC ModelConfig)
+https://github.com/tlaplus/tlaplus/tree/5e4bb0c6d36f18541dce9c5b22bc077b8445d5ff
+The node schema in CodeGeneration/Sources/SyntaxSupport and the grammar in
+Sources/TLAPlusParser are ported from javacc/tla+.jj, tla2sany/parser
+(Operators, OperatorStack, JunctionListContext), tla2sany/st, pcal
+(ParseAlgorithm, trans) and tlc2/tool/impl/ModelConfig.java at tlaplus master.
 Copyright (c) 2003 Compaq Corporation.  All rights reserved.
 Portions Copyright (c) 2003 Microsoft Corporation.  All rights reserved.
-The node schema in CodeGeneration/Sources/SyntaxSupport follows the
-productions of javacc/tla+.jj and the node kinds of
-tla2sany/st/SyntaxTreeConstants.java at tlaplus master
-https://github.com/tlaplus/tlaplus/tree/5e4bb0c6d36f18541dce9c5b22bc077b8445d5ff
-The upstream MIT license and copyright notices are in LICENSES/TLAPlus.txt.
+MIT License, LICENSES/TLAPlus.txt. See Documentation/TLATools.md.
 
 TLA+ tools tests (tlaplus test suites)
 https://github.com/tlaplus/tlaplus/tree/5e4bb0c6d36f18541dce9c5b22bc077b8445d5ff

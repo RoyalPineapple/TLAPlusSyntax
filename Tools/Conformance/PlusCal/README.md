@@ -1,6 +1,6 @@
 # PlusCal Counter conformance
 
-The external Swift client in [Examples/PlusCalCounter](../../../Examples/PlusCalCounter) constructs the C-style loop from [Integration.md](../../../Documentation/Integration.md). It uses the public overlay to inspect the variable, guard, assignment and label in the original UTF-8 coordinate space. The harness independently compares the constructed document to the literal CounterPCal module before passing a disposable copy to the official translator.
+The external Swift client in [Examples/PlusCalCounter](../../../Examples/PlusCalCounter) constructs a C-style counting loop. It uses the public overlay to inspect the variable, guard, assignment and label in the original UTF-8 coordinate space. The harness independently compares the constructed document to the literal CounterPCal module before passing a disposable copy to the official translator.
 
 Run from the repository root with Swift, Java and the official v1.7.4 JAR. The corpus directory defaults to `.build/reference/pluscal`. Use `--java` to select the Java executable or a local adapter, and repeat `--java-arg` to pass JVM options.
 

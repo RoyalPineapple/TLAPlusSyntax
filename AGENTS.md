@@ -43,7 +43,8 @@ Library Exception; tlaplus is MIT; tlapm is BSD-2-Clause.
 - Add each upstream repository, its exact revision and its license to
   `NOTICE` and `LICENSES/` before the first file from it lands.
 - List copied source files and the changes made in
-  `Documentation/SwiftSyntax.md` (or the matching file for the TLA+ tools).
+  `Documentation/SwiftSyntax.md` (swift-syntax) or `Documentation/TLATools.md`
+  (the TLA+ tools).
 
 ## Checks
 

@@ -1,5 +1,4 @@
-// Builds, inspects and edits the PlusCal Counter loop from
-// Documentation/Integration.md.
+// Builds, inspects and edits a PlusCal counting loop.
 //
 //   PlusCalCounter construct output.tla
 //   PlusCalCounter inspect input.tla              prints a JSON report
