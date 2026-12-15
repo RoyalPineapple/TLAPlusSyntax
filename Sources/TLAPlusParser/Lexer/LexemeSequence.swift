@@ -119,12 +119,29 @@ extension Lexer {
       return self.sourceBufferStart.distance(to: token.cursor)
     }
 
-    /// Advance the the cursor by `offset` and reset `currentToken`
+    /// State of the token immediately before a unit boundary. Never store
+    /// the cursor itself in a transition, as its pointers belong to this parse.
+    struct PreviousToken: Sendable {
+      let kind: UInt8?
+      let keyword: Keyword?
+      let trailingNewline: Bool
+
+      init(_ cursor: Lexer.Cursor) {
+        kind = cursor.previousTokenKind?.rawValue
+        keyword = cursor.previousKeyword
+        trailingNewline = cursor.previousLexemeTrailingNewlinePresence == .present
+      }
+    }
+
+    /// Advance the cursor by `offset` and reset `currentToken`
     ///
     /// - Important: This should only be used for incremental parsing.
-    mutating func advance(by offset: Int, currentToken: inout Lexer.Lexeme) {
+    mutating func advance(by offset: Int, previousToken: PreviousToken, currentToken: inout Lexer.Lexeme) {
       self.cursor = currentToken.cursor
       self.cursor.position = self.cursor.position.advanced(by: offset)
+      self.cursor.previousTokenKind = previousToken.kind.flatMap(RawTokenKind.init(rawValue:))
+      self.cursor.previousKeyword = previousToken.keyword
+      self.cursor.previousLexemeTrailingNewlinePresence = previousToken.trailingNewline ? .present : .absent
 
       self.nextToken = self.cursor.nextToken(
         sourceBufferStart: self.sourceBufferStart,

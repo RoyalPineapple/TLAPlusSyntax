@@ -95,7 +95,7 @@ extension Parser {
   mutating func parseModule(isOutermost: Bool = false) -> RawModuleDeclSyntax {
     let header = self.parseModuleHeader()
     let extendsClause = self.parseExtendsClause()
-    let units = self.parseUnitList()
+    let units = self.parseUnitList(incremental: isOutermost && (recordUnitRanges || parseLookup != nil))
     if isOutermost, self.at(.moduleEnd) {
       // The rest of the file after the outermost module is prose.
       self.lexemes.perform(stateTransition: .push(newState: .closingModule), currentToken: &self.currentToken)
@@ -153,7 +153,7 @@ extension Parser {
   }
 
   /// SANY's `Body()`: units until none starts.
-  mutating func parseUnitList() -> RawUnitListSyntax {
+  mutating func parseUnitList(incremental: Bool = false) -> RawUnitListSyntax {
     var elements: [RawDeclSyntax] = []
     var loopProgress = LoopProgressCondition()
     while !self.at(.endOfFile, .moduleEnd), self.hasProgressed(&loopProgress) {
@@ -167,7 +167,8 @@ extension Parser {
         break
       }
       let unitStart = self.lexemes.offsetToStart(self.currentToken)
-      if let unit = self.parseUnit(), self.lexemes.offsetToStart(self.currentToken) != unitStart {
+      let unit = incremental ? self.parseIncrementalUnit(at: unitStart) : self.parseUnit()
+      if let unit, self.lexemes.offsetToStart(self.currentToken) != unitStart {
         elements.append(unit)
       } else {
         // A unit that consumed nothing (for example a definition head

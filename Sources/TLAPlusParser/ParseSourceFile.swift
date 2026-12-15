@@ -121,6 +121,7 @@ extension Parser {
     parseTransition: IncrementalParseTransition?
   ) -> IncrementalParseResult {
     var parser = Parser(source, parseTransition: parseTransition)
+    parser.recordUnitRanges = true
     return IncrementalParseResult(tree: SourceFileSyntax.parse(from: &parser), lookaheadRanges: parser.lookaheadRanges)
   }
 
@@ -134,6 +135,7 @@ extension Parser {
     parseTransition: IncrementalParseTransition?
   ) -> IncrementalParseResult {
     var parser = Parser(source, maximumNestingLevel: maximumNestingLevel, parseTransition: parseTransition)
+    parser.recordUnitRanges = true
     return IncrementalParseResult(tree: SourceFileSyntax.parse(from: &parser), lookaheadRanges: parser.lookaheadRanges)
   }
 }
