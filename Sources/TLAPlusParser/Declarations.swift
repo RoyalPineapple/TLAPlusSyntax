@@ -26,12 +26,10 @@
 extension Parser {
   /// Whether SANY's `belchDEF()` placed a `DEFBREAK` before the current token.
   var atDefinitionBreak: Bool {
-    mutating get {
-      guard !self.definitionBreaks.isEmpty else {
-        return false
-      }
-      return self.definitionBreaks.contains(self.lexemes.offsetToStart(self.currentToken))
+    guard !self.definitionBreaks.isEmpty else {
+      return false
     }
+    return self.definitionBreaks.contains(self.lexemes.offsetToStart(self.currentToken))
   }
 
   /// Consumes the `DEFBREAK` before the current token, if there is one.

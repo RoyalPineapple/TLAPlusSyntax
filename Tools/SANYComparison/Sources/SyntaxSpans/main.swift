@@ -4,7 +4,9 @@
 // "N <kind> <line> <col> <endLine> <endCol>" line per node with present tokens.
 
 import Foundation
+import TLAPlusDiagnostics
 import TLAPlusParser
+import TLAPlusParserDiagnostics
 import TLAPlusSyntax
 
 /// SANY's positions, as computed by JavaCC's SimpleCharStream.UpdateLineColumn:
@@ -85,7 +87,7 @@ for path in CommandLine.arguments.dropFirst() {
   }
   let bytes = [UInt8](data)
   let file = TLAPlusParser.Parser.parse(source: String(decoding: bytes, as: UTF8.self))
-  if file.hasError {
+  if ParseDiagnosticsGenerator.diagnostics(for: file).contains(where: { $0.diagMessage.severity == .error }) {
     buffer += "REJECT\n"
     continue
   }

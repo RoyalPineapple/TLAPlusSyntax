@@ -99,8 +99,14 @@ extension Parser {
   mutating func parseExtendableExpression(on stack: inout OperatorStack) {
     var loopProgress = LoopProgressCondition()
     while self.hasProgressed(&loopProgress) {
-      // The operand: a junction list, a bracketed form or a primitive.
-      if JunctionListContext.JunctionListType(self.currentToken) != nil, stack.preInEmptyTop {
+      // The operand: a junction list, a bracketed form or a primitive. At a
+      // definition break SANY sees DEFBREAK, which starts no operand.
+      if self.atDefinitionBreak {
+        stack.elements.append(
+          .expression(RawExprSyntax(RawMissingExprSyntax(placeholder: self.missingToken(.identifier), arena: self.arena)))
+        )
+        return
+      } else if JunctionListContext.JunctionListType(self.currentToken) != nil, stack.preInEmptyTop {
         stack.elements.append(.expression(self.parseJunctions()))
       } else if self.atParenthesesExpressionStart {
         switch self.parseParenthesesExpression() {

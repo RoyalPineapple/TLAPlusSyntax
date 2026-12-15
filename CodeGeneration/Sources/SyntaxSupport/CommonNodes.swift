@@ -62,6 +62,9 @@ public let COMMON_NODES: [Node] = [
     base: .decl,
     nameForDiagnostics: "declaration",
     documentation: "In case the source code is missing a declaration, this node stands in place of the missing declaration.",
+    traits: [
+      "MissingNode"
+    ],
     children: [
       Child(
         name: "placeholder",
@@ -76,6 +79,9 @@ public let COMMON_NODES: [Node] = [
     base: .expr,
     nameForDiagnostics: "expression",
     documentation: "In case the source code is missing an expression, this node stands in place of the missing expression.",
+    traits: [
+      "MissingNode"
+    ],
     children: [
       Child(
         name: "placeholder",
@@ -90,6 +96,9 @@ public let COMMON_NODES: [Node] = [
     base: .proof,
     nameForDiagnostics: "proof",
     documentation: "In case the source code is missing a proof, this node stands in place of the missing proof.",
+    traits: [
+      "MissingNode"
+    ],
     children: [
       Child(
         name: "placeholder",
@@ -104,6 +113,9 @@ public let COMMON_NODES: [Node] = [
     base: .syntax,
     nameForDiagnostics: nil,
     documentation: "In case the source code is missing a syntax node, this node stands in place of the missing node.",
+    traits: [
+      "MissingNode"
+    ],
     children: [
       Child(
         name: "placeholder",

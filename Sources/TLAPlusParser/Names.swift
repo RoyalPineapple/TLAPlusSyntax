@@ -165,8 +165,12 @@ extension Parser {
   }
 
   /// SANY's `junctionListCtx.isAboveCurrent(getToken(1).beginColumn)`.
+  ///
+  /// At a definition break SANY's next token is DEFBREAK, which no
+  /// expression production takes, so the token there never continues an
+  /// expression: it starts the next definition.
   var isAboveCurrent: Bool {
-    return self.junctionListContext.isAboveCurrent(column: self.currentColumn)
+    return !self.atDefinitionBreak && self.junctionListContext.isAboveCurrent(column: self.currentColumn)
   }
 
   /// Whether SANY's lexer would read the current token as an identifier:

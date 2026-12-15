@@ -8,6 +8,7 @@ let package = Package(
     .library(name: "TLAPlusSyntax", targets: ["TLAPlusSyntax"]),
     .library(name: "TLAPlusParser", targets: ["TLAPlusParser"]),
     .library(name: "TLAPlusBasicFormat", targets: ["TLAPlusBasicFormat"]),
+    .library(name: "TLAPlusDiagnostics", targets: ["TLAPlusDiagnostics"]),
     .library(name: "TLAPlusParserDiagnostics", targets: ["TLAPlusParserDiagnostics"]),
     .library(name: "PlusCalSyntax", targets: ["PlusCalSyntax"]),
     .library(name: "PlusCalParser", targets: ["PlusCalParser"]),

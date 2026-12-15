@@ -9,6 +9,8 @@ let package = Package(
       name: "SyntaxSpans",
       dependencies: [
         .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
+        .product(name: "TLAPlusDiagnostics", package: "TLAPlusSyntax"),
+        .product(name: "TLAPlusParserDiagnostics", package: "TLAPlusSyntax"),
         .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
       ]
     )
