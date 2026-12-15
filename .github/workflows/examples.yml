@@ -41,6 +41,9 @@ jobs:
           jar="$PWD/.build/reference/tla2tools.jar"
           curl -fsSL --retry 3 https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar -o "$jar"
           echo "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88  $jar" | sha256sum -c -
+          master="$PWD/.build/reference/tla2tools-master.jar"
+          curl -fsSL --retry 3 https://central.sonatype.com/repository/maven-snapshots/org/lamport/tla2tools/1.8.0-SNAPSHOT/tla2tools-1.8.0-20261215.021118-145.jar -o "$master"
+          echo "0f70c7ee7842c626260664782c6076ec3eff86c3afa8b0cdb457b6d719f3bba0  $master" | sha256sum -c -
           tlaps="$PWD/.build/reference/tlapm/library"
           mkdir -p "$tlaps"
           while read -r digest name; do
@@ -61,6 +64,10 @@ jobs:
           Tools/ExamplesCorpus/check-in-ci.sh .build/reference/Examples \
             "$PWD/.build/reference/tla2tools.jar" "$JAVA_HOME/bin/java" "$PWD/.build/reference/CommunityModules/modules" \
             "$PWD/.build/reference/community" "$PWD/.build/reference/tlapm/library"
+      - name: Compare Examples parse trees with SANY master
+        run: Tools/SANYComparison/check.sh .build/reference/tla2tools-master.jar master .build/reference/Examples
+      - name: Compare Examples configuration files with TLC master
+        run: Tools/TLCConfigComparison/check.sh .build/reference/tla2tools-master.jar .build/reference/Examples
       - name: Check all pinned TLC configuration files
         shell: bash
         run: |

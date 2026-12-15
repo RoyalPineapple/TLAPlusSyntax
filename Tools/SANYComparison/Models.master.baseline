@@ -1,0 +1,14 @@
+# Known differences from tla2tools master 5e4bb0c (snapshot 1.8.0-20261215.021118-145).
+# ArgumentSelector, NumericSelector, NamedFrameCalls: as in Models.v1.7.4.baseline.
+# JunctionUnionChain, LetUnionChain, PrefixFirstUnion, QuantifiedSubsetDifference:
+#   current SANY rejects a prefix UNION or SUBSET operand of \cup or \ (precedence conflict).
+# PrefixProductOverlap: current SANY accepts `UNION {{TRUE}} \X {FALSE}`; TLAPlusSyntax,
+#   following v1.7.4, reports a conflict.
+ArgumentSelector.tla	crossings=1
+JunctionUnionChain.tla	sany-rejects
+LetUnionChain.tla	sany-rejects
+NamedFrameCalls.tla	crossings=2
+NumericSelector.tla	crossings=1
+PrefixFirstUnion.tla	sany-rejects
+PrefixProductOverlap.tla	ours-rejects
+QuantifiedSubsetDifference.tla	sany-rejects
