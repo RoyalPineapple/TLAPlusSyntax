@@ -21,6 +21,14 @@ fit, keep its comments where they explain a rule, and record each deliberate
 difference in Documentation with the reason. Do not invent a new design where
 a reference already has one.
 
+## When a problem appears
+
+Stop and question it before you plan a fix. Ask why it happens at all: name
+the assumption behind the symptom and check it against the code, the
+reference tool or a measurement. Propose exemptions, longer limits, skips,
+baseline entries or workarounds only after the cause is known and cannot be
+fixed.
+
 ## Licensing
 
 Copied code keeps its license. swift-syntax is Apache-2.0 with the Runtime
