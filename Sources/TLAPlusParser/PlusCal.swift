@@ -251,9 +251,12 @@ extension Parser {
     var units: [RawDeclSyntax] = []
     var loopProgress = LoopProgressCondition()
     while !self.at(.keyword(.end)), !self.at(.rightBrace), !self.at(.endOfFile), self.hasProgressed(&loopProgress) {
-      if let unit = self.parseUnit() {
+      let start = self.lexemes.offsetToStart(self.currentToken)
+      if let unit = self.parseUnit(), self.lexemes.offsetToStart(self.currentToken) != start {
         units.append(unit)
       } else {
+        // No unit starts here, or the definition head is a PlusCal keyword
+        // (`Bound begin == 3`) that the definition does not consume.
         units.append(RawDeclSyntax(self.parseUnexpectedDefinitionTokens()))
       }
     }
@@ -724,6 +727,7 @@ extension Parser {
     let withKeyword = self.consumeAnyToken()
     let (unexpectedBeforeLeftParen, leftParen) = self.plusCalUsesBraces ? self.expect(.leftParen) : (nil, nil)
     var bindings: [RawWithBindingSyntax] = []
+    var keepGoing = true
     var loopProgress = LoopProgressCondition()
     repeat {
       let (unexpectedBeforeName, name) = self.expectIdentifier()
@@ -735,6 +739,7 @@ extension Parser {
       } else {
         separator = self.consumeCommaOrSemicolon()
       }
+      keepGoing = separator?.isMissing == false
       bindings.append(
         RawWithBindingSyntax(
           unexpectedBeforeName,
@@ -746,7 +751,7 @@ extension Parser {
           arena: self.arena
         )
       )
-    } while !(self.plusCalUsesBraces ? self.at(.rightParen) : self.at(.keyword(.do)))
+    } while keepGoing && !(self.plusCalUsesBraces ? self.at(.rightParen) : self.at(.keyword(.do)))
       && !self.at(.endOfFile) && self.hasProgressed(&loopProgress)
     let (unexpectedBeforeRightParen, rightParen) = self.plusCalUsesBraces ? self.expect(.rightParen) : (nil, nil)
     let (unexpectedBeforeDo, doKeyword) = self.plusCalUsesBraces ? (nil, nil) : self.expect(.keyword(.do))
