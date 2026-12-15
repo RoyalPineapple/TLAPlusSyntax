@@ -900,6 +900,8 @@ extension Lexer.Cursor {
     }
 
     switch self.lexUnknown() {
+    case .lexemeContents(let result) where result.tokenKind == .stringLiteral:
+      return result
     case .lexemeContents:
       // The character can start a token, but no token starting here
       // matched (a lone `?` is a prefix of `??` only). Consume it so the
@@ -1149,18 +1151,33 @@ extension Lexer.Cursor {
 
   /// Lexes a STRING_LITERAL: `"` then characters other than `"`, newline and
   /// `\`, or one of the escapes `\n \t \r \f \\ \"`, then `"`.
-  mutating func lexStringLiteral() -> Lexer.Result {
+  mutating func lexStringLiteral(curly: Bool = false) -> Lexer.Result {
     let start = self
-    let consumedQuote = self.advance(matching: "\"")
+    let consumedQuote = curly ? self.advanceValidatingUTF8Character() == "“" : self.advance(matching: "\"")
     precondition(consumedQuote)
     var error: LexingDiagnostic? = nil
     while true {
       let characterStart = self
+      if curly {
+        // SwiftParser's findEndOfCurlyQuoteStringLiteral, using the TLA+
+        // escape rules below. Give up before another opening quote, comment
+        // or module boundary. Never consume a second line or invalid input.
+        if error != nil || self.is(at: "\"") || self.starts(with: "“") || self.starts(with: "(*")
+          || self.starts(with: "*)") || self.starts(with: "====")
+        {
+          return Lexer.Result(.unknown)
+        }
+        if self.starts(with: "”") {
+          self.advance(by: "”".utf8.count)
+          return Lexer.Result(.stringLiteral, error: LexingDiagnostic(.invalidCharacter, position: start))
+        }
+      }
       switch self.peek() {
       case UInt8(ascii: "\""):
         _ = self.advance()
         return Lexer.Result(.stringLiteral, error: error)
       case nil, UInt8(ascii: "\n"), UInt8(ascii: "\r"):
+        if curly { return Lexer.Result(.unknown) }
         return Lexer.Result(
           .stringLiteral,
           error: error ?? LexingDiagnostic(.unterminatedStringLiteral, position: start)
@@ -1217,6 +1234,14 @@ extension Lexer.Cursor {
     }
     if !codepoint.isASCII, FixedTokens.startScalars.contains(codepoint) || Self.numberSetScalars.contains(codepoint) {
       return .lexemeContents(Lexer.Result(.unknown))
+    }
+    if codepoint == "“" {
+      var literal = start
+      let result = literal.lexStringLiteral(curly: true)
+      if result.tokenKind == .stringLiteral {
+        self = literal
+        return .lexemeContents(result)
+      }
     }
     if codepoint.value == 0xA0 {  // Non-breaking whitespace (U+00A0)
       while tmp.is(at: 0xC2) && tmp.is(offset: 1, at: 0xA0) {

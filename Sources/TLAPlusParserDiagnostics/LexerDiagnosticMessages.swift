@@ -83,6 +83,7 @@ public enum StaticTokenError: String, DiagnosticMessage {
   case timesAsInfixOperator = #"'\X' may not be used as an infix operator"#
   case tokenDiagnosticOffsetOverflow =
     "the lexer discovered an error in this token but was not able to represent its offset due to overflow; please split the token"
+  case unicodeCurlyQuote = #"unicode curly quote found; use '"' instead"#
   case unterminatedBlockComment = "unterminated '(*' comment"
   case unterminatedStringLiteral = "unterminated string literal"
 
@@ -118,7 +119,8 @@ extension TLAPlusSyntax.TokenDiagnostic {
     case .atAsLabelParameter: return StaticTokenError.atAsLabelParameter
     case .atAsRecordFieldSelector: return StaticTokenError.atAsRecordFieldSelector
     case .boundOnDeclaratorWithArguments: return StaticTokenError.boundOnDeclaratorWithArguments
-    case .invalidCharacter: return StaticTokenError.invalidCharacter
+    case .invalidCharacter:
+      return isCurlyQuotedString(token) ? StaticTokenError.unicodeCurlyQuote : StaticTokenError.invalidCharacter
     case .invalidEscapeSequenceInStringLiteral: return StaticTokenError.invalidEscapeSequenceInStringLiteral
     case .invalidStepLevel: return StaticTokenError.invalidStepLevel
     case .invalidUtf8: return StaticTokenError.invalidUtf8
@@ -143,8 +145,36 @@ extension TLAPlusSyntax.TokenDiagnostic {
     return token.position.advanced(by: Int(byteOffset))
   }
 
+  private func isCurlyQuotedString(_ token: TokenSyntax) -> Bool {
+    guard case .stringLiteral(let text) = token.tokenKind else { return false }
+    return position(in: token) == token.positionAfterSkippingLeadingTrivia
+      && text.utf8.starts(with: "“".utf8) && text.utf8.suffix("”".utf8.count).elementsEqual("”".utf8)
+  }
+
   public func fixIts(in token: TokenSyntax) -> [FixIt] {
     switch self.kind {
+    case .invalidCharacter where isCurlyQuotedString(token):
+      let start = token.positionAfterSkippingLeadingTrivia
+      let end = token.endPositionBeforeTrailingTrivia
+      return [
+        FixIt(
+          message: .replaceCurlyQuoteByNormalQuote,
+          changes: [
+            .replaceText(range: start..<start.advanced(by: "“".utf8.count), with: "\"", in: Syntax(token)),
+            .replaceText(range: end.advanced(by: -"”".utf8.count)..<end, with: "\"", in: Syntax(token)),
+          ]
+        )
+      ]
+    case .unterminatedStringLiteral:
+      let end = token.endPositionBeforeTrailingTrivia
+      return [
+        FixIt(
+          message: .insertClosingQuote,
+          changes: [
+            .replaceText(range: end..<end, with: "\"", in: Syntax(token))
+          ]
+        )
+      ]
     case .nonBreakingSpace:
       let replaceNonBreakingSpace = { (piece: TriviaPiece) -> TriviaPiece in
         if piece == .unexpectedText("\u{a0}") {

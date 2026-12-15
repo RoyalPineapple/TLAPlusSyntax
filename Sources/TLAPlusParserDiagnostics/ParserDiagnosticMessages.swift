@@ -103,6 +103,12 @@ extension DiagnosticMessage where Self == StaticParserError {
   public static var maximumNestingLevelOverflow: Self {
     .init("parsing has exceeded the maximum nesting level")
   }
+  public static var singleQuoteStringLiteral: Self {
+    .init(#"Single-quoted string literal found, use '"'"#)
+  }
+  public static var unexpectedSemicolon: Self {
+    .init("unexpected ';' separator")
+  }
 }
 
 // MARK: - Diagnostics (please sort alphabetically)
@@ -138,6 +144,33 @@ public struct InvalidIdentifierError: ParserError {
       return "keyword '\(invalidIdentifier.text)' cannot be used as an identifier here"
     default:
       return "'\(invalidIdentifier.text)' is not a valid identifier"
+    }
+  }
+}
+
+public struct MissingConditionInStatement: ParserError {
+  let node: SyntaxProtocol
+
+  public var message: String {
+    if let name = node.nodeTypeNameForDiagnostics(allowBlockNames: false) {
+      return "missing condition in \(name)"
+    } else {
+      return "missing condition in statement"
+    }
+  }
+}
+
+public struct SpaceSeparatedIdentifiersError: ParserError {
+  public let firstToken: TokenSyntax
+  public let additionalTokens: [TokenSyntax]
+
+  public var message: String {
+    if let name = firstToken.parent?.ancestorOrSelf(mapping: {
+      $0.nodeTypeNameForDiagnostics(allowBlockNames: false)
+    }) {
+      return "found an unexpected second identifier in \(name); is there an accidental break?"
+    } else {
+      return "found an unexpected second identifier; is there an accidental break?"
     }
   }
 }
@@ -218,17 +251,32 @@ public struct StaticParserFixIt: FixItMessage {
 
 extension FixItMessage where Self == StaticParserFixIt {
   /// Please order alphabetically by property name.
+  public static var insertClosingQuote: Self {
+    .init("insert closing double quote")
+  }
   public static var insertNewline: Self {
     .init("insert newline")
   }
   public static var insertWhitespace: Self {
     .init("insert whitespace")
   }
+  public static var joinIdentifiers: Self {
+    .init("join the identifiers together")
+  }
+  public static var joinIdentifiersWithCamelCase: Self {
+    .init("join the identifiers together with camel-case")
+  }
   public static var removeExtraneousWhitespace: Self {
     .init("remove whitespace")
   }
+  public static var replaceCurlyQuoteByNormalQuote: Self {
+    .init(#"replace curly quotes with '"'"#)
+  }
   public static var replaceNonBreakingSpaceBySpace: Self {
     .init("replace non-breaking space with ' '")
+  }
+  public static var replaceSingleQuotes: Self {
+    .init("replace single quotes with double quotes")
   }
 }
 
