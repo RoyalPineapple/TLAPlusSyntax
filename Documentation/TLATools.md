@@ -17,10 +17,16 @@ sources and methods it ports in its header.
 | SANY `JunctionListContext.java` | `JunctionListContext.swift` | Bullet alignment; columns in UTF-16 units, tabs to eight-column stops. |
 | SANY proof level checks in `tla+.jj` | `Proofs.swift` | `pushProofLevel`, `popProofLevel`, `correctLevel`, `beginsProof`. |
 | pcal `ParseAlgorithm.java` | `PlusCal.swift` | Both dialects. The parser stops at the algorithm's end, like pcal. |
-| pcal `trans.java` | `ParseAlgorithm.swift` | Finding `--algorithm`/`--fair` and the translation markers. |
+| pcal `trans.java` | `ParseAlgorithm.swift` | Algorithm and translation markers, nested comment termination and text following the closing comment. |
 | pcal label and statement checks | `PlusCalChecks.swift` in TLAPlusParserDiagnostics | Missing and misplaced labels, label names, statement sequences; `PlusCalOptions.addsLabels` is `-label`. |
 | TLC `ModelConfig.java` | `Config.swift` | `parse` and `parseValue`. |
 | TLC value checks | `ConfigChecks.swift` in TLAPlusParserDiagnostics | 32-bit integers, no string escapes, no negative literals. |
+
+For placement, pcal reads physical lines and removes the contents of an
+existing translation before looking for the algorithm. The Swift port
+recognizes LF, CRLF and CR and skips those translation lines in place.
+This keeps the marker's UTF-8 offset relative to the original module, even
+when tabs or multibyte characters precede it.
 
 Parse errors use the reference tool's wording (`LexerDiagnosticMessages.swift`,
 `ParserDiagnosticMessages.swift`).

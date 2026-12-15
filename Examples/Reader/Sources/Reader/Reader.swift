@@ -87,8 +87,8 @@ func readCounter(_ source: [UInt8]) throws -> (file: SourceFileSyntax, guardBoun
 func readCounter(input: URL, original: URL, edited: URL) throws {
   let source = Array(try Data(contentsOf: input))
   let (file, guardBound) = try readCounter(source)
-  let range = guardBound.literal.trimmedByteRange
-  let offset = range.offset
+  let range = guardBound.literal.trimmedRange
+  let offset = range.lowerBound.utf8Offset
   guard guardBound.literal.text == "3", range.length.utf8Length == 1, source[offset] == UInt8(ascii: "3") else {
     throw ReaderError("Expected the guard's 3 at its reported offset")
   }
@@ -101,7 +101,7 @@ func readCounter(input: URL, original: URL, edited: URL) throws {
     throw ReaderError("Replacing the guard changed bytes outside its spelling")
   }
   let (_, newGuard) = try readCounter(editedBytes)
-  guard newGuard.literal.text == "4", newGuard.literal.trimmedByteRange == range else {
+  guard newGuard.literal.text == "4", newGuard.literal.trimmedRange == range else {
     throw ReaderError("The edited module did not reparse with the new guard")
   }
 

@@ -49,7 +49,7 @@ let package = Package(
       name: "TLAPlusParserTest",
       dependencies: [
         "_TLAPlusSyntaxTestSupport", "TLAPlusBasicFormat", "TLAPlusDiagnostics", "TLAPlusIDEUtils", "TLAPlusParser",
-        "TLAPlusParserDiagnostics", "TLAPlusSyntax",
+        "TLAPlusParserDiagnostics", "TLAPlusSyntax", "TLAPlusSyntaxBuilder",
       ],
       exclude: ["Inputs"]
     ),

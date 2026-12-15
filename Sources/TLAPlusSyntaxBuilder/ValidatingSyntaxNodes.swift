@@ -23,17 +23,21 @@ import TLAPlusSyntax
 #endif
 
 extension SyntaxProtocol {
-  /// If `node` has contains no syntax errors, return `node`, otherwise
-  /// throw an error with diagnostics describing the syntax errors.
+  /// Return `node` if it has no syntax errors. Otherwise, throw an error
+  /// with diagnostics describing the syntax errors.
   ///
   /// This allows clients to e.g. write `try DeclSyntax(validating: "VARIABLE x")`
   /// which constructs a ``DeclSyntax`` that's guaranteed to be free of syntax
   /// errors.
   public init(validating node: Self) throws {
-    if node.hasError {
+    // pcal's label rules and TLC's configuration checks run on structurally
+    // complete roots, so their errors don't set the tree's hasError flag.
+    let hasError = node.hasError
+    if hasError || node.kind == .algorithm || node.kind == .configFile {
       let diagnostics = ParseDiagnosticsGenerator.diagnostics(for: node)
-      precondition(!diagnostics.isEmpty)
-      throw SyntaxStringInterpolationDiagnosticError(diagnostics: diagnostics, tree: Syntax(node))
+      if hasError || diagnostics.contains(where: { $0.diagMessage.severity == .error }) {
+        throw SyntaxStringInterpolationDiagnosticError(diagnostics: diagnostics, tree: Syntax(node))
+      }
     }
     self = node
   }

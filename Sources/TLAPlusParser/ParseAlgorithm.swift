@@ -14,99 +14,110 @@
 #endif
 
 extension Parser {
-  /// The UTF-8 offset of the PlusCal algorithm in a `.tla` file, found the way
-  /// pcal's `trans` finds it: the first line that contains `--algorithm`, or
-  /// else `--fair`, and on that line the first such string. `nil` if there is
-  /// none.
+  /// The UTF-8 offset of the PlusCal algorithm in a `.tla` file, or `nil`
+  /// if absent. After excluding an existing translation, pcal's `trans`
+  /// uses the first line with either marker, preferring `--algorithm`
+  /// over `--fair` on that line.
   public static func algorithmOffset(in source: String) -> Int? {
-    var lineStart = source.utf8.startIndex
-    while lineStart < source.utf8.endIndex {
-      let lineEnd = source.utf8[lineStart...].firstIndex(where: { $0 == UInt8(ascii: "\n") }) ?? source.utf8.endIndex
-      let line = source.utf8[lineStart..<lineEnd]
-      for marker in ["--algorithm", "--fair"] {
-        let needle = Array(marker.utf8)
-        var start = line.startIndex
-        while let candidate = line[start...].firstIndex(of: needle[0]) {
-          if line[candidate...].starts(with: needle) {
-            return source.utf8.distance(from: source.utf8.startIndex, to: candidate)
-          }
-          start = line.index(after: candidate)
-        }
-      }
-      lineStart = lineEnd < source.utf8.endIndex ? source.utf8.index(after: lineEnd) : lineEnd
-    }
-    return nil
+    algorithmPlacement(in: source).offset
   }
 
   /// pcal's `trans` checks on where the algorithm sits in a `.tla` file,
   /// made before it parses the algorithm. Returns pcal's message, or `nil`
   /// when the file passes them:
   ///
-  /// - the file has `--algorithm` or `--fair` (see ``algorithmOffset(in:)``);
   /// - a `BEGIN TRANSLATION` line is followed by an `END TRANSLATION` line;
+  /// - the file has `--algorithm` or `--fair` (see ``algorithmOffset(in:)``);
   /// - without a `BEGIN TRANSLATION` line, the comment that holds the
-  ///   algorithm ends (pcal inserts the translation after it).
+  ///   algorithm ends with only whitespace or a line comment after it.
   public static func algorithmPlacementError(in source: String) -> String? {
-    let lines = source.split(separator: "\n", omittingEmptySubsequences: false).map { Array($0.unicodeScalars) }
-    guard let offset = algorithmOffset(in: source) else {
-      return "Beginning of algorithm string --algorithm not found."
-    }
-    if let begin = findTokenPair(lines, from: 0, "BEGIN", "TRANSLATION") {
-      if findTokenPair(lines, from: begin + 1, "END", "TRANSLATION") == nil {
-        return "No line containing `END TRANSLATION"
+    algorithmPlacement(in: source).error
+  }
+
+  private static func algorithmPlacement(in source: String) -> (offset: Int?, error: String?) {
+    // Files.readAllLines recognizes CR, LF and CRLF. Empty lines cannot
+    // contain markers or delimiters. The slices keep original byte offsets
+    // even when we remove the previous translation as trans.java does.
+    var lines = Array(source.utf8).split { $0 == UInt8(ascii: "\r") || $0 == UInt8(ascii: "\n") }
+    let begin = findTokenPair(lines, from: 0, "BEGIN", "TRANSLATION")
+    var error: String?
+    if let begin {
+      if let end = findTokenPair(lines, from: begin + 1, "END", "TRANSLATION") {
+        lines.removeSubrange((begin + 1)..<end)
+      } else {
+        error = "No line containing `END TRANSLATION"
       }
-      return nil
     }
-    // The line and column just after `--algorithm` or `--fair`.
-    let prefix = Array(source.utf8.prefix(offset))
-    var line = prefix.filter { $0 == UInt8(ascii: "\n") }.count
-    let lineStart = prefix.lastIndex(of: UInt8(ascii: "\n")).map { $0 + 1 } ?? 0
-    var column = String(decoding: prefix[lineStart...], as: UTF8.self).unicodeScalars.count
-    column += lines[line][column...].starts(with: "--algorithm".unicodeScalars) ? 11 : 6
+
+    for (number, line) in lines.enumerated() {
+      for marker in ["--algorithm", "--fair"] {
+        guard let offset = index(of: marker, in: line) else { continue }
+        if begin == nil {
+          error = checkCommentEnd(lines[number...], after: offset + marker.utf8.count)
+        }
+        return (offset, error)
+      }
+    }
+    return (nil, error ?? "Beginning of algorithm string --algorithm not found.")
+  }
+
+  /// Without a previous translation, pcal inserts one after the algorithm comment.
+  private static func checkCommentEnd(_ lines: ArraySlice<ArraySlice<UInt8>>, after markerEnd: Int) -> String? {
     var depth = 1
-    while line < lines.count {
-      let text = lines[line]
-      while column < text.count - 1 {
-        if text[column] == "(" && text[column + 1] == "*" {
+    for number in lines.indices {
+      let line = lines[number]
+      var column = number == lines.startIndex ? markerEnd : line.startIndex
+      while column < line.endIndex - 1 {
+        if line[column] == UInt8(ascii: "(") && line[column + 1] == UInt8(ascii: "*") {
           depth += 1
           column += 2
-        } else if text[column] == "*" && text[column + 1] == ")" {
+        } else if line[column] == UInt8(ascii: "*") && line[column + 1] == UInt8(ascii: ")") {
           depth -= 1
           column += 2
           if depth == 0 {
+            let rest = line[column...].drop(while: { $0 <= UInt8(ascii: " ") })
+            if !rest.isEmpty && !rest.starts(with: "\\*".utf8) {
+              return "Text on same line following `*)' that ends the \n   comment containing the algorithm."
+            }
             return nil
           }
         } else {
           column += 1
         }
       }
-      line += 1
-      column = 0
     }
     return "Algorithm not in properly terminated comment"
   }
 
-  /// pcal's `findTokenPair`: the first line at or after `from` with `first`,
-  /// one or more spaces, and `second` (at its first occurrence in the line).
+  private static func index(of word: String, in line: ArraySlice<UInt8>) -> Int? {
+    let target = word.utf8
+    guard let first = target.first else { return nil }
+    var start = line.startIndex
+    while let candidate = line[start...].firstIndex(of: first) {
+      if line[candidate...].starts(with: target) {
+        return candidate
+      }
+      start = candidate + 1
+    }
+    return nil
+  }
+
+  /// pcal's `findTokenPair` compares the first occurrence of each word.
+  /// Its input has passed through `removeTabs`, so a tab counts as spaces.
   private static func findTokenPair(
-    _ lines: [[Unicode.Scalar]],
+    _ lines: [ArraySlice<UInt8>],
     from: Int,
     _ first: String,
     _ second: String
   ) -> Int? {
-    func index(of word: String, in line: [Unicode.Scalar]) -> Int? {
-      let target = Array(word.unicodeScalars)
-      guard line.count >= target.count else { return nil }
-      return (0...(line.count - target.count)).first { Array(line[$0..<$0 + target.count]) == target }
-    }
-    for number in from..<max(from, lines.count) {
+    for number in from..<lines.count {
       let line = lines[number]
       guard let column = index(of: first, in: line) else { continue }
-      var next = column + first.unicodeScalars.count
-      while next < line.count && line[next] == " " {
+      var next = column + first.utf8.count
+      while next < line.endIndex && (line[next] == UInt8(ascii: " ") || line[next] == UInt8(ascii: "\t")) {
         next += 1
       }
-      if next < line.count && index(of: second, in: line) == next {
+      if next < line.endIndex && index(of: second, in: line) == next {
         return number
       }
     }
