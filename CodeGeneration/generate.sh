@@ -7,7 +7,7 @@ trap 'rm -f "$draft" "$draft.formatted"' EXIT
 generate() {
   schema=$1
   dest=$2
-  swift "CodeGeneration/Sources/$schema/main.swift" > "$draft"
+  swift "CodeGeneration/Legacy/$schema/main.swift" > "$draft"
   swift format --configuration .swift-format - < "$draft" > "$draft.formatted"
   case "$mode" in
     --check) diff -u "$dest" "$draft.formatted" ;;
