@@ -107,11 +107,21 @@ extension Parser {
     )
   }
 
-  /// A statement on its own, as for `StmtSyntax("x := 1;")`. The p-syntax is
-  /// assumed, as nothing tells the two apart outside an algorithm.
+  /// A statement on its own, as for `StmtSyntax("x := 1;")`. Use p-syntax
+  /// unless the statement is explicitly enclosed in braces.
   mutating func parseStatement() -> RawStmtSyntax {
     self.enterPlusCal()
-    return self.parsePlusCalStatement()
+    return self.parsePlusCalStatement(standalone: true)
+  }
+
+  /// A braced statement sequence implies c-syntax even without the
+  /// enclosing algorithm header that normally selects the dialect.
+  mutating func parseStandaloneBlockStatement() -> RawBlockStmtSyntax {
+    self.enterPlusCal()
+    let previous = self.plusCalUsesBraces
+    self.plusCalUsesBraces = true
+    defer { self.plusCalUsesBraces = previous }
+    return self.parseBlockStatement()
   }
 
   // MARK: - Declarations
@@ -464,11 +474,11 @@ extension Parser {
 
   /// pcal's `GetStmtSeq`: statements up to `end`, `else`, `elsif` or `or` in
   /// the p-syntax, or `}` in the c-syntax.
-  mutating func parseStatementList() -> RawStmtListSyntax {
+  mutating func parseStatementList(standalone: Bool = false) -> RawStmtListSyntax {
     var statements: [RawStmtSyntax] = []
     var loopProgress = LoopProgressCondition()
     while !self.atStatementListEnd, self.hasProgressed(&loopProgress) {
-      statements.append(self.parsePlusCalStatement())
+      statements.append(self.parsePlusCalStatement(standalone: standalone))
     }
     return RawStmtListSyntax(elements: statements, arena: self.arena)
   }
@@ -511,9 +521,9 @@ extension Parser {
 
   /// pcal's `GetLabel` and `GetStmt` (or `GetCStmtSeq` for a braced
   /// sequence in the c-syntax).
-  mutating func parsePlusCalStatement() -> RawStmtSyntax {
+  mutating func parsePlusCalStatement(standalone: Bool = false) -> RawStmtSyntax {
     guard self.atLabel else {
-      return self.parseUnlabeledStatement()
+      return self.parseUnlabeledStatement(standalone: standalone)
     }
     let label = self.consumeAnyToken()
     let colon = self.consumeAnyToken()
@@ -523,15 +533,15 @@ extension Parser {
         label: label,
         colon: colon,
         fairness: fairness,
-        statement: self.parseUnlabeledStatement(),
+        statement: self.parseUnlabeledStatement(standalone: standalone),
         arena: self.arena
       )
     )
   }
 
-  mutating func parseUnlabeledStatement() -> RawStmtSyntax {
+  mutating func parseUnlabeledStatement(standalone: Bool = false) -> RawStmtSyntax {
     if self.at(.leftBrace) {
-      return RawStmtSyntax(self.parseBlockStatement())
+      return RawStmtSyntax(standalone ? self.parseStandaloneBlockStatement() : self.parseBlockStatement())
     }
     if self.at(.keyword(.if)) {
       return RawStmtSyntax(self.parseIfStatement())
@@ -624,10 +634,11 @@ extension Parser {
 
   /// pcal's `GetCStmtSeq`.
   mutating func parseBlockStatement() -> RawBlockStmtSyntax {
-    let leftBrace = self.consumeAnyToken()
+    let (unexpectedBeforeLeftBrace, leftBrace) = self.expect(.leftBrace)
     let statements = self.parseStatementList()
     let (unexpectedBeforeRightBrace, rightBrace) = self.expect(.rightBrace)
     return RawBlockStmtSyntax(
+      unexpectedBeforeLeftBrace,
       leftBrace: leftBrace,
       statements: statements,
       unexpectedBeforeRightBrace,

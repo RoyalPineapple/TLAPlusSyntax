@@ -437,9 +437,19 @@ class ValidateSyntaxNodes: XCTestCase {
       }
     }
 
+    // Like SwiftSyntax's generic parameters and enum case elements, these
+    // names occur on roots, references, fields and individual bindings.
+    // NamedDecl describes a declaration node with its own name token.
+    let otherNamedNodes: [SyntaxNodeKind] = [
+      .algorithm, .algorithmVariable, .identifierDeclarator, .identifierLHS,
+      .moduleFact, .moduleHeader, .moduleName, .nameClause, .nameElement,
+      .procedureParameter, .recordField, .recordFieldSet, .withBinding,
+    ]
     assertFailuresMatchXFails(
       failures,
-      expectedFailures: []
+      expectedFailures: otherNamedNodes.map {
+        ValidationFailure(node: $0, message: "could conform to trait 'NamedDecl' but does not")
+      }
     )
   }
 

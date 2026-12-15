@@ -69,10 +69,22 @@ public let TRAITS: [Trait] = [
     ]
   ),
   Trait(
+    traitName: "NamedDecl",
+    children: [
+      Child(name: "name", kind: .token(choices: [.token(.identifier)]))
+    ]
+  ),
+  Trait(
     traitName: "Parenthesized",
     children: [
       Child(name: "leftParen", kind: .token(choices: [.token(.leftParen)])),
       Child(name: "rightParen", kind: .token(choices: [.token(.rightParen)])),
+    ]
+  ),
+  Trait(
+    traitName: "WithStatements",
+    children: [
+      Child(name: "statements", kind: .collection(kind: .stmtList, collectionElementName: "Statement", defaultsToEmpty: true))
     ]
   ),
   Trait(
