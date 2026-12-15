@@ -37,11 +37,11 @@ jobs:
         run: |
           set -eu
           cd .build/reference
-          curl -fsSL --retry 3 https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar -o tla2tools.jar
+          curl -fsSL --retry 3 --retry-all-errors https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar -o tla2tools.jar
           echo '936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88  tla2tools.jar' | sha256sum -c -
           snapshots=https://central.sonatype.com/repository/maven-snapshots/org/lamport/tla2tools/1.8.0-SNAPSHOT
-          version=$(curl -fsSL --retry 3 "$snapshots/maven-metadata.xml" | sed -n 's:.*<value>\(.*\)</value>.*:\1:p' | head -1)
-          curl -fsSL --retry 3 "$snapshots/tla2tools-$version.jar" -o tla2tools-newest.jar
+          version=$(curl -fsSL --retry 3 --retry-all-errors "$snapshots/maven-metadata.xml" | sed -n 's:.*<value>\(.*\)</value>.*:\1:p' | head -1)
+          curl -fsSL --retry 3 --retry-all-errors "$snapshots/tla2tools-$version.jar" -o tla2tools-newest.jar
           {
             echo "Newest snapshot: $version"
             sha256sum tla2tools-newest.jar
@@ -54,7 +54,7 @@ jobs:
           status=0
           Tools/SANYComparison/check.sh .build/reference/tla2tools-newest.jar master .build/reference/Examples || status=1
           Tools/TLCConfigComparison/check.sh .build/reference/tla2tools-newest.jar .build/reference/Examples || status=1
-          Tools/PlusCalComparison/check.sh .build/reference/tla2tools-newest.jar || status=1
+          Tools/PlusCalComparison/check.sh .build/reference/tla2tools-newest.jar .build/reference/Examples || status=1
           exit $status
       - name: Compare v1.7.4 with its baselines
         if: always()
@@ -62,5 +62,5 @@ jobs:
           set -u
           status=0
           Tools/SANYComparison/check.sh .build/reference/tla2tools.jar v1.7.4 .build/reference/Examples || status=1
-          Tools/PlusCalComparison/check.sh .build/reference/tla2tools.jar || status=1
+          Tools/PlusCalComparison/check.sh .build/reference/tla2tools.jar .build/reference/Examples || status=1
           exit $status

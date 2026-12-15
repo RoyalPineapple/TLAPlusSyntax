@@ -1,0 +1,13 @@
+# Known differences from pcal.trans (tlaplus master 5e4bb0c) on the PlusCal inputs
+# of the retired 0.1 tests.
+#
+# DefinitionBlock-80c04c0e5d, DefinitionBlocks-DefineBlockMissingValue:
+#   pcal.trans does not parse the TLA+ in a define block; TLAPlusParser parses
+#   it with SANY's grammar. `Missing ==` with no body is a SANY error, so SANY
+#   would also reject the module pcal writes.
+# StatementSequences-WhileAssignmentUnknownTarget: pcal's translator
+#   (PcalTLAGen) rejects an assignment to an undeclared variable. That is name
+#   resolution, which TLAPlusSyntax does not do; the algorithm is well formed.
+DefinitionBlock-80c04c0e5d.tla	ours-rejects
+DefinitionBlocks-DefineBlockMissingValue.tla	ours-rejects
+StatementSequences-WhileAssignmentUnknownTarget.tla	pcal-rejects

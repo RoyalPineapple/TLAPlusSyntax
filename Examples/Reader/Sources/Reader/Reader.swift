@@ -1,8 +1,17 @@
+// Reads the Counter specification that Examples/Counter prints, finds the
+// guard bound with a SyntaxVisitor, changes it with a SyntaxRewriter, and
+// checks that the edit touches only the bound's bytes.
+//
+//   Reader input.tla original-output.tla edited-output.tla
+//   Reader --refinement AbstractCounter.tla ConcreteCounter.tla output-directory
+
 import Foundation
+import TLAPlusDiagnostics
 import TLAPlusParser
+import TLAPlusParserDiagnostics
 import TLAPlusSyntax
 
-private struct ReaderError: Error, CustomStringConvertible {
+struct ReaderError: Error, CustomStringConvertible {
   let description: String
 
   init(_ description: String) {
@@ -10,13 +19,34 @@ private struct ReaderError: Error, CustomStringConvertible {
   }
 }
 
-private final class GuardFinder: SyntaxVisitor {
-  var bounds: [IntegerLiteralExprSyntax] = []
+/// Parses `source` and requires a module named `name` with no diagnostics.
+func parseModule(_ source: [UInt8], named name: String) throws -> SourceFileSyntax {
+  let file = source.withUnsafeBufferPointer { Parser.parse(source: $0) }
+  let diagnostics = ParseDiagnosticsGenerator.diagnostics(for: file)
+  guard diagnostics.isEmpty else {
+    throw ReaderError(DiagnosticsFormatter.annotatedSource(tree: file, diags: diagnostics))
+  }
+  guard file.module.header.name.text == name, file.syntaxTextBytes == source else {
+    throw ReaderError("Expected module \(name) with the input's exact bytes")
+  }
+  return file
+}
+
+/// The names of a module's operator definitions, in order.
+func definitionNames(_ module: ModuleDeclSyntax) -> [String] {
+  module.units.compactMap { unit -> String? in
+    guard case .identifier(let signature) = unit.as(OperatorDeclSyntax.self)?.signature else { return nil }
+    return signature.name.text
+  }
+}
+
+/// Finds the bounds of `count < bound` guards.
+final class GuardFinder: SyntaxVisitor {
+  var bounds: [NumberLiteralExprSyntax] = []
 
   override func visit(_ node: InfixOperatorExprSyntax) -> SyntaxVisitorContinueKind {
-    if node.operator.text == "<", node.leftOperand.expressionKind == .reference,
-      node.leftOperand.tokens().map(\.text) == ["count"],
-      let bound = node.rightOperand.as(IntegerLiteralExprSyntax.self)
+    if node.operator.text == "<", node.leftOperand.trimmedDescription == "count",
+      let bound = node.rightOperand.as(NumberLiteralExprSyntax.self)
     {
       bounds.append(bound)
     }
@@ -24,95 +54,140 @@ private final class GuardFinder: SyntaxVisitor {
   }
 }
 
-private func readCounter(_ source: [UInt8]) throws
-  -> (file: SourceFileSyntax, module: ModuleSyntax, guardBound: IntegerLiteralExprSyntax)
-{
-  let file = Parser.parse(source: source)
-  let module: ModuleSyntax
-  do {
-    module = try file.requireSingleCompleteModule()
-  } catch {
-    let diagnostics = file.diagnostics.map {
-      "\($0.code) at bytes \($0.range.lowerBound)..<\($0.range.upperBound) — \($0.message)"
-    }
-    throw ReaderError(diagnostics.isEmpty ? String(describing: error) : diagnostics.joined(separator: "\n"))
+/// Replaces one node's integer literal, keeping its trivia.
+final class LiteralRewriter: SyntaxRewriter {
+  let target: SyntaxIdentifier
+  let value: Int
+
+  init(target: SyntaxIdentifier, value: Int) {
+    self.target = target
+    self.value = value
+    super.init(viewMode: .sourceAccurate)
   }
-  guard module.name.text == "Counter",
-    module.operatorDeclarations.map(\.name.text) == ["Init", "Next", "TypeOK"]
-  else {
+
+  override func visit(_ node: NumberLiteralExprSyntax) -> ExprSyntax {
+    guard node.id == target else { return ExprSyntax(node) }
+    return ExprSyntax(node.with(\.literal, node.literal.with(\.tokenKind, .integerLiteral(String(value)))))
+  }
+}
+
+func readCounter(_ source: [UInt8]) throws -> (file: SourceFileSyntax, guardBound: NumberLiteralExprSyntax) {
+  let file = try parseModule(source, named: "Counter")
+  guard definitionNames(file.module) == ["Init", "Next", "TypeOK"] else {
     throw ReaderError("Expected Counter with Init, Next and TypeOK definitions")
   }
-  let next = module.operatorDeclarations[1].body
-  let invariant = module.operatorDeclarations[2].body
-  let visitor = GuardFinder(viewMode: .sourceAccurate)
-  visitor.walk(next)
-  guard visitor.bounds.count == 1, let guardBound = visitor.bounds.first,
-    let membership = invariant.as(InfixOperatorExprSyntax.self), membership.operator.text == "\\in",
-    membership.leftOperand.tokens().map(\.text) == ["count"],
-    let range = membership.rightOperand.as(InfixOperatorExprSyntax.self), range.operator.text == "..",
-    range.leftOperand.as(IntegerLiteralExprSyntax.self)?.literal.text == "0",
-    let invariantBound = range.rightOperand.as(IntegerLiteralExprSyntax.self),
-    invariantBound.literal.text == "3", invariantBound.id != guardBound.id
-  else {
-    throw ReaderError("Expected one count guard and a separate TypeOK bound of 3")
+  let finder = GuardFinder(viewMode: .sourceAccurate)
+  finder.walk(file)
+  guard finder.bounds.count == 1, let guardBound = finder.bounds.first else {
+    throw ReaderError("Expected one count guard")
   }
-  return (file, module, guardBound)
+  return (file, guardBound)
+}
+
+func readCounter(input: URL, original: URL, edited: URL) throws {
+  let source = Array(try Data(contentsOf: input))
+  let (file, guardBound) = try readCounter(source)
+  let range = guardBound.literal.trimmedByteRange
+  let offset = range.offset
+  guard guardBound.literal.text == "3", range.length.utf8Length == 1, source[offset] == UInt8(ascii: "3") else {
+    throw ReaderError("Expected the guard's 3 at its reported offset")
+  }
+
+  let changed = LiteralRewriter(target: guardBound.id, value: 4).rewrite(file)
+  let editedBytes = changed.syntaxTextBytes
+  var expected = source
+  expected[offset] = UInt8(ascii: "4")
+  guard editedBytes == expected else {
+    throw ReaderError("Replacing the guard changed bytes outside its spelling")
+  }
+  let (_, newGuard) = try readCounter(editedBytes)
+  guard newGuard.literal.text == "4", newGuard.literal.trimmedByteRange == range else {
+    throw ReaderError("The edited module did not reparse with the new guard")
+  }
+
+  try Data(source).write(to: original, options: .atomic)
+  try Data(editedBytes).write(to: edited, options: .atomic)
+  print("Counter guard changed from 3 to 4 at UTF-8 byte \(offset)")
+}
+
+/// The replacement for `n` in ConcreteCounter's `INSTANCE AbstractCounter WITH n <- e`.
+func substitution(in file: SourceFileSyntax) throws -> ExprSyntax {
+  let instances = file.module.units.compactMap { $0.as(ModuleDefinitionDeclSyntax.self) }
+  guard instances.count == 1, let instantiation = instances.first?.instantiation,
+    instantiation.moduleName.text == "AbstractCounter",
+    let substitutions = instantiation.withClause?.substitutions, substitutions.count == 1,
+    let binding = substitutions.first, binding.target.text == "n",
+    case .expression(let value) = binding.replacement
+  else { throw ReaderError("Expected A == INSTANCE AbstractCounter WITH n <- e") }
+  return value
+}
+
+/// Replaces one expression.
+final class ExpressionRewriter: SyntaxRewriter {
+  let target: SyntaxIdentifier
+  let replacement: ExprSyntax
+
+  init(target: SyntaxIdentifier, replacement: ExprSyntax) {
+    self.target = target
+    self.replacement = replacement
+    super.init(viewMode: .sourceAccurate)
+  }
+
+  override func visitAny(_ node: Syntax) -> Syntax? {
+    guard node.id == target else { return nil }
+    return Syntax(replacement.with(\.leadingTrivia, node.leadingTrivia).with(\.trailingTrivia, node.trailingTrivia))
+  }
+}
+
+func readRefinement(abstract: URL, concrete: URL, output: URL) throws {
+  let specification = try parseModule(Array(try Data(contentsOf: abstract)), named: "AbstractCounter")
+  let implementation = try parseModule(Array(try Data(contentsOf: concrete)), named: "ConcreteCounter")
+  let value = try substitution(in: implementation)
+  guard value.trimmedDescription == "count" else {
+    throw ReaderError("Expected the substitution n <- count")
+  }
+  let shiftedValue = ExprSyntax(
+    InfixOperatorExprSyntax(
+      leftOperand: value.trimmed,
+      operator: .infixOperator("+", leadingTrivia: .space, trailingTrivia: .space),
+      rightOperand: NumberLiteralExprSyntax(literal: .integerLiteral("1"))
+    )
+  )
+  let shifted = ExpressionRewriter(target: value.id, replacement: shiftedValue).rewrite(implementation)
+    .cast(SourceFileSyntax.self)
+  let reparsed = try parseModule(shifted.syntaxTextBytes, named: "ConcreteCounter")
+  guard try substitution(in: reparsed).trimmedDescription == "count + 1" else {
+    throw ReaderError("The shifted substitution did not reparse")
+  }
+
+  for (mode, model) in [("reader-refinement", implementation), ("reader-shifted", shifted)] {
+    let directory = output.appendingPathComponent(mode)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+    for file in [specification, model] {
+      try Data(file.syntaxTextBytes).write(to: directory.appendingPathComponent(file.module.header.name.text + ".tla"))
+    }
+  }
 }
 
 @main
 struct Reader {
   static func main() {
     do {
-      try run(Array(CommandLine.arguments.dropFirst()))
+      let arguments = Array(CommandLine.arguments.dropFirst())
+      let urls = arguments.map { URL(fileURLWithPath: $0).standardizedFileURL.resolvingSymlinksInPath() }
+      if arguments.count == 4, arguments[0] == "--refinement" {
+        try readRefinement(abstract: urls[1], concrete: urls[2], output: urls[3])
+      } else if arguments.count == 3, Set(urls).count == 3 {
+        try readCounter(input: urls[0], original: urls[1], edited: urls[2])
+      } else {
+        throw ReaderError(
+          "Usage: Reader input.tla original-output.tla edited-output.tla\n"
+            + "       Reader --refinement AbstractCounter.tla ConcreteCounter.tla output-directory"
+        )
+      }
     } catch {
       FileHandle.standardError.write(Data("Reader: \(error)\n".utf8))
       exit(EXIT_FAILURE)
     }
-  }
-
-  private static func run(_ arguments: [String]) throws {
-    if arguments.count == 4, arguments.first == "--refinement" {
-      let urls = arguments.dropFirst().map { URL(fileURLWithPath: $0) }
-      try readRefinement(abstract: urls[0], concrete: urls[1], output: urls[2])
-      return
-    }
-    guard arguments.count == 3 else {
-      throw ReaderError("Usage: Reader input.tla original-output.tla edited-output.tla")
-    }
-    let paths = arguments.map {
-      URL(fileURLWithPath: $0).standardizedFileURL.resolvingSymlinksInPath()
-    }
-    guard Set(paths).count == 3 else {
-      throw ReaderError("Input and output paths must be distinct")
-    }
-    let source = Array(try Data(contentsOf: paths[0]))
-    let (file, module, guardBound) = try readCounter(source)
-    let original = file.tokens(viewMode: .sourceAccurate).flatMap { $0.leadingTrivia + $0.spelling }
-    let range = guardBound.literal.trimmedRange
-    let offset = range.lowerBound.utf8Offset
-    guard original == source, file.syntaxTextBytes == source,
-      guardBound.literal.text == "3", range.upperBound.utf8Offset == offset + 1,
-      original.indices.contains(offset), original[offset] == 51
-    else {
-      throw ReaderError("Expected exact input bytes with the guard's 3 at its reported offset")
-    }
-
-    let changed = try module.replacing(guardBound.id, with: .integer(4))
-    let edited = changed.syntaxTextBytes
-    var expected = original
-    expected[offset] = 52
-    guard edited == expected else {
-      throw ReaderError("Replacing the guard changed bytes outside its spelling")
-    }
-    let (_, reparsed, newGuard) = try readCounter(edited)
-    guard newGuard.literal.text == "4", newGuard.id != guardBound.id,
-      newGuard.literal.trimmedRange == range, reparsed.syntaxTextBytes == edited
-    else {
-      throw ReaderError("The edited module did not reparse with the new guard")
-    }
-
-    try Data(original).write(to: paths[1], options: .atomic)
-    try Data(edited).write(to: paths[2], options: .atomic)
-    print("Counter guard changed from 3 to 4 at UTF-8 byte \(offset)")
   }
 }

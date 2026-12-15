@@ -1,0 +1,3 @@
+# Known differences from tla2tools master 5e4bb0c (snapshot 1.8.0-20261215.021118-145) on
+# the configuration files of TLC's tests (tlatools/org.lamport.tlatools/test-model at
+# 5e4bb0c, unchanged). None.

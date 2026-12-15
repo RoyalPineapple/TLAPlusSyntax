@@ -8,9 +8,9 @@
 // See https://swift.org/LICENSE.txt for license information
 // See https://swift.org/CONTRIBUTORS.txt for the list of Swift project authors
 //
+// Adapted for TLAPlusSyntax from swift-syntax 604.0.0.
+//
 //===----------------------------------------------------------------------===//
-
-// TLAPlusSyntax adaptation: internal raw nodes and unexpected tokens.
 
 /// Specifies how missing and unexpected nodes should be handled when traversing
 /// a syntax tree.
@@ -30,15 +30,16 @@ public enum SyntaxTreeViewMode: Sendable {
   case all
 
   /// Returns whether this traversal node should visit `node` or ignore it.
-  func shouldTraverse(node: RawSyntax) -> Bool {
+  @_spi(RawSyntax)
+  public func shouldTraverse(node: RawSyntax) -> Bool {
     switch self {
     case .sourceAccurate:
-      if let tokenView = node.token {
+      if let tokenView = node.tokenView {
         return tokenView.presence == .present
       }
       return true
     case .fixedUp:
-      return node.kind != .unexpectedNodes && node.kind != .token(.unexpected)
+      return node.kind != .unexpectedNodes
     case .all:
       return true
     }

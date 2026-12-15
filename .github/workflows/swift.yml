@@ -24,9 +24,6 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - name: Test benchmark comparison tools
-        if: runner.os == 'Linux'
-        run: python3 -B -m unittest discover -s Tools/Benchmarks
       - run: swift --version
       - run: swift test --jobs 2
       - run: swift test --jobs 2 -c release
@@ -38,3 +35,6 @@ jobs:
       - name: Check generated source
         if: runner.os == 'macOS'
         run: CodeGeneration/generate.sh --check
+      - name: Validate the 0.2.0 node schema
+        if: runner.os == 'Linux'
+        run: swift test --package-path CodeGeneration

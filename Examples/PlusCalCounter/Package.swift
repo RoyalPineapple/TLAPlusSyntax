@@ -11,8 +11,9 @@ let package = Package(
       dependencies: [
         .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
         .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
-        .product(name: "PlusCalSyntax", package: "TLAPlusSyntax"),
-        .product(name: "PlusCalParser", package: "TLAPlusSyntax"),
+        .product(name: "TLAPlusDiagnostics", package: "TLAPlusSyntax"),
+        .product(name: "TLAPlusParserDiagnostics", package: "TLAPlusSyntax"),
+        .product(name: "TLAPlusSyntaxBuilder", package: "TLAPlusSyntax"),
       ]
     )
   ]

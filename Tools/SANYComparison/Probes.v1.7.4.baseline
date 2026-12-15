@@ -1,8 +1,5 @@
-# Known differences on the audit probes in Probes/.
-# U1: SANY counts a character outside the Basic Multilingual Plane as two columns
-#     (UTF-16), so the bullet on line 4 is not aligned; TLAPlusSyntax counts one.
+# Known differences from SANY v1.7.4 on the audit probes in Probes/.
 # UnicodeAnd, UnicodeTuple: the pinned v1.7.4 SANY rejects these Unicode spellings;
 #     newer SANY grammars accept them.
-U1.tla	crossings=1
 UnicodeAnd.tla	sany-rejects
 UnicodeTuple.tla	sany-rejects

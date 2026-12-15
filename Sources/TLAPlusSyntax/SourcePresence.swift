@@ -8,6 +8,8 @@
 // See https://swift.org/LICENSE.txt for license information
 // See https://swift.org/CONTRIBUTORS.txt for the list of Swift project authors
 //
+// Adapted for TLAPlusSyntax from swift-syntax 604.0.0.
+//
 //===----------------------------------------------------------------------===//
 
 /// An indicator of whether a Syntax node was found or written in the source.

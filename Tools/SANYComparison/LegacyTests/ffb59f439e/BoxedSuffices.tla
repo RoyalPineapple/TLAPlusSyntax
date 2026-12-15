@@ -1,0 +1,5 @@
+---- MODULE BoxedSuffices ----
+THEOREM T == TRUE
+<1>a. SUFFICES []ASSUME TRUE []PROVE TRUE
+<1>. QED OBVIOUS
+====

@@ -1,0 +1,11 @@
+# Known differences from SANY v1.7.4 on the modules of the retired 0.1 tests.
+# Each uses a Unicode spelling that the pinned v1.7.4 SANY rejects and newer
+# SANY grammars (the master reference) accept.
+052b35d97c/Brackets.tla	sany-rejects
+378aa5566e/Quantifiers.tla	sany-rejects
+3e5e283f97/Cases.tla	sany-rejects
+7d371abdbf/FunctionBindings.tla	sany-rejects
+ae1926a460/SetBindings.tla	sany-rejects
+aedd357954/Products.tla	sany-rejects
+bcd0ebc197/Aliases.tla	sany-rejects
+f9d6995922/IndexedLocals.tla	sany-rejects

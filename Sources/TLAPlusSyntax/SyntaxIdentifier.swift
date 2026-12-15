@@ -8,9 +8,9 @@
 // See https://swift.org/LICENSE.txt for license information
 // See https://swift.org/CONTRIBUTORS.txt for the list of Swift project authors
 //
+// Adapted for TLAPlusSyntax from swift-syntax 604.0.0.
+//
 //===----------------------------------------------------------------------===//
-
-// TLAPlusSyntax adaptation: Retain revision identity, use Int, omit opaque reconstruction.
 
 /// Provides a stable and unique identity for ``Syntax`` nodes.
 ///
@@ -31,20 +31,24 @@ public struct SyntaxIdentifier: Comparable, Hashable, Sendable {
   /// that live in different processes.
   public struct SyntaxIndexInTree: Hashable, Sendable {
     /// When traversing the syntax tree using a depth-first traversal, the index at which the node will be visited.
-    let indexInTree: Int
+    let indexInTree: UInt32
 
-    init(indexInTree: Int) {
+    init(indexInTree: UInt32) {
       self.indexInTree = indexInTree
     }
 
     /// Converts the ``SyntaxIdentifier/SyntaxIndexInTree`` to an opaque value that can be serialized.
-    /// Use only with a known matching tree.
+    /// The opaque value can be restored to a ``SyntaxIdentifier/SyntaxIndexInTree`` using ``init(fromOpaque:)``.
     ///
     /// - Note: The contents of the opaque value are not specified and clients should not rely on them.
     public func toOpaque() -> UInt64 {
       return UInt64(indexInTree)
     }
 
+    /// Creates a ``SyntaxIdentifier/SyntaxIndexInTree`` from an opaque value obtained using ``toOpaque()``.
+    public init(fromOpaque opaque: UInt64) {
+      self.indexInTree = UInt32(opaque)
+    }
   }
 
   /// Unique value for the root node.
@@ -53,17 +57,34 @@ public struct SyntaxIdentifier: Comparable, Hashable, Sendable {
   /// same instance. This guarantees that the trees with the same 'rootId' have
   /// exact the same structure. But, two trees with exactly the same structure
   /// might still have different 'rootId's.
-  let rootId: Revision
+  let rootId: RawSyntax.ID
 
   /// Unique value for a node within its own tree.
   public let indexInTree: SyntaxIndexInTree
 
-  init(owner: Revision, index: Int) {
-    self.rootId = owner
-    self.indexInTree = SyntaxIndexInTree(indexInTree: index)
-  }
+  /// Forms a ``SyntaxIdentifier`` from an ``SyntaxIdentifier/SyntaxIndexInTree`` inside a ``Syntax`` node that
+  /// constitutes the tree's root.
+  ///
+  /// Returns `nil` if `root` is not the root of a syntax tree or if `indexInTree` points to a node that is not within
+  /// the tree spanned up by `root`.
+  ///
+  /// - Warning: ``SyntaxIdentifier/SyntaxIndexInTree`` is not stable with regard to insertion or deletions of nodes
+  ///   into a syntax tree. There are only two scenarios where it is valid to share ``SyntaxIndexInTree`` between syntax
+  ///   trees with different nodes:
+  ///   (1) If two trees are guaranteed to be exactly the same eg. because they were parsed using the same version of
+  ///       `TLAPlusParser` from the same source code.
+  ///   (2) If a tree was mutated by only replacing tokens with other tokens. No nodes must have been inserted or
+  ///       removed during the process, including tokens that are marked as ``SourcePresence/missing``.
+  public static func fromIndexInTree(
+    _ indexInTree: SyntaxIndexInTree,
+    relativeToRoot root: some SyntaxProtocol
+  ) -> SyntaxIdentifier? {
+    guard !root.hasParent, Int(truncatingIfNeeded: indexInTree.indexInTree) < root.raw.totalNodes else {
+      return nil
+    }
 
-  var index: Int { indexInTree.indexInTree }
+    return SyntaxIdentifier(rootId: root.raw.id, indexInTree: indexInTree)
+  }
 
   /// A ``SyntaxIdentifier`` compares less than another ``SyntaxIdentifier`` if the node at that identifier occurs first
   /// during a depth-first traversal of the tree. This implies that nodes with an earlier ``AbsolutePosition`` also

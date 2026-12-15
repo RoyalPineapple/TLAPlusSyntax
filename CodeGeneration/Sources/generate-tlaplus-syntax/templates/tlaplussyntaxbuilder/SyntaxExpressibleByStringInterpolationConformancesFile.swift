@@ -1,0 +1,38 @@
+//===----------------------------------------------------------------------===//
+//
+// This source file is part of the Swift.org open source project
+//
+// Copyright (c) 2014 - 2023 Apple Inc. and the Swift project authors
+// Licensed under Apache License v2.0 with Runtime Library Exception
+//
+// See https://swift.org/LICENSE.txt for license information
+// See https://swift.org/CONTRIBUTORS.txt for the list of Swift project authors
+//
+// Adapted for TLAPlusSyntax from swift-syntax 604.0.0.
+//
+//===----------------------------------------------------------------------===//
+
+import SyntaxSupport
+import Utils
+
+let syntaxExpressibleByStringInterpolationConformancesFile = SourceFile {
+  importTLAPlusSyntax()
+
+  let typesExpressibleByStringInterpolation =
+    SYNTAX_NODES
+    .filter { $0.parserFunction != nil }
+    .map { $0.kind.syntaxType }
+    // `SyntaxParsable` conformance for collection nodes is hand-written.
+    + ["UnitListSyntax"]
+
+  for type in typesExpressibleByStringInterpolation {
+    "extension \(type): SyntaxExpressibleByStringInterpolation {}"
+    ("""
+    #if compiler(>=6)
+    extension \(type): Swift.ExpressibleByStringInterpolation {}
+    // Work around https://github.com/swiftlang/swift/issues/85153 by restating the implicit conformances.
+    extension \(type): Swift.ExpressibleByStringLiteral, Swift.ExpressibleByExtendedGraphemeClusterLiteral, Swift.ExpressibleByUnicodeScalarLiteral {}
+    #endif
+    """)
+  }
+}
