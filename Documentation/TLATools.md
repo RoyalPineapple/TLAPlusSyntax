@@ -28,8 +28,20 @@ recognizes LF, CRLF and CR and skips those translation lines in place.
 This keeps the marker's UTF-8 offset relative to the original module, even
 when tabs or multibyte characters precede it.
 
-Parse errors use the reference tool's wording (`LexerDiagnosticMessages.swift`,
-`ParserDiagnosticMessages.swift`).
+### Recovery while editing
+
+The reference parsers can stop at an error. The Swift parser must retain
+the original bytes and leave later declarations available to clients.
+
+- If an operand is required and SANY's definition lookahead has marked
+  `x +` followed on the next line by `Good == 42` as an infix definition,
+  recover at `Good`. After a complete expression the multiline infix
+  definition remains valid.
+- In a configuration, a directive keyword can itself be a value. Recover
+  at a line-start keyword followed by a lone name when consuming the
+  keyword would strand that name without a binder. Keep non-identifier
+  tokens in identifier-only slots such as a module scope as unexpected
+  syntax, so printing the tree retains them.
 
 ## Deliberate differences
 

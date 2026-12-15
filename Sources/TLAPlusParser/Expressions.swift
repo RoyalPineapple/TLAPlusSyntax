@@ -30,6 +30,9 @@ extension Parser {
     if let remainingTokens = self.remainingTokensIfMaximumNestingLevelReached() {
       return RawExprSyntax(RawMissingExprSyntax(remainingTokens, placeholder: self.missingToken(.identifier), arena: self.arena))
     }
+    if self.atDefinitionBreak {
+      self.recoverInfixDefinitionBreak()
+    }
     var stack = OperatorStack()
     self.parsePrefixOperators(on: &stack)
     if self.atOpenStart && self.isAboveCurrent {
@@ -95,6 +98,21 @@ extension Parser {
         return false
       }
     }
+  }
+
+  /// When an operand is required, SANY's DEFBREAK before an infix
+  /// definition already means a syntax error. In `X == x +` followed by
+  /// `Good == 42`, recover at Good instead of taking `x + Good` as a
+  /// definition head. A complete preceding expression never gets here.
+  private mutating func recoverInfixDefinitionBreak() {
+    guard self.at(.identifier), self.peek().isInfixOpToken else { return }
+    var lookahead = self.lookahead()
+    lookahead.consumeAnyToken()
+    lookahead.consumeAnyToken()
+    guard lookahead.currentToken.isAtStartOfLine, lookahead.at(.identifier), lookahead.peek(isAt: .defineEquals)
+    else { return }
+    self.consumeDefinitionBreak()
+    self.definitionBreaks.append(lookahead.lexemes.offsetToStart(lookahead.currentToken))
   }
 
   /// SANY's `ExtendableExpr()`. SANY recurses after each infix operator; the

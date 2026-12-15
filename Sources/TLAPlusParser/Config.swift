@@ -31,15 +31,29 @@ extension Parser {
     .POSTCONDITIONS, ._PERIODIC, ._RL_REWARD, ._POSSIBLE, .CHECK_DEADLOCK,
   ]
 
-  var atConfigKeyword: Bool {
-    mutating get {
-    guard self.at(.identifier) || self.at(.keyword(.CONSTANT)) || self.at(.keyword(.CONSTANTS)),
-      let keyword = Keyword(self.currentToken.tokenText)
+  private static func isConfigKeyword(_ token: Lexer.Lexeme) -> Bool {
+    guard token.rawTokenKind == .identifier || token.rawTokenKind == .keyword,
+      let keyword = Keyword(token.tokenText)
     else {
       return false
     }
-    return Self.configKeywords.contains(keyword)
-    }
+    return configKeywords.contains(keyword)
+  }
+
+  var atConfigKeyword: Bool {
+    Self.isConfigKeyword(currentToken)
+  }
+
+  /// In a name or value position ModelConfig accepts even a directive
+  /// keyword. Recover at a new line only when taking it as a value would
+  /// strand a name without a binder, as in `X =` followed by `NEXT Step`.
+  private var startsConfigDirectiveAfterMissingName: Bool {
+    guard currentToken.isAtStartOfLine, atConfigKeyword else { return false }
+    var lookahead = self.lookahead()
+    lookahead.consumeAnyToken()
+    guard lookahead.at(.identifier), !Self.isConfigKeyword(lookahead.currentToken) else { return false }
+    let next = lookahead.peek()
+    return next.rawTokenKind == .endOfFile || Self.isConfigKeyword(next)
   }
 
   /// ModelConfig's `parse`: directives until the end of the file.
@@ -88,13 +102,13 @@ extension Parser {
         )
       )
     case .CHECK_DEADLOCK:
-      let (unexpectedBeforeValue, value) = self.expectConfigName()
+      let (unexpectedBeforeValue, value) = self.expectConfigName(identifierOnly: true)
       return .configCheckDeadlockDirective(
         RawConfigCheckDeadlockDirectiveSyntax(
           unexpected,
           keyword: keywordToken,
           unexpectedBeforeValue,
-          value: value.tokenKind == .identifier ? value : self.missingToken(.identifier),
+          value: value,
           arena: self.arena
         )
       )
@@ -140,8 +154,11 @@ extension Parser {
   /// TLC reads the next token, whatever it is (`tt.image`). A name that is
   /// not an identifier, number, string or operator symbol is unexpected before
   /// a missing name.
-  mutating func expectConfigName() -> (RawUnexpectedNodesSyntax?, RawTokenSyntax) {
-    if self.atConfigName {
+  mutating func expectConfigName(identifierOnly: Bool = false) -> (RawUnexpectedNodesSyntax?, RawTokenSyntax) {
+    if startsConfigDirectiveAfterMissingName {
+      return (nil, self.missingToken(.identifier))
+    }
+    if identifierOnly ? self.at(.identifier) : self.atConfigName {
       return (nil, self.consumeAnyToken())
     }
     if self.at(.endOfFile) || self.atConfigKeyword {
@@ -204,12 +221,12 @@ extension Parser {
 
   mutating func parseConfigModuleScope() -> RawConfigModuleScopeSyntax {
     let leftSquare = self.consumeAnyToken()
-    let (unexpectedBeforeModule, module) = self.expectConfigName()
+    let (unexpectedBeforeModule, module) = self.expectConfigName(identifierOnly: true)
     let (unexpectedBeforeRightSquare, rightSquare) = self.expect(.rightSquare)
     return RawConfigModuleScopeSyntax(
       leftSquare: leftSquare,
       unexpectedBeforeModule,
-      module: module.tokenKind == .identifier ? module : self.missingToken(.identifier),
+      module: module,
       unexpectedBeforeRightSquare,
       rightSquare: rightSquare,
       arena: self.arena
