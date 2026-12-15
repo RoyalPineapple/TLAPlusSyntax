@@ -118,13 +118,16 @@ open class BasicFormat: SyntaxRewriter {
 
   open override func visitPre(_ node: Syntax) {
     if requiresIndent(node) {
+      // A leading bullet sets the column of its list. Inferring the same
+      // indentation for enclosing expressions would collapse distinct levels.
       if let firstToken = node.firstToken(viewMode: viewMode),
+        !isJunctionBullet(firstToken) || node.kind == .conjunctionItemList || node.kind == .disjunctionItemList,
         let tokenIndentation = firstToken.leadingTrivia.indentation(isOnNewline: false),
-        !tokenIndentation.isEmpty,
-        let lastNonUserDefinedIndentation = indentationStack.last(where: { !$0.isUserDefined })?.indentation
+        !tokenIndentation.isEmpty
       {
-        // If the first token in this block is indented, infer the indentation level from it.
-        increaseIndentationLevel(to: lastNonUserDefinedIndentation + tokenIndentation)
+        // Match the indentation applied to the first token in visit(_:).
+        // Its existing spaces already include any enclosing junction columns.
+        increaseIndentationLevel(to: anchorPointIndentation(for: firstToken) + tokenIndentation)
       } else {
         increaseIndentationLevel()
       }
@@ -298,6 +301,8 @@ open class BasicFormat: SyntaxRewriter {
   }
 
   open func requiresWhitespace(between first: TokenSyntax?, and second: TokenSyntax?) -> Bool {
+    // pcal locates the literal marker --algorithm or --fair in module text.
+    if first?.keyPathInParent == \AlgorithmSyntax.dashes { return false }
     switch (first?.tokenKind, second?.tokenKind) {
     case (.bang, _),  // A!B, [f EXCEPT !.a = 1]
       (.endOfFile, _),
@@ -513,19 +518,19 @@ open class BasicFormat: SyntaxRewriter {
     let startsLine = previousTokenWillEndWithNewline || leadingTrivia.contains(where: \.isNewline)
     let endsJunctionListOnNewLine =
       startsLine && previousToken.map { endsJunctionList($0) } == true && !closesBracket(token)
+    if leadingTrivia.indentation(isOnNewline: isInitialToken || previousTokenWillEndWithNewline) == [] {
+      // Record anchors before clearing any columns below. An already
+      // indented bullet must not add its indentation again on the next pass.
+      anchorPoints[token] = currentIndentationLevel
+    }
+
     if startsLine && isJunctionBullet(token) || endsJunctionListOnNewLine {
       // Bullet columns decide which junction list a bullet belongs to, and the
       // column of a token after a junction list decides whether it continues
       // the last item. They are not the user's to keep: they get indented by
       // nesting level below, and later bullets of a list line up with its
-      // first. Without user indentation the token is an anchor point.
+      // first.
       leadingTrivia = leadingTrivia.replacingIndentation(with: [])
-    }
-
-    if leadingTrivia.indentation(isOnNewline: isInitialToken || previousTokenWillEndWithNewline) == [] {
-      // If the token starts on a new line and does not have indentation, this
-      // is the last non-indented token. Store its indentation level.
-      anchorPoints[token] = currentIndentationLevel
     }
 
     if inferInitialTokenIndentation
@@ -593,9 +598,20 @@ open class BasicFormat: SyntaxRewriter {
 
     // Columns that decide the parse are not the user's to keep.
     if endsJunctionListOnNewLine {
-      // A token that ends a junction list goes left of the bullets, at the
-      // enclosing level, or it would continue the last item.
-      leadingTrivia = leadingTrivia.replacingIndentation(with: currentIndentationLevel)
+      // An operator to the right of a completed list would instead belong
+      // to its last item. A user-indented list can be closer to the margin
+      // than the enclosing expression's generated indentation.
+      var indentation = currentIndentationLevel
+      if let previousToken {
+        var node = Syntax(previousToken)
+        while let parent = node.parent, parent.lastToken(viewMode: viewMode) == previousToken {
+          if let limit = junctionBulletIndentation[parent.id], limit.indentationColumn < indentation.indentationColumn {
+            indentation = limit
+          }
+          node = parent
+        }
+      }
+      leadingTrivia = leadingTrivia.replacingIndentation(with: indentation)
     }
     if isJunctionBullet(token), let item = token.parent, let list = item.parent {
       if list.children(viewMode: viewMode).first?.id == item.id {
@@ -636,6 +652,19 @@ open class BasicFormat: SyntaxRewriter {
 }
 
 fileprivate extension Trivia {
+  /// SANY counts tabs to the next eight-column stop.
+  var indentationColumn: Int {
+    var column = 0
+    for piece in pieces {
+      switch piece {
+      case .spaces(let count): column += count
+      case .tabs(let count): column = (column / 8 + count) * 8
+      default: break
+      }
+    }
+    return column
+  }
+
   /// The spaces and tabs at the end of this trivia, which indent the token
   /// that follows it when the trivia ends a line.
   var indentationBeforeToken: Trivia {
