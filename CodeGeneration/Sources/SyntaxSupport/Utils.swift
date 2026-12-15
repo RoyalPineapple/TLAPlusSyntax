@@ -87,6 +87,8 @@ public func swiftStringLiteral(_ value: String) -> String {
     case "\n": result += "\\n"
     case "\r": result += "\\r"
     case "\t": result += "\\t"
+    case _ where scalar.value < 0x20 || scalar.value == 0x7F:
+      result += "\\u{\(String(scalar.value, radix: 16, uppercase: true))}"
     default: result.unicodeScalars.append(scalar)
     }
   }
@@ -104,17 +106,21 @@ extension Collection {
   }
 }
 
-private extension Keyword {
-  static let backticksNeeded: Set<String> = Set(
-    Keyword.allCases.map(\.spec).filter {
-      $0.isLexerClassified || $0.name == "Type" || $0.name == "Protocol"
-    }.map(\.name)
-  )
-}
+// Upstream derives this set from its schema's Swift keywords, the ones the
+// lexer classifies plus `Type` and `Protocol`. TLAPlusSyntax's keyword schema
+// holds TLA+ reserved words, but the generated code is Swift, so the Swift
+// words are listed here.
+private let backticksNeeded: Set<String> = [
+  "Any", "Protocol", "Self", "Type", "as", "associatedtype", "break", "case", "catch", "class", "continue",
+  "default", "defer", "deinit", "do", "else", "enum", "extension", "fallthrough", "false", "fileprivate", "for",
+  "func", "guard", "if", "import", "in", "init", "inout", "internal", "is", "let", "nil", "operator",
+  "precedencegroup", "private", "protocol", "public", "repeat", "rethrows", "return", "self", "static", "struct",
+  "subscript", "super", "switch", "throw", "throws", "true", "try", "typealias", "var", "where", "while",
+]
 
 extension String {
   public var declNameOrVarCallName: Self {
-    if Keyword.backticksNeeded.contains(self) {
+    if backticksNeeded.contains(self) {
       return "`\(self)`"
     } else {
       return self

@@ -38,7 +38,7 @@ public class Trivia {
   public let name: String
 
   /// The doc comment describing the trivia.
-  public let comment: DocComment
+  public let comment: String
 
   /// The characters that make up the trivia.
   public let characters: String?
@@ -83,7 +83,7 @@ public class Trivia {
     traits: TriviaTraits = []
   ) {
     self.name = name
-    self.comment = .docCommentTrivia(from: comment)
+    self.comment = comment
     self.characters = characters
     self.traits = traits
   }

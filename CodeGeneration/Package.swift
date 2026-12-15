@@ -12,8 +12,13 @@ let package = Package(
   platforms: [
     .macOS(.v10_15)
   ],
+  products: [
+    .executable(name: "generate-tlaplus-syntax", targets: ["generate-tlaplus-syntax"])
+  ],
   targets: [
+    .executableTarget(name: "generate-tlaplus-syntax", dependencies: ["SyntaxSupport", "Utils"]),
     .target(name: "SyntaxSupport"),
+    .target(name: "Utils", dependencies: ["SyntaxSupport"]),
     .testTarget(name: "ValidateSyntaxNodes", dependencies: ["SyntaxSupport"]),
   ]
 )

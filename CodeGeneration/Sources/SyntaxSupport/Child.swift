@@ -47,7 +47,9 @@ public enum ChildKind {
     collectionElementName: String? = nil,
     defaultsToEmpty: Bool = false,
     deprecatedCollectionElementName: String? = nil,
-    generateDeprecatedAddFunction: Bool = true
+    // TLAPlusSyntax: false by default. Upstream keeps the deprecated
+    // `add<Element>` functions for API compatibility; a new library has none.
+    generateDeprecatedAddFunction: Bool = false
   )
   /// The child is a token that matches one of the given `choices`.
   /// If `requiresLeadingSpace` or `requiresTrailingSpace` is not `nil`, it

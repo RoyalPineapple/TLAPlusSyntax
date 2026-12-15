@@ -39,7 +39,8 @@ The 0.2.0 port starts from the schema half of [swift-syntax 604.0.0](https://git
 | SyntaxSupport/CommonNodes, DeclNodes, ExprNodes | Replaced by the TLA+ schema, one node per SANY node kind, plus ProofNodes |
 | SyntaxSupport/SyntaxNodeKind, SyntaxNodes | TLA+ kinds; base kinds are `decl`, `expr` and `proof` |
 | SyntaxSupport/TokenSpec, KeywordSpec, Trivia, Traits, BuilderInitializableTypes, ExperimentalFeatures | TLA+ tokens, reserved words, trivia (nested `(* *)`, `\*`, module prose) and traits; no experimental features |
-| generate-swift-syntax, Utils | Not taken yet: ported in phase 3, rewritten with TLAPlusSyntax names |
+| generate-swift-syntax | `generate-tlaplus-syntax`: templates rewritten as text with TLAPlusSyntax names; no swift-argument-parser (reads `CommandLine.arguments`); nodes split into three files by first letter instead of nine; ExperimentalFeatures, Renamed* and DocC index templates not taken |
+| Utils | SwiftSyntaxBuilder replaced by `CodeBuilder.swift` (text builders); `CodeGenerationFormat` replaced by `swift format`; child-history `InitParameterMapping` not taken (no child history) |
 | SyntaxSupport (all files) | No swift-syntax import: `TokenSyntax`, `TypeSyntax` and attribute values are `String`; doc-comment `Trivia` is `DocComment` (Utils.swift) |
 | Tests/ValidateSyntaxNodes | Keyword children are named after the lowercased spelling; expected failures list the TLA+ exceptions |
 
