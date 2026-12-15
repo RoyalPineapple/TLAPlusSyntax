@@ -1,0 +1,7 @@
+# Differences from pcal.trans in the v1.7.4 release only (the drift job), on
+# top of PCalTests.baseline.
+#
+# Github136: the regression test for tlaplus issue 136 (a top-level comma in
+#   INSTANCE ... WITH inside a define block). pcal 1.7.4 has the bug and
+#   rejects it ("Expected end but found ,"); master accepts it, as we do.
+Github136.tla	pcal-rejects

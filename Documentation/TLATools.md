@@ -45,6 +45,11 @@ These change the tree's shape. Only the `ModelConfig` name rule also changes wha
 - PlusCal and `.cfg` files share the TLA+ schema and parser ("one tree, one
   parser"), where the tools have three separate parsers.
 
+Not ported yet: pcal reads `PlusCal options (version 1.5)` from the module and,
+in that mode only, lets a uniprocess algorithm write `fair` before its body.
+TLAPlusParser has no version 1.5 mode, so it rejects `FairSeq` and `FairSeq2`
+of TLC's tests (listed in `PCalTests.baseline`).
+
 ## Tests
 
 The tests are the tools' own, run through ports of their Java harnesses:
@@ -69,7 +74,7 @@ inputs, and require the same acceptance and, for TLA+, the same bracketing:
 | Tool | Inputs |
 |---|---|
 | SANYComparison | Probes, Models, the retired 0.1 test modules, the TLA+ RFC syntax corpus, SANY's syntax corpus, all 420 modules of tlaplus/Examples |
-| PlusCalComparison | Probes, the 0.1 PlusCal inputs, the algorithms in tlaplus/Examples |
+| PlusCalComparison | Probes, the 0.1 PlusCal inputs, the 87 algorithms of TLC's own tests (`test-model/pcal`), the algorithms in tlaplus/Examples |
 | TLCConfigComparison | Probes, the 0.1 `.cfg` inputs, the 618 `.cfg` files of TLC's own tests (`test-model`), all 235 `.cfg` files of tlaplus/Examples |
 
 CI gates on master 5e4bb0c. The non-gating `Reference drift` job compares
