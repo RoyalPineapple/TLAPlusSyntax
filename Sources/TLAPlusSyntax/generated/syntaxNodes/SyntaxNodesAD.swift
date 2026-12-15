@@ -5452,7 +5452,7 @@ public struct ConfigFileSyntax: SyntaxProtocol, SyntaxHashable, _LeafSyntaxNodeP
 ///
 /// ### Children
 ///
-///  - `literal`: (`<identifier>` | `<integerLiteral>` | `<stringLiteral>`)
+///  - `literal`: (`<identifier>` | `<integerLiteral>` | `<stringLiteral>` | `<prefixOperator>` | `<infixOperator>` | `<postfixOperator>`)
 ///
 /// ### Contained in
 ///
@@ -5515,6 +5515,9 @@ public struct ConfigLiteralValueSyntax: SyntaxProtocol, SyntaxHashable, _LeafSyn
   ///  - `<identifier>`
   ///  - `<integerLiteral>`
   ///  - `<stringLiteral>`
+  ///  - `<prefixOperator>`
+  ///  - `<infixOperator>`
+  ///  - `<postfixOperator>`
   public var literal: TokenSyntax {
     get {
       return Syntax(self).child(at: 1)!.cast(TokenSyntax.self)
@@ -5716,7 +5719,7 @@ public struct ConfigModuleScopeSyntax: SyntaxProtocol, SyntaxHashable, _LeafSynt
 /// ### Children
 ///
 ///  - `bang`: `!`?
-///  - `name`: (`<identifier>` | `<integerLiteral>` | `<stringLiteral>`)
+///  - `name`: (`<identifier>` | `<integerLiteral>` | `<stringLiteral>` | `<prefixOperator>` | `<infixOperator>` | `<postfixOperator>`)
 ///
 /// ### Contained in
 ///
@@ -5810,6 +5813,9 @@ public struct ConfigNameComponentSyntax: SyntaxProtocol, SyntaxHashable, _LeafSy
   ///  - `<identifier>`
   ///  - `<integerLiteral>`
   ///  - `<stringLiteral>`
+  ///  - `<prefixOperator>`
+  ///  - `<infixOperator>`
+  ///  - `<postfixOperator>`
   public var name: TokenSyntax {
     get {
       return Syntax(self).child(at: 3)!.cast(TokenSyntax.self)
@@ -5846,7 +5852,7 @@ public struct ConfigNameComponentSyntax: SyntaxProtocol, SyntaxHashable, _LeafSy
 /// ### Children
 ///
 ///  - `directiveSpecifier`: (`INIT` | `NEXT` | `SPECIFICATION` | `VIEW` | `SYMMETRY` | `ALIAS` | `_PERIODIC` | `_RL_REWARD`)
-///  - `name`: (`<identifier>` | `<integerLiteral>` | `<stringLiteral>`)
+///  - `name`: (`<identifier>` | `<integerLiteral>` | `<stringLiteral>` | `<prefixOperator>` | `<infixOperator>` | `<postfixOperator>`)
 ///
 /// ### Contained in
 ///
@@ -5955,6 +5961,9 @@ public struct ConfigNameDirectiveSyntax: SyntaxProtocol, SyntaxHashable, _LeafSy
   ///  - `<identifier>`
   ///  - `<integerLiteral>`
   ///  - `<stringLiteral>`
+  ///  - `<prefixOperator>`
+  ///  - `<infixOperator>`
+  ///  - `<postfixOperator>`
   public var name: TokenSyntax {
     get {
       return Syntax(self).child(at: 3)!.cast(TokenSyntax.self)
@@ -5991,7 +6000,7 @@ public struct ConfigNameDirectiveSyntax: SyntaxProtocol, SyntaxHashable, _LeafSy
 ///
 /// ### Children
 ///
-///  - `name`: (`<identifier>` | `<integerLiteral>` | `<stringLiteral>`)
+///  - `name`: (`<identifier>` | `<integerLiteral>` | `<stringLiteral>` | `<prefixOperator>` | `<infixOperator>` | `<postfixOperator>`)
 ///
 /// ### Contained in
 ///
@@ -6052,6 +6061,9 @@ public struct ConfigNameSyntax: SyntaxProtocol, SyntaxHashable, _LeafSyntaxNodeP
   ///  - `<identifier>`
   ///  - `<integerLiteral>`
   ///  - `<stringLiteral>`
+  ///  - `<prefixOperator>`
+  ///  - `<infixOperator>`
+  ///  - `<postfixOperator>`
   public var name: TokenSyntax {
     get {
       return Syntax(self).child(at: 1)!.cast(TokenSyntax.self)

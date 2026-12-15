@@ -550,11 +550,20 @@ extension ConfigLiteralValueSyntax {
 
     case stringLiteral
 
+    case prefixOperator
+
+    case infixOperator
+
+    case postfixOperator
+
     init?(lexeme: Lexer.Lexeme, experimentalFeatures: Parser.ExperimentalFeatures) {
       switch PrepareForKeywordMatch(lexeme) {
       case TokenSpec(.identifier): self = .identifier
       case TokenSpec(.integerLiteral): self = .integerLiteral
       case TokenSpec(.stringLiteral): self = .stringLiteral
+      case TokenSpec(.prefixOperator): self = .prefixOperator
+      case TokenSpec(.infixOperator): self = .infixOperator
+      case TokenSpec(.postfixOperator): self = .postfixOperator
       default: return nil
       }
     }
@@ -564,6 +573,9 @@ extension ConfigLiteralValueSyntax {
       case TokenSpec(.identifier): self = .identifier
       case TokenSpec(.integerLiteral): self = .integerLiteral
       case TokenSpec(.stringLiteral): self = .stringLiteral
+      case TokenSpec(.prefixOperator): self = .prefixOperator
+      case TokenSpec(.infixOperator): self = .infixOperator
+      case TokenSpec(.postfixOperator): self = .postfixOperator
       default: return nil
       }
     }
@@ -573,6 +585,9 @@ extension ConfigLiteralValueSyntax {
       case .identifier: return .identifier
       case .integerLiteral: return .integerLiteral
       case .stringLiteral: return .stringLiteral
+      case .prefixOperator: return .prefixOperator
+      case .infixOperator: return .infixOperator
+      case .postfixOperator: return .postfixOperator
       }
     }
 
@@ -585,6 +600,9 @@ extension ConfigLiteralValueSyntax {
       case .identifier: return .identifier("")
       case .integerLiteral: return .integerLiteral("")
       case .stringLiteral: return .stringLiteral("")
+      case .prefixOperator: return .prefixOperator("")
+      case .infixOperator: return .infixOperator("")
+      case .postfixOperator: return .postfixOperator("")
       }
     }
   }
@@ -599,11 +617,20 @@ extension ConfigNameComponentSyntax {
 
     case stringLiteral
 
+    case prefixOperator
+
+    case infixOperator
+
+    case postfixOperator
+
     init?(lexeme: Lexer.Lexeme, experimentalFeatures: Parser.ExperimentalFeatures) {
       switch PrepareForKeywordMatch(lexeme) {
       case TokenSpec(.identifier): self = .identifier
       case TokenSpec(.integerLiteral): self = .integerLiteral
       case TokenSpec(.stringLiteral): self = .stringLiteral
+      case TokenSpec(.prefixOperator): self = .prefixOperator
+      case TokenSpec(.infixOperator): self = .infixOperator
+      case TokenSpec(.postfixOperator): self = .postfixOperator
       default: return nil
       }
     }
@@ -613,6 +640,9 @@ extension ConfigNameComponentSyntax {
       case TokenSpec(.identifier): self = .identifier
       case TokenSpec(.integerLiteral): self = .integerLiteral
       case TokenSpec(.stringLiteral): self = .stringLiteral
+      case TokenSpec(.prefixOperator): self = .prefixOperator
+      case TokenSpec(.infixOperator): self = .infixOperator
+      case TokenSpec(.postfixOperator): self = .postfixOperator
       default: return nil
       }
     }
@@ -622,6 +652,9 @@ extension ConfigNameComponentSyntax {
       case .identifier: return .identifier
       case .integerLiteral: return .integerLiteral
       case .stringLiteral: return .stringLiteral
+      case .prefixOperator: return .prefixOperator
+      case .infixOperator: return .infixOperator
+      case .postfixOperator: return .postfixOperator
       }
     }
 
@@ -634,6 +667,9 @@ extension ConfigNameComponentSyntax {
       case .identifier: return .identifier("")
       case .integerLiteral: return .integerLiteral("")
       case .stringLiteral: return .stringLiteral("")
+      case .prefixOperator: return .prefixOperator("")
+      case .infixOperator: return .infixOperator("")
+      case .postfixOperator: return .postfixOperator("")
       }
     }
   }
@@ -727,11 +763,20 @@ extension ConfigNameDirectiveSyntax {
 
     case stringLiteral
 
+    case prefixOperator
+
+    case infixOperator
+
+    case postfixOperator
+
     init?(lexeme: Lexer.Lexeme, experimentalFeatures: Parser.ExperimentalFeatures) {
       switch PrepareForKeywordMatch(lexeme) {
       case TokenSpec(.identifier): self = .identifier
       case TokenSpec(.integerLiteral): self = .integerLiteral
       case TokenSpec(.stringLiteral): self = .stringLiteral
+      case TokenSpec(.prefixOperator): self = .prefixOperator
+      case TokenSpec(.infixOperator): self = .infixOperator
+      case TokenSpec(.postfixOperator): self = .postfixOperator
       default: return nil
       }
     }
@@ -741,6 +786,9 @@ extension ConfigNameDirectiveSyntax {
       case TokenSpec(.identifier): self = .identifier
       case TokenSpec(.integerLiteral): self = .integerLiteral
       case TokenSpec(.stringLiteral): self = .stringLiteral
+      case TokenSpec(.prefixOperator): self = .prefixOperator
+      case TokenSpec(.infixOperator): self = .infixOperator
+      case TokenSpec(.postfixOperator): self = .postfixOperator
       default: return nil
       }
     }
@@ -750,6 +798,9 @@ extension ConfigNameDirectiveSyntax {
       case .identifier: return .identifier
       case .integerLiteral: return .integerLiteral
       case .stringLiteral: return .stringLiteral
+      case .prefixOperator: return .prefixOperator
+      case .infixOperator: return .infixOperator
+      case .postfixOperator: return .postfixOperator
       }
     }
 
@@ -762,6 +813,9 @@ extension ConfigNameDirectiveSyntax {
       case .identifier: return .identifier("")
       case .integerLiteral: return .integerLiteral("")
       case .stringLiteral: return .stringLiteral("")
+      case .prefixOperator: return .prefixOperator("")
+      case .infixOperator: return .infixOperator("")
+      case .postfixOperator: return .postfixOperator("")
       }
     }
   }
@@ -776,11 +830,20 @@ extension ConfigNameSyntax {
 
     case stringLiteral
 
+    case prefixOperator
+
+    case infixOperator
+
+    case postfixOperator
+
     init?(lexeme: Lexer.Lexeme, experimentalFeatures: Parser.ExperimentalFeatures) {
       switch PrepareForKeywordMatch(lexeme) {
       case TokenSpec(.identifier): self = .identifier
       case TokenSpec(.integerLiteral): self = .integerLiteral
       case TokenSpec(.stringLiteral): self = .stringLiteral
+      case TokenSpec(.prefixOperator): self = .prefixOperator
+      case TokenSpec(.infixOperator): self = .infixOperator
+      case TokenSpec(.postfixOperator): self = .postfixOperator
       default: return nil
       }
     }
@@ -790,6 +853,9 @@ extension ConfigNameSyntax {
       case TokenSpec(.identifier): self = .identifier
       case TokenSpec(.integerLiteral): self = .integerLiteral
       case TokenSpec(.stringLiteral): self = .stringLiteral
+      case TokenSpec(.prefixOperator): self = .prefixOperator
+      case TokenSpec(.infixOperator): self = .infixOperator
+      case TokenSpec(.postfixOperator): self = .postfixOperator
       default: return nil
       }
     }
@@ -799,6 +865,9 @@ extension ConfigNameSyntax {
       case .identifier: return .identifier
       case .integerLiteral: return .integerLiteral
       case .stringLiteral: return .stringLiteral
+      case .prefixOperator: return .prefixOperator
+      case .infixOperator: return .infixOperator
+      case .postfixOperator: return .postfixOperator
       }
     }
 
@@ -811,6 +880,9 @@ extension ConfigNameSyntax {
       case .identifier: return .identifier("")
       case .integerLiteral: return .integerLiteral("")
       case .stringLiteral: return .stringLiteral("")
+      case .prefixOperator: return .prefixOperator("")
+      case .infixOperator: return .infixOperator("")
+      case .postfixOperator: return .postfixOperator("")
       }
     }
   }

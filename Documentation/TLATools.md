@@ -27,7 +27,7 @@ Parse errors use the reference tool's wording (`LexerDiagnosticMessages.swift`,
 
 ## Deliberate differences
 
-These change the tree's shape, never what is accepted:
+These change the tree's shape. Only the `ModelConfig` name rule also changes what is accepted:
 
 - `moduleHeader` keeps `----`, `MODULE` and the closing dashes as separate
   tokens; SANY lexes `---- MODULE` as one token.
@@ -37,6 +37,11 @@ These change the tree's shape, never what is accepted:
 - In `[A]_v(x)`, SANY's tree ends the subscript at `v` and drops `(x)`;
   TLAPlusSyntax keeps `v(x)` as an operator application. This is the one
   entry in the master baselines.
+- `ModelConfig` takes whatever token comes next as a name (`tt.image`).
+  TLAPlusSyntax takes identifiers, numbers, strings and operator symbols
+  (`++ <- PlusPlus`, `Plus <- +`), and reports punctuation or a TLA+ keyword
+  in that place as unexpected, so that a name keeps a typed token. No
+  configuration in TLC's tests or tlaplus/Examples uses one.
 - PlusCal and `.cfg` files share the TLA+ schema and parser ("one tree, one
   parser"), where the tools have three separate parsers.
 
@@ -48,6 +53,7 @@ The tests are the tools' own, run through ports of their Java harnesses:
 |---|---|
 | `test/tla2sany/corpus` and `TlaPlusSyntaxCorpusTests`, `TlaPlusParserOutputTranslator`, `test/util/SyntaxCorpusFileParser`, `AstNode` | `Tests/TLAPlusParserTest/TLAPlusSyntaxCorpusTests.swift` and helpers; inputs in `Inputs/tla2sany-corpus`, unchanged |
 | `test/pcal/parser/corpus` and `PlusCalSyntaxCorpusTests`, `PlusCalParserOutputTranslator` | `Tests/TLAPlusParserTest/PlusCalSyntaxCorpusTests.swift`; inputs in `Inputs/pcal-corpus`, unchanged |
+| `test/tlc2/tool/impl/Github1455ModelConfigTest` | `Tests/TLAPlusParserTest/Github1455ModelConfigTests.swift`; a `ConfigFileException` is an error diagnostic on the same line |
 
 SANY's list of expected failures is kept, except "Mistaken Set Filter Tuples
 Test", which TLAPlusSyntax passes (SANY differs only in the kind
@@ -64,7 +70,7 @@ inputs, and require the same acceptance and, for TLA+, the same bracketing:
 |---|---|
 | SANYComparison | Probes, Models, the retired 0.1 test modules, the TLA+ RFC syntax corpus, SANY's syntax corpus, all 420 modules of tlaplus/Examples |
 | PlusCalComparison | Probes, the 0.1 PlusCal inputs, the algorithms in tlaplus/Examples |
-| TLCConfigComparison | Probes, the 0.1 `.cfg` inputs, all 235 `.cfg` files of tlaplus/Examples |
+| TLCConfigComparison | Probes, the 0.1 `.cfg` inputs, the 618 `.cfg` files of TLC's own tests (`test-model`), all 235 `.cfg` files of tlaplus/Examples |
 
 CI gates on master 5e4bb0c. The non-gating `Reference drift` job compares
 against the newest snapshot and the v1.7.4 release. Each `*.baseline` file

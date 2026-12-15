@@ -131,11 +131,15 @@ extension Parser {
   }
 
   var atConfigName: Bool {
-    mutating get { self.at(.identifier) || self.at(.integerLiteral) || self.at(.stringLiteral) }
+    mutating get {
+      self.at(.identifier) || self.at(.integerLiteral) || self.at(.stringLiteral)
+        || self.at(.prefixOperator) || self.at(.infixOperator) || self.at(.postfixOperator)
+    }
   }
 
   /// TLC reads the next token, whatever it is (`tt.image`). A name that is
-  /// not an identifier, number or string is unexpected before a missing name.
+  /// not an identifier, number, string or operator symbol is unexpected before
+  /// a missing name.
   mutating func expectConfigName() -> (RawUnexpectedNodesSyntax?, RawTokenSyntax) {
     if self.atConfigName {
       return (nil, self.consumeAnyToken())

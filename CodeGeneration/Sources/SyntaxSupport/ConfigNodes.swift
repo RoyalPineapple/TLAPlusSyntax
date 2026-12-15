@@ -61,7 +61,7 @@ public let CONFIG_NODES: [Node] = [
       ),
       Child(
         name: "name",
-        kind: .token(choices: [.token(.identifier), .token(.integerLiteral), .token(.stringLiteral)])
+        kind: .token(choices: [.token(.identifier), .token(.integerLiteral), .token(.stringLiteral), .token(.prefixOperator), .token(.infixOperator), .token(.postfixOperator)])
       ),
     ]
   ),
@@ -105,7 +105,7 @@ public let CONFIG_NODES: [Node] = [
     children: [
       Child(
         name: "name",
-        kind: .token(choices: [.token(.identifier), .token(.integerLiteral), .token(.stringLiteral)])
+        kind: .token(choices: [.token(.identifier), .token(.integerLiteral), .token(.stringLiteral), .token(.prefixOperator), .token(.infixOperator), .token(.postfixOperator)])
       )
     ]
   ),
@@ -219,7 +219,7 @@ public let CONFIG_NODES: [Node] = [
       ),
       Child(
         name: "name",
-        kind: .token(choices: [.token(.identifier), .token(.integerLiteral), .token(.stringLiteral)])
+        kind: .token(choices: [.token(.identifier), .token(.integerLiteral), .token(.stringLiteral), .token(.prefixOperator), .token(.infixOperator), .token(.postfixOperator)])
       ),
     ]
   ),
@@ -312,7 +312,7 @@ public let CONFIG_NODES: [Node] = [
     children: [
       Child(
         name: "literal",
-        kind: .token(choices: [.token(.identifier), .token(.integerLiteral), .token(.stringLiteral)])
+        kind: .token(choices: [.token(.identifier), .token(.integerLiteral), .token(.stringLiteral), .token(.prefixOperator), .token(.infixOperator), .token(.postfixOperator)])
       )
     ]
   ),

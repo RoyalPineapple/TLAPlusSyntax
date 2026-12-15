@@ -35,7 +35,10 @@ Tests/TLAPlusParserTest/Inputs/pcal-corpus is test/pcal/parser/corpus,
 unchanged. The corpus harness (AstNode, SyntaxCorpusFileParser,
 SyntaxCorpusRunner) and the SANY and PlusCal output translators in
 Tests/TLAPlusParserTest are ported from test/util and the matching
-*ParserOutputTranslator.java files. MIT License, LICENSES/TLAPlus.txt.
+*ParserOutputTranslator.java files. Tests/TLAPlusParserTest/
+Github1455ModelConfigTests.swift ports test/tlc2/tool/impl/
+Github1455ModelConfigTest.java. Tools/TLCConfigComparison/TLCTests holds the
+.cfg files of test-model, unchanged. MIT License, LICENSES/TLAPlus.txt.
 
 TLA+ Examples
 https://github.com/tlaplus/Examples/tree/c84456b3f5add8b6398872821fd7dd37bc63f1e7

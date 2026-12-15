@@ -909,7 +909,10 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
       verify(
         layout[1],
         as: RawTokenSyntax.self,
-        tokenChoices: [.tokenKind(.identifier), .tokenKind(.integerLiteral), .tokenKind(.stringLiteral)]
+        tokenChoices: [
+          .tokenKind(.identifier), .tokenKind(.integerLiteral), .tokenKind(.stringLiteral), .tokenKind(.prefixOperator),
+          .tokenKind(.infixOperator), .tokenKind(.postfixOperator),
+        ]
       )
     )
 
@@ -955,7 +958,10 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
       verify(
         layout[3],
         as: RawTokenSyntax.self,
-        tokenChoices: [.tokenKind(.identifier), .tokenKind(.integerLiteral), .tokenKind(.stringLiteral)]
+        tokenChoices: [
+          .tokenKind(.identifier), .tokenKind(.integerLiteral), .tokenKind(.stringLiteral), .tokenKind(.prefixOperator),
+          .tokenKind(.infixOperator), .tokenKind(.postfixOperator),
+        ]
       )
     )
 
@@ -988,7 +994,10 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
       verify(
         layout[3],
         as: RawTokenSyntax.self,
-        tokenChoices: [.tokenKind(.identifier), .tokenKind(.integerLiteral), .tokenKind(.stringLiteral)]
+        tokenChoices: [
+          .tokenKind(.identifier), .tokenKind(.integerLiteral), .tokenKind(.stringLiteral), .tokenKind(.prefixOperator),
+          .tokenKind(.infixOperator), .tokenKind(.postfixOperator),
+        ]
       )
     )
 
@@ -1012,7 +1021,10 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
       verify(
         layout[1],
         as: RawTokenSyntax.self,
-        tokenChoices: [.tokenKind(.identifier), .tokenKind(.integerLiteral), .tokenKind(.stringLiteral)]
+        tokenChoices: [
+          .tokenKind(.identifier), .tokenKind(.integerLiteral), .tokenKind(.stringLiteral), .tokenKind(.prefixOperator),
+          .tokenKind(.infixOperator), .tokenKind(.postfixOperator),
+        ]
       )
     )
 
