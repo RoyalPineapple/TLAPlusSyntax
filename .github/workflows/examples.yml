@@ -61,6 +61,8 @@ jobs:
           Tools/ExamplesCorpus/check-in-ci.sh .build/reference/Examples \
             "$PWD/.build/reference/tla2tools.jar" "$JAVA_HOME/bin/java" "$PWD/.build/reference/CommunityModules/modules" \
             "$PWD/.build/reference/community" "$PWD/.build/reference/tlapm/library"
+      - name: Compare Examples parse trees with SANY
+        run: Tools/SANYComparison/check.sh .build/reference/tla2tools.jar v1.7.4 .build/reference/Examples
       - name: Check all pinned TLC configuration files
         shell: bash
         run: |

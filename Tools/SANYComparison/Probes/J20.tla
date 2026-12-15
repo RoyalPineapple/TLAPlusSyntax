@@ -1,0 +1,7 @@
+---- MODULE J20 ----
+EXTENDS Naturals
+CONSTANTS S, P(_)
+VARIABLES a, b, c, d
+E == /\ a \* note
+     /\ b
+====

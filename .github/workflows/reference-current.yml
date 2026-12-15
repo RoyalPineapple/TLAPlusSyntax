@@ -1,0 +1,46 @@
+name: Current reference tools
+# Compares against the rolling tla2tools 1.8.0 build (SANY, pcal.trans and
+# TLC's ModelConfig from tlaplus master). That asset is rebuilt in place, so it
+# cannot be pinned by digest: this job reports drift and does not gate merges.
+# When it fails, check whether the reference changed and update the
+# *.current.baseline files with the reason in their comment header.
+on:
+  pull_request:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  current:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: tlaplus/Examples
+          ref: c84456b3f5add8b6398872821fd7dd37bc63f1e7
+          path: .build/reference/Examples
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Fetch the rolling reference build
+        run: |
+          set -eu
+          curl -fsSL --retry 3 https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar -o .build/reference/tla2tools.jar
+          sha256sum .build/reference/tla2tools.jar | tee -a "$GITHUB_STEP_SUMMARY"
+          unzip -p .build/reference/tla2tools.jar META-INF/MANIFEST.MF | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Compare parse trees with current SANY
+        run: Tools/SANYComparison/check.sh .build/reference/tla2tools.jar current .build/reference/Examples
+      - name: Compare configuration files with current TLC
+        run: Tools/TLCConfigComparison/check.sh .build/reference/tla2tools.jar .build/reference/Examples
+      - name: Compare PlusCal acceptance with current pcal.trans
+        run: Tools/PlusCalComparison/check.sh .build/reference/tla2tools.jar

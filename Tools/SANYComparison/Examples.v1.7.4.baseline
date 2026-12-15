@@ -1,0 +1,13 @@
+# Known differences from SANY's syntax tree on tlaplus/Examples at c84456b.
+# Every entry is a qualified or subexpression chain such as A!B!C or a!2!1!(I):
+# SANY groups it as prefix elements (N_IdPrefixElement "A!", "B!") followed by
+# the last name, while TLAPlusSyntax nests it from the left ((A!B)!C).
+# The operators and operands are the same; only the grouping differs.
+specifications/LoopInvariance/Quicksort.tla	crossings=3
+specifications/byzpaxos/BPConProof.tla	crossings=46
+specifications/byzpaxos/PConProof.tla	crossings=2
+specifications/byzpaxos/VoteProof.tla	crossings=10
+specifications/ewd998/EWD998ChanID.tla	crossings=4
+specifications/ewd998/EWD998ChanID_export.tla	crossings=1
+specifications/ewd998/EWD998_anim.tla	crossings=2
+specifications/lamport_mutex/LamportMutex_proofs.tla	crossings=8
