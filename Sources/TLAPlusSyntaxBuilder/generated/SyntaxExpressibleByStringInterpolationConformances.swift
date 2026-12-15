@@ -59,42 +59,12 @@ extension SourceFileSyntax: Swift.ExpressibleByStringLiteral, Swift.ExpressibleB
 {}
 #endif
 
-extension AccessorDeclListSyntax: SyntaxExpressibleByStringInterpolation {}
+extension UnitListSyntax: SyntaxExpressibleByStringInterpolation {}
 
 #if compiler(>=6)
-extension AccessorDeclListSyntax: Swift.ExpressibleByStringInterpolation {}
+extension UnitListSyntax: Swift.ExpressibleByStringInterpolation {}
 // Work around https://github.com/swiftlang/swift/issues/85153 by restating the implicit conformances.
-extension AccessorDeclListSyntax: Swift.ExpressibleByStringLiteral, Swift.ExpressibleByExtendedGraphemeClusterLiteral,
-  Swift.ExpressibleByUnicodeScalarLiteral
-{}
-#endif
-
-extension AttributeListSyntax: SyntaxExpressibleByStringInterpolation {}
-
-#if compiler(>=6)
-extension AttributeListSyntax: Swift.ExpressibleByStringInterpolation {}
-// Work around https://github.com/swiftlang/swift/issues/85153 by restating the implicit conformances.
-extension AttributeListSyntax: Swift.ExpressibleByStringLiteral, Swift.ExpressibleByExtendedGraphemeClusterLiteral,
-  Swift.ExpressibleByUnicodeScalarLiteral
-{}
-#endif
-
-extension CodeBlockItemListSyntax: SyntaxExpressibleByStringInterpolation {}
-
-#if compiler(>=6)
-extension CodeBlockItemListSyntax: Swift.ExpressibleByStringInterpolation {}
-// Work around https://github.com/swiftlang/swift/issues/85153 by restating the implicit conformances.
-extension CodeBlockItemListSyntax: Swift.ExpressibleByStringLiteral, Swift.ExpressibleByExtendedGraphemeClusterLiteral,
-  Swift.ExpressibleByUnicodeScalarLiteral
-{}
-#endif
-
-extension MemberBlockItemListSyntax: SyntaxExpressibleByStringInterpolation {}
-
-#if compiler(>=6)
-extension MemberBlockItemListSyntax: Swift.ExpressibleByStringInterpolation {}
-// Work around https://github.com/swiftlang/swift/issues/85153 by restating the implicit conformances.
-extension MemberBlockItemListSyntax: Swift.ExpressibleByStringLiteral, Swift
-    .ExpressibleByExtendedGraphemeClusterLiteral, Swift.ExpressibleByUnicodeScalarLiteral
+extension UnitListSyntax: Swift.ExpressibleByStringLiteral, Swift.ExpressibleByExtendedGraphemeClusterLiteral, Swift
+    .ExpressibleByUnicodeScalarLiteral
 {}
 #endif

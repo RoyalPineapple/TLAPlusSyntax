@@ -16,7 +16,12 @@ let package = Package(
     .library(name: "TLCParser", targets: ["TLCParser"]),
   ],
   targets: [
-    .target(name: "TLAPlusSyntaxBuilder", dependencies: ["TLAPlusSyntax", "TLAPlusParser"]),
+    .target(
+      name: "TLAPlusSyntaxBuilder",
+      dependencies: [
+        "TLAPlusBasicFormat", "TLAPlusParser", "TLAPlusDiagnostics", "TLAPlusParserDiagnostics", "TLAPlusSyntax",
+      ]
+    ),
     .target(name: "_TLAPlusSyntaxCShims"),
     .target(name: "TLAPlusDiagnostics", dependencies: ["TLAPlusSyntax"]),
     .target(name: "TLAPlusSyntax", dependencies: ["_TLAPlusSyntaxCShims"]),

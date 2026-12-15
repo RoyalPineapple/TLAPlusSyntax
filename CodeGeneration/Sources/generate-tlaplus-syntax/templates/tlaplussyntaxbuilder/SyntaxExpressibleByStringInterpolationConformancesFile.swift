@@ -23,12 +23,7 @@ let syntaxExpressibleByStringInterpolationConformancesFile = SourceFile {
     .filter { $0.parserFunction != nil }
     .map { $0.kind.syntaxType }
     // `SyntaxParsable` conformance for collection nodes is hand-written.
-    + [
-      "AccessorDeclListSyntax",
-      "AttributeListSyntax",
-      "CodeBlockItemListSyntax",
-      "MemberBlockItemListSyntax",
-    ]
+    + ["UnitListSyntax"]
 
   for type in typesExpressibleByStringInterpolation {
     "extension \(type): SyntaxExpressibleByStringInterpolation {}"

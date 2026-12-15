@@ -55,6 +55,15 @@ open class BasicFormat: SyntaxRewriter {
   /// This is used as a reference-point to indent user-indented code.
   private var anchorPoints: [TokenSyntax: Trivia] = [:]
 
+  /// For every junction list whose first bullet starts a line, that bullet's
+  /// indentation.
+  ///
+  /// TLA+ reads a conjunction or disjunction list by the columns of its
+  /// bullets, so every later bullet that starts a line gets exactly this
+  /// indentation. Keeping user indentation relative to an anchor point, as
+  /// for other tokens, would change the meaning when the first bullet moves.
+  private var junctionBulletIndentation: [SyntaxIdentifier: Trivia] = [:]
+
   /// The previously visited token. This is faster than accessing
   /// `token.previousToken` inside `visit(_:TokenSyntax)`. `nil` if no token has
   /// been visited yet.
@@ -79,6 +88,7 @@ open class BasicFormat: SyntaxRewriter {
   func reset() {
     indentationStack = [indentationStack.first!]
     anchorPoints = [:]
+    junctionBulletIndentation = [:]
     previousToken = nil
   }
 
@@ -128,6 +138,15 @@ open class BasicFormat: SyntaxRewriter {
   }
 
   // MARK: - Helper functions
+
+  private func isJunctionBullet(_ token: TokenSyntax) -> Bool {
+    switch token.tokenKind {
+    case .conjunctionBullet, .disjunctionBullet:
+      return true
+    default:
+      return false
+    }
+  }
 
   private func childrenSeparatedByNewline(_ node: Syntax) -> Bool {
     switch node.kind {
@@ -232,6 +251,16 @@ open class BasicFormat: SyntaxRewriter {
   }
 
   open func requiresNewline(between first: TokenSyntax?, and second: TokenSyntax?) -> Bool {
+    if let first, let second, isJunctionBullet(first), isJunctionBullet(second),
+      let junction = second.parent?.parent?.parent, junction.parent?.id == first.parent?.id
+    {
+      // A junction list that is a whole item of another starts on its
+      // bullet's line: `\/ /\ a`. When the inner list is only the start of
+      // the item, as in `/\ /\ a /\ b => c`, it goes on its own line, so
+      // that the token after it can start a line between the two bullet
+      // columns.
+      return false
+    }
     if let second {
       var ancestor: Syntax = Syntax(second)
       while let parent = ancestor.parent {
@@ -300,8 +329,15 @@ open class BasicFormat: SyntaxRewriter {
         return false
       }
     case (.prefixOperator(let text), _):
-      // `~x`, `[]P`, `-x`; but `ENABLED A`, `SUBSET S`.
-      return text.first?.isLetter ?? false
+      // `~x`, `[]P`, `-x`; but `ENABLED A`, `SUBSET S`, and `- -x`, where
+      // `--x` would lex as another operator.
+      if text.first?.isLetter ?? false {
+        return true
+      }
+      guard let next = second?.text.first else {
+        return false
+      }
+      return !(next.isLetter || next.isNumber || "_({[\"".contains(next))
     case (_, .leftParen):
       switch second?.keyPathInParent {
       case \ArgumentClauseSyntax.leftParen,  // F(x)
@@ -474,6 +510,18 @@ open class BasicFormat: SyntaxRewriter {
       }
     }
 
+    let startsLine = previousTokenWillEndWithNewline || leadingTrivia.contains(where: \.isNewline)
+    let endsJunctionListOnNewLine =
+      startsLine && previousToken.map { endsJunctionList($0) } == true && !closesBracket(token)
+    if startsLine && isJunctionBullet(token) || endsJunctionListOnNewLine {
+      // Bullet columns decide which junction list a bullet belongs to, and the
+      // column of a token after a junction list decides whether it continues
+      // the last item. They are not the user's to keep: they get indented by
+      // nesting level below, and later bullets of a list line up with its
+      // first. Without user indentation the token is an anchor point.
+      leadingTrivia = leadingTrivia.replacingIndentation(with: [])
+    }
+
     if leadingTrivia.indentation(isOnNewline: isInitialToken || previousTokenWillEndWithNewline) == [] {
       // If the token starts on a new line and does not have indentation, this
       // is the last non-indented token. Store its indentation level.
@@ -508,6 +556,11 @@ open class BasicFormat: SyntaxRewriter {
     // and indent the token relative to that anchor point.
     if leadingTrivia.containsIndentation(isOnNewline: previousTokenWillEndWithNewline) {
       leadingTriviaIndentation = anchorPointIndentation(for: token)
+    } else if isInitialToken {
+      // Nothing precedes the first token to nest under. A TLA+ junction list
+      // indents its own bullets, so without this a formatted junction would
+      // start indented.
+      leadingTriviaIndentation = indentationStack.first!.indentation
     } else {
       leadingTriviaIndentation = currentIndentationLevel
     }
@@ -538,6 +591,32 @@ open class BasicFormat: SyntaxRewriter {
       isBeforeNewline: nextTokenWillStartWithNewline
     )
 
+    // Columns that decide the parse are not the user's to keep.
+    if endsJunctionListOnNewLine {
+      // A token that ends a junction list goes left of the bullets, at the
+      // enclosing level, or it would continue the last item.
+      leadingTrivia = leadingTrivia.replacingIndentation(with: currentIndentationLevel)
+    }
+    if isJunctionBullet(token), let item = token.parent, let list = item.parent {
+      if list.children(viewMode: viewMode).first?.id == item.id {
+        if startsLine {
+          let indentation = isInitialToken ? indentationStack.first!.indentation : currentIndentationLevel
+          leadingTrivia = leadingTrivia.replacingIndentation(with: indentation)
+          junctionBulletIndentation[list.id] = indentation
+        } else if let previousToken, isJunctionBullet(previousToken),
+          let outerList = previousToken.parent?.parent,
+          let outerIndentation = junctionBulletIndentation[outerList.id]
+        {
+          // `\/ /\ a`: the inner bullets line up after the outer bullet.
+          let gap = previousToken.trailingTrivia.isEmpty ? 1 : previousToken.trailingTrivia.sourceLength.utf8Length
+          junctionBulletIndentation[list.id] =
+            outerIndentation + .spaces(previousToken.text.utf16.count + gap)
+        }
+      } else if startsLine, let indentation = junctionBulletIndentation[list.id] {
+        leadingTrivia = leadingTrivia.replacingIndentation(with: indentation)
+      }
+    }
+
     var result = token.detached
     if leadingTrivia != result.leadingTrivia {
       result = result.with(\.leadingTrivia, leadingTrivia)
@@ -553,5 +632,25 @@ open class BasicFormat: SyntaxRewriter {
       result = result.with(\.presence, transformedTokenPresence)
     }
     return result
+  }
+}
+
+fileprivate extension Trivia {
+  /// The spaces and tabs at the end of this trivia, which indent the token
+  /// that follows it when the trivia ends a line.
+  var indentationBeforeToken: Trivia {
+    Trivia(pieces: Array(pieces.reversed().prefix(while: \.isSpaceOrTab).reversed()))
+  }
+
+  /// This trivia with its trailing spaces and tabs replaced by `indentation`.
+  ///
+  /// The token then starts at the column `indentation` gives, so a block
+  /// comment on the token's line moves to a line of its own.
+  func replacingIndentation(with indentation: Trivia) -> Trivia {
+    var kept = Array(pieces.reversed().drop(while: \.isSpaceOrTab).reversed())
+    if let lastNewline = kept.lastIndex(where: \.isNewline), kept[(lastNewline + 1)...].contains(where: { !$0.isWhitespace }) {
+      kept.append(.newlines(1))
+    }
+    return Trivia(pieces: kept + indentation.pieces)
   }
 }
