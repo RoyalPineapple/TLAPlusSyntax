@@ -18,7 +18,7 @@
 @_spi(RawSyntax) import TLAPlusSyntax
 #endif
 
-/// The parser can skip a complete outer module unit only when its input
+/// The parser can skip a complete module unit only when its input
 /// context matches. All offsets are relative to the start of its leading
 /// trivia so that edits before the unit can shift it.
 struct IncrementalUnit: Sendable {
@@ -63,6 +63,9 @@ extension Parser {
       // Keep the *original* inspected range even though this parse skipped
       // the scan. The next edit may touch a token beyond the reused unit.
       lookaheadRanges.units[node.raw.id] = entry
+      if let module = RawModuleDeclSyntax(node.raw), let parseLookup {
+        lookaheadRanges.retainNestedUnits(of: module, from: parseLookup.transition.previousIncrementalParseResult.lookaheadRanges)
+      }
       lexemes.lookaheadTracker.pointee.recordFurthestOffset(offset + entry.lookaheadLength)
       parseLookup?.reusedCallback?(node)
       return unit
@@ -92,6 +95,21 @@ extension Parser {
       lastToken: .init(currentToken.cursor)
     )
     return unit
+  }
+}
+
+extension LookaheadRanges {
+  // A later edit may invalidate a reused module while leaving its inner
+  // declarations untouched. Keep their original relative lookahead too.
+  fileprivate mutating func retainNestedUnits(of module: RawModuleDeclSyntax, from previous: LookaheadRanges) {
+    for unit in module.units.elements {
+      if let entry = previous.units[unit.raw.id] {
+        units[unit.raw.id] = entry
+      }
+      if let nested = RawModuleDeclSyntax(unit.raw) {
+        retainNestedUnits(of: nested, from: previous)
+      }
+    }
   }
 }
 

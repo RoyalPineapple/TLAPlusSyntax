@@ -117,9 +117,6 @@ public struct Parser {
   /// See comments in ``IncrementalParseLookup``
   var parseLookup: IncrementalParseLookup?
 
-  /// Only the incremental source-file entry points need to build a reuse table.
-  var recordUnitRanges = false
-
   /// See comments in ``LookaheadRanges``
   public internal(set) var lookaheadRanges = LookaheadRanges()
 
