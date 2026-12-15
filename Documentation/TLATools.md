@@ -95,6 +95,13 @@ inputs, and require the same acceptance and, for TLA+, the same bracketing:
 | PlusCalComparison | Probes, the 0.1 PlusCal inputs, the 87 algorithms of TLC's own tests (`test-model/pcal`), the algorithms in tlaplus/Examples |
 | TLCConfigComparison | Probes, the 0.1 `.cfg` inputs, the 618 `.cfg` files of TLC's own tests (`test-model`), all 235 `.cfg` files of tlaplus/Examples |
 
+The [first-error comparison](../Tools/DiagnosticComparison) also checks
+selected error messages, lines and token ranges. It records the native
+coordinates alongside UTF-8 offsets where available. For example, SANY
+highlights a closing parenthesis after a missing operand. Swift can report
+the insertion point before that token. The report distinguishes these
+ranges even when they start at the same byte.
+
 CI gates on master 5e4bb0c. The non-gating `Reference drift` job compares
 against the newest snapshot and the v1.7.4 release. Each `*.baseline` file
 lists the known differences with their reasons; v1.7.4 baselines record what
