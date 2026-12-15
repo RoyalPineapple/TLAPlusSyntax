@@ -1,0 +1,10 @@
+# Known differences from pcal.trans (tla2tools v1.7.4 and the rolling 1.8.0
+# build of 2026-12-15 agree). PlusCalParser accepts these; pcal.trans rejects
+# them. All four are label rules from ParseAlgorithm (PlusCal manual 3.7):
+# a variable assigned twice in one step, a while not preceded by a label, a
+# procedure body that can fall off its end, and a statement after goto with
+# no label.
+DoubleAssign.tla	pcal-rejects
+NoLabelWhile.tla	pcal-rejects
+ProcNoReturn.tla	pcal-rejects
+StmtAfterGoto.tla	pcal-rejects

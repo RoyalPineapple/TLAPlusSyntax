@@ -1,0 +1,7 @@
+# Known differences from the rolling tla2tools 1.8.0 build (SANY master 5e4bb0c on 2026-12-15)
+# on tlaplus/Examples at c84456b.
+# A!B!C chains: grouping only, as in Examples.v1.7.4.baseline.
+# KVsnap, LevelSpec, AllocatorImplementation: current SANY reports a precedence
+# conflict between a prefix operator (SUBSET, UNION) and an infix operator of
+# overlapping precedence, such as `SUBSET Key \ {{}}`. v1.7.4 accepted these, and
+# so does TLAPlusSyntax. tlaplus/Examples master has since added parentheses.

@@ -1,0 +1,5 @@
+# Known differences from the rolling tla2tools 1.8.0 build (2026-12-15) on
+# tlaplus/Examples at c84456b. TLC rejects `NULL = -1` (no negative literals in
+# a cfg); TLCSyntax accepts it.
+specifications/Disruptor/APDisruptor_MPMC.cfg	tlc-rejects
+specifications/Disruptor/APDisruptor_SPMC.cfg	tlc-rejects

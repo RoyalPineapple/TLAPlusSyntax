@@ -1,0 +1,7 @@
+# Known differences on Tools/Conformance/Models.
+# ArgumentSelector, NumericSelector: the A!B!C chain grouping described in Examples.baseline.
+# NamedFrameCalls: in `[A]_V(x)` SANY's tree ends the subscript at V and keeps no
+# node for `(x)`; its semantic tree is [A]_V. TLAPlusSyntax reads the frame as V(x).
+ArgumentSelector.tla	crossings=1
+NamedFrameCalls.tla	crossings=2
+NumericSelector.tla	crossings=1
