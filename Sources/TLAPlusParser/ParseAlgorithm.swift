@@ -24,8 +24,13 @@ extension Parser {
       let lineEnd = source.utf8[lineStart...].firstIndex(where: { $0 == UInt8(ascii: "\n") }) ?? source.utf8.endIndex
       let line = source.utf8[lineStart..<lineEnd]
       for marker in ["--algorithm", "--fair"] {
-        if let found = line.firstRange(of: marker.utf8) {
-          return source.utf8.distance(from: source.utf8.startIndex, to: found.lowerBound)
+        let needle = Array(marker.utf8)
+        var start = line.startIndex
+        while let candidate = line[start...].firstIndex(of: needle[0]) {
+          if line[candidate...].starts(with: needle) {
+            return source.utf8.distance(from: source.utf8.startIndex, to: candidate)
+          }
+          start = line.index(after: candidate)
         }
       }
       lineStart = lineEnd < source.utf8.endIndex ? source.utf8.index(after: lineEnd) : lineEnd
