@@ -1,0 +1,4 @@
+---- MODULE BrokenPremise ----
+THEOREM T == ASSUME ASSUME TRUE PROVE , TRUE PROVE TRUE
+After == 42
+====

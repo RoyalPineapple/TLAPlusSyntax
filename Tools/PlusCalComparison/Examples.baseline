@@ -1,0 +1,8 @@
+# Known differences from pcal.trans (tlaplus master 5e4bb0c) on the algorithms
+# in tlaplus/Examples.
+#
+# pcal.trans only tokenizes the TLA+ expressions in an algorithm; TLAPlusParser
+# parses them with SANY's grammar. SANY master rejects `SUBSET Key \ { {} }`
+# (prefix SUBSET as an operand of \), so it also rejects the translation pcal
+# writes into this module, and TLAPlusParser agrees with SANY there.
+specifications/KeyValueStore/KVsnap.tla	ours-rejects

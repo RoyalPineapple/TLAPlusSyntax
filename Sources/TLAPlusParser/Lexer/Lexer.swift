@@ -8,13 +8,14 @@
 // See https://swift.org/LICENSE.txt for license information
 // See https://swift.org/CONTRIBUTORS.txt for the list of Swift project authors
 //
+// Adapted for TLAPlusSyntax from swift-syntax 604.0.0.
+//
 //===----------------------------------------------------------------------===//
 
-// Adapted from SwiftParser at 51d9b4a7 for TLA+ tokenization.
-
-/// A lexical analyzer for the TLA+ programming language.
+/// A lexical analyzer for the Swift programming language.
 ///
 /// - Seealso: ``Lexer/Lexeme``
 /// - Seealso: ``Lexer/Cursor``
-package enum Lexer {
+@_spi(Testing)
+public enum Lexer {
 }

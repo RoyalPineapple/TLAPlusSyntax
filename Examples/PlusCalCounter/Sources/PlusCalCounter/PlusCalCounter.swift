@@ -1,10 +1,17 @@
-import Foundation
-import PlusCalParser
-import PlusCalSyntax
-import TLAPlusParser
-import TLAPlusSyntax
+// Builds, inspects and edits a PlusCal counting loop.
+//
+//   PlusCalCounter construct output.tla
+//   PlusCalCounter inspect input.tla              prints a JSON report
+//   PlusCalCounter rename-label input.tla output.tla
 
-private struct CounterError: Error, CustomStringConvertible {
+import Foundation
+import TLAPlusDiagnostics
+import TLAPlusParser
+import TLAPlusParserDiagnostics
+import TLAPlusSyntax
+import TLAPlusSyntaxBuilder
+
+struct CounterError: Error, CustomStringConvertible {
   let description: String
 
   init(_ description: String) {
@@ -12,19 +19,111 @@ private struct CounterError: Error, CustomStringConvertible {
   }
 }
 
-private struct Inspection: Encodable {
-  struct Diagnostic: Encodable {
-    let code: String
-    let range: [Int]
-  }
-
+struct Inspection: Encodable {
+  /// `"C"` for the brace syntax, `"P"` for `begin`/`end algorithm`.
   let dialect: String?
+  /// Whether the algorithm starts with `--fair`.
   let fair: Bool?
+  /// The shape of the sole statement: `"skip"` or `"while <condition> do skip"`.
   let body: String?
   let algorithmName: String?
+  /// The sole statement's label.
   let label: String?
-  let translationStatus: String
-  let diagnostics: [Diagnostic]
+  /// Whether the file has `BEGIN TRANSLATION` and `END TRANSLATION` lines.
+  let translation: Bool
+  /// pcal's placement error, then the parser's and pcal's diagnostics.
+  let errors: [String]
+}
+
+/// A file's algorithm, parsed from where pcal's `trans` finds it.
+func parseAlgorithm(in source: String) -> AlgorithmSyntax? {
+  guard let offset = Parser.algorithmOffset(in: source) else { return nil }
+  let utf8 = source.utf8
+  return Parser.parseAlgorithm(source: String(decoding: utf8[utf8.index(utf8.startIndex, offsetBy: offset)...], as: UTF8.self))
+}
+
+/// A statement list's statements, with C-syntax `{ ... }` blocks opened.
+func openedStatements(_ list: StmtListSyntax) -> [StmtSyntax] {
+  list.flatMap { statement in
+    statement.as(BlockStmtSyntax.self).map { openedStatements($0.statements) } ?? [statement]
+  }
+}
+
+func hasTranslation(_ source: String) -> Bool {
+  let lines = source.split(whereSeparator: \.isNewline)
+  guard let begin = lines.firstIndex(where: { $0.contains("BEGIN TRANSLATION") }) else { return false }
+  return lines[begin...].contains { $0.contains("END TRANSLATION") }
+}
+
+func inspect(_ source: String) -> Inspection {
+  var errors: [String] = []
+  if let placement = Parser.algorithmPlacementError(in: source) {
+    errors.append(placement)
+  }
+  guard let algorithm = parseAlgorithm(in: source) else {
+    return Inspection(
+      dialect: nil, fair: nil, body: nil, algorithmName: nil, label: nil,
+      translation: hasTranslation(source), errors: errors
+    )
+  }
+  errors += ParseDiagnosticsGenerator.diagnostics(for: algorithm).map(\.message)
+
+  let statements = algorithm.body?.statements ?? []
+  let sole = statements.count == 1 ? statements.first : nil
+  let labeled = sole?.as(LabeledStmtSyntax.self)
+  var body: String?
+  if let statement = labeled?.statement ?? sole {
+    if statement.is(SkipStmtSyntax.self) {
+      body = "skip"
+    } else if let loop = statement.as(WhileStmtSyntax.self), openedStatements(loop.statements).count == 1,
+      openedStatements(loop.statements).first?.is(SkipStmtSyntax.self) == true
+    {
+      body = "while " + loop.condition.trimmedDescription + " do skip"
+    }
+  }
+  return Inspection(
+    dialect: algorithm.leftBrace == nil ? "P" : "C",
+    fair: algorithm.fairKeyword != nil,
+    body: body,
+    algorithmName: algorithm.name.text,
+    label: labeled?.label.text,
+    translation: hasTranslation(source),
+    errors: errors
+  )
+}
+
+/// Renames a PlusCal label where it labels a statement, keeping its trivia.
+final class LabelRenamer: SyntaxRewriter {
+  let from: String
+  let to: String
+
+  init(from: String, to: String) {
+    self.from = from
+    self.to = to
+    super.init(viewMode: .sourceAccurate)
+  }
+
+  override func visit(_ node: LabeledStmtSyntax) -> StmtSyntax {
+    let node = super.visit(node).cast(LabeledStmtSyntax.self)
+    guard node.label.text == from else { return StmtSyntax(node) }
+    return StmtSyntax(node.with(\.label, node.label.with(\.tokenKind, .identifier(to))))
+  }
+}
+
+/// Requires the Counter loop: `count` from 0, `Label: while (count < 3) { count := count + 1; }`.
+func verifyCounter(_ algorithm: AlgorithmSyntax, label: String) throws {
+  let variables = algorithm.variables?.variables
+  guard algorithm.name.text == "CounterPCal", !algorithm.hasError,
+    variables?.count == 1, let variable = variables?.first, variable.name.text == "count",
+    variable.initialValue?.trimmedDescription == "0",
+    algorithm.body?.statements.count == 1,
+    let start = algorithm.body?.statements.first?.as(LabeledStmtSyntax.self), start.label.text == label,
+    let loop = start.statement.as(WhileStmtSyntax.self), loop.condition.trimmedDescription == "count < 3",
+    openedStatements(loop.statements).count == 1, let assignment = openedStatements(loop.statements).first?.as(AssignmentStmtSyntax.self),
+    assignment.assignments.trimmedDescription == "count := count + 1"
+  else {
+    throw CounterError("The algorithm does not describe the expected Counter loop and assignment")
+  }
 }
 
 @main
@@ -38,14 +137,16 @@ struct PlusCalCounter {
     }
   }
 
-  private static func run(_ arguments: [String]) throws {
+  static func run(_ arguments: [String]) throws {
+    let urls = arguments.dropFirst().map { URL(fileURLWithPath: $0).standardizedFileURL.resolvingSymlinksInPath() }
     switch arguments.first {
-    case "construct" where arguments.count == 2:
-      try construct(at: url(arguments[1]))
-    case "inspect" where arguments.count == 2:
-      try inspect(at: url(arguments[1]))
-    case "rename-label" where arguments.count == 3:
-      try renameLabel(in: url(arguments[1]), output: url(arguments[2]))
+    case "construct" where urls.count == 1:
+      try construct(at: urls[0])
+    case "inspect" where urls.count == 1:
+      let report = inspect(try String(contentsOf: urls[0], encoding: .utf8))
+      try FileHandle.standardOutput.write(contentsOf: JSONEncoder().encode(report))
+    case "rename-label" where urls.count == 2 && urls[0] != urls[1]:
+      try renameLabel(in: urls[0], output: urls[1])
     default:
       throw CounterError(
         "Usage: PlusCalCounter construct output.tla | inspect input.tla | rename-label input.tla output.tla"
@@ -53,145 +154,55 @@ struct PlusCalCounter {
     }
   }
 
-  private static func url(_ path: String) -> URL {
-    URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath()
-  }
-
-  private static func construct(at output: URL) throws {
-    let name = try IdentifierSyntax(validating: "CounterPCal")
-    let count = try IdentifierSyntax(validating: "count")
-    let label = try IdentifierSyntax(validating: "Advance")
-    let read = ExprSyntax.reference(count)
-    let loop = WhileStmtSyntax(
-      condition: .lessThan(read, .integer(3)),
-      assignment: AssignmentStmtSyntax(target: count, value: .add(read, .integer(1)))
-    )
-    let start = LabeledStmtSyntax(label: label, statement: .whileLoop(loop))
-    let algorithm = try AlgorithmSyntax(
-      name: name,
-      variable: VariableDeclSyntax(name: count, initialValue: .integer(0)),
-      statements: [.labeled(start)]
-    )
-    let module = try ModuleSyntax(name: name.text) { try ExtendsDeclSyntax("Naturals") }
-    let source = algorithm.embedded(in: module).syntaxTextBytes
-    let file = PlusCalParser.Parser.parse(source: source)
-    guard file.syntaxTextBytes == source, file.translationStatus == .absent else {
-      throw CounterError("The constructed overlay must round-trip with an absent translation")
-    }
-    _ = try verify(try file.requireSingleCompleteAlgorithm(), in: source, label: label.text)
-    try Data(file.syntaxTextBytes).write(to: output, options: .atomic)
-  }
-
-  private static func inspect(at input: URL) throws {
-    let source = Array(try Data(contentsOf: input))
-    let file = PlusCalParser.Parser.parse(source: source)
-    guard file.syntaxTextBytes == source else {
-      throw CounterError("The overlay changed input bytes during parsing")
-    }
-    let algorithm = try? file.requireSingleCompleteAlgorithm()
-    let statements = algorithm?.statements
-    let sole = statements.flatMap { $0.count == 1 ? $0.first : nil }
-    let labeled = sole?.as(LabeledStmtSyntax.self)
-    var label = algorithm?.loop == nil ? nil : labeled?.label.text
-    var body: String?
-    if algorithm?.variable == nil, let statement = labeled?.statement ?? sole {
-      switch statement {
-      case .skip:
-        label = labeled?.label.text
-        body = "skip"
-      case .whileLoop(let loop):
-        if loop.statements.count == 1, case .skip = loop.statements[0] {
-          body = "while " + loop.condition.trimmedDescription + " do skip"
+  static func construct(at output: URL) throws {
+    let label = TokenSyntax.identifier("Advance")
+    let bound = NumberLiteralExprSyntax(3)
+    let algorithm: AlgorithmSyntax = """
+      --algorithm CounterPCal {
+        variables count = 0;
+        {
+          \(label): while (count < \(bound)) {
+            count := count + 1;
+          };
         }
-      default: break
       }
+      """
+    try verifyCounter(algorithm, label: "Advance")
+    // The algorithm sits in a comment, where columns do not matter, so it is
+    // inserted as raw text rather than re-indented to its column.
+    let file: SourceFileSyntax = """
+      ---- MODULE CounterPCal ----
+      EXTENDS Naturals
+      (*\(raw: algorithm) *)
+      ====
+
+      """
+    let source = file.description
+    guard !file.hasError, let embedded = parseAlgorithm(in: source), embedded.trimmedDescription == algorithm.trimmedDescription,
+      inspect(source).errors.isEmpty
+    else {
+      throw CounterError("The constructed module must hold the algorithm unchanged and pass pcal's checks")
     }
-    if algorithm?.name.text == "CounterPCal", label == nil {
-      throw CounterError("The Counter loop must have a label")
-    }
-    if let label, file.translationRange != nil {
-      let translated = TLAPlusParser.Parser.parse(source: source)
-      let module = try translated.requireSingleCompleteModule()
-      let definitions = module.operatorDeclarations
-      guard module.syntaxTextBytes == source,
-        definitions.map(\.name.text) == [
-          "vars", "Init", label, "Terminating", "Next", "Spec", "Termination",
-        ],
-        let action = definitions[2].body.as(JunctionListExprSyntax.self),
-        action.junction == .and, action.elements.count == 2,
-        let branch = action.elements[1].as(IfThenElseExprSyntax.self),
-        branch.condition.expressionKind == .infix(.lessThan),
-        branch.thenExpression.as(JunctionListExprSyntax.self)?.elements.count == 2,
-        branch.elseExpression.as(JunctionListExprSyntax.self)?.elements.count == 2,
-        definitions[4].body.expressionKind == .infix(.or),
-        definitions[6].body.expressionKind == .prefix(.eventually)
-      else { throw CounterError("Unexpected translated TLA+ action or control structure") }
-    }
-    let report = Inspection(
-      dialect: algorithm.map { $0.dialect == .p ? "P" : "C" },
-      fair: algorithm?.isFair,
-      body: body,
-      algorithmName: algorithm?.name.text,
-      label: label,
-      translationStatus: String(describing: file.translationStatus),
-      diagnostics: file.diagnostics.map {
-        Inspection.Diagnostic(code: $0.code, range: [$0.range.lowerBound, $0.range.upperBound])
-      }
-    )
-    try FileHandle.standardOutput.write(contentsOf: JSONEncoder().encode(report))
+    try Data(source.utf8).write(to: output, options: .atomic)
   }
 
-  private static func renameLabel(in input: URL, output: URL) throws {
-    guard input != output else { throw CounterError("Input and output paths must be distinct") }
-    let source = Array(try Data(contentsOf: input))
-    let file = PlusCalParser.Parser.parse(source: source)
-    let algorithm = try file.requireSingleCompleteAlgorithm()
-    guard file.syntaxTextBytes == source, file.translationStatus == .unverified,
-      let translation = file.translationRange
+  static func renameLabel(in input: URL, output: URL) throws {
+    let source = try String(contentsOf: input, encoding: .utf8)
+    guard let offset = Parser.algorithmOffset(in: source), let algorithm = parseAlgorithm(in: source),
+      hasTranslation(source)
     else {
-      throw CounterError("The input must retain an unverified existing translation")
+      throw CounterError("The input must hold a translated algorithm")
     }
-    let originalLabel = try verify(algorithm, in: source, label: "Advance")
-    let label = try IdentifierSyntax(validating: "Step")
-    let changed = try file.replacingLabel(originalLabel.id, with: label)
-    let edited = changed.syntaxTextBytes
-    guard changed.translationStatus == .stale, let changedTranslation = changed.translationRange,
-      translation.lowerBound >= 0, translation.upperBound <= source.count,
-      changedTranslation.lowerBound >= 0, changedTranslation.upperBound <= edited.count,
-      edited[changedTranslation].elementsEqual(source[translation])
-    else {
-      throw CounterError("The edited overlay must retain the previous translation and mark it stale")
-    }
-    _ = try verify(try changed.requireSingleCompleteAlgorithm(), in: edited, label: label.text)
+    try verifyCounter(algorithm, label: "Advance")
+    let renamed = LabelRenamer(from: "Advance", to: "Step").rewrite(algorithm).cast(AlgorithmSyntax.self)
+    try verifyCounter(renamed, label: "Step")
+
+    // Splice the edited algorithm into the file. The translation is left as
+    // it is; running pcal's translator again refreshes it.
+    let utf8 = Array(source.utf8)
+    let end = offset + algorithm.totalLength.utf8Length
+    let edited = utf8[..<offset] + Array(renamed.description.utf8) + utf8[end...]
     try Data(edited).write(to: output, options: .atomic)
-    print("translation stale")
-  }
-
-  private static func verify(_ algorithm: AlgorithmSyntax, in source: [UInt8], label: String) throws -> TokenSyntax {
-    guard let variable = algorithm.variable, let loop = algorithm.loop, algorithm.name.text == "CounterPCal", variable.name.text == "count",
-      variable.initialValue?.as(IntegerLiteralExprSyntax.self)?.literal.text == "0",
-      let start = algorithm.statements?.first?.as(LabeledStmtSyntax.self), start.label.text == label,
-      let assignment = loop.statements.compactMap({ $0.as(AssignmentStmtSyntax.self) }).first,
-      assignment.target.text == "count",
-      let condition = loop.condition.as(InfixOperatorExprSyntax.self), condition.operator.text == "<",
-      condition.leftOperand.tokens().map(\.text) == ["count"],
-      condition.rightOperand.as(IntegerLiteralExprSyntax.self)?.literal.text == "3",
-      let addition = assignment.value.as(InfixOperatorExprSyntax.self), addition.operator.text == "+",
-      addition.leftOperand.tokens().map(\.text) == ["count"],
-      addition.rightOperand.as(IntegerLiteralExprSyntax.self)?.literal.text == "1"
-    else {
-      throw CounterError("The overlay does not describe the expected Counter loop and assignment")
-    }
-    let commentRange = algorithm.range.lowerBound.utf8Offset..<algorithm.range.upperBound.utf8Offset
-    let labelToken = start.labelToken
-    let tokenRange = labelToken.trimmedRange
-    let labelRange = tokenRange.lowerBound.utf8Offset..<tokenRange.upperBound.utf8Offset
-    guard commentRange.lowerBound >= 0, commentRange.upperBound <= source.count,
-      commentRange.lowerBound <= labelRange.lowerBound, labelRange.upperBound <= commentRange.upperBound,
-      source[commentRange].elementsEqual(algorithm.syntaxTextBytes), source[labelRange].elementsEqual(label.utf8)
-    else {
-      throw CounterError("The comment and label ranges must use the original file's UTF-8 positions")
-    }
-    return labelToken
+    print("label renamed; translation unchanged")
   }
 }

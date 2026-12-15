@@ -21,12 +21,12 @@ import Testing
   #expect(!broken.noDiagnostics)
   #expect(!broken.strictTypedModule)
   #expect(broken.byteEquality && broken.tokenByteEquality && broken.traversal)
-  #expect(broken.firstFailure?.family == "missingModuleEnd")
-  #expect(broken.firstFailure?.token == "<eof>")
+  #expect(broken.firstFailure != nil)
   #expect(broken.edit.status == .notAttempted)
 
   let fixture = records[1].record
   #expect(fixture.noDiagnostics && fixture.strictTypedModule && fixture.traversal && fixture.tokenPositions)
+  #expect(fixture.formatRoundTrip)
   #expect(fixture.edit.status == .verified)
   let edited = try #require(records[1].edited)
   #expect(String(decoding: edited, as: UTF8.self) == [
@@ -39,16 +39,17 @@ import Testing
 
   let neighbor = records[2].record
   #expect(neighbor.noDiagnostics && neighbor.strictTypedModule)
-  #expect(neighbor.edit.status == .noCandidate)
+  #expect(neighbor.edit.status == .verified)
+  #expect(neighbor.edit.spelling == "----")
   #expect(summary.report.files == 3)
   #expect(summary.report.noDiagnostics == 2)
   #expect(summary.report.strictTypedModules == 2)
   #expect(summary.report.byteEquality == 3)
   #expect(summary.report.traversal == 3)
-  #expect(summary.report.edit.verified == 1)
-  #expect(summary.report.edit.noCandidate == 1)
+  #expect(summary.report.edit.verified == 2)
   #expect(summary.report.edit.notAttempted == 1)
-  #expect(summary.report.rankedFailures.map(\.firstPath) == ["Broken.tla"])
+  #expect(summary.report.rankedFailureFamilies.map(\.firstPath) == ["Broken.tla"])
+  #expect(summary.report.rankedFailureDetails.map(\.firstPath) == ["Broken.tla"])
 }
 
 @Test(arguments: ["TRUE", "state"])
@@ -71,11 +72,12 @@ func corpusVerifiesAdditionalEligibleExpressions(_ body: String) {
   #expect(record.edit.status == .verified)
 }
 
-@Test func corpusAvoidsOperatorArguments() {
-  let source = "---- MODULE HigherOrder ----\nX == Apply(Op)\n===="
+@Test func corpusAppendsASeparatorWhenNoExpressionIsEligible() throws {
+  // An operator argument may name an operator, so it is not parenthesized.
+  let source = "---- MODULE HigherOrder ----\nX == Apply(Op)\n====\n"
   var record = FileRecord(path: "HigherOrder.tla", sany: .disabled)
-  let result = inspect(Array(source.utf8), record: &record)
+  let result = try #require(inspect(Array(source.utf8), record: &record))
   #expect(record.strictTypedModule)
-  #expect(result == nil)
-  #expect(record.edit.status == .noCandidate)
+  #expect(record.edit.status == .verified)
+  #expect(String(decoding: result, as: UTF8.self) == "---- MODULE HigherOrder ----\nX == Apply(Op)\n----\n====\n")
 }

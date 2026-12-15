@@ -8,55 +8,142 @@
 // See https://swift.org/LICENSE.txt for license information
 // See https://swift.org/CONTRIBUTORS.txt for the list of Swift project authors
 //
+// Adapted for TLAPlusSyntax from swift-syntax 604.0.0.
+//
 //===----------------------------------------------------------------------===//
 
-// Adapted from SwiftParser at 51d9b4a7 to use byte arrays, absolute UTF-8
-// offsets, and leading trivia as the only trivia attachment.
-
-import TLAPlusSyntax
+#if compiler(>=6)
+@_spi(RawSyntax) public import TLAPlusSyntax
+#else
+@_spi(RawSyntax) import TLAPlusSyntax
+#endif
 
 extension Lexer {
   /// A trivia-delimited region of source text.
-  package struct Lexeme {
-    package let tokenKind: TokenKind
-    package let spelling: [UInt8]
-    package let leadingTrivia: [UInt8]
-    /// The absolute UTF-8 byte offset of the spelling, after leading trivia.
-    package let offset: Int
-    let column: Int
-    package let diagnostics: [ParseDiagnostic]
+  ///
+  /// A lexeme is the fundamental output unit of lexical analysis. Each lexeme
+  /// represents a fully identified, meaningful part of the input text that
+  /// will can be consumed by a ``Parser``.
+  @_spi(Testing)
+  public struct Lexeme: CustomDebugStringConvertible {
+    @_spi(Testing)
+    public struct Flags: OptionSet, CustomDebugStringConvertible, Sendable {
+      @_spi(Testing)
+      public var rawValue: UInt8
 
-    package var text: String { String(decoding: self.spelling, as: UTF8.self) }
+      @_spi(Testing)
+      public init(rawValue: UInt8) {
+        self.rawValue = rawValue
+      }
 
-    func isSpelled(_ punctuation: StructuralPunctuation) -> Bool {
-      punctuation.matches(tokenKind, text)
+      @_spi(Testing)
+      public static let isAtStartOfLine = Flags(rawValue: 1 << 0)
+
+      /// The leading trivia is the text before the module header, which
+      /// SANY skips, rather than whitespace and comments.
+      @_spi(Testing)
+      public static let leadingTriviaIsModuleProse = Flags(rawValue: 1 << 1)
+
+      @_spi(Testing)
+      public var debugDescription: String {
+        var descriptionComponents: [String] = []
+        if self.contains(.isAtStartOfLine) {
+          descriptionComponents.append("isAtStartOfLine")
+        }
+        if self.contains(.leadingTriviaIsModuleProse) {
+          descriptionComponents.append("leadingTriviaIsModuleProse")
+        }
+        return "[\(descriptionComponents.joined(separator: ", "))]"
+      }
     }
 
-    func startsModuleHeader(followedBy keyword: Self) -> Bool {
-      tokenKind == .delimiter && spelling.first == 45 && keyword.tokenKind == .keyword && keyword.text == "MODULE"
+    @_spi(Testing)
+    public var rawTokenKind: RawTokenKind
+
+    @_spi(Testing)
+    public var flags: Lexeme.Flags
+
+    @_spi(Testing)
+    public var diagnostic: TokenDiagnostic?
+
+    var start: UnsafePointer<UInt8>
+
+    var leadingTriviaByteLength: Int
+
+    var textByteLength: Int
+
+    var trailingTriviaByteLength: Int
+
+    /// The cursor that produces this lexeme by calling `nextToken` on it.
+    /// Used if the token needs to be re-lexed in a different lexer state.
+    var cursor: Lexer.Cursor
+
+    var isAtStartOfLine: Bool {
+      return self.flags.contains(.isAtStartOfLine)
     }
 
-    var quantifier: QuantifiedExprSyntax.Quantifier? {
-      guard tokenKind == .punctuation || tokenKind == .keyword,
-        let quantifier = QuantifiedExprSyntax.Quantifier(rawValue: text), quantifier.tokenKind == tokenKind
-      else { return nil }
-      return quantifier
+    init(
+      tokenKind: RawTokenKind,
+      flags: Flags,
+      diagnostic: TokenDiagnostic?,
+      start: UnsafePointer<UInt8>,
+      leadingTriviaLength: Int,
+      textLength: Int,
+      trailingTriviaLength: Int,
+      cursor: Lexer.Cursor
+    ) {
+      self.rawTokenKind = tokenKind
+      self.flags = flags
+      self.diagnostic = diagnostic
+      self.start = start
+      self.leadingTriviaByteLength = leadingTriviaLength
+      self.textByteLength = textLength
+      self.trailingTriviaByteLength = trailingTriviaLength
+      self.cursor = cursor
     }
 
-    var isMembershipOperator: Bool {
-      tokenKind == .punctuation && MembershipSpelling(rawValue: text) != nil
+    @_spi(Testing)
+    public var byteLength: Int {
+      leadingTriviaByteLength + textByteLength + trailingTriviaByteLength
     }
 
-    var tupleOpening: TupleDelimiter? {
-      tokenKind == .punctuation ? TupleDelimiter(rawValue: text) : nil
+    @_spi(Testing)
+    public var wholeText: SyntaxText {
+      SyntaxText(baseAddress: start, count: byteLength)
     }
 
-    var isTupleClosing: Bool {
-      tokenKind == .punctuation && TupleDelimiter.isClosing(text)
+    @_spi(Testing)
+    public var textRange: Range<SyntaxText.Index> {
+      leadingTriviaByteLength..<leadingTriviaByteLength + textByteLength
     }
 
-    var isTupleActionClosing: Bool {
-      tokenKind == .punctuation && TupleDelimiter.isActionClosing(text)
+    @_spi(Testing)
+    public var tokenText: SyntaxText {
+      SyntaxText(
+        baseAddress: start.advanced(by: leadingTriviaByteLength),
+        count: textByteLength
+      )
+    }
+
+    @_spi(Testing)
+    public var leadingTriviaText: SyntaxText {
+      SyntaxText(
+        baseAddress: start,
+        count: leadingTriviaByteLength
+      )
+    }
+
+    @_spi(Testing)
+    public var trailingTriviaText: SyntaxText {
+      SyntaxText(
+        baseAddress: start.advanced(by: leadingTriviaByteLength + textByteLength),
+        count: trailingTriviaByteLength
+      )
+    }
+
+    @_spi(Testing)
+    public var debugDescription: String {
+      return String(syntaxText: SyntaxText(baseAddress: start, count: byteLength))
     }
   }
 }

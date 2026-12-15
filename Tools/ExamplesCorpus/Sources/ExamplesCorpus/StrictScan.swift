@@ -15,7 +15,7 @@ func writeStrictScan(
   }
 
   func consume(_ validation: FileValidation) throws {
-    summary.add(validation.record, source: validation.source)
+    summary.add(validation.record)
     try emit(validation.record)
   }
 

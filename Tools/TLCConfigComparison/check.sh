@@ -1,6 +1,7 @@
 #!/bin/sh
 # Compare TLCSyntax's reading of .cfg files with TLC's own ModelConfig on the
-# probes and, when given, a checkout of tlaplus/Examples.
+# probes, the configuration files of TLC's own tests (TLCTests) and, when
+# given, a checkout of tlaplus/Examples.
 # Usage: Tools/TLCConfigComparison/check.sh TLA2TOOLS_JAR [EXAMPLES_DIR]
 # The baselines were recorded with tla2tools master 5e4bb0c (snapshot 1.8.0-20261215.021118-145); v1.7.4
 # predates ALIAS and POSTCONDITION, so it is not used here.
@@ -23,6 +24,8 @@ compare() {
     --strip-prefix "$prefix" --expect "$here/$name.master.baseline" || status=1
 }
 compare Probes "$here/Probes/" "$here"/Probes/*.cfg
+compare LegacyTests "$here/LegacyTests/" "$here"/LegacyTests/*.cfg
+compare TLCTests "$here/TLCTests/" $(find "$here/TLCTests" -name '*.cfg' | sort)
 if [ -n "$examples" ]; then
   root=$(cd "$examples" && pwd)
   set --

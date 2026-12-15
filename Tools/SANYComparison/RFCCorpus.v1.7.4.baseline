@@ -1,0 +1,4 @@
+# Known differences from SANY v1.7.4 on the TLA+ RFC syntax corpus.
+# v1.7.4 rejects a named theorem after a submodule (tlaplus/tlaplus#430),
+# which newer SANY grammars (the master reference) accept.
+modules-06/Test.tla	sany-rejects

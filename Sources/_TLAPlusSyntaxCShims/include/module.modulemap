@@ -1,0 +1,8 @@
+module _TLAPlusSyntaxCShims {
+  header "Atomics.h"
+  header "PlatformMutex.h"
+
+  textual header "_bridging.h"
+
+  export *
+}

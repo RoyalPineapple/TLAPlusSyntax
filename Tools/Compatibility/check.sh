@@ -18,9 +18,9 @@ case "$#" in
 esac
 # Swift Build emits a module directory and a single object per target.
 # SwiftPM's native layout puts per-file objects beside a Modules directory.
-targets=(TLAPlusSyntax TLAPlusParser TLAPlusSyntaxBuilder PlusCalSyntax PlusCalParser TLCSyntax TLCParser)
+targets=(TLAPlusSyntax TLAPlusDiagnostics TLAPlusParser TLAPlusParserDiagnostics TLAPlusBasicFormat TLAPlusSyntaxBuilder)
 objects=()
-if [[ -f "$bin/PlusCalParser.o" ]]; then
+if [[ -f "$bin/TLAPlusParser.o" ]]; then
   modules=$bin
   for target in "${targets[@]}"; do
     objects+=("$bin/$target.o")
@@ -31,7 +31,15 @@ else
     objects+=("$bin/$target.build/"*.swift.o)
   done
 fi
+# The C shims are a Clang module: its module map comes from the sources, its
+# object from the build.
+shims=Sources/_TLAPlusSyntaxCShims
+if [[ -f "$bin/_TLAPlusSyntaxCShims.o" ]]; then
+  objects+=("$bin/_TLAPlusSyntaxCShims.o")
+else
+  objects+=("$bin/_TLAPlusSyntaxCShims.build/"*.c.o)
+fi
 swiftc -swift-version 6 -I "$host" -L "$host" -Xlinker -rpath -Xlinker "$host" \
-  -I "$modules" "${objects[@]}" \
+  -I "$modules" -Xcc -I -Xcc "$shims/include" "${objects[@]}" \
   Tools/Compatibility/SiblingImports.swift -o "$bin/SiblingImports"
 "$bin/SiblingImports"

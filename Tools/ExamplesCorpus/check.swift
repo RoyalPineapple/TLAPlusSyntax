@@ -7,7 +7,7 @@ struct Record: Decodable {
     let reason, missingModule: String?
   }
   let path: String
-  let noDiagnostics, strictTypedModule, byteEquality, tokenByteEquality, tokenPositions, traversal: Bool
+  let noDiagnostics, strictTypedModule, byteEquality, tokenByteEquality, tokenPositions, traversal, formatRoundTrip: Bool
   let edit, sany: Probe
 }
 
@@ -47,7 +47,8 @@ for line in lines {
   let row = try decoder.decode(Record.self, from: Data(line.utf8))
   guard results[row.path] == nil else { fail("Duplicate input " + row.path) }
   guard row.byteEquality, row.tokenByteEquality, row.tokenPositions, row.traversal,
-    row.noDiagnostics == row.strictTypedModule else { fail("Tree fidelity failure in " + row.path) }
+    row.noDiagnostics == row.strictTypedModule, row.formatRoundTrip == row.strictTypedModule
+  else { fail("Tree fidelity failure in " + row.path) }
   switch (row.strictTypedModule, row.edit.status, row.sany.status) {
   case (false, "notAttempted", "notAttempted"): results[row.path] = .recovered
   case (true, "noCandidate", "notAttempted"): results[row.path] = .typed
@@ -66,7 +67,7 @@ guard report.rankedFailureFamilies.reduce(0, { $0 + $1.count }) == results.count
   fail("Failure groups do not account for every rejected module")
 }
 print("## TLA+ Examples\n")
-print("Checked \(results.count) files. All reproduced the original bytes and passed traversal.\n")
+print("Checked \(results.count) files. All reproduced the original bytes and passed traversal; every file without diagnostics survived the BasicFormat round trip.\n")
 print("Strict typed reads \(typed) · Verified edits \(edits) · SANY accepted pairs \(edits - rejected) · SANY rejected originals \(rejected)\n")
 if rejected > 0 {
   print("### SANY rejections before editing\n")
