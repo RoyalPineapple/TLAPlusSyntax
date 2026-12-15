@@ -29,6 +29,7 @@ public let BUILDER_INITIALIZABLE_TYPES: [SyntaxNodeKind: SyntaxNodeKind?] = [
   .proofStepList: nil,
   .quantifierBoundList: nil,
   .recordFieldList: nil,
+  .stmtList: nil,
   .substitutionList: nil,
   .unitList: nil,
 ]

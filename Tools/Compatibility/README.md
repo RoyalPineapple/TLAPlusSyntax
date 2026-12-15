@@ -5,7 +5,7 @@ that includes the host SwiftSyntax libraries. To reuse a completed build, pass
 `--built-products` followed by its binary directory.
 
 [SiblingImports.swift](SiblingImports.swift) imports all seven advertised
-libraries without SPI alongside SwiftSyntax, SwiftParser and SwiftBasicFormat.
+libraries without SPI alongside SwiftSyntax, SwiftParser, SwiftBasicFormat and SwiftIDEUtils.
 [GuideClient](../GuideClient/check.sh) compiles and runs the Swift examples in
 the [guide](../../README.md#guide) as a separate client.
 
@@ -17,7 +17,7 @@ the [guide](../../README.md#guide) as a separate client.
 | TLAPlusBasicFormat | Format TLA+ in the same process as SwiftBasicFormat |
 | TLAPlusDiagnostics | Consume typed diagnostics and render annotated source |
 | TLAPlusParserDiagnostics | Diagnose broken input and check an algorithm with module-specific label options |
-| TLAPlusIDEUtils | Import normally, then opt into the FixItApplier SPI in the guide to repair a syntax error |
+| TLAPlusIDEUtils | Classify tokens alongside SwiftIDEUtils and opt into the FixItApplier SPI in the guide |
 
 `FixItApplier` requires `@_spi(FixItApplier) import TLAPlusIDEUtils`, matching
 [swift-syntax 604.0.0](https://github.com/swiftlang/swift-syntax/blob/050f1a346fbbac0ca2cfb15a95274f7bd1cf0ccf/Sources/SwiftIDEUtils/FixItApplier.swift#L21-L22).

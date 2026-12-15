@@ -21,7 +21,17 @@ let buildableNodesFile = SourceFile {
   for node in SYNTAX_NODES.compactMap(\.layoutNode) {
     let type = node.type
 
-    if let convenienceInit = InitSignature(node).createConvenienceBuilderInitializer() {
+    // Preserve the parameters-only builder when adding a statements
+    // builder to the same initializer.
+    let signature = InitSignature(node)
+    if node.kind == .macroDecl, let original = signature.createConvenienceBuilderInitializer(excluding: .stmtList) {
+      ("""
+      extension \(type.syntaxBaseName) {
+      \(original)
+      }
+      """)
+    }
+    if let convenienceInit = signature.createConvenienceBuilderInitializer() {
       ("""
       extension \(type.syntaxBaseName) {
       \(convenienceInit)

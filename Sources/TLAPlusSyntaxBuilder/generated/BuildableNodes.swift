@@ -50,6 +50,41 @@ extension ActionExprSyntax {
   }
 }
 
+extension AlgorithmBodySyntax {
+  /// A convenience initializer that allows initializing syntax collections using result builders
+  public init(
+    leadingTrivia: Trivia? = nil,
+    unexpectedBeforeFairKeyword: UnexpectedNodesSyntax? = nil,
+    fairKeyword: TokenSyntax? = nil,
+    unexpectedBetweenFairKeywordAndFairnessPlus: UnexpectedNodesSyntax? = nil,
+    fairnessPlus: TokenSyntax? = nil,
+    unexpectedBetweenFairnessPlusAndBodyStart: UnexpectedNodesSyntax? = nil,
+    bodyStart: TokenSyntax,
+    unexpectedBetweenBodyStartAndStatements: UnexpectedNodesSyntax? = nil,
+    unexpectedBetweenStatementsAndRightBrace: UnexpectedNodesSyntax? = nil,
+    rightBrace: TokenSyntax? = nil,
+    unexpectedAfterRightBrace: UnexpectedNodesSyntax? = nil,
+    @StmtListBuilder statementsBuilder: () throws -> StmtListSyntax,
+    trailingTrivia: Trivia? = nil
+  ) rethrows {
+    try self.init(
+      leadingTrivia: leadingTrivia,
+      unexpectedBeforeFairKeyword,
+      fairKeyword: fairKeyword,
+      unexpectedBetweenFairKeywordAndFairnessPlus,
+      fairnessPlus: fairnessPlus,
+      unexpectedBetweenFairnessPlusAndBodyStart,
+      bodyStart: bodyStart,
+      unexpectedBetweenBodyStartAndStatements,
+      statements: statementsBuilder(),
+      unexpectedBetweenStatementsAndRightBrace,
+      rightBrace: rightBrace,
+      unexpectedAfterRightBrace,
+      trailingTrivia: trailingTrivia
+    )
+  }
+}
+
 extension ArgumentClauseSyntax {
   /// A convenience initializer that allows initializing syntax collections using result builders
   public init(
@@ -72,6 +107,37 @@ extension ArgumentClauseSyntax {
       unexpectedBetweenArgumentsAndRightParen,
       rightParen: rightParen,
       unexpectedAfterRightParen,
+      trailingTrivia: trailingTrivia
+    )
+  }
+}
+
+extension BlockStmtSyntax {
+  /// A convenience initializer that allows initializing syntax collections using result builders
+  public init(
+    leadingTrivia: Trivia? = nil,
+    unexpectedBeforeLeftBrace: UnexpectedNodesSyntax? = nil,
+    leftBrace: TokenSyntax = .leftBraceToken(),
+    unexpectedBetweenLeftBraceAndStatements: UnexpectedNodesSyntax? = nil,
+    unexpectedBetweenStatementsAndRightBrace: UnexpectedNodesSyntax? = nil,
+    rightBrace: TokenSyntax = .rightBraceToken(),
+    unexpectedBetweenRightBraceAndSemicolon: UnexpectedNodesSyntax? = nil,
+    semicolon: TokenSyntax? = nil,
+    unexpectedAfterSemicolon: UnexpectedNodesSyntax? = nil,
+    @StmtListBuilder statementsBuilder: () throws -> StmtListSyntax,
+    trailingTrivia: Trivia? = nil
+  ) rethrows {
+    try self.init(
+      leadingTrivia: leadingTrivia,
+      unexpectedBeforeLeftBrace,
+      leftBrace: leftBrace,
+      unexpectedBetweenLeftBraceAndStatements,
+      statements: statementsBuilder(),
+      unexpectedBetweenStatementsAndRightBrace,
+      rightBrace: rightBrace,
+      unexpectedBetweenRightBraceAndSemicolon,
+      semicolon: semicolon,
+      unexpectedAfterSemicolon,
       trailingTrivia: trailingTrivia
     )
   }
@@ -274,6 +340,68 @@ extension DisjunctionExprSyntax {
   }
 }
 
+extension EitherStmtSyntax {
+  /// A convenience initializer that allows initializing syntax collections using result builders
+  public init(
+    leadingTrivia: Trivia? = nil,
+    unexpectedBeforeEitherKeyword: UnexpectedNodesSyntax? = nil,
+    eitherKeyword: TokenSyntax = .keyword(.either),
+    unexpectedBetweenEitherKeywordAndStatements: UnexpectedNodesSyntax? = nil,
+    unexpectedBetweenStatementsAndOrClauses: UnexpectedNodesSyntax? = nil,
+    orClauses: OrClauseListSyntax,
+    unexpectedBetweenOrClausesAndEndKeyword: UnexpectedNodesSyntax? = nil,
+    endKeyword: TokenSyntax? = nil,
+    unexpectedBetweenEndKeywordAndEndEitherKeyword: UnexpectedNodesSyntax? = nil,
+    endEitherKeyword: TokenSyntax? = nil,
+    unexpectedBetweenEndEitherKeywordAndSemicolon: UnexpectedNodesSyntax? = nil,
+    semicolon: TokenSyntax? = nil,
+    unexpectedAfterSemicolon: UnexpectedNodesSyntax? = nil,
+    @StmtListBuilder statementsBuilder: () throws -> StmtListSyntax,
+    trailingTrivia: Trivia? = nil
+  ) rethrows {
+    try self.init(
+      leadingTrivia: leadingTrivia,
+      unexpectedBeforeEitherKeyword,
+      eitherKeyword: eitherKeyword,
+      unexpectedBetweenEitherKeywordAndStatements,
+      statements: statementsBuilder(),
+      unexpectedBetweenStatementsAndOrClauses,
+      orClauses: orClauses,
+      unexpectedBetweenOrClausesAndEndKeyword,
+      endKeyword: endKeyword,
+      unexpectedBetweenEndKeywordAndEndEitherKeyword,
+      endEitherKeyword: endEitherKeyword,
+      unexpectedBetweenEndEitherKeywordAndSemicolon,
+      semicolon: semicolon,
+      unexpectedAfterSemicolon,
+      trailingTrivia: trailingTrivia
+    )
+  }
+}
+
+extension ElseClauseSyntax {
+  /// A convenience initializer that allows initializing syntax collections using result builders
+  public init(
+    leadingTrivia: Trivia? = nil,
+    unexpectedBeforeElseKeyword: UnexpectedNodesSyntax? = nil,
+    elseKeyword: TokenSyntax = .keyword(.else),
+    unexpectedBetweenElseKeywordAndStatements: UnexpectedNodesSyntax? = nil,
+    unexpectedAfterStatements: UnexpectedNodesSyntax? = nil,
+    @StmtListBuilder statementsBuilder: () throws -> StmtListSyntax,
+    trailingTrivia: Trivia? = nil
+  ) rethrows {
+    try self.init(
+      leadingTrivia: leadingTrivia,
+      unexpectedBeforeElseKeyword,
+      elseKeyword: elseKeyword,
+      unexpectedBetweenElseKeywordAndStatements,
+      statements: statementsBuilder(),
+      unexpectedAfterStatements,
+      trailingTrivia: trailingTrivia
+    )
+  }
+}
+
 extension ExceptIndexComponentSyntax {
   /// A convenience initializer that allows initializing syntax collections using result builders
   public init(
@@ -432,6 +560,61 @@ extension IdentifierTupleSyntax {
       unexpectedBetweenNamesAndRightAngle,
       rightAngle: rightAngle,
       unexpectedAfterRightAngle,
+      trailingTrivia: trailingTrivia
+    )
+  }
+}
+
+extension IfStmtSyntax {
+  /// A convenience initializer that allows initializing syntax collections using result builders
+  public init(
+    leadingTrivia: Trivia? = nil,
+    unexpectedBeforeIfSpecifier: UnexpectedNodesSyntax? = nil,
+    ifSpecifier: TokenSyntax,
+    unexpectedBetweenIfSpecifierAndLeftParen: UnexpectedNodesSyntax? = nil,
+    leftParen: TokenSyntax? = nil,
+    unexpectedBetweenLeftParenAndCondition: UnexpectedNodesSyntax? = nil,
+    condition: ExprSyntaxProtocol,
+    unexpectedBetweenConditionAndRightParen: UnexpectedNodesSyntax? = nil,
+    rightParen: TokenSyntax? = nil,
+    unexpectedBetweenRightParenAndThenKeyword: UnexpectedNodesSyntax? = nil,
+    thenKeyword: TokenSyntax? = nil,
+    unexpectedBetweenThenKeywordAndStatements: UnexpectedNodesSyntax? = nil,
+    unexpectedBetweenStatementsAndElseBody: UnexpectedNodesSyntax? = nil,
+    elseBody: ElseBody? = nil,
+    unexpectedBetweenElseBodyAndEndKeyword: UnexpectedNodesSyntax? = nil,
+    endKeyword: TokenSyntax? = nil,
+    unexpectedBetweenEndKeywordAndEndIfKeyword: UnexpectedNodesSyntax? = nil,
+    endIfKeyword: TokenSyntax? = nil,
+    unexpectedBetweenEndIfKeywordAndSemicolon: UnexpectedNodesSyntax? = nil,
+    semicolon: TokenSyntax? = nil,
+    unexpectedAfterSemicolon: UnexpectedNodesSyntax? = nil,
+    @StmtListBuilder statementsBuilder: () throws -> StmtListSyntax,
+    trailingTrivia: Trivia? = nil
+  ) rethrows {
+    try self.init(
+      leadingTrivia: leadingTrivia,
+      unexpectedBeforeIfSpecifier,
+      ifSpecifier: ifSpecifier,
+      unexpectedBetweenIfSpecifierAndLeftParen,
+      leftParen: leftParen,
+      unexpectedBetweenLeftParenAndCondition,
+      condition: ExprSyntax(fromProtocol: condition),
+      unexpectedBetweenConditionAndRightParen,
+      rightParen: rightParen,
+      unexpectedBetweenRightParenAndThenKeyword,
+      thenKeyword: thenKeyword,
+      unexpectedBetweenThenKeywordAndStatements,
+      statements: statementsBuilder(),
+      unexpectedBetweenStatementsAndElseBody,
+      elseBody: elseBody,
+      unexpectedBetweenElseBodyAndEndKeyword,
+      endKeyword: endKeyword,
+      unexpectedBetweenEndKeywordAndEndIfKeyword,
+      endIfKeyword: endIfKeyword,
+      unexpectedBetweenEndIfKeywordAndSemicolon,
+      semicolon: semicolon,
+      unexpectedAfterSemicolon,
       trailingTrivia: trailingTrivia
     )
   }
@@ -616,6 +799,61 @@ extension MacroDeclSyntax {
   }
 }
 
+extension MacroDeclSyntax {
+  /// A convenience initializer that allows initializing syntax collections using result builders
+  public init(
+    leadingTrivia: Trivia? = nil,
+    unexpectedBeforeMacroKeyword: UnexpectedNodesSyntax? = nil,
+    macroKeyword: TokenSyntax = .keyword(.macro),
+    unexpectedBetweenMacroKeywordAndName: UnexpectedNodesSyntax? = nil,
+    name: TokenSyntax,
+    unexpectedBetweenNameAndLeftParen: UnexpectedNodesSyntax? = nil,
+    leftParen: TokenSyntax = .leftParenToken(),
+    unexpectedBetweenLeftParenAndParameters: UnexpectedNodesSyntax? = nil,
+    unexpectedBetweenParametersAndRightParen: UnexpectedNodesSyntax? = nil,
+    rightParen: TokenSyntax = .rightParenToken(),
+    unexpectedBetweenRightParenAndBodyStart: UnexpectedNodesSyntax? = nil,
+    bodyStart: TokenSyntax,
+    unexpectedBetweenBodyStartAndStatements: UnexpectedNodesSyntax? = nil,
+    unexpectedBetweenStatementsAndBodyEnd: UnexpectedNodesSyntax? = nil,
+    bodyEnd: TokenSyntax,
+    unexpectedBetweenBodyEndAndEndMacroKeyword: UnexpectedNodesSyntax? = nil,
+    endMacroKeyword: TokenSyntax? = nil,
+    unexpectedBetweenEndMacroKeywordAndSemicolon: UnexpectedNodesSyntax? = nil,
+    semicolon: TokenSyntax? = nil,
+    unexpectedAfterSemicolon: UnexpectedNodesSyntax? = nil,
+    @NameListBuilder parametersBuilder: () throws -> NameListSyntax,
+    @StmtListBuilder statementsBuilder: () throws -> StmtListSyntax,
+    trailingTrivia: Trivia? = nil
+  ) rethrows {
+    try self.init(
+      leadingTrivia: leadingTrivia,
+      unexpectedBeforeMacroKeyword,
+      macroKeyword: macroKeyword,
+      unexpectedBetweenMacroKeywordAndName,
+      name: name,
+      unexpectedBetweenNameAndLeftParen,
+      leftParen: leftParen,
+      unexpectedBetweenLeftParenAndParameters,
+      parameters: parametersBuilder(),
+      unexpectedBetweenParametersAndRightParen,
+      rightParen: rightParen,
+      unexpectedBetweenRightParenAndBodyStart,
+      bodyStart: bodyStart,
+      unexpectedBetweenBodyStartAndStatements,
+      statements: statementsBuilder(),
+      unexpectedBetweenStatementsAndBodyEnd,
+      bodyEnd: bodyEnd,
+      unexpectedBetweenBodyEndAndEndMacroKeyword,
+      endMacroKeyword: endMacroKeyword,
+      unexpectedBetweenEndMacroKeywordAndSemicolon,
+      semicolon: semicolon,
+      unexpectedAfterSemicolon,
+      trailingTrivia: trailingTrivia
+    )
+  }
+}
+
 extension ModuleDeclSyntax {
   /// A convenience initializer that allows initializing syntax collections using result builders
   public init(
@@ -647,6 +885,29 @@ extension ModuleDeclSyntax {
   }
 }
 
+extension OrClauseSyntax {
+  /// A convenience initializer that allows initializing syntax collections using result builders
+  public init(
+    leadingTrivia: Trivia? = nil,
+    unexpectedBeforeOrKeyword: UnexpectedNodesSyntax? = nil,
+    orKeyword: TokenSyntax = .keyword(.or),
+    unexpectedBetweenOrKeywordAndStatements: UnexpectedNodesSyntax? = nil,
+    unexpectedAfterStatements: UnexpectedNodesSyntax? = nil,
+    @StmtListBuilder statementsBuilder: () throws -> StmtListSyntax,
+    trailingTrivia: Trivia? = nil
+  ) rethrows {
+    try self.init(
+      leadingTrivia: leadingTrivia,
+      unexpectedBeforeOrKeyword,
+      orKeyword: orKeyword,
+      unexpectedBetweenOrKeywordAndStatements,
+      statements: statementsBuilder(),
+      unexpectedAfterStatements,
+      trailingTrivia: trailingTrivia
+    )
+  }
+}
+
 extension ParameterClauseSyntax {
   /// A convenience initializer that allows initializing syntax collections using result builders
   public init(
@@ -669,6 +930,136 @@ extension ParameterClauseSyntax {
       unexpectedBetweenParametersAndRightParen,
       rightParen: rightParen,
       unexpectedAfterRightParen,
+      trailingTrivia: trailingTrivia
+    )
+  }
+}
+
+extension ProcedureDeclSyntax {
+  /// A convenience initializer that allows initializing syntax collections using result builders
+  public init(
+    leadingTrivia: Trivia? = nil,
+    unexpectedBeforeProcedureKeyword: UnexpectedNodesSyntax? = nil,
+    procedureKeyword: TokenSyntax = .keyword(.procedure),
+    unexpectedBetweenProcedureKeywordAndName: UnexpectedNodesSyntax? = nil,
+    name: TokenSyntax,
+    unexpectedBetweenNameAndLeftParen: UnexpectedNodesSyntax? = nil,
+    leftParen: TokenSyntax = .leftParenToken(),
+    unexpectedBetweenLeftParenAndParameters: UnexpectedNodesSyntax? = nil,
+    parameters: ProcedureParameterListSyntax = [],
+    unexpectedBetweenParametersAndRightParen: UnexpectedNodesSyntax? = nil,
+    rightParen: TokenSyntax = .rightParenToken(),
+    unexpectedBetweenRightParenAndVariables: UnexpectedNodesSyntax? = nil,
+    variables: AlgorithmVariablesSyntax? = nil,
+    unexpectedBetweenVariablesAndBodyStart: UnexpectedNodesSyntax? = nil,
+    bodyStart: TokenSyntax,
+    unexpectedBetweenBodyStartAndStatements: UnexpectedNodesSyntax? = nil,
+    unexpectedBetweenStatementsAndBodyEnd: UnexpectedNodesSyntax? = nil,
+    bodyEnd: TokenSyntax,
+    unexpectedBetweenBodyEndAndEndProcedureKeyword: UnexpectedNodesSyntax? = nil,
+    endProcedureKeyword: TokenSyntax? = nil,
+    unexpectedBetweenEndProcedureKeywordAndSemicolon: UnexpectedNodesSyntax? = nil,
+    semicolon: TokenSyntax? = nil,
+    unexpectedAfterSemicolon: UnexpectedNodesSyntax? = nil,
+    @StmtListBuilder statementsBuilder: () throws -> StmtListSyntax,
+    trailingTrivia: Trivia? = nil
+  ) rethrows {
+    try self.init(
+      leadingTrivia: leadingTrivia,
+      unexpectedBeforeProcedureKeyword,
+      procedureKeyword: procedureKeyword,
+      unexpectedBetweenProcedureKeywordAndName,
+      name: name,
+      unexpectedBetweenNameAndLeftParen,
+      leftParen: leftParen,
+      unexpectedBetweenLeftParenAndParameters,
+      parameters: parameters,
+      unexpectedBetweenParametersAndRightParen,
+      rightParen: rightParen,
+      unexpectedBetweenRightParenAndVariables,
+      variables: variables,
+      unexpectedBetweenVariablesAndBodyStart,
+      bodyStart: bodyStart,
+      unexpectedBetweenBodyStartAndStatements,
+      statements: statementsBuilder(),
+      unexpectedBetweenStatementsAndBodyEnd,
+      bodyEnd: bodyEnd,
+      unexpectedBetweenBodyEndAndEndProcedureKeyword,
+      endProcedureKeyword: endProcedureKeyword,
+      unexpectedBetweenEndProcedureKeywordAndSemicolon,
+      semicolon: semicolon,
+      unexpectedAfterSemicolon,
+      trailingTrivia: trailingTrivia
+    )
+  }
+}
+
+extension ProcessDeclSyntax {
+  /// A convenience initializer that allows initializing syntax collections using result builders
+  public init(
+    leadingTrivia: Trivia? = nil,
+    unexpectedBeforeFairKeyword: UnexpectedNodesSyntax? = nil,
+    fairKeyword: TokenSyntax? = nil,
+    unexpectedBetweenFairKeywordAndFairnessPlus: UnexpectedNodesSyntax? = nil,
+    fairnessPlus: TokenSyntax? = nil,
+    unexpectedBetweenFairnessPlusAndProcessKeyword: UnexpectedNodesSyntax? = nil,
+    processKeyword: TokenSyntax = .keyword(.process),
+    unexpectedBetweenProcessKeywordAndLeftParen: UnexpectedNodesSyntax? = nil,
+    leftParen: TokenSyntax? = nil,
+    unexpectedBetweenLeftParenAndName: UnexpectedNodesSyntax? = nil,
+    name: TokenSyntax,
+    unexpectedBetweenNameAndBinder: UnexpectedNodesSyntax? = nil,
+    binder: TokenSyntax,
+    unexpectedBetweenBinderAndValue: UnexpectedNodesSyntax? = nil,
+    value: ExprSyntaxProtocol,
+    unexpectedBetweenValueAndRightParen: UnexpectedNodesSyntax? = nil,
+    rightParen: TokenSyntax? = nil,
+    unexpectedBetweenRightParenAndVariables: UnexpectedNodesSyntax? = nil,
+    variables: AlgorithmVariablesSyntax? = nil,
+    unexpectedBetweenVariablesAndBodyStart: UnexpectedNodesSyntax? = nil,
+    bodyStart: TokenSyntax,
+    unexpectedBetweenBodyStartAndStatements: UnexpectedNodesSyntax? = nil,
+    unexpectedBetweenStatementsAndBodyEnd: UnexpectedNodesSyntax? = nil,
+    bodyEnd: TokenSyntax,
+    unexpectedBetweenBodyEndAndEndProcessKeyword: UnexpectedNodesSyntax? = nil,
+    endProcessKeyword: TokenSyntax? = nil,
+    unexpectedBetweenEndProcessKeywordAndSemicolon: UnexpectedNodesSyntax? = nil,
+    semicolon: TokenSyntax? = nil,
+    unexpectedAfterSemicolon: UnexpectedNodesSyntax? = nil,
+    @StmtListBuilder statementsBuilder: () throws -> StmtListSyntax,
+    trailingTrivia: Trivia? = nil
+  ) rethrows {
+    try self.init(
+      leadingTrivia: leadingTrivia,
+      unexpectedBeforeFairKeyword,
+      fairKeyword: fairKeyword,
+      unexpectedBetweenFairKeywordAndFairnessPlus,
+      fairnessPlus: fairnessPlus,
+      unexpectedBetweenFairnessPlusAndProcessKeyword,
+      processKeyword: processKeyword,
+      unexpectedBetweenProcessKeywordAndLeftParen,
+      leftParen: leftParen,
+      unexpectedBetweenLeftParenAndName,
+      name: name,
+      unexpectedBetweenNameAndBinder,
+      binder: binder,
+      unexpectedBetweenBinderAndValue,
+      value: ExprSyntax(fromProtocol: value),
+      unexpectedBetweenValueAndRightParen,
+      rightParen: rightParen,
+      unexpectedBetweenRightParenAndVariables,
+      variables: variables,
+      unexpectedBetweenVariablesAndBodyStart,
+      bodyStart: bodyStart,
+      unexpectedBetweenBodyStartAndStatements,
+      statements: statementsBuilder(),
+      unexpectedBetweenStatementsAndBodyEnd,
+      bodyEnd: bodyEnd,
+      unexpectedBetweenBodyEndAndEndProcessKeyword,
+      endProcessKeyword: endProcessKeyword,
+      unexpectedBetweenEndProcessKeywordAndSemicolon,
+      semicolon: semicolon,
+      unexpectedAfterSemicolon,
       trailingTrivia: trailingTrivia
     )
   }
@@ -890,6 +1281,57 @@ extension VariableDeclSyntax {
   }
 }
 
+extension WhileStmtSyntax {
+  /// A convenience initializer that allows initializing syntax collections using result builders
+  public init(
+    leadingTrivia: Trivia? = nil,
+    unexpectedBeforeWhileKeyword: UnexpectedNodesSyntax? = nil,
+    whileKeyword: TokenSyntax = .keyword(.while),
+    unexpectedBetweenWhileKeywordAndLeftParen: UnexpectedNodesSyntax? = nil,
+    leftParen: TokenSyntax? = nil,
+    unexpectedBetweenLeftParenAndCondition: UnexpectedNodesSyntax? = nil,
+    condition: ExprSyntaxProtocol,
+    unexpectedBetweenConditionAndRightParen: UnexpectedNodesSyntax? = nil,
+    rightParen: TokenSyntax? = nil,
+    unexpectedBetweenRightParenAndDoKeyword: UnexpectedNodesSyntax? = nil,
+    doKeyword: TokenSyntax? = nil,
+    unexpectedBetweenDoKeywordAndStatements: UnexpectedNodesSyntax? = nil,
+    unexpectedBetweenStatementsAndEndKeyword: UnexpectedNodesSyntax? = nil,
+    endKeyword: TokenSyntax? = nil,
+    unexpectedBetweenEndKeywordAndEndWhileKeyword: UnexpectedNodesSyntax? = nil,
+    endWhileKeyword: TokenSyntax? = nil,
+    unexpectedBetweenEndWhileKeywordAndSemicolon: UnexpectedNodesSyntax? = nil,
+    semicolon: TokenSyntax? = nil,
+    unexpectedAfterSemicolon: UnexpectedNodesSyntax? = nil,
+    @StmtListBuilder statementsBuilder: () throws -> StmtListSyntax,
+    trailingTrivia: Trivia? = nil
+  ) rethrows {
+    try self.init(
+      leadingTrivia: leadingTrivia,
+      unexpectedBeforeWhileKeyword,
+      whileKeyword: whileKeyword,
+      unexpectedBetweenWhileKeywordAndLeftParen,
+      leftParen: leftParen,
+      unexpectedBetweenLeftParenAndCondition,
+      condition: ExprSyntax(fromProtocol: condition),
+      unexpectedBetweenConditionAndRightParen,
+      rightParen: rightParen,
+      unexpectedBetweenRightParenAndDoKeyword,
+      doKeyword: doKeyword,
+      unexpectedBetweenDoKeywordAndStatements,
+      statements: statementsBuilder(),
+      unexpectedBetweenStatementsAndEndKeyword,
+      endKeyword: endKeyword,
+      unexpectedBetweenEndKeywordAndEndWhileKeyword,
+      endWhileKeyword: endWhileKeyword,
+      unexpectedBetweenEndWhileKeywordAndSemicolon,
+      semicolon: semicolon,
+      unexpectedAfterSemicolon,
+      trailingTrivia: trailingTrivia
+    )
+  }
+}
+
 extension WithClauseSyntax {
   /// A convenience initializer that allows initializing syntax collections using result builders
   public init(
@@ -908,6 +1350,57 @@ extension WithClauseSyntax {
       unexpectedBetweenWithKeywordAndSubstitutions,
       substitutions: substitutionsBuilder(),
       unexpectedAfterSubstitutions,
+      trailingTrivia: trailingTrivia
+    )
+  }
+}
+
+extension WithStmtSyntax {
+  /// A convenience initializer that allows initializing syntax collections using result builders
+  public init(
+    leadingTrivia: Trivia? = nil,
+    unexpectedBeforeWithKeyword: UnexpectedNodesSyntax? = nil,
+    withKeyword: TokenSyntax = .keyword(.with),
+    unexpectedBetweenWithKeywordAndLeftParen: UnexpectedNodesSyntax? = nil,
+    leftParen: TokenSyntax? = nil,
+    unexpectedBetweenLeftParenAndBindings: UnexpectedNodesSyntax? = nil,
+    bindings: WithBindingListSyntax,
+    unexpectedBetweenBindingsAndRightParen: UnexpectedNodesSyntax? = nil,
+    rightParen: TokenSyntax? = nil,
+    unexpectedBetweenRightParenAndDoKeyword: UnexpectedNodesSyntax? = nil,
+    doKeyword: TokenSyntax? = nil,
+    unexpectedBetweenDoKeywordAndStatements: UnexpectedNodesSyntax? = nil,
+    unexpectedBetweenStatementsAndEndKeyword: UnexpectedNodesSyntax? = nil,
+    endKeyword: TokenSyntax? = nil,
+    unexpectedBetweenEndKeywordAndEndWithKeyword: UnexpectedNodesSyntax? = nil,
+    endWithKeyword: TokenSyntax? = nil,
+    unexpectedBetweenEndWithKeywordAndSemicolon: UnexpectedNodesSyntax? = nil,
+    semicolon: TokenSyntax? = nil,
+    unexpectedAfterSemicolon: UnexpectedNodesSyntax? = nil,
+    @StmtListBuilder statementsBuilder: () throws -> StmtListSyntax,
+    trailingTrivia: Trivia? = nil
+  ) rethrows {
+    try self.init(
+      leadingTrivia: leadingTrivia,
+      unexpectedBeforeWithKeyword,
+      withKeyword: withKeyword,
+      unexpectedBetweenWithKeywordAndLeftParen,
+      leftParen: leftParen,
+      unexpectedBetweenLeftParenAndBindings,
+      bindings: bindings,
+      unexpectedBetweenBindingsAndRightParen,
+      rightParen: rightParen,
+      unexpectedBetweenRightParenAndDoKeyword,
+      doKeyword: doKeyword,
+      unexpectedBetweenDoKeywordAndStatements,
+      statements: statementsBuilder(),
+      unexpectedBetweenStatementsAndEndKeyword,
+      endKeyword: endKeyword,
+      unexpectedBetweenEndKeywordAndEndWithKeyword,
+      endWithKeyword: endWithKeyword,
+      unexpectedBetweenEndWithKeywordAndSemicolon,
+      semicolon: semicolon,
+      unexpectedAfterSemicolon,
       trailingTrivia: trailingTrivia
     )
   }

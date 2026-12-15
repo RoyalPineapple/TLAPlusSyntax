@@ -1,6 +1,7 @@
 import SwiftSyntax
 import SwiftParser
 import SwiftBasicFormat
+import SwiftIDEUtils
 import TLAPlusSyntax
 import TLAPlusParser
 import TLAPlusDiagnostics
@@ -175,6 +176,26 @@ private func checkModuleOptions() {
   Swift.precondition(options.addsLabels && diagnostics.isEmpty, "Ignored PlusCal module options.")
 }
 
+private func checkEditorAPIs() {
+  let swift = SwiftParser.Parser.parse(source: "let value = 42")
+  let swiftRuns: SwiftIDEUtils.SyntaxClassifications = swift.classifications
+  Swift.precondition(swiftRuns.contains { $0.kind == .integerLiteral })
+
+  let module = TLAPlusParser.Parser.parse(source: "---- MODULE M ----\nX == 42\n====")
+  let diagnose: (TLAPlusSyntax.SourceFileSyntax) -> [TLAPlusDiagnostics.Diagnostic] =
+    TLAPlusParserDiagnostics.ParseDiagnosticsGenerator.diagnostics(for:)
+  Swift.precondition(diagnose(module).isEmpty)
+  let runs: TLAPlusIDEUtils.SyntaxClassifications = module.classifications
+  Swift.precondition(runs.contains { $0.kind == .integerLiteral })
+  Swift.precondition("value".isValidTLAPlusIdentifier(for: .variableName))
+  let literal = TLAPlusSyntax.StringLiteralExprSyntax(content: "π\n")
+  Swift.precondition(literal.representedLiteralValue == "π\n")
+  let block = TLAPlusSyntax.BlockStmtSyntax {
+    TLAPlusSyntax.SkipStmtSyntax(semicolon: .semicolonToken())
+  }
+  Swift.precondition(block.asProtocol(TLAPlusSyntax.WithStatementsSyntax.self)?.statements.count == 1)
+}
+
 private func checkConfiguration() {
   let prefix = "(* cfg λ (* nested *) *)\r\nCONSTANT Limits = {(* selected β *) "
   let suffix = "}\r\nINVARIANT Safe\r\n\\* cfg EOF\r\n"
@@ -229,6 +250,7 @@ let tlaPrefix = beforeAssignment + "42" + beforeOperatorBody
 checkTLAPlus(prefix: tlaPrefix, suffix: afterOperatorBody)
 checkPlusCal(source: tlaPrefix + "42" + afterOperatorBody, valueOffset: beforeAssignment.utf8.count)
 checkModuleOptions()
+checkEditorAPIs()
 checkConfiguration()
 checkFormatters()
 print("Swift, TLA+, PlusCal, and TLC configurations parsed, edited, and printed exact source in one process.")

@@ -130,6 +130,7 @@ public let PLUSCAL_NODES: [Node] = [
     base: .syntax,
     nameForDiagnostics: "algorithm body",
     documentation: "The statements of a uniprocess algorithm.",
+    traits: ["WithStatements"],
     children: [
       Child(
         name: "fairKeyword",
@@ -269,7 +270,7 @@ public let PLUSCAL_NODES: [Node] = [
     base: .syntax,
     nameForDiagnostics: "macro",
     documentation: "A macro. pcal: GetMacro; AST.Macro.",
-    traits: ["Parenthesized"],
+    traits: ["NamedDecl", "Parenthesized", "WithStatements"],
     children: [
       Child(
         name: "macroKeyword",
@@ -332,7 +333,7 @@ public let PLUSCAL_NODES: [Node] = [
     base: .syntax,
     nameForDiagnostics: "procedure",
     documentation: "A procedure. pcal: GetProcedure; AST.Procedure.",
-    traits: ["Parenthesized"],
+    traits: ["NamedDecl", "Parenthesized", "WithStatements"],
     children: [
       Child(
         name: "procedureKeyword",
@@ -437,6 +438,7 @@ public let PLUSCAL_NODES: [Node] = [
     base: .syntax,
     nameForDiagnostics: "process",
     documentation: "A process or a set of processes. pcal: GetProcess; AST.Process.",
+    traits: ["NamedDecl", "WithStatements"],
     children: [
       Child(
         name: "fairKeyword",
@@ -550,7 +552,8 @@ public let PLUSCAL_NODES: [Node] = [
     base: .stmt,
     nameForDiagnostics: "statement sequence",
     documentation: "A braced sequence of statements in the c-syntax. pcal: GetCStmtSeq.",
-    traits: ["Braced"],
+    parserFunction: "parseStandaloneBlockStatement",
+    traits: ["Braced", "WithStatements"],
     children: [
       Child(
         name: "leftBrace",
@@ -679,6 +682,7 @@ public let PLUSCAL_NODES: [Node] = [
     base: .stmt,
     nameForDiagnostics: "if statement",
     documentation: "`if` or `elsif`. pcal: GetIf; AST.LabelIf.",
+    traits: ["WithStatements"],
     children: [
       Child(
         name: "ifSpecifier",
@@ -744,6 +748,7 @@ public let PLUSCAL_NODES: [Node] = [
     base: .syntax,
     nameForDiagnostics: "else clause",
     documentation: "`else` and its statements.",
+    traits: ["WithStatements"],
     children: [
       Child(
         name: "elseKeyword",
@@ -761,6 +766,7 @@ public let PLUSCAL_NODES: [Node] = [
     base: .stmt,
     nameForDiagnostics: "either statement",
     documentation: "`either` with its `or` clauses. pcal: GetEither; AST.LabelEither.",
+    traits: ["WithStatements"],
     children: [
       Child(
         name: "eitherKeyword",
@@ -805,6 +811,7 @@ public let PLUSCAL_NODES: [Node] = [
     base: .syntax,
     nameForDiagnostics: "or clause",
     documentation: "`or` and its statements. pcal: AST.Clause.",
+    traits: ["WithStatements"],
     children: [
       Child(
         name: "orKeyword",
@@ -822,6 +829,7 @@ public let PLUSCAL_NODES: [Node] = [
     base: .stmt,
     nameForDiagnostics: "with statement",
     documentation: "`with`. pcal: GetWith; AST.With.",
+    traits: ["WithStatements"],
     children: [
       Child(
         name: "withKeyword",
@@ -908,6 +916,7 @@ public let PLUSCAL_NODES: [Node] = [
     base: .stmt,
     nameForDiagnostics: "while statement",
     documentation: "`while`. pcal: GetWhile; AST.While.",
+    traits: ["WithStatements"],
     children: [
       Child(
         name: "whileKeyword",

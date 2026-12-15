@@ -60,11 +60,17 @@ extension SyntaxStringInterpolation: StringInterpolationProtocol {
 
   /// Append source text to the interpolation.
   public mutating func appendLiteral(_ text: String) {
+    let startsLine = sourceText.isEmpty || sourceText.last == UInt8(ascii: "\n") || sourceText.last == UInt8(ascii: "\r")
     sourceText.append(contentsOf: text.utf8)
-    let lines = text.split(whereSeparator: \.isNewline)
-    if let lastLine = lines.last, lastLine.allSatisfy({ $0 == " " }) {
+    // Whitespace between interpolations isn't the indentation of the entire
+    // line. In that case compute the column from the accumulated source.
+    let newline = text.utf8.lastIndex { $0 == UInt8(ascii: "\n") || $0 == UInt8(ascii: "\r") }
+    let lastLine = text.utf8[(newline.map { text.utf8.index(after: $0) } ?? text.utf8.startIndex)...]
+    if lastLine.isEmpty || (!startsLine && newline == nil) {
+      self.lastIndentation = nil
+    } else if lastLine.allSatisfy({ $0 == UInt8(ascii: " ") }) {
       self.lastIndentation = .spaces(lastLine.count)
-    } else if let lastLine = lines.last, lastLine.allSatisfy({ $0 == "\t" }) {
+    } else if lastLine.allSatisfy({ $0 == UInt8(ascii: "\t") }) {
       self.lastIndentation = .tabs(lastLine.count)
     } else {
       self.lastIndentation = nil

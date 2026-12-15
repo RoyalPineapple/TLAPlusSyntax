@@ -50,6 +50,12 @@ extension AlgorithmSyntax: SyntaxParseable {
   }
 }
 
+extension BlockStmtSyntax: SyntaxParseable {
+  public static func parse(from parser: inout Parser) -> Self {
+    parse(from: &parser) { $0.parseStandaloneBlockStatement() }
+  }
+}
+
 extension ConfigFileSyntax: SyntaxParseable {
   public static func parse(from parser: inout Parser) -> Self {
     parse(from: &parser) { $0.parseConfigFile() }

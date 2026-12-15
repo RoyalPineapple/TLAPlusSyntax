@@ -535,6 +535,7 @@ public let DECL_NODES: [Node] = [
     base: .decl,
     nameForDiagnostics: "function definition",
     documentation: "SANY: N_FunctionDefinition.",
+    traits: ["NamedDecl"],
     children: [
       Child(
         name: "localKeyword",

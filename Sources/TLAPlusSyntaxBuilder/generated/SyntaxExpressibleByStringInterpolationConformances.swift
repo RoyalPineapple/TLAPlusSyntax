@@ -29,6 +29,16 @@ extension AlgorithmSyntax: Swift.ExpressibleByStringLiteral, Swift.ExpressibleBy
 {}
 #endif
 
+extension BlockStmtSyntax: SyntaxExpressibleByStringInterpolation {}
+
+#if compiler(>=6)
+extension BlockStmtSyntax: Swift.ExpressibleByStringInterpolation {}
+// Work around https://github.com/swiftlang/swift/issues/85153 by restating the implicit conformances.
+extension BlockStmtSyntax: Swift.ExpressibleByStringLiteral, Swift.ExpressibleByExtendedGraphemeClusterLiteral, Swift
+    .ExpressibleByUnicodeScalarLiteral
+{}
+#endif
+
 extension ConfigFileSyntax: SyntaxExpressibleByStringInterpolation {}
 
 #if compiler(>=6)
@@ -85,6 +95,16 @@ extension StmtSyntax: SyntaxExpressibleByStringInterpolation {}
 extension StmtSyntax: Swift.ExpressibleByStringInterpolation {}
 // Work around https://github.com/swiftlang/swift/issues/85153 by restating the implicit conformances.
 extension StmtSyntax: Swift.ExpressibleByStringLiteral, Swift.ExpressibleByExtendedGraphemeClusterLiteral, Swift
+    .ExpressibleByUnicodeScalarLiteral
+{}
+#endif
+
+extension StmtListSyntax: SyntaxExpressibleByStringInterpolation {}
+
+#if compiler(>=6)
+extension StmtListSyntax: Swift.ExpressibleByStringInterpolation {}
+// Work around https://github.com/swiftlang/swift/issues/85153 by restating the implicit conformances.
+extension StmtListSyntax: Swift.ExpressibleByStringLiteral, Swift.ExpressibleByExtendedGraphemeClusterLiteral, Swift
     .ExpressibleByUnicodeScalarLiteral
 {}
 #endif

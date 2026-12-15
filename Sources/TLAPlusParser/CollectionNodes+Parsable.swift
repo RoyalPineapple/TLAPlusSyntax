@@ -62,6 +62,21 @@ extension SyntaxCollection where Self: SyntaxParseable {
   }
 }
 
+extension StmtListSyntax: SyntaxParseable {
+  public static func parse(from parser: inout Parser) -> Self {
+    return parse(from: &parser) { parser in
+      parser.enterPlusCal()
+      return parser.parseStatementList(standalone: true)
+    } makeMissing: { remainingTokens, arena in
+      return RawMissingStmtSyntax(
+        RawUnexpectedNodesSyntax(remainingTokens, arena: arena),
+        placeholder: RawTokenSyntax(missing: .identifier, arena: arena),
+        arena: arena
+      )
+    }
+  }
+}
+
 extension UnitListSyntax: SyntaxParseable {
   public static func parse(from parser: inout Parser) -> Self {
     return parse(from: &parser) { parser in

@@ -89,9 +89,13 @@ public class ParseDiagnosticsGenerator: SyntaxAnyVisitor {
     super.init(viewMode: .all)
   }
 
+  public static func diagnostics(for tree: some SyntaxProtocol) -> [Diagnostic] {
+    diagnostics(for: tree, plusCalOptions: PlusCalOptions())
+  }
+
   public static func diagnostics(
     for tree: some SyntaxProtocol,
-    plusCalOptions: PlusCalOptions = PlusCalOptions()
+    plusCalOptions: PlusCalOptions
   ) -> [Diagnostic] {
     let diagProducer = ParseDiagnosticsGenerator()
     diagProducer.plusCalOptions = plusCalOptions
@@ -259,6 +263,99 @@ public class ParseDiagnosticsGenerator: SyntaxAnyVisitor {
     return .visitChildren
   }
 
+  // MARK: - Targeted recovery
+
+  /// In a complete algorithm each extra separator is attached to a missing
+  /// statement. In a statement fragment it is unexpected trailing input.
+  private func diagnoseRedundantSemicolons(_ node: UnexpectedNodesSyntax) -> Bool {
+    guard node.previousToken(viewMode: .sourceAccurate)?.tokenKind == .semicolon,
+      let semicolons = node.onlyPresentTokens(satisfying: { $0.tokenKind == .semicolon && !$0.hasError }),
+      !semicolons.isEmpty
+    else { return false }
+
+    // Only delete punctuation. The trivia between two separators can
+    // include an entire comment or the start of the following line.
+    let changes = semicolons.map { FixIt.Change.replaceText(range: $0.trimmedRange, with: "", in: Syntax($0)) }
+    addDiagnostic(
+      node,
+      .unexpectedSemicolon,
+      highlights: semicolons.map(Syntax.init),
+      fixIts: [FixIt(message: RemoveNodesFixIt(semicolons), changes: changes)]
+    )
+    return true
+  }
+
+  /// Never join a variable, constant, argument or other list element with
+  /// its neighbor. A missing comma is just as plausible in those positions.
+  private func diagnoseSplitName(_ node: UnexpectedNodesSyntax) -> Bool {
+    guard let first = node.previousToken(viewMode: .sourceAccurate), first.tokenKind.isIdentifier,
+      !first.hasError, let parent = first.parent,
+      let extra = node.onlyPresentTokens(satisfying: { $0.tokenKind.isIdentifier && !$0.hasError }),
+      let last = extra.last
+    else { return false }
+
+    let plusCal: Bool
+    switch first.keyPathInParent {
+    case \ModuleHeaderSyntax.name, \FunctionDeclSyntax.name:
+      plusCal = false
+    case \AlgorithmSyntax.name, \MacroDeclSyntax.name, \ProcedureDeclSyntax.name, \ProcessDeclSyntax.name:
+      plusCal = true
+    default:
+      return false
+    }
+
+    var previous = first
+    for token in extra {
+      guard previous.trailingTrivia.allSatisfy(\.isSpaceOrTab), token.leadingTrivia.allSatisfy(\.isSpaceOrTab)
+      else { return false }
+      previous = token
+    }
+    let joined = first.text + extra.map(\.text).joined()
+    let camelCase = first.text + extra.map { $0.text.prefix(1).uppercased() + $0.text.dropFirst() }.joined()
+    let range = first.positionAfterSkippingLeadingTrivia..<last.endPositionBeforeTrailingTrivia
+    var fixes: [FixIt] = []
+    func offer(_ name: String, _ message: StaticParserFixIt) {
+      // Joining two valid names may produce a reserved word.
+      guard name.isValidTLAPlusIdentifier(for: .variableName) else { return }
+      if plusCal && Parser.parseAlgorithm(source: "--algorithm \(name) begin skip; end algorithm").hasError {
+        return
+      }
+      fixes.append(FixIt(message: message, changes: [.replaceText(range: range, with: name, in: parent)]))
+    }
+    offer(joined, .joinIdentifiers)
+    if camelCase != joined { offer(camelCase, .joinIdentifiersWithCamelCase) }
+    guard !fixes.isEmpty else { return false }
+    addDiagnostic(node, SpaceSeparatedIdentifiersError(firstToken: first, additionalTokens: extra), fixIts: fixes)
+    return true
+  }
+
+  /// A prime after an expression is a valid postfix operator. Only suggest
+  /// double quotes when a bare prime started the expression and recovery
+  /// skipped a word and its closing prime, as in X == 'hello'.
+  private func diagnoseSingleQuotedString(_ node: UnexpectedNodesSyntax) -> Bool {
+    guard let opening = node.previousToken(viewMode: .sourceAccurate),
+      opening.tokenKind == .postfixOperator("'"), !opening.hasError,
+      let expression = opening.parent?.as(GeneralIdentifierExprSyntax.self),
+      expression.parent == nil || expression.keyPathInParent == \OperatorDeclSyntax.body,
+      let (word, closing) = node.twoPresentTokens(
+        firstSatisfying: { $0.tokenKind.isIdentifier },
+        secondSatisfying: { $0.tokenKind == .postfixOperator("'") }
+      ),
+      !word.hasError, !closing.hasError,
+      opening.endPositionBeforeTrailingTrivia == word.positionAfterSkippingLeadingTrivia,
+      word.endPositionBeforeTrailingTrivia == closing.positionAfterSkippingLeadingTrivia
+    else { return false }
+    let quotes = [opening, closing]
+    let replacements = quotes.map { FixIt.Change.replaceText(range: $0.trimmedRange, with: "\"", in: Syntax($0)) }
+    addDiagnostic(
+      opening,
+      .singleQuoteStringLiteral,
+      highlights: quotes.map(Syntax.init),
+      fixIts: [FixIt(message: .replaceSingleQuotes, changes: replacements)]
+    )
+    return true
+  }
+
   public override func visit(_ node: UnexpectedNodesSyntax) -> SyntaxVisitorContinueKind {
     if shouldSkip(node) {
       return .skipChildren
@@ -276,6 +373,9 @@ public class ParseDiagnosticsGenerator: SyntaxAnyVisitor {
     let errors = node.tokens(viewMode: .sourceAccurate).filter { $0.tokenDiagnostic?.severity == .error }
     if !errors.isEmpty {
       for token in errors { _ = visit(token) }
+      return .skipChildren
+    }
+    if diagnoseRedundantSemicolons(node) || diagnoseSplitName(node) || diagnoseSingleQuotedString(node) {
       return .skipChildren
     }
     let first = node.firstToken(viewMode: .sourceAccurate)
@@ -309,10 +409,23 @@ public class ParseDiagnosticsGenerator: SyntaxAnyVisitor {
   // MARK: - Specialized diagnostic generation
 
   public override func visit(_ node: MissingDeclSyntax) -> SyntaxVisitorContinueKind {
+    if !shouldSkip(node), let unexpected = node.unexpectedBeforePlaceholder,
+      node.unexpectedAfterPlaceholder == nil, diagnoseSingleQuotedString(unexpected)
+    {
+      return .skipChildren
+    }
     return handleMissingSyntax(node, additionalHandledNodes: [node.placeholder.id])
   }
 
   public override func visit(_ node: MissingExprSyntax) -> SyntaxVisitorContinueKind {
+    if !shouldSkip(node), let parent = node.parent,
+      (node.keyPathInParent == \IfStmtSyntax.condition && parent.as(IfStmtSyntax.self)?.statements.isEmpty == false)
+        || (node.keyPathInParent == \WhileStmtSyntax.condition
+          && parent.as(WhileStmtSyntax.self)?.statements.isEmpty == false)
+    {
+      addDiagnostic(node, MissingConditionInStatement(node: parent))
+      return .skipChildren
+    }
     return handleMissingSyntax(node, additionalHandledNodes: [node.placeholder.id])
   }
 
@@ -341,6 +454,11 @@ public class ParseDiagnosticsGenerator: SyntaxAnyVisitor {
   }
 
   public override func visit(_ node: MissingStmtSyntax) -> SyntaxVisitorContinueKind {
+    if !shouldSkip(node), let unexpected = node.unexpectedBeforePlaceholder,
+      node.unexpectedAfterPlaceholder == nil, diagnoseRedundantSemicolons(unexpected)
+    {
+      return .skipChildren
+    }
     return handleMissingSyntax(node, additionalHandledNodes: [node.placeholder.id])
   }
 

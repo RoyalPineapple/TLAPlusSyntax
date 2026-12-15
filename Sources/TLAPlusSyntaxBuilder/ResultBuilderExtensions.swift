@@ -18,13 +18,23 @@ public import TLAPlusSyntax
 import TLAPlusSyntax
 #endif
 
+extension StmtListBuilder {
+  public static func buildExpression(_ expression: some StmtSyntaxProtocol) -> Component {
+    [StmtSyntax(expression)]
+  }
+
+  public static func buildExpression(_ expression: some Sequence<StmtSyntaxProtocol>) -> Component {
+    expression.map { StmtSyntax(fromProtocol: $0) }
+  }
+}
+
 extension UnitListBuilder {
   public static func buildExpression(_ expression: some DeclSyntaxProtocol) -> Component {
-    buildExpression(DeclSyntax(expression))
+    [DeclSyntax(expression)]
   }
 
   public static func buildExpression(_ expression: some Sequence<DeclSyntaxProtocol>) -> Component {
-    buildExpression(expression.map { DeclSyntax(fromProtocol: $0) })
+    expression.map { DeclSyntax(fromProtocol: $0) }
   }
 
   public static func buildFinalResult(_ component: Component) -> UnitListSyntax {
@@ -120,10 +130,10 @@ extension ExprListBuilder {
 
 extension UnexpectedNodesBuilder {
   public static func buildExpression(_ expression: some SyntaxProtocol) -> Component {
-    buildExpression(Syntax(expression))
+    [Syntax(expression)]
   }
 
   public static func buildExpression(_ expression: some Sequence<SyntaxProtocol>) -> Component {
-    buildExpression(expression.map { Syntax(fromProtocol: $0) })
+    expression.map { Syntax(fromProtocol: $0) }
   }
 }

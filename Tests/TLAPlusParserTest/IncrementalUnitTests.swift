@@ -5,10 +5,43 @@
 //===----------------------------------------------------------------------===//
 
 import TLAPlusParser
-import TLAPlusSyntax
+@_spi(RawSyntax) import TLAPlusSyntax
 import XCTest
 
 final class IncrementalUnitTests: XCTestCase {
+  func testDirectParseSeedsNestedReuseAcrossModuleHit() throws {
+    let prefix = "---- MODULE Outer ----\n---- MODULE Inner ----\nA == "
+    let suffix = "\nB == 2\nC == 3\n====\n====\n"
+    let source = prefix + "1" + suffix
+    var parser = Parser(source)
+    let tree = SourceFileSyntax.parse(from: &parser)
+    XCTAssertFalse(tree.hasError)
+    let nested = try XCTUnwrap(tree.module.units.first?.as(ModuleDeclSyntax.self))
+    let third = try XCTUnwrap(nested.units.last)
+    let seed = IncrementalParseResult(tree: tree, lookaheadRanges: parser.lookaheadRanges)
+    var hits: [Syntax] = []
+    let unchanged = IncrementalParseTransition(
+      previousIncrementalParseResult: seed, edits: ConcurrentEdits(fromSequential: [])
+    ) { hits.append($0) }
+    let previous: IncrementalParseResult = Parser.parseIncrementally(source: source, parseTransition: unchanged)
+    XCTAssertEqual(hits.map { $0.raw.id }, [nested.raw.id])
+
+    hits.removeAll()
+    let start = AbsolutePosition(utf8Offset: prefix.utf8.count)
+    let transition = IncrementalParseTransition(
+      previousIncrementalParseResult: previous,
+      edits: ConcurrentEdits(SourceEdit(range: start..<start.advanced(by: 1), replacement: "100"))
+    ) { hits.append($0) }
+    let edited = prefix + "100" + suffix
+    let result: IncrementalParseResult = Parser.parseIncrementally(source: edited, parseTransition: transition)
+    XCTAssertTrue(hits.contains { $0.raw.id == third.raw.id })
+    let last = try XCTUnwrap(result.tree.module.units.first?.as(ModuleDeclSyntax.self)?.units.last)
+    XCTAssertEqual(last.raw.id, third.raw.id)
+    XCTAssertEqual(last.position, third.position.advanced(by: 2))
+    XCTAssertEqual(result.tree.debugDescription, Parser.parse(source: edited).debugDescription)
+    XCTAssertEqual(result.tree.description, edited)
+  }
+
   func testChangedNestingLimit() throws {
     let source = "---- MODULE M ----\nA == (((((1)))))\nB == 2\n===="
     Array(source.utf8).withUnsafeBufferPointer { buffer in

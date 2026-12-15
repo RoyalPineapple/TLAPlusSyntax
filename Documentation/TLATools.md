@@ -74,6 +74,13 @@ independent of a `--fair algorithm` marker or a fair process.
 grammar. Pass `PlusCalOptions(in:)` to diagnostics to honor `label`.
 The parser leaves command-line option errors and translation to pcal.
 
+### Standalone PlusCal fragments
+
+`PlusCal.swift` uses `ParseAlgorithm.GetStmtSeq` for standalone statement
+lists. A standalone braced block selects `GetCStmtSeq` even after a label.
+Other standalone statements use p-syntax. The enclosing algorithm still
+chooses the dialect when parsing a whole algorithm.
+
 ### Diagnostics
 
 `ParseAlgorithm.getAlgorithm` checks duplicate macros, expands calls

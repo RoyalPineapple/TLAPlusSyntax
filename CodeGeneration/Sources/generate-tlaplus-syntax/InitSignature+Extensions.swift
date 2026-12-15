@@ -97,7 +97,7 @@ extension InitSignature {
   }
 
   /// Create a builder-based convenience initializer, if needed.
-  func createConvenienceBuilderInitializer() -> String? {
+  func createConvenienceBuilderInitializer(excluding excludedKind: SyntaxNodeKind? = nil) -> String? {
     // Only create the convenience initializer if at least one parameter
     // is different than in the default initializer generated above.
     var shouldCreateInitializer = false
@@ -114,7 +114,7 @@ extension InitSignature {
       let produceExpr: String
       let childName = child.identifier
 
-      if child.buildableType.isBuilderInitializable {
+      if child.buildableType.isBuilderInitializable && child.syntaxNodeKind != excludedKind {
         // Allow initializing certain syntax collections with result builders
         shouldCreateInitializer = true
         let builderInitializableType = child.buildableType.builderInitializableType
