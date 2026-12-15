@@ -9,7 +9,8 @@
 # rewrites the checked-in file. Differences must be listed in
 # Probes.baseline, LegacyTests.baseline, PCalTests.baseline or
 # Examples.baseline as `name<TAB>pcal-rejects` or
-# `name<TAB>ours-rejects`.
+# `name<TAB>ours-rejects`. With BASELINE_SET set (v1.7.4 in the drift job),
+# entries in `name.$BASELINE_SET.baseline` override those of `name.baseline`.
 set -eu
 # pcal.trans runs inside scratch folders, so the jar path must be absolute.
 jar=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
@@ -37,7 +38,11 @@ compare() {
     fi
   done
   echo "== $name"
-  python3 -I - "$work/$name.pcal" "$work/$name.ours" "$here/$name.baseline" "$prefix" <<'PY' || status=1
+  extra=""
+  if [ -n "${BASELINE_SET:-}" ] && [ -f "$here/$name.$BASELINE_SET.baseline" ]; then
+    extra="$here/$name.$BASELINE_SET.baseline"
+  fi
+  python3 -I - "$work/$name.pcal" "$work/$name.ours" "$here/$name.baseline" "$prefix" $extra <<'PY' || status=1
 import sys
 def table(path, prefix=""):
     rows = {}
@@ -51,6 +56,8 @@ def table(path, prefix=""):
     return rows
 prefix = sys.argv[4]
 pcal, ours, expected = table(sys.argv[1], prefix), table(sys.argv[2], prefix), table(sys.argv[3])
+if len(sys.argv) > 5:
+    expected.update(table(sys.argv[5]))
 failed = False
 for name in sorted(pcal):
     got = {("ACCEPT", "ACCEPT"): "same", ("REJECT", "REJECT"): "same",
