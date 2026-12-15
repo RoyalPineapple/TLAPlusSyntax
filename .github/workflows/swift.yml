@@ -38,3 +38,25 @@ jobs:
       - name: Validate the 0.2.0 node schema
         if: runner.os == 'Linux'
         run: swift test --package-path CodeGeneration
+      - name: Build every target with warnings as errors
+        if: runner.os == 'Linux'
+        run: swift build --build-tests --scratch-path .build/warnings -Xswiftc -warnings-as-errors
+
+  # Clients such as SwiftTLA build with SWIFT_TREAT_WARNINGS_AS_ERRORS=YES,
+  # which Xcode also applies to package dependencies, so a warning in any
+  # product breaks their build. This uses the Xcode they use.
+  xcode-warnings:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: xcodebuild -version
+      - name: Build every product and test with warnings as errors
+        run: >-
+          xcodebuild -quiet -scheme TLAPlusSyntax-Package -destination 'platform=macOS'
+          -derivedDataPath "$RUNNER_TEMP/derived" build-for-testing CODE_SIGNING_ALLOWED=NO
+          SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO
