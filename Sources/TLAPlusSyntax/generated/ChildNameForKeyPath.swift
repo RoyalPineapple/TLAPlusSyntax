@@ -36,6 +36,106 @@ public func childName(_ keyPath: AnyKeyPath) -> String? {
     return "subscript"
   case \ActionExprSyntax.unexpectedAfterSubscript:
     return "unexpectedAfterSubscript"
+  case \AlgorithmBodySyntax.unexpectedBeforeBodyStart:
+    return "unexpectedBeforeBodyStart"
+  case \AlgorithmBodySyntax.bodyStart:
+    return "bodyStart"
+  case \AlgorithmBodySyntax.unexpectedBetweenBodyStartAndStatements:
+    return "unexpectedBetweenBodyStartAndStatements"
+  case \AlgorithmBodySyntax.statements:
+    return "statements"
+  case \AlgorithmBodySyntax.unexpectedBetweenStatementsAndRightBrace:
+    return "unexpectedBetweenStatementsAndRightBrace"
+  case \AlgorithmBodySyntax.rightBrace:
+    return "rightBrace"
+  case \AlgorithmBodySyntax.unexpectedAfterRightBrace:
+    return "unexpectedAfterRightBrace"
+  case \AlgorithmSyntax.unexpectedBeforeDashes:
+    return "unexpectedBeforeDashes"
+  case \AlgorithmSyntax.dashes:
+    return "dashes"
+  case \AlgorithmSyntax.unexpectedBetweenDashesAndFairKeyword:
+    return "unexpectedBetweenDashesAndFairKeyword"
+  case \AlgorithmSyntax.fairKeyword:
+    return "fairKeyword"
+  case \AlgorithmSyntax.unexpectedBetweenFairKeywordAndAlgorithmKeyword:
+    return "unexpectedBetweenFairKeywordAndAlgorithmKeyword"
+  case \AlgorithmSyntax.algorithmKeyword:
+    return "algorithmKeyword"
+  case \AlgorithmSyntax.unexpectedBetweenAlgorithmKeywordAndName:
+    return "unexpectedBetweenAlgorithmKeywordAndName"
+  case \AlgorithmSyntax.name:
+    return "name"
+  case \AlgorithmSyntax.unexpectedBetweenNameAndLeftBrace:
+    return "unexpectedBetweenNameAndLeftBrace"
+  case \AlgorithmSyntax.leftBrace:
+    return "leftBrace"
+  case \AlgorithmSyntax.unexpectedBetweenLeftBraceAndVariables:
+    return "unexpectedBetweenLeftBraceAndVariables"
+  case \AlgorithmSyntax.variables:
+    return "variables"
+  case \AlgorithmSyntax.unexpectedBetweenVariablesAndDefine:
+    return "unexpectedBetweenVariablesAndDefine"
+  case \AlgorithmSyntax.define:
+    return "define"
+  case \AlgorithmSyntax.unexpectedBetweenDefineAndMacros:
+    return "unexpectedBetweenDefineAndMacros"
+  case \AlgorithmSyntax.macros:
+    return "macros"
+  case \AlgorithmSyntax.unexpectedBetweenMacrosAndProcedures:
+    return "unexpectedBetweenMacrosAndProcedures"
+  case \AlgorithmSyntax.procedures:
+    return "procedures"
+  case \AlgorithmSyntax.unexpectedBetweenProceduresAndProcesses:
+    return "unexpectedBetweenProceduresAndProcesses"
+  case \AlgorithmSyntax.processes:
+    return "processes"
+  case \AlgorithmSyntax.unexpectedBetweenProcessesAndBody:
+    return "unexpectedBetweenProcessesAndBody"
+  case \AlgorithmSyntax.body:
+    return "body"
+  case \AlgorithmSyntax.unexpectedBetweenBodyAndEndKeyword:
+    return "unexpectedBetweenBodyAndEndKeyword"
+  case \AlgorithmSyntax.endKeyword:
+    return "endKeyword"
+  case \AlgorithmSyntax.unexpectedBetweenEndKeywordAndEndAlgorithmKeyword:
+    return "unexpectedBetweenEndKeywordAndEndAlgorithmKeyword"
+  case \AlgorithmSyntax.endAlgorithmKeyword:
+    return "endAlgorithmKeyword"
+  case \AlgorithmSyntax.unexpectedBetweenEndAlgorithmKeywordAndRightBrace:
+    return "unexpectedBetweenEndAlgorithmKeywordAndRightBrace"
+  case \AlgorithmSyntax.rightBrace:
+    return "rightBrace"
+  case \AlgorithmSyntax.unexpectedAfterRightBrace:
+    return "unexpectedAfterRightBrace"
+  case \AlgorithmVariableSyntax.unexpectedBeforeName:
+    return "unexpectedBeforeName"
+  case \AlgorithmVariableSyntax.name:
+    return "name"
+  case \AlgorithmVariableSyntax.unexpectedBetweenNameAndBinder:
+    return "unexpectedBetweenNameAndBinder"
+  case \AlgorithmVariableSyntax.binder:
+    return "binder"
+  case \AlgorithmVariableSyntax.unexpectedBetweenBinderAndInitialValue:
+    return "unexpectedBetweenBinderAndInitialValue"
+  case \AlgorithmVariableSyntax.initialValue:
+    return "initialValue"
+  case \AlgorithmVariableSyntax.unexpectedBetweenInitialValueAndSeparator:
+    return "unexpectedBetweenInitialValueAndSeparator"
+  case \AlgorithmVariableSyntax.separator:
+    return "separator"
+  case \AlgorithmVariableSyntax.unexpectedAfterSeparator:
+    return "unexpectedAfterSeparator"
+  case \AlgorithmVariablesSyntax.unexpectedBeforeVariablesKeyword:
+    return "unexpectedBeforeVariablesKeyword"
+  case \AlgorithmVariablesSyntax.variablesKeyword:
+    return "variablesKeyword"
+  case \AlgorithmVariablesSyntax.unexpectedBetweenVariablesKeywordAndVariables:
+    return "unexpectedBetweenVariablesKeywordAndVariables"
+  case \AlgorithmVariablesSyntax.variables:
+    return "variables"
+  case \AlgorithmVariablesSyntax.unexpectedAfterVariables:
+    return "unexpectedAfterVariables"
   case \ArgumentClauseSyntax.unexpectedBeforeLeftParen:
     return "unexpectedBeforeLeftParen"
   case \ArgumentClauseSyntax.leftParen:
@@ -84,6 +184,30 @@ public func childName(_ keyPath: AnyKeyPath) -> String? {
     return "assertion"
   case \AssertStepSyntax.unexpectedAfterAssertion:
     return "unexpectedAfterAssertion"
+  case \AssertStmtSyntax.unexpectedBeforeAssertKeyword:
+    return "unexpectedBeforeAssertKeyword"
+  case \AssertStmtSyntax.assertKeyword:
+    return "assertKeyword"
+  case \AssertStmtSyntax.unexpectedBetweenAssertKeywordAndCondition:
+    return "unexpectedBetweenAssertKeywordAndCondition"
+  case \AssertStmtSyntax.condition:
+    return "condition"
+  case \AssertStmtSyntax.unexpectedBetweenConditionAndSemicolon:
+    return "unexpectedBetweenConditionAndSemicolon"
+  case \AssertStmtSyntax.semicolon:
+    return "semicolon"
+  case \AssertStmtSyntax.unexpectedAfterSemicolon:
+    return "unexpectedAfterSemicolon"
+  case \AssignmentStmtSyntax.unexpectedBeforeAssignments:
+    return "unexpectedBeforeAssignments"
+  case \AssignmentStmtSyntax.assignments:
+    return "assignments"
+  case \AssignmentStmtSyntax.unexpectedBetweenAssignmentsAndSemicolon:
+    return "unexpectedBetweenAssignmentsAndSemicolon"
+  case \AssignmentStmtSyntax.semicolon:
+    return "semicolon"
+  case \AssignmentStmtSyntax.unexpectedAfterSemicolon:
+    return "unexpectedAfterSemicolon"
   case \AssumeProveSyntax.unexpectedBeforeAssumeKeyword:
     return "unexpectedBeforeAssumeKeyword"
   case \AssumeProveSyntax.assumeKeyword:
@@ -116,6 +240,38 @@ public func childName(_ keyPath: AnyKeyPath) -> String? {
     return "body"
   case \AssumptionDeclSyntax.unexpectedAfterBody:
     return "unexpectedAfterBody"
+  case \AwaitStmtSyntax.unexpectedBeforeAwaitKeyword:
+    return "unexpectedBeforeAwaitKeyword"
+  case \AwaitStmtSyntax.awaitKeyword:
+    return "awaitKeyword"
+  case \AwaitStmtSyntax.unexpectedBetweenAwaitKeywordAndCondition:
+    return "unexpectedBetweenAwaitKeywordAndCondition"
+  case \AwaitStmtSyntax.condition:
+    return "condition"
+  case \AwaitStmtSyntax.unexpectedBetweenConditionAndSemicolon:
+    return "unexpectedBetweenConditionAndSemicolon"
+  case \AwaitStmtSyntax.semicolon:
+    return "semicolon"
+  case \AwaitStmtSyntax.unexpectedAfterSemicolon:
+    return "unexpectedAfterSemicolon"
+  case \BlockStmtSyntax.unexpectedBeforeLeftBrace:
+    return "unexpectedBeforeLeftBrace"
+  case \BlockStmtSyntax.leftBrace:
+    return "leftBrace"
+  case \BlockStmtSyntax.unexpectedBetweenLeftBraceAndStatements:
+    return "unexpectedBetweenLeftBraceAndStatements"
+  case \BlockStmtSyntax.statements:
+    return "statements"
+  case \BlockStmtSyntax.unexpectedBetweenStatementsAndRightBrace:
+    return "unexpectedBetweenStatementsAndRightBrace"
+  case \BlockStmtSyntax.rightBrace:
+    return "rightBrace"
+  case \BlockStmtSyntax.unexpectedBetweenRightBraceAndSemicolon:
+    return "unexpectedBetweenRightBraceAndSemicolon"
+  case \BlockStmtSyntax.semicolon:
+    return "semicolon"
+  case \BlockStmtSyntax.unexpectedAfterSemicolon:
+    return "unexpectedAfterSemicolon"
   case \BoundClauseSyntax.unexpectedBeforeInOperator:
     return "unexpectedBeforeInOperator"
   case \BoundClauseSyntax.inOperator:
@@ -166,6 +322,32 @@ public func childName(_ keyPath: AnyKeyPath) -> String? {
     return "definitions"
   case \ByProofSyntax.unexpectedAfterDefinitions:
     return "unexpectedAfterDefinitions"
+  case \CallStmtSyntax.unexpectedBeforeCallKeyword:
+    return "unexpectedBeforeCallKeyword"
+  case \CallStmtSyntax.callKeyword:
+    return "callKeyword"
+  case \CallStmtSyntax.unexpectedBetweenCallKeywordAndProcedure:
+    return "unexpectedBetweenCallKeywordAndProcedure"
+  case \CallStmtSyntax.procedure:
+    return "procedure"
+  case \CallStmtSyntax.unexpectedBetweenProcedureAndLeftParen:
+    return "unexpectedBetweenProcedureAndLeftParen"
+  case \CallStmtSyntax.leftParen:
+    return "leftParen"
+  case \CallStmtSyntax.unexpectedBetweenLeftParenAndArguments:
+    return "unexpectedBetweenLeftParenAndArguments"
+  case \CallStmtSyntax.arguments:
+    return "arguments"
+  case \CallStmtSyntax.unexpectedBetweenArgumentsAndRightParen:
+    return "unexpectedBetweenArgumentsAndRightParen"
+  case \CallStmtSyntax.rightParen:
+    return "rightParen"
+  case \CallStmtSyntax.unexpectedBetweenRightParenAndSemicolon:
+    return "unexpectedBetweenRightParenAndSemicolon"
+  case \CallStmtSyntax.semicolon:
+    return "semicolon"
+  case \CallStmtSyntax.unexpectedAfterSemicolon:
+    return "unexpectedAfterSemicolon"
   case \CaseArmSyntax.unexpectedBeforeCaseSeparator:
     return "unexpectedBeforeCaseSeparator"
   case \CaseArmSyntax.caseSeparator:
@@ -262,6 +444,36 @@ public func childName(_ keyPath: AnyKeyPath) -> String? {
     return "trailingComma"
   case \ConstantItemSyntax.unexpectedAfterTrailingComma:
     return "unexpectedAfterTrailingComma"
+  case \DefineBlockSyntax.unexpectedBeforeDefineKeyword:
+    return "unexpectedBeforeDefineKeyword"
+  case \DefineBlockSyntax.defineKeyword:
+    return "defineKeyword"
+  case \DefineBlockSyntax.unexpectedBetweenDefineKeywordAndLeftBrace:
+    return "unexpectedBetweenDefineKeywordAndLeftBrace"
+  case \DefineBlockSyntax.leftBrace:
+    return "leftBrace"
+  case \DefineBlockSyntax.unexpectedBetweenLeftBraceAndDefinitions:
+    return "unexpectedBetweenLeftBraceAndDefinitions"
+  case \DefineBlockSyntax.definitions:
+    return "definitions"
+  case \DefineBlockSyntax.unexpectedBetweenDefinitionsAndRightBrace:
+    return "unexpectedBetweenDefinitionsAndRightBrace"
+  case \DefineBlockSyntax.rightBrace:
+    return "rightBrace"
+  case \DefineBlockSyntax.unexpectedBetweenRightBraceAndEndKeyword:
+    return "unexpectedBetweenRightBraceAndEndKeyword"
+  case \DefineBlockSyntax.endKeyword:
+    return "endKeyword"
+  case \DefineBlockSyntax.unexpectedBetweenEndKeywordAndEndDefineKeyword:
+    return "unexpectedBetweenEndKeywordAndEndDefineKeyword"
+  case \DefineBlockSyntax.endDefineKeyword:
+    return "endDefineKeyword"
+  case \DefineBlockSyntax.unexpectedBetweenEndDefineKeywordAndSemicolon:
+    return "unexpectedBetweenEndDefineKeywordAndSemicolon"
+  case \DefineBlockSyntax.semicolon:
+    return "semicolon"
+  case \DefineBlockSyntax.unexpectedAfterSemicolon:
+    return "unexpectedAfterSemicolon"
   case \DefineStepSyntax.unexpectedBeforeDefineKeyword:
     return "unexpectedBeforeDefineKeyword"
   case \DefineStepSyntax.defineKeyword:
@@ -298,6 +510,42 @@ public func childName(_ keyPath: AnyKeyPath) -> String? {
     return "expression"
   case \DisjunctionItemSyntax.unexpectedAfterExpression:
     return "unexpectedAfterExpression"
+  case \EitherStmtSyntax.unexpectedBeforeEitherKeyword:
+    return "unexpectedBeforeEitherKeyword"
+  case \EitherStmtSyntax.eitherKeyword:
+    return "eitherKeyword"
+  case \EitherStmtSyntax.unexpectedBetweenEitherKeywordAndBody:
+    return "unexpectedBetweenEitherKeywordAndBody"
+  case \EitherStmtSyntax.body:
+    return "body"
+  case \EitherStmtSyntax.unexpectedBetweenBodyAndOrClauses:
+    return "unexpectedBetweenBodyAndOrClauses"
+  case \EitherStmtSyntax.orClauses:
+    return "orClauses"
+  case \EitherStmtSyntax.unexpectedBetweenOrClausesAndEndKeyword:
+    return "unexpectedBetweenOrClausesAndEndKeyword"
+  case \EitherStmtSyntax.endKeyword:
+    return "endKeyword"
+  case \EitherStmtSyntax.unexpectedBetweenEndKeywordAndEndEitherKeyword:
+    return "unexpectedBetweenEndKeywordAndEndEitherKeyword"
+  case \EitherStmtSyntax.endEitherKeyword:
+    return "endEitherKeyword"
+  case \EitherStmtSyntax.unexpectedBetweenEndEitherKeywordAndSemicolon:
+    return "unexpectedBetweenEndEitherKeywordAndSemicolon"
+  case \EitherStmtSyntax.semicolon:
+    return "semicolon"
+  case \EitherStmtSyntax.unexpectedAfterSemicolon:
+    return "unexpectedAfterSemicolon"
+  case \ElseClauseSyntax.unexpectedBeforeElseKeyword:
+    return "unexpectedBeforeElseKeyword"
+  case \ElseClauseSyntax.elseKeyword:
+    return "elseKeyword"
+  case \ElseClauseSyntax.unexpectedBetweenElseKeywordAndBody:
+    return "unexpectedBetweenElseKeywordAndBody"
+  case \ElseClauseSyntax.body:
+    return "body"
+  case \ElseClauseSyntax.unexpectedAfterBody:
+    return "unexpectedAfterBody"
   case \ExceptExprSyntax.unexpectedBeforeLeftSquare:
     return "unexpectedBeforeLeftSquare"
   case \ExceptExprSyntax.leftSquare:
@@ -408,6 +656,16 @@ public func childName(_ keyPath: AnyKeyPath) -> String? {
     return "rightParen"
   case \FairnessExprSyntax.unexpectedAfterRightParen:
     return "unexpectedAfterRightParen"
+  case \FieldSelectorSyntax.unexpectedBeforePeriod:
+    return "unexpectedBeforePeriod"
+  case \FieldSelectorSyntax.period:
+    return "period"
+  case \FieldSelectorSyntax.unexpectedBetweenPeriodAndField:
+    return "unexpectedBetweenPeriodAndField"
+  case \FieldSelectorSyntax.field:
+    return "field"
+  case \FieldSelectorSyntax.unexpectedAfterField:
+    return "unexpectedAfterField"
   case \FunctionApplicationExprSyntax.unexpectedBeforeFunction:
     return "unexpectedBeforeFunction"
   case \FunctionApplicationExprSyntax.function:
@@ -510,6 +768,20 @@ public func childName(_ keyPath: AnyKeyPath) -> String? {
     return "name"
   case \GeneralIdentifierExprSyntax.unexpectedAfterName:
     return "unexpectedAfterName"
+  case \GotoStmtSyntax.unexpectedBeforeGotoKeyword:
+    return "unexpectedBeforeGotoKeyword"
+  case \GotoStmtSyntax.gotoKeyword:
+    return "gotoKeyword"
+  case \GotoStmtSyntax.unexpectedBetweenGotoKeywordAndLabel:
+    return "unexpectedBetweenGotoKeywordAndLabel"
+  case \GotoStmtSyntax.label:
+    return "label"
+  case \GotoStmtSyntax.unexpectedBetweenLabelAndSemicolon:
+    return "unexpectedBetweenLabelAndSemicolon"
+  case \GotoStmtSyntax.semicolon:
+    return "semicolon"
+  case \GotoStmtSyntax.unexpectedAfterSemicolon:
+    return "unexpectedAfterSemicolon"
   case \HaveStepSyntax.unexpectedBeforeHaveKeyword:
     return "unexpectedBeforeHaveKeyword"
   case \HaveStepSyntax.haveKeyword:
@@ -604,6 +876,62 @@ public func childName(_ keyPath: AnyKeyPath) -> String? {
     return "elseBody"
   case \IfExprSyntax.unexpectedAfterElseBody:
     return "unexpectedAfterElseBody"
+  case \IfStmtSyntax.unexpectedBeforeIfKeyword:
+    return "unexpectedBeforeIfKeyword"
+  case \IfStmtSyntax.ifKeyword:
+    return "ifKeyword"
+  case \IfStmtSyntax.unexpectedBetweenIfKeywordAndLeftParen:
+    return "unexpectedBetweenIfKeywordAndLeftParen"
+  case \IfStmtSyntax.leftParen:
+    return "leftParen"
+  case \IfStmtSyntax.unexpectedBetweenLeftParenAndCondition:
+    return "unexpectedBetweenLeftParenAndCondition"
+  case \IfStmtSyntax.condition:
+    return "condition"
+  case \IfStmtSyntax.unexpectedBetweenConditionAndRightParen:
+    return "unexpectedBetweenConditionAndRightParen"
+  case \IfStmtSyntax.rightParen:
+    return "rightParen"
+  case \IfStmtSyntax.unexpectedBetweenRightParenAndThenKeyword:
+    return "unexpectedBetweenRightParenAndThenKeyword"
+  case \IfStmtSyntax.thenKeyword:
+    return "thenKeyword"
+  case \IfStmtSyntax.unexpectedBetweenThenKeywordAndBody:
+    return "unexpectedBetweenThenKeywordAndBody"
+  case \IfStmtSyntax.body:
+    return "body"
+  case \IfStmtSyntax.unexpectedBetweenBodyAndElseBody:
+    return "unexpectedBetweenBodyAndElseBody"
+  case \IfStmtSyntax.elseBody:
+    return "elseBody"
+  case \IfStmtSyntax.unexpectedBetweenElseBodyAndEndKeyword:
+    return "unexpectedBetweenElseBodyAndEndKeyword"
+  case \IfStmtSyntax.endKeyword:
+    return "endKeyword"
+  case \IfStmtSyntax.unexpectedBetweenEndKeywordAndEndIfKeyword:
+    return "unexpectedBetweenEndKeywordAndEndIfKeyword"
+  case \IfStmtSyntax.endIfKeyword:
+    return "endIfKeyword"
+  case \IfStmtSyntax.unexpectedBetweenEndIfKeywordAndSemicolon:
+    return "unexpectedBetweenEndIfKeywordAndSemicolon"
+  case \IfStmtSyntax.semicolon:
+    return "semicolon"
+  case \IfStmtSyntax.unexpectedAfterSemicolon:
+    return "unexpectedAfterSemicolon"
+  case \IndexSelectorSyntax.unexpectedBeforeLeftSquare:
+    return "unexpectedBeforeLeftSquare"
+  case \IndexSelectorSyntax.leftSquare:
+    return "leftSquare"
+  case \IndexSelectorSyntax.unexpectedBetweenLeftSquareAndIndices:
+    return "unexpectedBetweenLeftSquareAndIndices"
+  case \IndexSelectorSyntax.indices:
+    return "indices"
+  case \IndexSelectorSyntax.unexpectedBetweenIndicesAndRightSquare:
+    return "unexpectedBetweenIndicesAndRightSquare"
+  case \IndexSelectorSyntax.rightSquare:
+    return "rightSquare"
+  case \IndexSelectorSyntax.unexpectedAfterRightSquare:
+    return "unexpectedAfterRightSquare"
   case \InfixOperatorDeclaratorSyntax.unexpectedBeforeLeftUnderscore:
     return "unexpectedBeforeLeftUnderscore"
   case \InfixOperatorDeclaratorSyntax.leftUnderscore:
@@ -698,6 +1026,24 @@ public func childName(_ keyPath: AnyKeyPath) -> String? {
     return "assumeProve"
   case \LabeledAssumeProveSyntax.unexpectedAfterAssumeProve:
     return "unexpectedAfterAssumeProve"
+  case \LabeledStmtSyntax.unexpectedBeforeLabel:
+    return "unexpectedBeforeLabel"
+  case \LabeledStmtSyntax.label:
+    return "label"
+  case \LabeledStmtSyntax.unexpectedBetweenLabelAndColon:
+    return "unexpectedBetweenLabelAndColon"
+  case \LabeledStmtSyntax.colon:
+    return "colon"
+  case \LabeledStmtSyntax.unexpectedBetweenColonAndFairness:
+    return "unexpectedBetweenColonAndFairness"
+  case \LabeledStmtSyntax.fairness:
+    return "fairness"
+  case \LabeledStmtSyntax.unexpectedBetweenFairnessAndStatement:
+    return "unexpectedBetweenFairnessAndStatement"
+  case \LabeledStmtSyntax.statement:
+    return "statement"
+  case \LabeledStmtSyntax.unexpectedAfterStatement:
+    return "unexpectedAfterStatement"
   case \LambdaExprSyntax.unexpectedBeforeLambdaKeyword:
     return "unexpectedBeforeLambdaKeyword"
   case \LambdaExprSyntax.lambdaKeyword:
@@ -734,6 +1080,70 @@ public func childName(_ keyPath: AnyKeyPath) -> String? {
     return "body"
   case \LetExprSyntax.unexpectedAfterBody:
     return "unexpectedAfterBody"
+  case \MacroCallStmtSyntax.unexpectedBeforeMacro:
+    return "unexpectedBeforeMacro"
+  case \MacroCallStmtSyntax.macro:
+    return "macro"
+  case \MacroCallStmtSyntax.unexpectedBetweenMacroAndLeftParen:
+    return "unexpectedBetweenMacroAndLeftParen"
+  case \MacroCallStmtSyntax.leftParen:
+    return "leftParen"
+  case \MacroCallStmtSyntax.unexpectedBetweenLeftParenAndArguments:
+    return "unexpectedBetweenLeftParenAndArguments"
+  case \MacroCallStmtSyntax.arguments:
+    return "arguments"
+  case \MacroCallStmtSyntax.unexpectedBetweenArgumentsAndRightParen:
+    return "unexpectedBetweenArgumentsAndRightParen"
+  case \MacroCallStmtSyntax.rightParen:
+    return "rightParen"
+  case \MacroCallStmtSyntax.unexpectedBetweenRightParenAndSemicolon:
+    return "unexpectedBetweenRightParenAndSemicolon"
+  case \MacroCallStmtSyntax.semicolon:
+    return "semicolon"
+  case \MacroCallStmtSyntax.unexpectedAfterSemicolon:
+    return "unexpectedAfterSemicolon"
+  case \MacroDeclSyntax.unexpectedBeforeMacroKeyword:
+    return "unexpectedBeforeMacroKeyword"
+  case \MacroDeclSyntax.macroKeyword:
+    return "macroKeyword"
+  case \MacroDeclSyntax.unexpectedBetweenMacroKeywordAndName:
+    return "unexpectedBetweenMacroKeywordAndName"
+  case \MacroDeclSyntax.name:
+    return "name"
+  case \MacroDeclSyntax.unexpectedBetweenNameAndLeftParen:
+    return "unexpectedBetweenNameAndLeftParen"
+  case \MacroDeclSyntax.leftParen:
+    return "leftParen"
+  case \MacroDeclSyntax.unexpectedBetweenLeftParenAndParameters:
+    return "unexpectedBetweenLeftParenAndParameters"
+  case \MacroDeclSyntax.parameters:
+    return "parameters"
+  case \MacroDeclSyntax.unexpectedBetweenParametersAndRightParen:
+    return "unexpectedBetweenParametersAndRightParen"
+  case \MacroDeclSyntax.rightParen:
+    return "rightParen"
+  case \MacroDeclSyntax.unexpectedBetweenRightParenAndBodyStart:
+    return "unexpectedBetweenRightParenAndBodyStart"
+  case \MacroDeclSyntax.bodyStart:
+    return "bodyStart"
+  case \MacroDeclSyntax.unexpectedBetweenBodyStartAndStatements:
+    return "unexpectedBetweenBodyStartAndStatements"
+  case \MacroDeclSyntax.statements:
+    return "statements"
+  case \MacroDeclSyntax.unexpectedBetweenStatementsAndBodyEnd:
+    return "unexpectedBetweenStatementsAndBodyEnd"
+  case \MacroDeclSyntax.bodyEnd:
+    return "bodyEnd"
+  case \MacroDeclSyntax.unexpectedBetweenBodyEndAndEndMacroKeyword:
+    return "unexpectedBetweenBodyEndAndEndMacroKeyword"
+  case \MacroDeclSyntax.endMacroKeyword:
+    return "endMacroKeyword"
+  case \MacroDeclSyntax.unexpectedBetweenEndMacroKeywordAndSemicolon:
+    return "unexpectedBetweenEndMacroKeywordAndSemicolon"
+  case \MacroDeclSyntax.semicolon:
+    return "semicolon"
+  case \MacroDeclSyntax.unexpectedAfterSemicolon:
+    return "unexpectedAfterSemicolon"
   case \MissingDeclSyntax.unexpectedBeforePlaceholder:
     return "unexpectedBeforePlaceholder"
   case \MissingDeclSyntax.placeholder:
@@ -751,6 +1161,12 @@ public func childName(_ keyPath: AnyKeyPath) -> String? {
   case \MissingProofSyntax.placeholder:
     return "placeholder"
   case \MissingProofSyntax.unexpectedAfterPlaceholder:
+    return "unexpectedAfterPlaceholder"
+  case \MissingStmtSyntax.unexpectedBeforePlaceholder:
+    return "unexpectedBeforePlaceholder"
+  case \MissingStmtSyntax.placeholder:
+    return "placeholder"
+  case \MissingStmtSyntax.unexpectedAfterPlaceholder:
     return "unexpectedAfterPlaceholder"
   case \MissingSyntax.unexpectedBeforePlaceholder:
     return "unexpectedBeforePlaceholder"
@@ -910,6 +1326,16 @@ public func childName(_ keyPath: AnyKeyPath) -> String? {
     return "operator"
   case \OperatorReferenceExprSyntax.unexpectedAfterOperator:
     return "unexpectedAfterOperator"
+  case \OrClauseSyntax.unexpectedBeforeOrKeyword:
+    return "unexpectedBeforeOrKeyword"
+  case \OrClauseSyntax.orKeyword:
+    return "orKeyword"
+  case \OrClauseSyntax.unexpectedBetweenOrKeywordAndBody:
+    return "unexpectedBetweenOrKeywordAndBody"
+  case \OrClauseSyntax.body:
+    return "body"
+  case \OrClauseSyntax.unexpectedAfterBody:
+    return "unexpectedAfterBody"
   case \OtherArmSyntax.unexpectedBeforeCaseSeparator:
     return "unexpectedBeforeCaseSeparator"
   case \OtherArmSyntax.caseSeparator:
@@ -1054,6 +1480,142 @@ public func childName(_ keyPath: AnyKeyPath) -> String? {
     return "operand"
   case \PrefixOperatorLHSSyntax.unexpectedAfterOperand:
     return "unexpectedAfterOperand"
+  case \PrintStmtSyntax.unexpectedBeforePrintKeyword:
+    return "unexpectedBeforePrintKeyword"
+  case \PrintStmtSyntax.printKeyword:
+    return "printKeyword"
+  case \PrintStmtSyntax.unexpectedBetweenPrintKeywordAndValue:
+    return "unexpectedBetweenPrintKeywordAndValue"
+  case \PrintStmtSyntax.value:
+    return "value"
+  case \PrintStmtSyntax.unexpectedBetweenValueAndSemicolon:
+    return "unexpectedBetweenValueAndSemicolon"
+  case \PrintStmtSyntax.semicolon:
+    return "semicolon"
+  case \PrintStmtSyntax.unexpectedAfterSemicolon:
+    return "unexpectedAfterSemicolon"
+  case \ProcedureDeclSyntax.unexpectedBeforeProcedureKeyword:
+    return "unexpectedBeforeProcedureKeyword"
+  case \ProcedureDeclSyntax.procedureKeyword:
+    return "procedureKeyword"
+  case \ProcedureDeclSyntax.unexpectedBetweenProcedureKeywordAndName:
+    return "unexpectedBetweenProcedureKeywordAndName"
+  case \ProcedureDeclSyntax.name:
+    return "name"
+  case \ProcedureDeclSyntax.unexpectedBetweenNameAndLeftParen:
+    return "unexpectedBetweenNameAndLeftParen"
+  case \ProcedureDeclSyntax.leftParen:
+    return "leftParen"
+  case \ProcedureDeclSyntax.unexpectedBetweenLeftParenAndParameters:
+    return "unexpectedBetweenLeftParenAndParameters"
+  case \ProcedureDeclSyntax.parameters:
+    return "parameters"
+  case \ProcedureDeclSyntax.unexpectedBetweenParametersAndRightParen:
+    return "unexpectedBetweenParametersAndRightParen"
+  case \ProcedureDeclSyntax.rightParen:
+    return "rightParen"
+  case \ProcedureDeclSyntax.unexpectedBetweenRightParenAndVariables:
+    return "unexpectedBetweenRightParenAndVariables"
+  case \ProcedureDeclSyntax.variables:
+    return "variables"
+  case \ProcedureDeclSyntax.unexpectedBetweenVariablesAndBodyStart:
+    return "unexpectedBetweenVariablesAndBodyStart"
+  case \ProcedureDeclSyntax.bodyStart:
+    return "bodyStart"
+  case \ProcedureDeclSyntax.unexpectedBetweenBodyStartAndStatements:
+    return "unexpectedBetweenBodyStartAndStatements"
+  case \ProcedureDeclSyntax.statements:
+    return "statements"
+  case \ProcedureDeclSyntax.unexpectedBetweenStatementsAndBodyEnd:
+    return "unexpectedBetweenStatementsAndBodyEnd"
+  case \ProcedureDeclSyntax.bodyEnd:
+    return "bodyEnd"
+  case \ProcedureDeclSyntax.unexpectedBetweenBodyEndAndEndProcedureKeyword:
+    return "unexpectedBetweenBodyEndAndEndProcedureKeyword"
+  case \ProcedureDeclSyntax.endProcedureKeyword:
+    return "endProcedureKeyword"
+  case \ProcedureDeclSyntax.unexpectedBetweenEndProcedureKeywordAndSemicolon:
+    return "unexpectedBetweenEndProcedureKeywordAndSemicolon"
+  case \ProcedureDeclSyntax.semicolon:
+    return "semicolon"
+  case \ProcedureDeclSyntax.unexpectedAfterSemicolon:
+    return "unexpectedAfterSemicolon"
+  case \ProcedureParameterSyntax.unexpectedBeforeName:
+    return "unexpectedBeforeName"
+  case \ProcedureParameterSyntax.name:
+    return "name"
+  case \ProcedureParameterSyntax.unexpectedBetweenNameAndEquals:
+    return "unexpectedBetweenNameAndEquals"
+  case \ProcedureParameterSyntax.equals:
+    return "equals"
+  case \ProcedureParameterSyntax.unexpectedBetweenEqualsAndInitialValue:
+    return "unexpectedBetweenEqualsAndInitialValue"
+  case \ProcedureParameterSyntax.initialValue:
+    return "initialValue"
+  case \ProcedureParameterSyntax.unexpectedBetweenInitialValueAndTrailingComma:
+    return "unexpectedBetweenInitialValueAndTrailingComma"
+  case \ProcedureParameterSyntax.trailingComma:
+    return "trailingComma"
+  case \ProcedureParameterSyntax.unexpectedAfterTrailingComma:
+    return "unexpectedAfterTrailingComma"
+  case \ProcessDeclSyntax.unexpectedBeforeFairKeyword:
+    return "unexpectedBeforeFairKeyword"
+  case \ProcessDeclSyntax.fairKeyword:
+    return "fairKeyword"
+  case \ProcessDeclSyntax.unexpectedBetweenFairKeywordAndFairnessPlus:
+    return "unexpectedBetweenFairKeywordAndFairnessPlus"
+  case \ProcessDeclSyntax.fairnessPlus:
+    return "fairnessPlus"
+  case \ProcessDeclSyntax.unexpectedBetweenFairnessPlusAndProcessKeyword:
+    return "unexpectedBetweenFairnessPlusAndProcessKeyword"
+  case \ProcessDeclSyntax.processKeyword:
+    return "processKeyword"
+  case \ProcessDeclSyntax.unexpectedBetweenProcessKeywordAndLeftParen:
+    return "unexpectedBetweenProcessKeywordAndLeftParen"
+  case \ProcessDeclSyntax.leftParen:
+    return "leftParen"
+  case \ProcessDeclSyntax.unexpectedBetweenLeftParenAndName:
+    return "unexpectedBetweenLeftParenAndName"
+  case \ProcessDeclSyntax.name:
+    return "name"
+  case \ProcessDeclSyntax.unexpectedBetweenNameAndBinder:
+    return "unexpectedBetweenNameAndBinder"
+  case \ProcessDeclSyntax.binder:
+    return "binder"
+  case \ProcessDeclSyntax.unexpectedBetweenBinderAndIdentifier:
+    return "unexpectedBetweenBinderAndIdentifier"
+  case \ProcessDeclSyntax.identifier:
+    return "identifier"
+  case \ProcessDeclSyntax.unexpectedBetweenIdentifierAndRightParen:
+    return "unexpectedBetweenIdentifierAndRightParen"
+  case \ProcessDeclSyntax.rightParen:
+    return "rightParen"
+  case \ProcessDeclSyntax.unexpectedBetweenRightParenAndVariables:
+    return "unexpectedBetweenRightParenAndVariables"
+  case \ProcessDeclSyntax.variables:
+    return "variables"
+  case \ProcessDeclSyntax.unexpectedBetweenVariablesAndBodyStart:
+    return "unexpectedBetweenVariablesAndBodyStart"
+  case \ProcessDeclSyntax.bodyStart:
+    return "bodyStart"
+  case \ProcessDeclSyntax.unexpectedBetweenBodyStartAndStatements:
+    return "unexpectedBetweenBodyStartAndStatements"
+  case \ProcessDeclSyntax.statements:
+    return "statements"
+  case \ProcessDeclSyntax.unexpectedBetweenStatementsAndBodyEnd:
+    return "unexpectedBetweenStatementsAndBodyEnd"
+  case \ProcessDeclSyntax.bodyEnd:
+    return "bodyEnd"
+  case \ProcessDeclSyntax.unexpectedBetweenBodyEndAndEndProcessKeyword:
+    return "unexpectedBetweenBodyEndAndEndProcessKeyword"
+  case \ProcessDeclSyntax.endProcessKeyword:
+    return "endProcessKeyword"
+  case \ProcessDeclSyntax.unexpectedBetweenEndProcessKeywordAndSemicolon:
+    return "unexpectedBetweenEndProcessKeywordAndSemicolon"
+  case \ProcessDeclSyntax.semicolon:
+    return "semicolon"
+  case \ProcessDeclSyntax.unexpectedAfterSemicolon:
+    return "unexpectedAfterSemicolon"
   case \ProofFactSyntax.unexpectedBeforeFact:
     return "unexpectedBeforeFact"
   case \ProofFactSyntax.fact:
@@ -1204,6 +1766,16 @@ public func childName(_ keyPath: AnyKeyPath) -> String? {
     return "items"
   case \RecursiveDeclSyntax.unexpectedAfterItems:
     return "unexpectedAfterItems"
+  case \ReturnStmtSyntax.unexpectedBeforeReturnKeyword:
+    return "unexpectedBeforeReturnKeyword"
+  case \ReturnStmtSyntax.returnKeyword:
+    return "returnKeyword"
+  case \ReturnStmtSyntax.unexpectedBetweenReturnKeywordAndSemicolon:
+    return "unexpectedBetweenReturnKeywordAndSemicolon"
+  case \ReturnStmtSyntax.semicolon:
+    return "semicolon"
+  case \ReturnStmtSyntax.unexpectedAfterSemicolon:
+    return "unexpectedAfterSemicolon"
   case \SeparatorDeclSyntax.unexpectedBeforeSeparator:
     return "unexpectedBeforeSeparator"
   case \SeparatorDeclSyntax.separator:
@@ -1246,6 +1818,38 @@ public func childName(_ keyPath: AnyKeyPath) -> String? {
     return "rightBrace"
   case \SetOfAllExprSyntax.unexpectedAfterRightBrace:
     return "unexpectedAfterRightBrace"
+  case \SingleAssignmentSyntax.unexpectedBeforeVariable:
+    return "unexpectedBeforeVariable"
+  case \SingleAssignmentSyntax.variable:
+    return "variable"
+  case \SingleAssignmentSyntax.unexpectedBetweenVariableAndSelectors:
+    return "unexpectedBetweenVariableAndSelectors"
+  case \SingleAssignmentSyntax.selectors:
+    return "selectors"
+  case \SingleAssignmentSyntax.unexpectedBetweenSelectorsAndColonEquals:
+    return "unexpectedBetweenSelectorsAndColonEquals"
+  case \SingleAssignmentSyntax.colonEquals:
+    return "colonEquals"
+  case \SingleAssignmentSyntax.unexpectedBetweenColonEqualsAndValue:
+    return "unexpectedBetweenColonEqualsAndValue"
+  case \SingleAssignmentSyntax.value:
+    return "value"
+  case \SingleAssignmentSyntax.unexpectedBetweenValueAndTrailingBar:
+    return "unexpectedBetweenValueAndTrailingBar"
+  case \SingleAssignmentSyntax.trailingBar:
+    return "trailingBar"
+  case \SingleAssignmentSyntax.unexpectedAfterTrailingBar:
+    return "unexpectedAfterTrailingBar"
+  case \SkipStmtSyntax.unexpectedBeforeSkipKeyword:
+    return "unexpectedBeforeSkipKeyword"
+  case \SkipStmtSyntax.skipKeyword:
+    return "skipKeyword"
+  case \SkipStmtSyntax.unexpectedBetweenSkipKeywordAndSemicolon:
+    return "unexpectedBetweenSkipKeywordAndSemicolon"
+  case \SkipStmtSyntax.semicolon:
+    return "semicolon"
+  case \SkipStmtSyntax.unexpectedAfterSemicolon:
+    return "unexpectedAfterSemicolon"
   case \SourceFileSyntax.unexpectedBeforeModule:
     return "unexpectedBeforeModule"
   case \SourceFileSyntax.module:
@@ -1418,6 +2022,62 @@ public func childName(_ keyPath: AnyKeyPath) -> String? {
     return "names"
   case \VariableDeclSyntax.unexpectedAfterNames:
     return "unexpectedAfterNames"
+  case \WhileStmtSyntax.unexpectedBeforeWhileKeyword:
+    return "unexpectedBeforeWhileKeyword"
+  case \WhileStmtSyntax.whileKeyword:
+    return "whileKeyword"
+  case \WhileStmtSyntax.unexpectedBetweenWhileKeywordAndLeftParen:
+    return "unexpectedBetweenWhileKeywordAndLeftParen"
+  case \WhileStmtSyntax.leftParen:
+    return "leftParen"
+  case \WhileStmtSyntax.unexpectedBetweenLeftParenAndCondition:
+    return "unexpectedBetweenLeftParenAndCondition"
+  case \WhileStmtSyntax.condition:
+    return "condition"
+  case \WhileStmtSyntax.unexpectedBetweenConditionAndRightParen:
+    return "unexpectedBetweenConditionAndRightParen"
+  case \WhileStmtSyntax.rightParen:
+    return "rightParen"
+  case \WhileStmtSyntax.unexpectedBetweenRightParenAndDoKeyword:
+    return "unexpectedBetweenRightParenAndDoKeyword"
+  case \WhileStmtSyntax.doKeyword:
+    return "doKeyword"
+  case \WhileStmtSyntax.unexpectedBetweenDoKeywordAndBody:
+    return "unexpectedBetweenDoKeywordAndBody"
+  case \WhileStmtSyntax.body:
+    return "body"
+  case \WhileStmtSyntax.unexpectedBetweenBodyAndEndKeyword:
+    return "unexpectedBetweenBodyAndEndKeyword"
+  case \WhileStmtSyntax.endKeyword:
+    return "endKeyword"
+  case \WhileStmtSyntax.unexpectedBetweenEndKeywordAndEndWhileKeyword:
+    return "unexpectedBetweenEndKeywordAndEndWhileKeyword"
+  case \WhileStmtSyntax.endWhileKeyword:
+    return "endWhileKeyword"
+  case \WhileStmtSyntax.unexpectedBetweenEndWhileKeywordAndSemicolon:
+    return "unexpectedBetweenEndWhileKeywordAndSemicolon"
+  case \WhileStmtSyntax.semicolon:
+    return "semicolon"
+  case \WhileStmtSyntax.unexpectedAfterSemicolon:
+    return "unexpectedAfterSemicolon"
+  case \WithBindingSyntax.unexpectedBeforeName:
+    return "unexpectedBeforeName"
+  case \WithBindingSyntax.name:
+    return "name"
+  case \WithBindingSyntax.unexpectedBetweenNameAndBinder:
+    return "unexpectedBetweenNameAndBinder"
+  case \WithBindingSyntax.binder:
+    return "binder"
+  case \WithBindingSyntax.unexpectedBetweenBinderAndValue:
+    return "unexpectedBetweenBinderAndValue"
+  case \WithBindingSyntax.value:
+    return "value"
+  case \WithBindingSyntax.unexpectedBetweenValueAndSeparator:
+    return "unexpectedBetweenValueAndSeparator"
+  case \WithBindingSyntax.separator:
+    return "separator"
+  case \WithBindingSyntax.unexpectedAfterSeparator:
+    return "unexpectedAfterSeparator"
   case \WithClauseSyntax.unexpectedBeforeWithKeyword:
     return "unexpectedBeforeWithKeyword"
   case \WithClauseSyntax.withKeyword:
@@ -1428,6 +2088,44 @@ public func childName(_ keyPath: AnyKeyPath) -> String? {
     return "substitutions"
   case \WithClauseSyntax.unexpectedAfterSubstitutions:
     return "unexpectedAfterSubstitutions"
+  case \WithStmtSyntax.unexpectedBeforeWithKeyword:
+    return "unexpectedBeforeWithKeyword"
+  case \WithStmtSyntax.withKeyword:
+    return "withKeyword"
+  case \WithStmtSyntax.unexpectedBetweenWithKeywordAndLeftParen:
+    return "unexpectedBetweenWithKeywordAndLeftParen"
+  case \WithStmtSyntax.leftParen:
+    return "leftParen"
+  case \WithStmtSyntax.unexpectedBetweenLeftParenAndBindings:
+    return "unexpectedBetweenLeftParenAndBindings"
+  case \WithStmtSyntax.bindings:
+    return "bindings"
+  case \WithStmtSyntax.unexpectedBetweenBindingsAndRightParen:
+    return "unexpectedBetweenBindingsAndRightParen"
+  case \WithStmtSyntax.rightParen:
+    return "rightParen"
+  case \WithStmtSyntax.unexpectedBetweenRightParenAndDoKeyword:
+    return "unexpectedBetweenRightParenAndDoKeyword"
+  case \WithStmtSyntax.doKeyword:
+    return "doKeyword"
+  case \WithStmtSyntax.unexpectedBetweenDoKeywordAndBody:
+    return "unexpectedBetweenDoKeywordAndBody"
+  case \WithStmtSyntax.body:
+    return "body"
+  case \WithStmtSyntax.unexpectedBetweenBodyAndEndKeyword:
+    return "unexpectedBetweenBodyAndEndKeyword"
+  case \WithStmtSyntax.endKeyword:
+    return "endKeyword"
+  case \WithStmtSyntax.unexpectedBetweenEndKeywordAndEndWithKeyword:
+    return "unexpectedBetweenEndKeywordAndEndWithKeyword"
+  case \WithStmtSyntax.endWithKeyword:
+    return "endWithKeyword"
+  case \WithStmtSyntax.unexpectedBetweenEndWithKeywordAndSemicolon:
+    return "unexpectedBetweenEndWithKeywordAndSemicolon"
+  case \WithStmtSyntax.semicolon:
+    return "semicolon"
+  case \WithStmtSyntax.unexpectedAfterSemicolon:
+    return "unexpectedAfterSemicolon"
   case \WitnessStepSyntax.unexpectedBeforeWitnessKeyword:
     return "unexpectedBeforeWitnessKeyword"
   case \WitnessStepSyntax.witnessKeyword:

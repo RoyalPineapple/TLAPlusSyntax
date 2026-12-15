@@ -36,6 +36,8 @@ extension TokenKind {
       return ":"
     case .colonColon:
       return "'::'"
+    case .colonEquals:
+      return "':='"
     case .comma:
       return ","
     case .conjunctionBullet:
@@ -44,6 +46,8 @@ extension TokenKind {
       return "'=='"
     case .disjunctionBullet:
       return "disjunction bullet"
+    case .doubleBar:
+      return "'||'"
     case .endOfFile:
       return "end of file"
     case .existentialQuantifier:
@@ -86,6 +90,8 @@ extension TokenKind {
       return "]"
     case .rightSquareUnderscore:
       return "]_"
+    case .semicolon:
+      return ";"
     case .separator:
       return "separator"
     case .stringLiteral:

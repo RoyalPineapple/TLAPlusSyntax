@@ -12,9 +12,9 @@
 //
 //===----------------------------------------------------------------------===//
 
-// TLA+ has missing declarations, expressions and proofs; Swift's missing
-// patterns, statements and types are not taken. A missing declaration has no
-// attributes or modifiers in TLA+.
+// TLA+ has missing declarations, expressions and proofs, and PlusCal has
+// missing statements; Swift's missing patterns and types are not taken. A
+// missing declaration has no attributes or modifiers in TLA+.
 
 extension MissingDeclSyntax {
   public init() {
@@ -36,6 +36,14 @@ extension MissingProofSyntax {
   public init() {
     self.init(
       placeholder: TokenSyntax.identifier("<#proof#>")
+    )
+  }
+}
+
+extension MissingStmtSyntax {
+  public init() {
+    self.init(
+      placeholder: TokenSyntax.identifier("<#statement#>")
     )
   }
 }
@@ -72,6 +80,15 @@ extension RawMissingProofSyntax {
   public init(arena: __shared RawSyntaxArena) {
     self.init(
       placeholder: RawTokenSyntax(missing: .identifier, text: "<#proof#>", arena: arena),
+      arena: arena
+    )
+  }
+}
+
+extension RawMissingStmtSyntax {
+  public init(arena: __shared RawSyntaxArena) {
+    self.init(
+      placeholder: RawTokenSyntax(missing: .identifier, text: "<#statement#>", arena: arena),
       arena: arena
     )
   }

@@ -105,6 +105,135 @@ extension ActionExprSyntax {
   }
 }
 
+extension AlgorithmBodySyntax {
+  @_spi(Diagnostics)
+  public enum BodyStartOptions: TokenSpecSet {
+    case begin
+
+    case leftBrace
+
+    init?(lexeme: Lexer.Lexeme, experimentalFeatures: Parser.ExperimentalFeatures) {
+      switch PrepareForKeywordMatch(lexeme) {
+      case TokenSpec(.begin): self = .begin
+      case TokenSpec(.leftBrace): self = .leftBrace
+      default: return nil
+      }
+    }
+
+    public init?(token: TokenSyntax) {
+      switch token {
+      case TokenSpec(.begin): self = .begin
+      case TokenSpec(.leftBrace): self = .leftBrace
+      default: return nil
+      }
+    }
+
+    var spec: TokenSpec {
+      switch self {
+      case .begin: return .keyword(.begin)
+      case .leftBrace: return .leftBrace
+      }
+    }
+
+    /// Returns a token that satisfies the `TokenSpec` of this case.
+    ///
+    /// If the token kind of this spec has variable text, e.g. for an identifier, this returns a token with empty text.
+    @_spi(Diagnostics)
+    public var tokenSyntax: TokenSyntax {
+      switch self {
+      case .begin: return .keyword(.begin)
+      case .leftBrace: return .leftBraceToken()
+      }
+    }
+  }
+}
+
+extension AlgorithmVariableSyntax {
+  @_spi(Diagnostics)
+  public enum SeparatorOptions: TokenSpecSet {
+    case comma
+
+    case semicolon
+
+    init?(lexeme: Lexer.Lexeme, experimentalFeatures: Parser.ExperimentalFeatures) {
+      switch PrepareForKeywordMatch(lexeme) {
+      case TokenSpec(.comma): self = .comma
+      case TokenSpec(.semicolon): self = .semicolon
+      default: return nil
+      }
+    }
+
+    public init?(token: TokenSyntax) {
+      switch token {
+      case TokenSpec(.comma): self = .comma
+      case TokenSpec(.semicolon): self = .semicolon
+      default: return nil
+      }
+    }
+
+    var spec: TokenSpec {
+      switch self {
+      case .comma: return .comma
+      case .semicolon: return .semicolon
+      }
+    }
+
+    /// Returns a token that satisfies the `TokenSpec` of this case.
+    ///
+    /// If the token kind of this spec has variable text, e.g. for an identifier, this returns a token with empty text.
+    @_spi(Diagnostics)
+    public var tokenSyntax: TokenSyntax {
+      switch self {
+      case .comma: return .commaToken()
+      case .semicolon: return .semicolonToken()
+      }
+    }
+  }
+}
+
+extension AlgorithmVariablesSyntax {
+  @_spi(Diagnostics)
+  public enum VariablesKeywordOptions: TokenSpecSet {
+    case variable
+
+    case variables
+
+    init?(lexeme: Lexer.Lexeme, experimentalFeatures: Parser.ExperimentalFeatures) {
+      switch PrepareForKeywordMatch(lexeme) {
+      case TokenSpec(.variable): self = .variable
+      case TokenSpec(.variables): self = .variables
+      default: return nil
+      }
+    }
+
+    public init?(token: TokenSyntax) {
+      switch token {
+      case TokenSpec(.variable): self = .variable
+      case TokenSpec(.variables): self = .variables
+      default: return nil
+      }
+    }
+
+    var spec: TokenSpec {
+      switch self {
+      case .variable: return .keyword(.variable)
+      case .variables: return .keyword(.variables)
+      }
+    }
+
+    /// Returns a token that satisfies the `TokenSpec` of this case.
+    ///
+    /// If the token kind of this spec has variable text, e.g. for an identifier, this returns a token with empty text.
+    @_spi(Diagnostics)
+    public var tokenSyntax: TokenSyntax {
+      switch self {
+      case .variable: return .keyword(.variable)
+      case .variables: return .keyword(.variables)
+      }
+    }
+  }
+}
+
 extension AssumeProveSyntax {
   @_spi(Diagnostics)
   public enum AssumeKeywordOptions: TokenSpecSet {
@@ -235,6 +364,49 @@ extension AssumptionDeclSyntax {
       case .ASSUME: return .keyword(.ASSUME)
       case .ASSUMPTION: return .keyword(.ASSUMPTION)
       case .AXIOM: return .keyword(.AXIOM)
+      }
+    }
+  }
+}
+
+extension AwaitStmtSyntax {
+  @_spi(Diagnostics)
+  public enum AwaitKeywordOptions: TokenSpecSet {
+    case await
+
+    case when
+
+    init?(lexeme: Lexer.Lexeme, experimentalFeatures: Parser.ExperimentalFeatures) {
+      switch PrepareForKeywordMatch(lexeme) {
+      case TokenSpec(.await): self = .await
+      case TokenSpec(.when): self = .when
+      default: return nil
+      }
+    }
+
+    public init?(token: TokenSyntax) {
+      switch token {
+      case TokenSpec(.await): self = .await
+      case TokenSpec(.when): self = .when
+      default: return nil
+      }
+    }
+
+    var spec: TokenSpec {
+      switch self {
+      case .await: return .keyword(.await)
+      case .when: return .keyword(.when)
+      }
+    }
+
+    /// Returns a token that satisfies the `TokenSpec` of this case.
+    ///
+    /// If the token kind of this spec has variable text, e.g. for an identifier, this returns a token with empty text.
+    @_spi(Diagnostics)
+    public var tokenSyntax: TokenSyntax {
+      switch self {
+      case .await: return .keyword(.await)
+      case .when: return .keyword(.when)
       }
     }
   }
@@ -582,6 +754,178 @@ extension IdPrefixElementSyntax {
   }
 }
 
+extension IfStmtSyntax {
+  @_spi(Diagnostics)
+  public enum IfKeywordOptions: TokenSpecSet {
+    case `if`
+
+    case elsif
+
+    init?(lexeme: Lexer.Lexeme, experimentalFeatures: Parser.ExperimentalFeatures) {
+      switch PrepareForKeywordMatch(lexeme) {
+      case TokenSpec(.if): self = .if
+      case TokenSpec(.elsif): self = .elsif
+      default: return nil
+      }
+    }
+
+    public init?(token: TokenSyntax) {
+      switch token {
+      case TokenSpec(.if): self = .if
+      case TokenSpec(.elsif): self = .elsif
+      default: return nil
+      }
+    }
+
+    var spec: TokenSpec {
+      switch self {
+      case .if: return .keyword(.if)
+      case .elsif: return .keyword(.elsif)
+      }
+    }
+
+    /// Returns a token that satisfies the `TokenSpec` of this case.
+    ///
+    /// If the token kind of this spec has variable text, e.g. for an identifier, this returns a token with empty text.
+    @_spi(Diagnostics)
+    public var tokenSyntax: TokenSyntax {
+      switch self {
+      case .if: return .keyword(.if)
+      case .elsif: return .keyword(.elsif)
+      }
+    }
+  }
+}
+
+extension LabeledStmtSyntax {
+  @_spi(Diagnostics)
+  public enum FairnessOptions: TokenSpecSet {
+    case infixOperator
+
+    case prefixOperator
+
+    init?(lexeme: Lexer.Lexeme, experimentalFeatures: Parser.ExperimentalFeatures) {
+      switch PrepareForKeywordMatch(lexeme) {
+      case TokenSpec(.infixOperator): self = .infixOperator
+      case TokenSpec(.prefixOperator): self = .prefixOperator
+      default: return nil
+      }
+    }
+
+    public init?(token: TokenSyntax) {
+      switch token {
+      case TokenSpec(.infixOperator): self = .infixOperator
+      case TokenSpec(.prefixOperator): self = .prefixOperator
+      default: return nil
+      }
+    }
+
+    var spec: TokenSpec {
+      switch self {
+      case .infixOperator: return .infixOperator
+      case .prefixOperator: return .prefixOperator
+      }
+    }
+
+    /// Returns a token that satisfies the `TokenSpec` of this case.
+    ///
+    /// If the token kind of this spec has variable text, e.g. for an identifier, this returns a token with empty text.
+    @_spi(Diagnostics)
+    public var tokenSyntax: TokenSyntax {
+      switch self {
+      case .infixOperator: return .infixOperator("")
+      case .prefixOperator: return .prefixOperator("")
+      }
+    }
+  }
+}
+
+extension MacroDeclSyntax {
+  @_spi(Diagnostics)
+  public enum BodyStartOptions: TokenSpecSet {
+    case begin
+
+    case leftBrace
+
+    init?(lexeme: Lexer.Lexeme, experimentalFeatures: Parser.ExperimentalFeatures) {
+      switch PrepareForKeywordMatch(lexeme) {
+      case TokenSpec(.begin): self = .begin
+      case TokenSpec(.leftBrace): self = .leftBrace
+      default: return nil
+      }
+    }
+
+    public init?(token: TokenSyntax) {
+      switch token {
+      case TokenSpec(.begin): self = .begin
+      case TokenSpec(.leftBrace): self = .leftBrace
+      default: return nil
+      }
+    }
+
+    var spec: TokenSpec {
+      switch self {
+      case .begin: return .keyword(.begin)
+      case .leftBrace: return .leftBrace
+      }
+    }
+
+    /// Returns a token that satisfies the `TokenSpec` of this case.
+    ///
+    /// If the token kind of this spec has variable text, e.g. for an identifier, this returns a token with empty text.
+    @_spi(Diagnostics)
+    public var tokenSyntax: TokenSyntax {
+      switch self {
+      case .begin: return .keyword(.begin)
+      case .leftBrace: return .leftBraceToken()
+      }
+    }
+  }
+}
+
+extension MacroDeclSyntax {
+  @_spi(Diagnostics)
+  public enum BodyEndOptions: TokenSpecSet {
+    case end
+
+    case rightBrace
+
+    init?(lexeme: Lexer.Lexeme, experimentalFeatures: Parser.ExperimentalFeatures) {
+      switch PrepareForKeywordMatch(lexeme) {
+      case TokenSpec(.end): self = .end
+      case TokenSpec(.rightBrace): self = .rightBrace
+      default: return nil
+      }
+    }
+
+    public init?(token: TokenSyntax) {
+      switch token {
+      case TokenSpec(.end): self = .end
+      case TokenSpec(.rightBrace): self = .rightBrace
+      default: return nil
+      }
+    }
+
+    var spec: TokenSpec {
+      switch self {
+      case .end: return .keyword(.end)
+      case .rightBrace: return .rightBrace
+      }
+    }
+
+    /// Returns a token that satisfies the `TokenSpec` of this case.
+    ///
+    /// If the token kind of this spec has variable text, e.g. for an identifier, this returns a token with empty text.
+    @_spi(Diagnostics)
+    public var tokenSyntax: TokenSyntax {
+      switch self {
+      case .end: return .keyword(.end)
+      case .rightBrace: return .rightBraceToken()
+      }
+    }
+  }
+}
+
 extension NewSymbolSyntax {
   @_spi(Diagnostics)
   public enum LevelSpecifierOptions: TokenSpecSet {
@@ -711,6 +1055,221 @@ extension OperatorReferenceExprSyntax {
       case .prefixOperator: return .prefixOperator("")
       case .infixOperator: return .infixOperator("")
       case .postfixOperator: return .postfixOperator("")
+      }
+    }
+  }
+}
+
+extension ProcedureDeclSyntax {
+  @_spi(Diagnostics)
+  public enum BodyStartOptions: TokenSpecSet {
+    case begin
+
+    case leftBrace
+
+    init?(lexeme: Lexer.Lexeme, experimentalFeatures: Parser.ExperimentalFeatures) {
+      switch PrepareForKeywordMatch(lexeme) {
+      case TokenSpec(.begin): self = .begin
+      case TokenSpec(.leftBrace): self = .leftBrace
+      default: return nil
+      }
+    }
+
+    public init?(token: TokenSyntax) {
+      switch token {
+      case TokenSpec(.begin): self = .begin
+      case TokenSpec(.leftBrace): self = .leftBrace
+      default: return nil
+      }
+    }
+
+    var spec: TokenSpec {
+      switch self {
+      case .begin: return .keyword(.begin)
+      case .leftBrace: return .leftBrace
+      }
+    }
+
+    /// Returns a token that satisfies the `TokenSpec` of this case.
+    ///
+    /// If the token kind of this spec has variable text, e.g. for an identifier, this returns a token with empty text.
+    @_spi(Diagnostics)
+    public var tokenSyntax: TokenSyntax {
+      switch self {
+      case .begin: return .keyword(.begin)
+      case .leftBrace: return .leftBraceToken()
+      }
+    }
+  }
+}
+
+extension ProcedureDeclSyntax {
+  @_spi(Diagnostics)
+  public enum BodyEndOptions: TokenSpecSet {
+    case end
+
+    case rightBrace
+
+    init?(lexeme: Lexer.Lexeme, experimentalFeatures: Parser.ExperimentalFeatures) {
+      switch PrepareForKeywordMatch(lexeme) {
+      case TokenSpec(.end): self = .end
+      case TokenSpec(.rightBrace): self = .rightBrace
+      default: return nil
+      }
+    }
+
+    public init?(token: TokenSyntax) {
+      switch token {
+      case TokenSpec(.end): self = .end
+      case TokenSpec(.rightBrace): self = .rightBrace
+      default: return nil
+      }
+    }
+
+    var spec: TokenSpec {
+      switch self {
+      case .end: return .keyword(.end)
+      case .rightBrace: return .rightBrace
+      }
+    }
+
+    /// Returns a token that satisfies the `TokenSpec` of this case.
+    ///
+    /// If the token kind of this spec has variable text, e.g. for an identifier, this returns a token with empty text.
+    @_spi(Diagnostics)
+    public var tokenSyntax: TokenSyntax {
+      switch self {
+      case .end: return .keyword(.end)
+      case .rightBrace: return .rightBraceToken()
+      }
+    }
+  }
+}
+
+extension ProcessDeclSyntax {
+  @_spi(Diagnostics)
+  public enum FairnessPlusOptions: TokenSpecSet {
+    case infixOperator
+
+    case prefixOperator
+
+    init?(lexeme: Lexer.Lexeme, experimentalFeatures: Parser.ExperimentalFeatures) {
+      switch PrepareForKeywordMatch(lexeme) {
+      case TokenSpec(.infixOperator): self = .infixOperator
+      case TokenSpec(.prefixOperator): self = .prefixOperator
+      default: return nil
+      }
+    }
+
+    public init?(token: TokenSyntax) {
+      switch token {
+      case TokenSpec(.infixOperator): self = .infixOperator
+      case TokenSpec(.prefixOperator): self = .prefixOperator
+      default: return nil
+      }
+    }
+
+    var spec: TokenSpec {
+      switch self {
+      case .infixOperator: return .infixOperator
+      case .prefixOperator: return .prefixOperator
+      }
+    }
+
+    /// Returns a token that satisfies the `TokenSpec` of this case.
+    ///
+    /// If the token kind of this spec has variable text, e.g. for an identifier, this returns a token with empty text.
+    @_spi(Diagnostics)
+    public var tokenSyntax: TokenSyntax {
+      switch self {
+      case .infixOperator: return .infixOperator("")
+      case .prefixOperator: return .prefixOperator("")
+      }
+    }
+  }
+}
+
+extension ProcessDeclSyntax {
+  @_spi(Diagnostics)
+  public enum BodyStartOptions: TokenSpecSet {
+    case begin
+
+    case leftBrace
+
+    init?(lexeme: Lexer.Lexeme, experimentalFeatures: Parser.ExperimentalFeatures) {
+      switch PrepareForKeywordMatch(lexeme) {
+      case TokenSpec(.begin): self = .begin
+      case TokenSpec(.leftBrace): self = .leftBrace
+      default: return nil
+      }
+    }
+
+    public init?(token: TokenSyntax) {
+      switch token {
+      case TokenSpec(.begin): self = .begin
+      case TokenSpec(.leftBrace): self = .leftBrace
+      default: return nil
+      }
+    }
+
+    var spec: TokenSpec {
+      switch self {
+      case .begin: return .keyword(.begin)
+      case .leftBrace: return .leftBrace
+      }
+    }
+
+    /// Returns a token that satisfies the `TokenSpec` of this case.
+    ///
+    /// If the token kind of this spec has variable text, e.g. for an identifier, this returns a token with empty text.
+    @_spi(Diagnostics)
+    public var tokenSyntax: TokenSyntax {
+      switch self {
+      case .begin: return .keyword(.begin)
+      case .leftBrace: return .leftBraceToken()
+      }
+    }
+  }
+}
+
+extension ProcessDeclSyntax {
+  @_spi(Diagnostics)
+  public enum BodyEndOptions: TokenSpecSet {
+    case end
+
+    case rightBrace
+
+    init?(lexeme: Lexer.Lexeme, experimentalFeatures: Parser.ExperimentalFeatures) {
+      switch PrepareForKeywordMatch(lexeme) {
+      case TokenSpec(.end): self = .end
+      case TokenSpec(.rightBrace): self = .rightBrace
+      default: return nil
+      }
+    }
+
+    public init?(token: TokenSyntax) {
+      switch token {
+      case TokenSpec(.end): self = .end
+      case TokenSpec(.rightBrace): self = .rightBrace
+      default: return nil
+      }
+    }
+
+    var spec: TokenSpec {
+      switch self {
+      case .end: return .keyword(.end)
+      case .rightBrace: return .rightBrace
+      }
+    }
+
+    /// Returns a token that satisfies the `TokenSpec` of this case.
+    ///
+    /// If the token kind of this spec has variable text, e.g. for an identifier, this returns a token with empty text.
+    @_spi(Diagnostics)
+    public var tokenSyntax: TokenSyntax {
+      switch self {
+      case .end: return .keyword(.end)
+      case .rightBrace: return .rightBraceToken()
       }
     }
   }
@@ -1005,6 +1564,49 @@ extension VariableDeclSyntax {
       switch self {
       case .VARIABLE: return .keyword(.VARIABLE)
       case .VARIABLES: return .keyword(.VARIABLES)
+      }
+    }
+  }
+}
+
+extension WithBindingSyntax {
+  @_spi(Diagnostics)
+  public enum SeparatorOptions: TokenSpecSet {
+    case comma
+
+    case semicolon
+
+    init?(lexeme: Lexer.Lexeme, experimentalFeatures: Parser.ExperimentalFeatures) {
+      switch PrepareForKeywordMatch(lexeme) {
+      case TokenSpec(.comma): self = .comma
+      case TokenSpec(.semicolon): self = .semicolon
+      default: return nil
+      }
+    }
+
+    public init?(token: TokenSyntax) {
+      switch token {
+      case TokenSpec(.comma): self = .comma
+      case TokenSpec(.semicolon): self = .semicolon
+      default: return nil
+      }
+    }
+
+    var spec: TokenSpec {
+      switch self {
+      case .comma: return .comma
+      case .semicolon: return .semicolon
+      }
+    }
+
+    /// Returns a token that satisfies the `TokenSpec` of this case.
+    ///
+    /// If the token kind of this spec has variable text, e.g. for an identifier, this returns a token with empty text.
+    @_spi(Diagnostics)
+    public var tokenSyntax: TokenSyntax {
+      switch self {
+      case .comma: return .commaToken()
+      case .semicolon: return .semicolonToken()
       }
     }
   }

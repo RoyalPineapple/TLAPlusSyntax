@@ -29,6 +29,8 @@ public enum TokenKind: Hashable, Sendable {
 
   case colonColon(String)
 
+  case colonEquals(String)
+
   case comma
 
   case conjunctionBullet(String)
@@ -36,6 +38,8 @@ public enum TokenKind: Hashable, Sendable {
   case defineEquals(String)
 
   case disjunctionBullet(String)
+
+  case doubleBar(String)
 
   case endOfFile
 
@@ -81,6 +85,8 @@ public enum TokenKind: Hashable, Sendable {
 
   case rightSquareUnderscore
 
+  case semicolon
+
   case separator(String)
 
   case stringLiteral(String)
@@ -115,6 +121,8 @@ public enum TokenKind: Hashable, Sendable {
       return ":"
     case .colonColon(let text):
       return text
+    case .colonEquals(let text):
+      return text
     case .comma:
       return ","
     case .conjunctionBullet(let text):
@@ -122,6 +130,8 @@ public enum TokenKind: Hashable, Sendable {
     case .defineEquals(let text):
       return text
     case .disjunctionBullet(let text):
+      return text
+    case .doubleBar(let text):
       return text
     case .endOfFile:
       return ""
@@ -167,6 +177,8 @@ public enum TokenKind: Hashable, Sendable {
       return "]"
     case .rightSquareUnderscore:
       return "]_"
+    case .semicolon:
+      return ";"
     case .separator(let text):
       return text
     case .stringLiteral(let text):
@@ -220,6 +232,8 @@ public enum TokenKind: Hashable, Sendable {
       return "]"
     case .rightSquareUnderscore:
       return "]_"
+    case .semicolon:
+      return ";"
     case .underscore:
       return "_"
     default:
@@ -248,6 +262,8 @@ public enum TokenKind: Hashable, Sendable {
       return true
     case .colonColon:
       return false
+    case .colonEquals:
+      return false
     case .comma:
       return true
     case .conjunctionBullet:
@@ -255,6 +271,8 @@ public enum TokenKind: Hashable, Sendable {
     case .defineEquals:
       return false
     case .disjunctionBullet:
+      return false
+    case .doubleBar:
       return false
     case .endOfFile:
       return false
@@ -300,6 +318,8 @@ public enum TokenKind: Hashable, Sendable {
       return true
     case .rightSquareUnderscore:
       return true
+    case .semicolon:
+      return true
     case .separator:
       return false
     case .stringLiteral:
@@ -337,6 +357,8 @@ extension TokenKind: Equatable {
       return true
     case (.colonColon(let lhsText), .colonColon(let rhsText)):
       return lhsText == rhsText
+    case (.colonEquals(let lhsText), .colonEquals(let rhsText)):
+      return lhsText == rhsText
     case (.comma, .comma):
       return true
     case (.conjunctionBullet(let lhsText), .conjunctionBullet(let rhsText)):
@@ -344,6 +366,8 @@ extension TokenKind: Equatable {
     case (.defineEquals(let lhsText), .defineEquals(let rhsText)):
       return lhsText == rhsText
     case (.disjunctionBullet(let lhsText), .disjunctionBullet(let rhsText)):
+      return lhsText == rhsText
+    case (.doubleBar(let lhsText), .doubleBar(let rhsText)):
       return lhsText == rhsText
     case (.endOfFile, .endOfFile):
       return true
@@ -389,6 +413,8 @@ extension TokenKind: Equatable {
       return true
     case (.rightSquareUnderscore, .rightSquareUnderscore):
       return true
+    case (.semicolon, .semicolon):
+      return true
     case (.separator(let lhsText), .separator(let rhsText)):
       return lhsText == rhsText
     case (.stringLiteral(let lhsText), .stringLiteral(let rhsText)):
@@ -432,6 +458,8 @@ public enum RawTokenKind: UInt8, Equatable, Hashable {
 
   case colonColon
 
+  case colonEquals
+
   case comma
 
   case conjunctionBullet
@@ -439,6 +467,8 @@ public enum RawTokenKind: UInt8, Equatable, Hashable {
   case defineEquals
 
   case disjunctionBullet
+
+  case doubleBar
 
   case endOfFile
 
@@ -483,6 +513,8 @@ public enum RawTokenKind: UInt8, Equatable, Hashable {
   case rightSquare
 
   case rightSquareUnderscore
+
+  case semicolon
 
   case separator
 
@@ -531,6 +563,8 @@ public enum RawTokenKind: UInt8, Equatable, Hashable {
       return "]"
     case .rightSquareUnderscore:
       return "]_"
+    case .semicolon:
+      return ";"
     case .underscore:
       return "_"
     default:
@@ -559,6 +593,8 @@ public enum RawTokenKind: UInt8, Equatable, Hashable {
       return true
     case .colonColon:
       return false
+    case .colonEquals:
+      return false
     case .comma:
       return true
     case .conjunctionBullet:
@@ -566,6 +602,8 @@ public enum RawTokenKind: UInt8, Equatable, Hashable {
     case .defineEquals:
       return false
     case .disjunctionBullet:
+      return false
+    case .doubleBar:
       return false
     case .endOfFile:
       return false
@@ -611,6 +649,8 @@ public enum RawTokenKind: UInt8, Equatable, Hashable {
       return true
     case .rightSquareUnderscore:
       return true
+    case .semicolon:
+      return true
     case .separator:
       return false
     case .stringLiteral:
@@ -654,6 +694,8 @@ extension TokenKind {
       return .colon
     case .colonColon:
       return .colonColon(text)
+    case .colonEquals:
+      return .colonEquals(text)
     case .comma:
       precondition(text.isEmpty || rawKind.defaultText.map(String.init) == text)
       return .comma
@@ -663,6 +705,8 @@ extension TokenKind {
       return .defineEquals(text)
     case .disjunctionBullet:
       return .disjunctionBullet(text)
+    case .doubleBar:
+      return .doubleBar(text)
     case .endOfFile:
       precondition(text.isEmpty || rawKind.defaultText.map(String.init) == text)
       return .endOfFile
@@ -719,6 +763,9 @@ extension TokenKind {
     case .rightSquareUnderscore:
       precondition(text.isEmpty || rawKind.defaultText.map(String.init) == text)
       return .rightSquareUnderscore
+    case .semicolon:
+      precondition(text.isEmpty || rawKind.defaultText.map(String.init) == text)
+      return .semicolon
     case .separator:
       return .separator(text)
     case .stringLiteral:
@@ -758,6 +805,8 @@ extension TokenKind {
       return (.colon, nil)
     case .colonColon(let str):
       return (.colonColon, str)
+    case .colonEquals(let str):
+      return (.colonEquals, str)
     case .comma:
       return (.comma, nil)
     case .conjunctionBullet(let str):
@@ -766,6 +815,8 @@ extension TokenKind {
       return (.defineEquals, str)
     case .disjunctionBullet(let str):
       return (.disjunctionBullet, str)
+    case .doubleBar(let str):
+      return (.doubleBar, str)
     case .endOfFile:
       return (.endOfFile, nil)
     case .existentialQuantifier(let str):
@@ -810,6 +861,8 @@ extension TokenKind {
       return (.rightSquare, nil)
     case .rightSquareUnderscore:
       return (.rightSquareUnderscore, nil)
+    case .semicolon:
+      return (.semicolon, nil)
     case .separator(let str):
       return (.separator, str)
     case .stringLiteral(let str):

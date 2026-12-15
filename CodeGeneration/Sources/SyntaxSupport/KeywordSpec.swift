@@ -123,6 +123,38 @@ public enum Keyword: CaseIterable {
   case WITH
   case WITNESS
 
+  // PlusCal's reserved words (pcal ParseAlgorithm), sorted alphabetically.
+  // The TLA+ lexer never classifies them; the PlusCal lexer does, as pcal's
+  // Tokenize does (see `Lexer.Cursor`).
+
+  case algorithm
+  case assert
+  case await
+  case begin
+  case call
+  case define
+  case `do`
+  case either
+  case `else`
+  case elsif
+  case end
+  case fair
+  case goto
+  case `if`
+  case macro
+  case or
+  case print
+  case procedure
+  case process
+  case `return`
+  case skip
+  case then
+  case variable
+  case variables
+  case when
+  case `while`
+  case with
+
   public var spec: KeywordSpec {
     switch self {
     case .ACTION:
@@ -229,6 +261,60 @@ public enum Keyword: CaseIterable {
       return KeywordSpec("WITH", isLexerClassified: true)
     case .WITNESS:
       return KeywordSpec("WITNESS", isLexerClassified: true)
+    case .algorithm:
+      return KeywordSpec("algorithm")
+    case .assert:
+      return KeywordSpec("assert")
+    case .await:
+      return KeywordSpec("await")
+    case .begin:
+      return KeywordSpec("begin")
+    case .call:
+      return KeywordSpec("call")
+    case .define:
+      return KeywordSpec("define")
+    case .`do`:
+      return KeywordSpec("do")
+    case .either:
+      return KeywordSpec("either")
+    case .`else`:
+      return KeywordSpec("else")
+    case .elsif:
+      return KeywordSpec("elsif")
+    case .end:
+      return KeywordSpec("end")
+    case .fair:
+      return KeywordSpec("fair")
+    case .goto:
+      return KeywordSpec("goto")
+    case .`if`:
+      return KeywordSpec("if")
+    case .macro:
+      return KeywordSpec("macro")
+    case .or:
+      return KeywordSpec("or")
+    case .print:
+      return KeywordSpec("print")
+    case .procedure:
+      return KeywordSpec("procedure")
+    case .process:
+      return KeywordSpec("process")
+    case .`return`:
+      return KeywordSpec("return")
+    case .skip:
+      return KeywordSpec("skip")
+    case .then:
+      return KeywordSpec("then")
+    case .variable:
+      return KeywordSpec("variable")
+    case .variables:
+      return KeywordSpec("variables")
+    case .when:
+      return KeywordSpec("when")
+    case .`while`:
+      return KeywordSpec("while")
+    case .with:
+      return KeywordSpec("with")
     }
   }
 }

@@ -49,11 +49,16 @@ extension Lexer.Cursor {
     /// of the end-of-file token, as one module prose piece.
     case afterModule
 
+    /// Inside a PlusCal algorithm, which the parser enters at `--algorithm`.
+    /// Tokens are TLA+ tokens, plus `;`, `:=` and `||`, and pcal's reserved
+    /// words are keywords (see `lexPlusCal`).
+    case plusCal
+
     /// The mode in which leading trivia should be lexed for this state or `nil`
     /// if no trivia should be lexed.
     func leadingTriviaLexingMode(cursor: Lexer.Cursor) -> TriviaLexingMode? {
       switch self {
-      case .normal, .closingModule: return .normal
+      case .normal, .closingModule, .plusCal: return .normal
       case .beforeModule: return .moduleProse
       case .afterModule: return .restOfFile
       }
@@ -63,7 +68,7 @@ extension Lexer.Cursor {
     /// if no trivia should be lexed.
     func trailingTriviaLexingMode(cursor: Lexer.Cursor) -> TriviaLexingMode? {
       switch self {
-      case .normal, .beforeModule: return .noNewlines
+      case .normal, .beforeModule, .plusCal: return .noNewlines
       case .closingModule, .afterModule: return nil
       }
     }
@@ -363,6 +368,8 @@ extension Lexer.Cursor {
     case .afterModule:
       precondition(self.isAtEndOfFile)
       result = Lexer.Result(.endOfFile)
+    case .plusCal:
+      result = lexPlusCal()
     }
 
     flags.formUnion(result.flags)
@@ -784,6 +791,12 @@ extension Lexer.Cursor {
       default:
         // `lexUnknown` expects that the first character has not been consumed yet.
         self = start
+        // In an algorithm, `;`, `≔` and `‖` start PlusCal tokens.
+        if self.currentState == .plusCal,
+          Self.plusCalPunctuation.contains(where: { self.input.starts(with: $0.0.utf8) })
+        {
+          break
+        }
         if case .trivia(let unknownError) = self.lexUnknown() {
           error = error ?? unknownError
           continue
@@ -900,6 +913,47 @@ extension Lexer.Cursor {
       return Lexer.Result(.unknown, error: error)
     }
   }
+
+  /// Lexes a token of a PlusCal algorithm, as pcal's Tokenize does.
+  ///
+  /// The tokens are TLA+ tokens, except that `;`, `:=` (`≔`) and `||` (`‖`)
+  /// are tokens of their own, and that the words pcal's `IsDelimiter` lists
+  /// are keywords unless they follow `.`, `[` or `,`, where they can be a
+  /// record field. pcal ends an expression at those words, so a TLA+
+  /// expression in an algorithm ends there too.
+  private mutating func lexPlusCal() -> Lexer.Result {
+    let start = self
+    for (spelling, kind) in Self.plusCalPunctuation where self.input.starts(with: spelling.utf8) {
+      self.advance(by: spelling.utf8.count)
+      return Lexer.Result(kind)
+    }
+    let result = self.lexNormal()
+    guard result.tokenKind == .identifier else {
+      return result
+    }
+    switch self.previousTokenKind {
+    case .period, .leftSquare, .comma:
+      return result
+    default:
+      break
+    }
+    let text = SyntaxText(baseAddress: start.pointer, count: start.distance(to: self))
+    if let keyword = Keyword(text), Self.plusCalReservedWords.contains(keyword) {
+      return .keyword(keyword)
+    }
+    return result
+  }
+
+  /// PlusCal's punctuation that TLA+ does not have, or lexes as operators.
+  static let plusCalPunctuation: [(String, RawTokenKind)] = [
+    (";", .semicolon), (":=", .colonEquals), ("≔", .colonEquals), ("||", .doubleBar), ("‖", .doubleBar),
+  ]
+
+  /// The words of pcal's `Tokenize.IsDelimiter`.
+  static let plusCalReservedWords: Set<Keyword> = [
+    .do, .then, .begin, .variable, .variables, .end, .else, .elsif, .if, .either, .or, .while, .with, .call,
+    .return, .goto, .print, .assert, .skip, .procedure, .define, .process, .fair,
+  ]
 
   /// Prefix operators spelled as words (op_112 to op_116).
   static let prefixOperatorWords: [SyntaxText] = ["ENABLED", "UNCHANGED", "SUBSET", "UNION", "DOMAIN"]

@@ -114,10 +114,12 @@ public enum Token: CaseIterable {
   case caseSeparator
   case colon
   case colonColon
+  case colonEquals
   case comma
   case conjunctionBullet
   case defineEquals
   case disjunctionBullet
+  case doubleBar
   case endOfFile
   case existentialQuantifier
   case identifier
@@ -140,6 +142,7 @@ public enum Token: CaseIterable {
   case rightParen
   case rightSquare
   case rightSquareUnderscore
+  case semicolon
   case separator
   case stringLiteral
   case substitute
@@ -168,6 +171,9 @@ public enum Token: CaseIterable {
     case .colonColon:
       // SANY also spells it `∷`, so the token keeps its text.
       return .other(name: "colonColon", nameForDiagnostics: "'::'")
+    case .colonEquals:
+      // PlusCal's assignment; pcal also spells it `≔`.
+      return .other(name: "colonEquals", nameForDiagnostics: "':='")
     case .comma:
       return .punctuator(name: "comma", text: ",")
     case .conjunctionBullet:
@@ -177,6 +183,9 @@ public enum Token: CaseIterable {
       return .other(name: "defineEquals", nameForDiagnostics: "'=='")
     case .disjunctionBullet:
       return .other(name: "disjunctionBullet", nameForDiagnostics: "disjunction bullet")
+    case .doubleBar:
+      // PlusCal's multiple assignment separator; pcal also spells it `‖`.
+      return .other(name: "doubleBar", nameForDiagnostics: "'||'")
     case .endOfFile:
       return .other(name: "endOfFile", nameForDiagnostics: "end of file", text: "")
     case .existentialQuantifier:
@@ -225,6 +234,8 @@ public enum Token: CaseIterable {
       return .punctuator(name: "rightSquare", text: "]")
     case .rightSquareUnderscore:
       return .punctuator(name: "rightSquareUnderscore", text: "]_")
+    case .semicolon:
+      return .punctuator(name: "semicolon", text: ";")
     case .separator:
       return .other(name: "separator", nameForDiagnostics: "separator")
     case .stringLiteral:

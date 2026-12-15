@@ -22,16 +22,27 @@ public enum SyntaxNodeKind: String, CaseIterable, IdentifierConvertible, TypeCon
   // Please keep this list sorted alphabetically
 
   case actionExpr
+  case algorithm
+  case algorithmBody
+  case algorithmVariable
+  case algorithmVariableList
+  case algorithmVariables
   case argument
   case argumentClause
   case argumentList
   case arityClause
   case assertStep
+  case assertStmt
+  case assignmentSelectorList
+  case assignmentStmt
   case assumeProve
   case assumptionDecl
+  case awaitStmt
+  case blockStmt
   case boundClause
   case boundQuantifierExpr
   case byProof
+  case callStmt
   case caseArm
   case caseArmList
   case caseExpr
@@ -44,12 +55,15 @@ public enum SyntaxNodeKind: String, CaseIterable, IdentifierConvertible, TypeCon
   case constantItem
   case constantItemList
   case decl
+  case defineBlock
   case defineStep
   case definitionList
   case definitionsClause
   case disjunctionExpr
   case disjunctionItem
   case disjunctionItemList
+  case eitherStmt
+  case elseClause
   case exceptComponentList
   case exceptExpr
   case exceptFieldComponent
@@ -61,11 +75,13 @@ public enum SyntaxNodeKind: String, CaseIterable, IdentifierConvertible, TypeCon
   case expressionElement
   case extendsClause
   case fairnessExpr
+  case fieldSelector
   case functionApplicationExpr
   case functionConstructorExpr
   case functionDecl
   case functionSetExpr
   case generalIdentifierExpr
+  case gotoStmt
   case haveStep
   case hypothesis
   case hypothesisList
@@ -75,6 +91,8 @@ public enum SyntaxNodeKind: String, CaseIterable, IdentifierConvertible, TypeCon
   case identifierLHS
   case identifierTuple
   case ifExpr
+  case ifStmt
+  case indexSelector
   case infixOperatorDeclarator
   case infixOperatorExpr
   case infixOperatorLHS
@@ -82,13 +100,18 @@ public enum SyntaxNodeKind: String, CaseIterable, IdentifierConvertible, TypeCon
   case instantiation
   case labelExpr
   case labeledAssumeProve
+  case labeledStmt
   case lambdaExpr
   case letDefinitionList
   case letExpr
+  case macroCallStmt
+  case macroDecl
+  case macroDeclList
   case missing
   case missingDecl
   case missingExpr
   case missingProof
+  case missingStmt
   case moduleDecl
   case moduleDefinitionDecl
   case moduleFact
@@ -103,6 +126,8 @@ public enum SyntaxNodeKind: String, CaseIterable, IdentifierConvertible, TypeCon
   case operatorApplicationExpr
   case operatorDecl
   case operatorReferenceExpr
+  case orClause
+  case orClauseList
   case otherArm
   case parameter
   case parameterClause
@@ -117,6 +142,13 @@ public enum SyntaxNodeKind: String, CaseIterable, IdentifierConvertible, TypeCon
   case prefixOperatorDeclarator
   case prefixOperatorExpr
   case prefixOperatorLHS
+  case printStmt
+  case procedureDecl
+  case procedureDeclList
+  case procedureParameter
+  case procedureParameterList
+  case processDecl
+  case processDeclList
   case proof
   case proofFact
   case proofFactList
@@ -134,10 +166,16 @@ public enum SyntaxNodeKind: String, CaseIterable, IdentifierConvertible, TypeCon
   case recordFieldSetList
   case recordSetExpr
   case recursiveDecl
+  case returnStmt
   case separatorDecl
   case setEnumerationExpr
   case setOfAllExpr
+  case singleAssignment
+  case singleAssignmentList
+  case skipStmt
   case sourceFile
+  case stmt
+  case stmtList
   case stringLiteralExpr
   case structuredProof
   case subsetOfExpr
@@ -152,7 +190,11 @@ public enum SyntaxNodeKind: String, CaseIterable, IdentifierConvertible, TypeCon
   case unitList
   case useOrHideDecl
   case variableDecl
+  case whileStmt
+  case withBinding
+  case withBindingList
   case withClause
+  case withStmt
   case witnessStep
 
   // Nodes that have special handling throughout the codebase
@@ -164,7 +206,7 @@ public enum SyntaxNodeKind: String, CaseIterable, IdentifierConvertible, TypeCon
   /// `true` if this is one of the `missing*` cases.
   public var isMissing: Bool {
     switch self {
-    case .missing, .missingDecl, .missingExpr, .missingProof:
+    case .missing, .missingDecl, .missingExpr, .missingProof, .missingStmt:
       return true
     default:
       return false
@@ -173,7 +215,7 @@ public enum SyntaxNodeKind: String, CaseIterable, IdentifierConvertible, TypeCon
 
   public var isBase: Bool {
     switch self {
-    case .decl, .expr, .proof, .syntax, .syntaxCollection:
+    case .decl, .expr, .proof, .stmt, .syntax, .syntaxCollection:
       return true
     default:
       return false

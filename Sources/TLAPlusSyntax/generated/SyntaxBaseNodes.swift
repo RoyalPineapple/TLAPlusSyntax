@@ -838,6 +838,278 @@ extension _LeafProofSyntaxNodeProtocol {
   }
 }
 
+// MARK: - StmtSyntax
+
+/// Protocol to which all ``StmtSyntax`` nodes conform.
+///
+/// Extension point to add common methods to all ``StmtSyntax`` nodes.
+///
+///  - Warning: Do not conform to this protocol yourself.
+public protocol StmtSyntaxProtocol: SyntaxProtocol {}
+
+/// Extension of ``StmtSyntaxProtocol`` to provide casting methods.
+///
+/// These methods enable casting between syntax node types within the same
+/// base node protocol hierarchy (e.g., ``DeclSyntaxProtocol``).
+///
+/// While ``SyntaxProtocol`` offers general casting methods (``SyntaxProtocol.as(_:)``,
+/// ``SyntaxProtocol.is(_:)``, and ``SyntaxProtocol.cast(_:)``), these often aren't
+/// appropriate for use on types conforming to a specific base node protocol
+/// like ``StmtSyntaxProtocol``. That's because at this level,
+/// we know that the cast to another base node type (e.g., ``DeclSyntaxProtocol``
+/// when working with ``ExprSyntaxProtocol``) is guaranteed to fail.
+///
+/// To guide developers toward correct usage, this extension provides overloads
+/// of these casting methods that are restricted to the same base node type.
+/// Furthermore, it marks the inherited casting methods from ``SyntaxProtocol`` as
+/// deprecated, indicating that they will always fail when used in this context.
+extension StmtSyntaxProtocol {
+  /// Checks if the current syntax node can be cast to a given specialized syntax type.
+  ///
+  /// - Returns: `true` if the node can be cast, `false` otherwise.
+  public func `is`<S: StmtSyntaxProtocol>(_ syntaxType: S.Type) -> Bool {
+    return self.as(syntaxType) != nil
+  }
+
+  /// Attempts to cast the current syntax node to a given specialized syntax type.
+  ///
+  /// - Returns: An instance of the specialized type, or `nil` if the cast fails.
+  public func `as`<S: StmtSyntaxProtocol>(_ syntaxType: S.Type) -> S? {
+    return S.init(self)
+  }
+
+  /// Force-casts the current syntax node to a given specialized syntax type.
+  ///
+  /// - Returns: An instance of the specialized type.
+  ///
+  /// - Warning: This function will crash if the cast is not possible. Use `as` to safely attempt a cast.
+  public func cast<S: StmtSyntaxProtocol>(_ syntaxType: S.Type) -> S {
+    return self.as(S.self)!
+  }
+
+  /// Checks if the current syntax node can be upcast to its base node type (``StmtSyntax``).
+  ///
+  /// - Returns: `true` since the node can always be upcast to its base node.
+  @available(*, deprecated, message: "This cast will always succeed")
+  public func `is`(_ syntaxType: StmtSyntax.Type) -> Bool {
+    return true
+  }
+
+  /// Attempts to upcast the current syntax node to its base node type (``StmtSyntax``).
+  ///
+  /// - Returns: The base node created from the current syntax node, as the node can always be upcast to its base type.
+  @available(*, deprecated, message: "Use `StmtSyntax.init` for upcasting")
+  public func `as`(_ syntaxType: StmtSyntax.Type) -> StmtSyntax? {
+    return StmtSyntax(self)
+  }
+
+  /// Force-upcast the current syntax node to its base node type (``StmtSyntax``).
+  ///
+  /// - Returns: The base node created from the current syntax node, as the node can always be upcast to its base type.
+  @available(*, deprecated, message: "Use `StmtSyntax.init` for upcasting")
+  public func cast(_ syntaxType: StmtSyntax.Type) -> StmtSyntax {
+    return StmtSyntax(self)
+  }
+
+  /// Checks if the current syntax node can be cast to a given node type from a base node protocol hierarchy other
+  /// than ``StmtSyntaxProtocol``.
+  ///
+  /// - Returns: `true` if the node can be cast, `false` otherwise.
+  ///
+  /// - Note: In most cases, this is comparing a ``StmtSyntaxProtocol`` to a node that is not a
+  ///   ``StmtSyntaxProtocol``, which will always fail. If the `syntaxType` argument is a generic type,
+  ///   constrain it to ``StmtSyntaxProtocol`` instead of ``SyntaxProtocol``.
+  @available(*, deprecated, message: "Type argument should be part of the 'StmtSyntaxProtocol' hierarchy")
+  public func `is`<S: SyntaxProtocol>(_ syntaxType: S.Type) -> Bool {
+    return self.as(syntaxType) != nil
+  }
+
+  /// Attempts to cast the current syntax node to a given node type from the a base node protocol hierarchy other than
+  /// ``StmtSyntaxProtocol``.
+  ///
+  /// - Returns: An instance of the specialized type, or `nil` if the cast fails.
+  ///
+  /// - Note: In most cases, this is casting a ``StmtSyntaxProtocol`` to a node that is not a
+  ///   ``StmtSyntaxProtocol``, which will always fail. If the `syntaxType` argument is a generic type,
+  ///   constrain it to ``StmtSyntaxProtocol`` instead of ``SyntaxProtocol``.
+  @available(*, deprecated, message: "Type argument should be part of the 'StmtSyntaxProtocol' hierarchy")
+  public func `as`<S: SyntaxProtocol>(_ syntaxType: S.Type) -> S? {
+    return S.init(self)
+  }
+
+  /// Force-casts the current syntax node to a given node type from a base node protocol hierarchy other than
+  /// ``StmtSyntaxProtocol``.
+  ///
+  /// - Returns: An instance of the specialized type.
+  ///
+  /// - Warning: This function will crash if the cast is not possible. Use `as` to safely attempt a cast.
+  ///
+  /// - Note: In most cases, this is casting a ``StmtSyntaxProtocol`` to a node that is not a
+  ///   ``StmtSyntaxProtocol``, which will always fail. If the `syntaxType` argument is a generic type,
+  ///   constrain it to ``StmtSyntaxProtocol`` instead of ``SyntaxProtocol``.
+  @available(*, deprecated, message: "Type argument should be part of the 'StmtSyntaxProtocol' hierarchy")
+  public func cast<S: SyntaxProtocol>(_ syntaxType: S.Type) -> S {
+    return self.as(S.self)!
+  }
+}
+
+extension Syntax {
+  /// Check whether the non-type erased version of this syntax node conforms to
+  /// StmtSyntaxProtocol.
+  ///
+  ///  - Note:  This will incur an existential conversion.
+  public func isProtocol(_: StmtSyntaxProtocol.Protocol) -> Bool {
+    return self.asProtocol(StmtSyntaxProtocol.self) != nil
+  }
+
+  /// Return the non-type erased version of this syntax node if it conforms to
+  /// StmtSyntaxProtocol. Otherwise return nil.
+  ///
+  ///  - Note:  This will incur an existential conversion.
+  public func asProtocol(_: StmtSyntaxProtocol.Protocol) -> StmtSyntaxProtocol? {
+    return self.asProtocol(SyntaxProtocol.self) as? StmtSyntaxProtocol
+  }
+}
+
+/// A PlusCal statement. pcal: GetStmt.
+///
+/// ### Subtypes
+///
+/// - ``AssertStmtSyntax``
+/// - ``AssignmentStmtSyntax``
+/// - ``AwaitStmtSyntax``
+/// - ``BlockStmtSyntax``
+/// - ``CallStmtSyntax``
+/// - ``EitherStmtSyntax``
+/// - ``GotoStmtSyntax``
+/// - ``IfStmtSyntax``
+/// - ``LabeledStmtSyntax``
+/// - ``MacroCallStmtSyntax``
+/// - ``MissingStmtSyntax``
+/// - ``PrintStmtSyntax``
+/// - ``ReturnStmtSyntax``
+/// - ``SkipStmtSyntax``
+/// - ``WhileStmtSyntax``
+/// - ``WithStmtSyntax``
+public struct StmtSyntax: StmtSyntaxProtocol, SyntaxHashable {
+  public let _syntaxNode: Syntax
+
+  /// Create a ``StmtSyntax`` node from a specialized syntax node.
+  public init(_ syntax: __shared some StmtSyntaxProtocol) {
+    // We know this cast is going to succeed. Go through `init(_: SyntaxData)` just to double-check and
+    // verify the kind matches in debug builds and get maximum performance in release builds.
+    self = Syntax(syntax).cast(Self.self)
+  }
+
+  /// Create a ``StmtSyntax`` node from a specialized optional syntax node.
+  public init?(_ syntax: __shared (some StmtSyntaxProtocol)?) {
+    guard let syntax = syntax else { return nil }
+    self.init(syntax)
+  }
+
+  public init(fromProtocol syntax: __shared StmtSyntaxProtocol) {
+    // We know this cast is going to succeed. Go through `init(_: SyntaxData)` just to double-check and
+    // verify the kind matches in debug builds and get maximum performance in release builds.
+    self = Syntax(syntax).cast(Self.self)
+  }
+
+  /// Create a ``StmtSyntax`` node from a specialized optional syntax node.
+  public init?(fromProtocol syntax: __shared StmtSyntaxProtocol?) {
+    guard let syntax = syntax else { return nil }
+    self.init(fromProtocol: syntax)
+  }
+
+  public init?(_ node: __shared some SyntaxProtocol) {
+    switch node.raw.kind {
+    case .assertStmt, .assignmentStmt, .awaitStmt, .blockStmt, .callStmt, .eitherStmt, .gotoStmt, .ifStmt, .labeledStmt,
+      .macroCallStmt, .missingStmt, .printStmt, .returnStmt, .skipStmt, .whileStmt, .withStmt:
+      self._syntaxNode = node._syntaxNode
+    default:
+      return nil
+    }
+  }
+
+  /// Syntax nodes always conform to `StmtSyntaxProtocol`. This API is just
+  /// added for consistency.
+  ///
+  ///  - Note:  This will incur an existential conversion.
+  @available(*, deprecated, message: "Expression always evaluates to true")
+  public func isProtocol(_: StmtSyntaxProtocol.Protocol) -> Bool {
+    return true
+  }
+
+  /// Return the non-type erased version of this syntax node.
+  ///
+  ///  - Note:  This will incur an existential conversion.
+  public func asProtocol(_: StmtSyntaxProtocol.Protocol) -> StmtSyntaxProtocol {
+    return Syntax(self).asProtocol(StmtSyntaxProtocol.self)!
+  }
+
+  public static var structure: SyntaxNodeStructure {
+    return .choices([
+      .node(AssertStmtSyntax.self),
+      .node(AssignmentStmtSyntax.self),
+      .node(AwaitStmtSyntax.self),
+      .node(BlockStmtSyntax.self),
+      .node(CallStmtSyntax.self),
+      .node(EitherStmtSyntax.self),
+      .node(GotoStmtSyntax.self),
+      .node(IfStmtSyntax.self),
+      .node(LabeledStmtSyntax.self),
+      .node(MacroCallStmtSyntax.self),
+      .node(MissingStmtSyntax.self),
+      .node(PrintStmtSyntax.self),
+      .node(ReturnStmtSyntax.self),
+      .node(SkipStmtSyntax.self),
+      .node(WhileStmtSyntax.self),
+      .node(WithStmtSyntax.self),
+    ])
+  }
+}
+
+/// Protocol that syntax nodes conform to if they don't have any semantic subtypes.
+/// These are syntax nodes that are not considered base nodes for other syntax types.
+///
+/// Syntax nodes conforming to this protocol have their inherited casting methods
+/// deprecated to prevent incorrect casting.
+public protocol _LeafStmtSyntaxNodeProtocol: StmtSyntaxProtocol {}
+
+extension _LeafStmtSyntaxNodeProtocol {
+  /// Checks if the current leaf syntax node can be cast to a different specified type.
+  ///
+  /// - Returns: `false` since the leaf node cannot be cast to a different specified type.
+  ///
+  /// - Note: This method overloads the general `is` method and is marked as deprecated to produce a warning,
+  ///         informing the user that the cast will always fail.
+  @available(*, deprecated, message: "This cast will always fail")
+  public func `is`<S: StmtSyntaxProtocol>(_ syntaxType: S.Type) -> Bool {
+    return false
+  }
+
+  /// Attempts to cast the current leaf syntax node to a different specified type.
+  ///
+  /// - Returns: `nil` since the leaf node cannot be cast to a different specified type.
+  ///
+  /// - Note: This method overloads the general `as` method and is marked as deprecated to produce a warning,
+  ///         informing the user that the cast will always fail.
+  @available(*, deprecated, message: "This cast will always fail")
+  public func `as`<S: StmtSyntaxProtocol>(_ syntaxType: S.Type) -> S? {
+    return nil
+  }
+
+  /// Force-casts the current leaf syntax node to a different specified type.
+  ///
+  /// - Returns: This method will always trigger a runtime crash and never return.
+  ///
+  /// - Note: This method overloads the general `cast` method and is marked as deprecated to produce a warning,
+  ///         informing the user that the cast will always fail.
+  /// - Warning: Invoking this method will lead to a fatal error.
+  @available(*, deprecated, message: "This cast will always fail")
+  public func cast<S: StmtSyntaxProtocol>(_ syntaxType: S.Type) -> S {
+    fatalError("\(Self.self) cannot be cast to \(S.self)")
+  }
+}
+
 // MARK: - Syntax
 
 extension Syntax {
@@ -845,16 +1117,27 @@ extension Syntax {
     return .choices([
       .node(TokenSyntax.self),
       .node(ActionExprSyntax.self),
+      .node(AlgorithmBodySyntax.self),
+      .node(AlgorithmSyntax.self),
+      .node(AlgorithmVariableListSyntax.self),
+      .node(AlgorithmVariableSyntax.self),
+      .node(AlgorithmVariablesSyntax.self),
       .node(ArgumentClauseSyntax.self),
       .node(ArgumentListSyntax.self),
       .node(ArgumentSyntax.self),
       .node(ArityClauseSyntax.self),
       .node(AssertStepSyntax.self),
+      .node(AssertStmtSyntax.self),
+      .node(AssignmentSelectorListSyntax.self),
+      .node(AssignmentStmtSyntax.self),
       .node(AssumeProveSyntax.self),
       .node(AssumptionDeclSyntax.self),
+      .node(AwaitStmtSyntax.self),
+      .node(BlockStmtSyntax.self),
       .node(BoundClauseSyntax.self),
       .node(BoundQuantifierExprSyntax.self),
       .node(ByProofSyntax.self),
+      .node(CallStmtSyntax.self),
       .node(CaseArmListSyntax.self),
       .node(CaseArmSyntax.self),
       .node(CaseExprSyntax.self),
@@ -866,12 +1149,15 @@ extension Syntax {
       .node(ConstantDeclSyntax.self),
       .node(ConstantItemListSyntax.self),
       .node(ConstantItemSyntax.self),
+      .node(DefineBlockSyntax.self),
       .node(DefineStepSyntax.self),
       .node(DefinitionListSyntax.self),
       .node(DefinitionsClauseSyntax.self),
       .node(DisjunctionExprSyntax.self),
       .node(DisjunctionItemListSyntax.self),
       .node(DisjunctionItemSyntax.self),
+      .node(EitherStmtSyntax.self),
+      .node(ElseClauseSyntax.self),
       .node(ExceptComponentListSyntax.self),
       .node(ExceptExprSyntax.self),
       .node(ExceptFieldComponentSyntax.self),
@@ -882,11 +1168,13 @@ extension Syntax {
       .node(ExpressionElementSyntax.self),
       .node(ExtendsClauseSyntax.self),
       .node(FairnessExprSyntax.self),
+      .node(FieldSelectorSyntax.self),
       .node(FunctionApplicationExprSyntax.self),
       .node(FunctionConstructorExprSyntax.self),
       .node(FunctionDeclSyntax.self),
       .node(FunctionSetExprSyntax.self),
       .node(GeneralIdentifierExprSyntax.self),
+      .node(GotoStmtSyntax.self),
       .node(HaveStepSyntax.self),
       .node(HypothesisListSyntax.self),
       .node(HypothesisSyntax.self),
@@ -896,6 +1184,8 @@ extension Syntax {
       .node(IdentifierLHSSyntax.self),
       .node(IdentifierTupleSyntax.self),
       .node(IfExprSyntax.self),
+      .node(IfStmtSyntax.self),
+      .node(IndexSelectorSyntax.self),
       .node(InfixOperatorDeclaratorSyntax.self),
       .node(InfixOperatorExprSyntax.self),
       .node(InfixOperatorLHSSyntax.self),
@@ -903,12 +1193,17 @@ extension Syntax {
       .node(InstantiationSyntax.self),
       .node(LabelExprSyntax.self),
       .node(LabeledAssumeProveSyntax.self),
+      .node(LabeledStmtSyntax.self),
       .node(LambdaExprSyntax.self),
       .node(LetDefinitionListSyntax.self),
       .node(LetExprSyntax.self),
+      .node(MacroCallStmtSyntax.self),
+      .node(MacroDeclListSyntax.self),
+      .node(MacroDeclSyntax.self),
       .node(MissingDeclSyntax.self),
       .node(MissingExprSyntax.self),
       .node(MissingProofSyntax.self),
+      .node(MissingStmtSyntax.self),
       .node(MissingSyntax.self),
       .node(ModuleDeclSyntax.self),
       .node(ModuleDefinitionDeclSyntax.self),
@@ -924,6 +1219,8 @@ extension Syntax {
       .node(OperatorApplicationExprSyntax.self),
       .node(OperatorDeclSyntax.self),
       .node(OperatorReferenceExprSyntax.self),
+      .node(OrClauseListSyntax.self),
+      .node(OrClauseSyntax.self),
       .node(OtherArmSyntax.self),
       .node(ParameterClauseSyntax.self),
       .node(ParameterListSyntax.self),
@@ -938,6 +1235,13 @@ extension Syntax {
       .node(PrefixOperatorDeclaratorSyntax.self),
       .node(PrefixOperatorExprSyntax.self),
       .node(PrefixOperatorLHSSyntax.self),
+      .node(PrintStmtSyntax.self),
+      .node(ProcedureDeclListSyntax.self),
+      .node(ProcedureDeclSyntax.self),
+      .node(ProcedureParameterListSyntax.self),
+      .node(ProcedureParameterSyntax.self),
+      .node(ProcessDeclListSyntax.self),
+      .node(ProcessDeclSyntax.self),
       .node(ProofFactListSyntax.self),
       .node(ProofFactSyntax.self),
       .node(ProofStepListSyntax.self),
@@ -954,10 +1258,15 @@ extension Syntax {
       .node(RecordFieldSyntax.self),
       .node(RecordSetExprSyntax.self),
       .node(RecursiveDeclSyntax.self),
+      .node(ReturnStmtSyntax.self),
       .node(SeparatorDeclSyntax.self),
       .node(SetEnumerationExprSyntax.self),
       .node(SetOfAllExprSyntax.self),
+      .node(SingleAssignmentListSyntax.self),
+      .node(SingleAssignmentSyntax.self),
+      .node(SkipStmtSyntax.self),
       .node(SourceFileSyntax.self),
+      .node(StmtListSyntax.self),
       .node(StringLiteralExprSyntax.self),
       .node(StructuredProofSyntax.self),
       .node(SubsetOfExprSyntax.self),
@@ -972,7 +1281,11 @@ extension Syntax {
       .node(UnitListSyntax.self),
       .node(UseOrHideDeclSyntax.self),
       .node(VariableDeclSyntax.self),
+      .node(WhileStmtSyntax.self),
+      .node(WithBindingListSyntax.self),
+      .node(WithBindingSyntax.self),
       .node(WithClauseSyntax.self),
+      .node(WithStmtSyntax.self),
       .node(WitnessStepSyntax.self),
     ])
   }

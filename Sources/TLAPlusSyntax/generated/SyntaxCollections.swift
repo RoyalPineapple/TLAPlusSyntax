@@ -13,6 +13,33 @@
 // Do not edit directly!
 // swift-format-ignore-file
 
+/// The variables of a declaration.
+///
+/// ### Children
+///
+/// ``AlgorithmVariableSyntax`` `*`
+///
+/// ### Contained in
+///
+///  - ``AlgorithmVariablesSyntax``.``AlgorithmVariablesSyntax/variables``
+public struct AlgorithmVariableListSyntax: SyntaxCollection, SyntaxHashable {
+  public typealias Element = AlgorithmVariableSyntax
+
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.raw.kind == .algorithmVariableList else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+
+  @_transparent
+  init(unsafeCasting node: Syntax) {
+    self._syntaxNode = node
+  }
+
+  public static let syntaxKind = SyntaxKind.algorithmVariableList
+}
+
 /// A comma-separated list of arguments.
 ///
 /// ### Children
@@ -38,6 +65,114 @@ public struct ArgumentListSyntax: SyntaxCollection, SyntaxHashable {
   }
 
   public static let syntaxKind = SyntaxKind.argumentList
+}
+
+/// The subscripts and fields after an assigned variable.
+///
+/// ### Children
+///
+/// (``IndexSelectorSyntax`` | ``FieldSelectorSyntax``) `*`
+///
+/// ### Contained in
+///
+///  - ``SingleAssignmentSyntax``.``SingleAssignmentSyntax/selectors``
+public struct AssignmentSelectorListSyntax: SyntaxCollection, SyntaxHashable {
+  public enum Element: SyntaxChildChoices, SyntaxHashable {
+    /// `[e, ...]` after an assigned variable.
+    case indexSelector(IndexSelectorSyntax)
+
+    /// `.field` after an assigned variable.
+    case fieldSelector(FieldSelectorSyntax)
+
+    public var _syntaxNode: Syntax {
+      switch self {
+      case .indexSelector(let node):
+        return node._syntaxNode
+      case .fieldSelector(let node):
+        return node._syntaxNode
+      }
+    }
+
+    public init(_ node: IndexSelectorSyntax) {
+      self = .indexSelector(node)
+    }
+
+    public init(_ node: FieldSelectorSyntax) {
+      self = .fieldSelector(node)
+    }
+
+    public init?(_ node: __shared some SyntaxProtocol) {
+      if let node = node.as(IndexSelectorSyntax.self) {
+        self = .indexSelector(node)
+      } else if let node = node.as(FieldSelectorSyntax.self) {
+        self = .fieldSelector(node)
+      } else {
+        return nil
+      }
+    }
+
+    public static var structure: SyntaxNodeStructure {
+      return .choices([.node(IndexSelectorSyntax.self), .node(FieldSelectorSyntax.self)])
+    }
+
+    /// Checks if the current syntax node can be cast to ``IndexSelectorSyntax``.
+    ///
+    /// - Returns: `true` if the node can be cast, `false` otherwise.
+    public func `is`(_ syntaxType: IndexSelectorSyntax.Type) -> Bool {
+      return self.as(syntaxType) != nil
+    }
+
+    /// Attempts to cast the current syntax node to ``IndexSelectorSyntax``.
+    ///
+    /// - Returns: An instance of ``IndexSelectorSyntax``, or `nil` if the cast fails.
+    public func `as`(_ syntaxType: IndexSelectorSyntax.Type) -> IndexSelectorSyntax? {
+      return IndexSelectorSyntax.init(self)
+    }
+
+    /// Force-casts the current syntax node to ``IndexSelectorSyntax``.
+    ///
+    /// - Returns: An instance of ``IndexSelectorSyntax``.
+    /// - Warning: This function will crash if the cast is not possible. Use `as` to safely attempt a cast.
+    public func cast(_ syntaxType: IndexSelectorSyntax.Type) -> IndexSelectorSyntax {
+      return self.as(IndexSelectorSyntax.self)!
+    }
+
+    /// Checks if the current syntax node can be cast to ``FieldSelectorSyntax``.
+    ///
+    /// - Returns: `true` if the node can be cast, `false` otherwise.
+    public func `is`(_ syntaxType: FieldSelectorSyntax.Type) -> Bool {
+      return self.as(syntaxType) != nil
+    }
+
+    /// Attempts to cast the current syntax node to ``FieldSelectorSyntax``.
+    ///
+    /// - Returns: An instance of ``FieldSelectorSyntax``, or `nil` if the cast fails.
+    public func `as`(_ syntaxType: FieldSelectorSyntax.Type) -> FieldSelectorSyntax? {
+      return FieldSelectorSyntax.init(self)
+    }
+
+    /// Force-casts the current syntax node to ``FieldSelectorSyntax``.
+    ///
+    /// - Returns: An instance of ``FieldSelectorSyntax``.
+    /// - Warning: This function will crash if the cast is not possible. Use `as` to safely attempt a cast.
+    public func cast(_ syntaxType: FieldSelectorSyntax.Type) -> FieldSelectorSyntax {
+      return self.as(FieldSelectorSyntax.self)!
+    }
+  }
+
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.raw.kind == .assignmentSelectorList else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+
+  @_transparent
+  init(unsafeCasting node: Syntax) {
+    self._syntaxNode = node
+  }
+
+  public static let syntaxKind = SyntaxKind.assignmentSelectorList
 }
 
 /// The arms of a CASE.
@@ -517,8 +652,11 @@ public struct ExceptSpecListSyntax: SyntaxCollection, SyntaxHashable {
 /// ### Contained in
 ///
 ///  - ``ActionExprSyntax``.``ActionExprSyntax/actions``
+///  - ``CallStmtSyntax``.``CallStmtSyntax/arguments``
 ///  - ``ExceptIndexComponentSyntax``.``ExceptIndexComponentSyntax/indices``
 ///  - ``FunctionApplicationExprSyntax``.``FunctionApplicationExprSyntax/arguments``
+///  - ``IndexSelectorSyntax``.``IndexSelectorSyntax/indices``
+///  - ``MacroCallStmtSyntax``.``MacroCallStmtSyntax/arguments``
 ///  - ``SetEnumerationExprSyntax``.``SetEnumerationExprSyntax/elements``
 ///  - ``TupleExprSyntax``.``TupleExprSyntax/elements``
 ///  - ``WitnessStepSyntax``.``WitnessStepSyntax/expressions``
@@ -771,6 +909,33 @@ public struct LetDefinitionListSyntax: SyntaxCollection, SyntaxHashable {
   public static let syntaxKind = SyntaxKind.letDefinitionList
 }
 
+/// The macros of an algorithm.
+///
+/// ### Children
+///
+/// ``MacroDeclSyntax`` `*`
+///
+/// ### Contained in
+///
+///  - ``AlgorithmSyntax``.``AlgorithmSyntax/macros``
+public struct MacroDeclListSyntax: SyntaxCollection, SyntaxHashable {
+  public typealias Element = MacroDeclSyntax
+
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.raw.kind == .macroDeclList else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+
+  @_transparent
+  init(unsafeCasting node: Syntax) {
+    self._syntaxNode = node
+  }
+
+  public static let syntaxKind = SyntaxKind.macroDeclList
+}
+
 /// The modules of an EXTENDS clause.
 ///
 /// ### Children
@@ -808,6 +973,7 @@ public struct ModuleNameListSyntax: SyntaxCollection, SyntaxHashable {
 ///
 ///  - ``IdentifierTupleSyntax``.``IdentifierTupleSyntax/names``
 ///  - ``LambdaExprSyntax``.``LambdaExprSyntax/parameters``
+///  - ``MacroDeclSyntax``.``MacroDeclSyntax/parameters``
 ///  - ``PickStepSyntax``.``PickStepSyntax/binders``
 ///  - ``QuantifierBoundSyntax``.``QuantifierBoundSyntax/binder``
 ///  - ``TakeStepSyntax``.``TakeStepSyntax/binders``
@@ -829,6 +995,33 @@ public struct NameListSyntax: SyntaxCollection, SyntaxHashable {
   }
 
   public static let syntaxKind = SyntaxKind.nameList
+}
+
+/// The `or` clauses of an `either` statement.
+///
+/// ### Children
+///
+/// ``OrClauseSyntax`` `*`
+///
+/// ### Contained in
+///
+///  - ``EitherStmtSyntax``.``EitherStmtSyntax/orClauses``
+public struct OrClauseListSyntax: SyntaxCollection, SyntaxHashable {
+  public typealias Element = OrClauseSyntax
+
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.raw.kind == .orClauseList else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+
+  @_transparent
+  init(unsafeCasting node: Syntax) {
+    self._syntaxNode = node
+  }
+
+  public static let syntaxKind = SyntaxKind.orClauseList
 }
 
 /// A comma-separated list of parameters.
@@ -883,6 +1076,87 @@ public struct PlaceholderListSyntax: SyntaxCollection, SyntaxHashable {
   }
 
   public static let syntaxKind = SyntaxKind.placeholderList
+}
+
+/// The procedures of an algorithm.
+///
+/// ### Children
+///
+/// ``ProcedureDeclSyntax`` `*`
+///
+/// ### Contained in
+///
+///  - ``AlgorithmSyntax``.``AlgorithmSyntax/procedures``
+public struct ProcedureDeclListSyntax: SyntaxCollection, SyntaxHashable {
+  public typealias Element = ProcedureDeclSyntax
+
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.raw.kind == .procedureDeclList else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+
+  @_transparent
+  init(unsafeCasting node: Syntax) {
+    self._syntaxNode = node
+  }
+
+  public static let syntaxKind = SyntaxKind.procedureDeclList
+}
+
+/// The parameters of a procedure.
+///
+/// ### Children
+///
+/// ``ProcedureParameterSyntax`` `*`
+///
+/// ### Contained in
+///
+///  - ``ProcedureDeclSyntax``.``ProcedureDeclSyntax/parameters``
+public struct ProcedureParameterListSyntax: SyntaxCollection, SyntaxHashable {
+  public typealias Element = ProcedureParameterSyntax
+
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.raw.kind == .procedureParameterList else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+
+  @_transparent
+  init(unsafeCasting node: Syntax) {
+    self._syntaxNode = node
+  }
+
+  public static let syntaxKind = SyntaxKind.procedureParameterList
+}
+
+/// The processes of a multiprocess algorithm.
+///
+/// ### Children
+///
+/// ``ProcessDeclSyntax`` `*`
+///
+/// ### Contained in
+///
+///  - ``AlgorithmSyntax``.``AlgorithmSyntax/processes``
+public struct ProcessDeclListSyntax: SyntaxCollection, SyntaxHashable {
+  public typealias Element = ProcessDeclSyntax
+
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.raw.kind == .processDeclList else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+
+  @_transparent
+  init(unsafeCasting node: Syntax) {
+    self._syntaxNode = node
+  }
+
+  public static let syntaxKind = SyntaxKind.processDeclList
 }
 
 /// A comma-separated list of facts.
@@ -1027,6 +1301,70 @@ public struct RecordFieldSetListSyntax: SyntaxCollection, SyntaxHashable {
   public static let syntaxKind = SyntaxKind.recordFieldSetList
 }
 
+/// The assignments of an assignment statement, separated by `||`.
+///
+/// ### Children
+///
+/// ``SingleAssignmentSyntax`` `*`
+///
+/// ### Contained in
+///
+///  - ``AssignmentStmtSyntax``.``AssignmentStmtSyntax/assignments``
+public struct SingleAssignmentListSyntax: SyntaxCollection, SyntaxHashable {
+  public typealias Element = SingleAssignmentSyntax
+
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.raw.kind == .singleAssignmentList else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+
+  @_transparent
+  init(unsafeCasting node: Syntax) {
+    self._syntaxNode = node
+  }
+
+  public static let syntaxKind = SyntaxKind.singleAssignmentList
+}
+
+/// A sequence of statements. pcal: GetStmtSeq.
+///
+/// ### Children
+///
+/// ``StmtSyntax`` `*`
+///
+/// ### Contained in
+///
+///  - ``AlgorithmBodySyntax``.``AlgorithmBodySyntax/statements``
+///  - ``BlockStmtSyntax``.``BlockStmtSyntax/statements``
+///  - ``EitherStmtSyntax``.``EitherStmtSyntax/body``
+///  - ``ElseClauseSyntax``.``ElseClauseSyntax/body``
+///  - ``IfStmtSyntax``.``IfStmtSyntax/body``
+///  - ``MacroDeclSyntax``.``MacroDeclSyntax/statements``
+///  - ``OrClauseSyntax``.``OrClauseSyntax/body``
+///  - ``ProcedureDeclSyntax``.``ProcedureDeclSyntax/statements``
+///  - ``ProcessDeclSyntax``.``ProcessDeclSyntax/statements``
+///  - ``WhileStmtSyntax``.``WhileStmtSyntax/body``
+///  - ``WithStmtSyntax``.``WithStmtSyntax/body``
+public struct StmtListSyntax: SyntaxCollection, SyntaxHashable {
+  public typealias Element = StmtSyntax
+
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.raw.kind == .stmtList else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+
+  @_transparent
+  init(unsafeCasting node: Syntax) {
+    self._syntaxNode = node
+  }
+
+  public static let syntaxKind = SyntaxKind.stmtList
+}
+
 /// A comma-separated list of substitutions.
 ///
 /// ### Children
@@ -1085,6 +1423,7 @@ public struct UnexpectedNodesSyntax: SyntaxCollection, SyntaxHashable {
 ///
 /// ### Contained in
 ///
+///  - ``DefineBlockSyntax``.``DefineBlockSyntax/definitions``
 ///  - ``ModuleDeclSyntax``.``ModuleDeclSyntax/units``
 public struct UnitListSyntax: SyntaxCollection, SyntaxHashable {
   public typealias Element = DeclSyntax
@@ -1102,4 +1441,31 @@ public struct UnitListSyntax: SyntaxCollection, SyntaxHashable {
   }
 
   public static let syntaxKind = SyntaxKind.unitList
+}
+
+/// The bindings of a `with` statement.
+///
+/// ### Children
+///
+/// ``WithBindingSyntax`` `*`
+///
+/// ### Contained in
+///
+///  - ``WithStmtSyntax``.``WithStmtSyntax/bindings``
+public struct WithBindingListSyntax: SyntaxCollection, SyntaxHashable {
+  public typealias Element = WithBindingSyntax
+
+  public let _syntaxNode: Syntax
+
+  public init?(_ node: some SyntaxProtocol) {
+    guard node.raw.kind == .withBindingList else { return nil }
+    self._syntaxNode = node._syntaxNode
+  }
+
+  @_transparent
+  init(unsafeCasting node: Syntax) {
+    self._syntaxNode = node
+  }
+
+  public static let syntaxKind = SyntaxKind.withBindingList
 }

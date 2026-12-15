@@ -44,6 +44,12 @@ extension SyntaxParseable {
   }
 }
 
+extension AlgorithmSyntax: SyntaxParseable {
+  public static func parse(from parser: inout Parser) -> Self {
+    parse(from: &parser) { $0.parseAlgorithm() }
+  }
+}
+
 extension DeclSyntax: SyntaxParseable {
   public static func parse(from parser: inout Parser) -> Self {
     parse(from: &parser) { $0.parseDeclaration() }
@@ -65,6 +71,12 @@ extension ProofSyntax: SyntaxParseable {
 extension SourceFileSyntax: SyntaxParseable {
   public static func parse(from parser: inout Parser) -> Self {
     parse(from: &parser) { $0.parseSourceFile() }
+  }
+}
+
+extension StmtSyntax: SyntaxParseable {
+  public static func parse(from parser: inout Parser) -> Self {
+    parse(from: &parser) { $0.parseStatement() }
   }
 }
 

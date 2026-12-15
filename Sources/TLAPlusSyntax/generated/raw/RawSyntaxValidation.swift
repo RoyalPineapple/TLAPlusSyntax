@@ -221,6 +221,140 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
     assertNoError(kind, 8, verify(layout[8], as: RawUnexpectedNodesSyntax?.self))
   }
 
+  func validateAlgorithmBodySyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 7)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(
+      kind,
+      1,
+      verify(layout[1], as: RawTokenSyntax.self, tokenChoices: [.keyword("begin"), .tokenKind(.leftBrace)])
+    )
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 3, verify(layout[3], as: RawStmtListSyntax.self))
+
+    assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 5, verify(layout[5], as: RawTokenSyntax?.self, tokenChoices: [.tokenKind(.rightBrace)]))
+
+    assertNoError(kind, 6, verify(layout[6], as: RawUnexpectedNodesSyntax?.self))
+  }
+
+  func validateAlgorithmSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 29)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 1, verify(layout[1], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.infixOperator)]))
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 3, verify(layout[3], as: RawTokenSyntax?.self, tokenChoices: [.keyword("fair")]))
+
+    assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 5, verify(layout[5], as: RawTokenSyntax.self, tokenChoices: [.keyword("algorithm")]))
+
+    assertNoError(kind, 6, verify(layout[6], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 7, verify(layout[7], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.identifier)]))
+
+    assertNoError(kind, 8, verify(layout[8], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 9, verify(layout[9], as: RawTokenSyntax?.self, tokenChoices: [.tokenKind(.leftBrace)]))
+
+    assertNoError(kind, 10, verify(layout[10], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 11, verify(layout[11], as: RawAlgorithmVariablesSyntax?.self))
+
+    assertNoError(kind, 12, verify(layout[12], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 13, verify(layout[13], as: RawDefineBlockSyntax?.self))
+
+    assertNoError(kind, 14, verify(layout[14], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 15, verify(layout[15], as: RawMacroDeclListSyntax.self))
+
+    assertNoError(kind, 16, verify(layout[16], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 17, verify(layout[17], as: RawProcedureDeclListSyntax.self))
+
+    assertNoError(kind, 18, verify(layout[18], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 19, verify(layout[19], as: RawProcessDeclListSyntax.self))
+
+    assertNoError(kind, 20, verify(layout[20], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 21, verify(layout[21], as: RawAlgorithmBodySyntax?.self))
+
+    assertNoError(kind, 22, verify(layout[22], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 23, verify(layout[23], as: RawTokenSyntax?.self, tokenChoices: [.keyword("end")]))
+
+    assertNoError(kind, 24, verify(layout[24], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 25, verify(layout[25], as: RawTokenSyntax?.self, tokenChoices: [.keyword("algorithm")]))
+
+    assertNoError(kind, 26, verify(layout[26], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 27, verify(layout[27], as: RawTokenSyntax?.self, tokenChoices: [.tokenKind(.rightBrace)]))
+
+    assertNoError(kind, 28, verify(layout[28], as: RawUnexpectedNodesSyntax?.self))
+  }
+
+  func validateAlgorithmVariableListSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    for (index, element) in layout.enumerated() {
+      assertNoError(kind, index, verify(element, as: RawAlgorithmVariableSyntax.self))
+    }
+  }
+
+  func validateAlgorithmVariableSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 9)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 1, verify(layout[1], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.identifier)]))
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 3, verify(layout[3], as: RawTokenSyntax?.self, tokenChoices: [.tokenKind(.infixOperator)]))
+
+    assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 5, verify(layout[5], as: RawExprSyntax?.self))
+
+    assertNoError(kind, 6, verify(layout[6], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(
+      kind,
+      7,
+      verify(layout[7], as: RawTokenSyntax?.self, tokenChoices: [.tokenKind(.comma), .tokenKind(.semicolon)])
+    )
+
+    assertNoError(kind, 8, verify(layout[8], as: RawUnexpectedNodesSyntax?.self))
+  }
+
+  func validateAlgorithmVariablesSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 5)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(
+      kind,
+      1,
+      verify(layout[1], as: RawTokenSyntax.self, tokenChoices: [.keyword("variable"), .keyword("variables")])
+    )
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 3, verify(layout[3], as: RawAlgorithmVariableListSyntax.self))
+
+    assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+  }
+
   func validateArgumentClauseSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
     assert(layout.count == 7)
 
@@ -303,6 +437,51 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
     assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
   }
 
+  func validateAssertStmtSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 7)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 1, verify(layout[1], as: RawTokenSyntax.self, tokenChoices: [.keyword("assert")]))
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 3, verify(layout[3], as: RawExprSyntax.self))
+
+    assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 5, verify(layout[5], as: RawTokenSyntax?.self, tokenChoices: [.tokenKind(.semicolon)]))
+
+    assertNoError(kind, 6, verify(layout[6], as: RawUnexpectedNodesSyntax?.self))
+  }
+
+  func validateAssignmentSelectorListSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    for (index, element) in layout.enumerated() {
+      assertAnyHasNoError(
+        kind,
+        index,
+        [
+          verify(element, as: RawIndexSelectorSyntax.self),
+          verify(element, as: RawFieldSelectorSyntax.self),
+        ]
+      )
+    }
+  }
+
+  func validateAssignmentStmtSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 5)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 1, verify(layout[1], as: RawSingleAssignmentListSyntax.self))
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 3, verify(layout[3], as: RawTokenSyntax?.self, tokenChoices: [.tokenKind(.semicolon)]))
+
+    assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+  }
+
   func validateAssumeProveSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
     assert(layout.count == 9)
 
@@ -357,6 +536,50 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
     assertNoError(kind, 5, verify(layout[5], as: RawExprSyntax.self))
 
     assertNoError(kind, 6, verify(layout[6], as: RawUnexpectedNodesSyntax?.self))
+  }
+
+  func validateAwaitStmtSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 7)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(
+      kind,
+      1,
+      verify(layout[1], as: RawTokenSyntax.self, tokenChoices: [.keyword("await"), .keyword("when")])
+    )
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 3, verify(layout[3], as: RawExprSyntax.self))
+
+    assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 5, verify(layout[5], as: RawTokenSyntax?.self, tokenChoices: [.tokenKind(.semicolon)]))
+
+    assertNoError(kind, 6, verify(layout[6], as: RawUnexpectedNodesSyntax?.self))
+  }
+
+  func validateBlockStmtSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 9)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 1, verify(layout[1], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.leftBrace)]))
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 3, verify(layout[3], as: RawStmtListSyntax.self))
+
+    assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 5, verify(layout[5], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.rightBrace)]))
+
+    assertNoError(kind, 6, verify(layout[6], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 7, verify(layout[7], as: RawTokenSyntax?.self, tokenChoices: [.tokenKind(.semicolon)]))
+
+    assertNoError(kind, 8, verify(layout[8], as: RawUnexpectedNodesSyntax?.self))
   }
 
   func validateBoundClauseSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
@@ -427,6 +650,36 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
     assertNoError(kind, 9, verify(layout[9], as: RawDefinitionsClauseSyntax?.self))
 
     assertNoError(kind, 10, verify(layout[10], as: RawUnexpectedNodesSyntax?.self))
+  }
+
+  func validateCallStmtSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 13)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 1, verify(layout[1], as: RawTokenSyntax.self, tokenChoices: [.keyword("call")]))
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 3, verify(layout[3], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.identifier)]))
+
+    assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 5, verify(layout[5], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.leftParen)]))
+
+    assertNoError(kind, 6, verify(layout[6], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 7, verify(layout[7], as: RawExprListSyntax.self))
+
+    assertNoError(kind, 8, verify(layout[8], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 9, verify(layout[9], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.rightParen)]))
+
+    assertNoError(kind, 10, verify(layout[10], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 11, verify(layout[11], as: RawTokenSyntax?.self, tokenChoices: [.tokenKind(.semicolon)]))
+
+    assertNoError(kind, 12, verify(layout[12], as: RawUnexpectedNodesSyntax?.self))
   }
 
   func validateCaseArmListSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
@@ -598,6 +851,40 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
     assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
   }
 
+  func validateDefineBlockSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 15)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 1, verify(layout[1], as: RawTokenSyntax.self, tokenChoices: [.keyword("define")]))
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 3, verify(layout[3], as: RawTokenSyntax?.self, tokenChoices: [.tokenKind(.leftBrace)]))
+
+    assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 5, verify(layout[5], as: RawUnitListSyntax.self))
+
+    assertNoError(kind, 6, verify(layout[6], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 7, verify(layout[7], as: RawTokenSyntax?.self, tokenChoices: [.tokenKind(.rightBrace)]))
+
+    assertNoError(kind, 8, verify(layout[8], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 9, verify(layout[9], as: RawTokenSyntax?.self, tokenChoices: [.keyword("end")]))
+
+    assertNoError(kind, 10, verify(layout[10], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 11, verify(layout[11], as: RawTokenSyntax?.self, tokenChoices: [.keyword("define")]))
+
+    assertNoError(kind, 12, verify(layout[12], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 13, verify(layout[13], as: RawTokenSyntax?.self, tokenChoices: [.tokenKind(.semicolon)]))
+
+    assertNoError(kind, 14, verify(layout[14], as: RawUnexpectedNodesSyntax?.self))
+  }
+
   func validateDefineStepSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
     assert(layout.count == 5)
 
@@ -670,6 +957,50 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
     assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
 
     assertNoError(kind, 3, verify(layout[3], as: RawExprSyntax.self))
+
+    assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+  }
+
+  func validateEitherStmtSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 13)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 1, verify(layout[1], as: RawTokenSyntax.self, tokenChoices: [.keyword("either")]))
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 3, verify(layout[3], as: RawStmtListSyntax.self))
+
+    assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 5, verify(layout[5], as: RawOrClauseListSyntax.self))
+
+    assertNoError(kind, 6, verify(layout[6], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 7, verify(layout[7], as: RawTokenSyntax?.self, tokenChoices: [.keyword("end")]))
+
+    assertNoError(kind, 8, verify(layout[8], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 9, verify(layout[9], as: RawTokenSyntax?.self, tokenChoices: [.keyword("either")]))
+
+    assertNoError(kind, 10, verify(layout[10], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 11, verify(layout[11], as: RawTokenSyntax?.self, tokenChoices: [.tokenKind(.semicolon)]))
+
+    assertNoError(kind, 12, verify(layout[12], as: RawUnexpectedNodesSyntax?.self))
+  }
+
+  func validateElseClauseSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 5)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 1, verify(layout[1], as: RawTokenSyntax.self, tokenChoices: [.keyword("else")]))
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 3, verify(layout[3], as: RawStmtListSyntax.self))
 
     assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
   }
@@ -841,6 +1172,20 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
     assertNoError(kind, 10, verify(layout[10], as: RawUnexpectedNodesSyntax?.self))
   }
 
+  func validateFieldSelectorSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 5)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 1, verify(layout[1], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.period)]))
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 3, verify(layout[3], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.identifier)]))
+
+    assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+  }
+
   func validateFunctionApplicationExprSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
     assert(layout.count == 9)
 
@@ -973,6 +1318,24 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
     )
 
     assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+  }
+
+  func validateGotoStmtSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 7)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 1, verify(layout[1], as: RawTokenSyntax.self, tokenChoices: [.keyword("goto")]))
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 3, verify(layout[3], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.identifier)]))
+
+    assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 5, verify(layout[5], as: RawTokenSyntax?.self, tokenChoices: [.tokenKind(.semicolon)]))
+
+    assertNoError(kind, 6, verify(layout[6], as: RawUnexpectedNodesSyntax?.self))
   }
 
   func validateHaveStepSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
@@ -1127,6 +1490,80 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
     assertNoError(kind, 12, verify(layout[12], as: RawUnexpectedNodesSyntax?.self))
   }
 
+  func validateIfStmtSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 21)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(
+      kind,
+      1,
+      verify(layout[1], as: RawTokenSyntax.self, tokenChoices: [.keyword("if"), .keyword("elsif")])
+    )
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 3, verify(layout[3], as: RawTokenSyntax?.self, tokenChoices: [.tokenKind(.leftParen)]))
+
+    assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 5, verify(layout[5], as: RawExprSyntax.self))
+
+    assertNoError(kind, 6, verify(layout[6], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 7, verify(layout[7], as: RawTokenSyntax?.self, tokenChoices: [.tokenKind(.rightParen)]))
+
+    assertNoError(kind, 8, verify(layout[8], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 9, verify(layout[9], as: RawTokenSyntax?.self, tokenChoices: [.keyword("then")]))
+
+    assertNoError(kind, 10, verify(layout[10], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 11, verify(layout[11], as: RawStmtListSyntax.self))
+
+    assertNoError(kind, 12, verify(layout[12], as: RawUnexpectedNodesSyntax?.self))
+
+    assertAnyHasNoError(
+      kind,
+      13,
+      [
+        verify(layout[13], as: RawSyntax?.self)
+      ]
+    )
+
+    assertNoError(kind, 14, verify(layout[14], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 15, verify(layout[15], as: RawTokenSyntax?.self, tokenChoices: [.keyword("end")]))
+
+    assertNoError(kind, 16, verify(layout[16], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 17, verify(layout[17], as: RawTokenSyntax?.self, tokenChoices: [.keyword("if")]))
+
+    assertNoError(kind, 18, verify(layout[18], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 19, verify(layout[19], as: RawTokenSyntax?.self, tokenChoices: [.tokenKind(.semicolon)]))
+
+    assertNoError(kind, 20, verify(layout[20], as: RawUnexpectedNodesSyntax?.self))
+  }
+
+  func validateIndexSelectorSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 7)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 1, verify(layout[1], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.leftSquare)]))
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 3, verify(layout[3], as: RawExprListSyntax.self))
+
+    assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 5, verify(layout[5], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.rightSquare)]))
+
+    assertNoError(kind, 6, verify(layout[6], as: RawUnexpectedNodesSyntax?.self))
+  }
+
   func validateInfixOperatorDeclaratorSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
     assert(layout.count == 7)
 
@@ -1255,6 +1692,36 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
     assertNoError(kind, 6, verify(layout[6], as: RawUnexpectedNodesSyntax?.self))
   }
 
+  func validateLabeledStmtSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 9)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 1, verify(layout[1], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.identifier)]))
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 3, verify(layout[3], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.colon)]))
+
+    assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(
+      kind,
+      5,
+      verify(
+        layout[5],
+        as: RawTokenSyntax?.self,
+        tokenChoices: [.tokenKind(.infixOperator), .tokenKind(.prefixOperator)]
+      )
+    )
+
+    assertNoError(kind, 6, verify(layout[6], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 7, verify(layout[7], as: RawStmtSyntax.self))
+
+    assertNoError(kind, 8, verify(layout[8], as: RawUnexpectedNodesSyntax?.self))
+  }
+
   func validateLambdaExprSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
     assert(layout.count == 9)
 
@@ -1314,6 +1781,92 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
     assertNoError(kind, 8, verify(layout[8], as: RawUnexpectedNodesSyntax?.self))
   }
 
+  func validateMacroCallStmtSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 11)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 1, verify(layout[1], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.identifier)]))
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 3, verify(layout[3], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.leftParen)]))
+
+    assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 5, verify(layout[5], as: RawExprListSyntax.self))
+
+    assertNoError(kind, 6, verify(layout[6], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 7, verify(layout[7], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.rightParen)]))
+
+    assertNoError(kind, 8, verify(layout[8], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 9, verify(layout[9], as: RawTokenSyntax?.self, tokenChoices: [.tokenKind(.semicolon)]))
+
+    assertNoError(kind, 10, verify(layout[10], as: RawUnexpectedNodesSyntax?.self))
+  }
+
+  func validateMacroDeclListSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    for (index, element) in layout.enumerated() {
+      assertNoError(kind, index, verify(element, as: RawMacroDeclSyntax.self))
+    }
+  }
+
+  func validateMacroDeclSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 21)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 1, verify(layout[1], as: RawTokenSyntax.self, tokenChoices: [.keyword("macro")]))
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 3, verify(layout[3], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.identifier)]))
+
+    assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 5, verify(layout[5], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.leftParen)]))
+
+    assertNoError(kind, 6, verify(layout[6], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 7, verify(layout[7], as: RawNameListSyntax.self))
+
+    assertNoError(kind, 8, verify(layout[8], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 9, verify(layout[9], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.rightParen)]))
+
+    assertNoError(kind, 10, verify(layout[10], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(
+      kind,
+      11,
+      verify(layout[11], as: RawTokenSyntax.self, tokenChoices: [.keyword("begin"), .tokenKind(.leftBrace)])
+    )
+
+    assertNoError(kind, 12, verify(layout[12], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 13, verify(layout[13], as: RawStmtListSyntax.self))
+
+    assertNoError(kind, 14, verify(layout[14], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(
+      kind,
+      15,
+      verify(layout[15], as: RawTokenSyntax.self, tokenChoices: [.keyword("end"), .tokenKind(.rightBrace)])
+    )
+
+    assertNoError(kind, 16, verify(layout[16], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 17, verify(layout[17], as: RawTokenSyntax?.self, tokenChoices: [.keyword("macro")]))
+
+    assertNoError(kind, 18, verify(layout[18], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 19, verify(layout[19], as: RawTokenSyntax?.self, tokenChoices: [.tokenKind(.semicolon)]))
+
+    assertNoError(kind, 20, verify(layout[20], as: RawUnexpectedNodesSyntax?.self))
+  }
+
   func validateMissingDeclSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
     assert(layout.count == 3)
 
@@ -1335,6 +1888,16 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
   }
 
   func validateMissingProofSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 3)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 1, verify(layout[1], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.identifier)]))
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+  }
+
+  func validateMissingStmtSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
     assert(layout.count == 3)
 
     assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
@@ -1597,6 +2160,26 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
     assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
   }
 
+  func validateOrClauseListSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    for (index, element) in layout.enumerated() {
+      assertNoError(kind, index, verify(element, as: RawOrClauseSyntax.self))
+    }
+  }
+
+  func validateOrClauseSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 5)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 1, verify(layout[1], as: RawTokenSyntax.self, tokenChoices: [.keyword("or")]))
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 3, verify(layout[3], as: RawStmtListSyntax.self))
+
+    assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+  }
+
   func validateOtherArmSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
     assert(layout.count == 9)
 
@@ -1811,6 +2394,200 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
     assertNoError(kind, 3, verify(layout[3], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.identifier)]))
 
     assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+  }
+
+  func validatePrintStmtSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 7)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 1, verify(layout[1], as: RawTokenSyntax.self, tokenChoices: [.keyword("print")]))
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 3, verify(layout[3], as: RawExprSyntax.self))
+
+    assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 5, verify(layout[5], as: RawTokenSyntax?.self, tokenChoices: [.tokenKind(.semicolon)]))
+
+    assertNoError(kind, 6, verify(layout[6], as: RawUnexpectedNodesSyntax?.self))
+  }
+
+  func validateProcedureDeclListSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    for (index, element) in layout.enumerated() {
+      assertNoError(kind, index, verify(element, as: RawProcedureDeclSyntax.self))
+    }
+  }
+
+  func validateProcedureDeclSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 23)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 1, verify(layout[1], as: RawTokenSyntax.self, tokenChoices: [.keyword("procedure")]))
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 3, verify(layout[3], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.identifier)]))
+
+    assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 5, verify(layout[5], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.leftParen)]))
+
+    assertNoError(kind, 6, verify(layout[6], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 7, verify(layout[7], as: RawProcedureParameterListSyntax.self))
+
+    assertNoError(kind, 8, verify(layout[8], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 9, verify(layout[9], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.rightParen)]))
+
+    assertNoError(kind, 10, verify(layout[10], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 11, verify(layout[11], as: RawAlgorithmVariablesSyntax?.self))
+
+    assertNoError(kind, 12, verify(layout[12], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(
+      kind,
+      13,
+      verify(layout[13], as: RawTokenSyntax.self, tokenChoices: [.keyword("begin"), .tokenKind(.leftBrace)])
+    )
+
+    assertNoError(kind, 14, verify(layout[14], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 15, verify(layout[15], as: RawStmtListSyntax.self))
+
+    assertNoError(kind, 16, verify(layout[16], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(
+      kind,
+      17,
+      verify(layout[17], as: RawTokenSyntax.self, tokenChoices: [.keyword("end"), .tokenKind(.rightBrace)])
+    )
+
+    assertNoError(kind, 18, verify(layout[18], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 19, verify(layout[19], as: RawTokenSyntax?.self, tokenChoices: [.keyword("procedure")]))
+
+    assertNoError(kind, 20, verify(layout[20], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 21, verify(layout[21], as: RawTokenSyntax?.self, tokenChoices: [.tokenKind(.semicolon)]))
+
+    assertNoError(kind, 22, verify(layout[22], as: RawUnexpectedNodesSyntax?.self))
+  }
+
+  func validateProcedureParameterListSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    for (index, element) in layout.enumerated() {
+      assertNoError(kind, index, verify(element, as: RawProcedureParameterSyntax.self))
+    }
+  }
+
+  func validateProcedureParameterSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 9)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 1, verify(layout[1], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.identifier)]))
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 3, verify(layout[3], as: RawTokenSyntax?.self, tokenChoices: [.tokenKind(.infixOperator)]))
+
+    assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 5, verify(layout[5], as: RawExprSyntax?.self))
+
+    assertNoError(kind, 6, verify(layout[6], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 7, verify(layout[7], as: RawTokenSyntax?.self, tokenChoices: [.tokenKind(.comma)]))
+
+    assertNoError(kind, 8, verify(layout[8], as: RawUnexpectedNodesSyntax?.self))
+  }
+
+  func validateProcessDeclListSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    for (index, element) in layout.enumerated() {
+      assertNoError(kind, index, verify(element, as: RawProcessDeclSyntax.self))
+    }
+  }
+
+  func validateProcessDeclSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 29)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 1, verify(layout[1], as: RawTokenSyntax?.self, tokenChoices: [.keyword("fair")]))
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(
+      kind,
+      3,
+      verify(
+        layout[3],
+        as: RawTokenSyntax?.self,
+        tokenChoices: [.tokenKind(.infixOperator), .tokenKind(.prefixOperator)]
+      )
+    )
+
+    assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 5, verify(layout[5], as: RawTokenSyntax.self, tokenChoices: [.keyword("process")]))
+
+    assertNoError(kind, 6, verify(layout[6], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 7, verify(layout[7], as: RawTokenSyntax?.self, tokenChoices: [.tokenKind(.leftParen)]))
+
+    assertNoError(kind, 8, verify(layout[8], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 9, verify(layout[9], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.identifier)]))
+
+    assertNoError(kind, 10, verify(layout[10], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 11, verify(layout[11], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.infixOperator)]))
+
+    assertNoError(kind, 12, verify(layout[12], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 13, verify(layout[13], as: RawExprSyntax.self))
+
+    assertNoError(kind, 14, verify(layout[14], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 15, verify(layout[15], as: RawTokenSyntax?.self, tokenChoices: [.tokenKind(.rightParen)]))
+
+    assertNoError(kind, 16, verify(layout[16], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 17, verify(layout[17], as: RawAlgorithmVariablesSyntax?.self))
+
+    assertNoError(kind, 18, verify(layout[18], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(
+      kind,
+      19,
+      verify(layout[19], as: RawTokenSyntax.self, tokenChoices: [.keyword("begin"), .tokenKind(.leftBrace)])
+    )
+
+    assertNoError(kind, 20, verify(layout[20], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 21, verify(layout[21], as: RawStmtListSyntax.self))
+
+    assertNoError(kind, 22, verify(layout[22], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(
+      kind,
+      23,
+      verify(layout[23], as: RawTokenSyntax.self, tokenChoices: [.keyword("end"), .tokenKind(.rightBrace)])
+    )
+
+    assertNoError(kind, 24, verify(layout[24], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 25, verify(layout[25], as: RawTokenSyntax?.self, tokenChoices: [.keyword("process")]))
+
+    assertNoError(kind, 26, verify(layout[26], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 27, verify(layout[27], as: RawTokenSyntax?.self, tokenChoices: [.tokenKind(.semicolon)]))
+
+    assertNoError(kind, 28, verify(layout[28], as: RawUnexpectedNodesSyntax?.self))
   }
 
   func validateProofFactListSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
@@ -2055,6 +2832,20 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
     assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
   }
 
+  func validateReturnStmtSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 5)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 1, verify(layout[1], as: RawTokenSyntax.self, tokenChoices: [.keyword("return")]))
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 3, verify(layout[3], as: RawTokenSyntax?.self, tokenChoices: [.tokenKind(.semicolon)]))
+
+    assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+  }
+
   func validateSeparatorDeclSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
     assert(layout.count == 3)
 
@@ -2109,6 +2900,52 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
     assertNoError(kind, 10, verify(layout[10], as: RawUnexpectedNodesSyntax?.self))
   }
 
+  func validateSingleAssignmentListSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    for (index, element) in layout.enumerated() {
+      assertNoError(kind, index, verify(element, as: RawSingleAssignmentSyntax.self))
+    }
+  }
+
+  func validateSingleAssignmentSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 11)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 1, verify(layout[1], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.identifier)]))
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 3, verify(layout[3], as: RawAssignmentSelectorListSyntax.self))
+
+    assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 5, verify(layout[5], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.colonEquals)]))
+
+    assertNoError(kind, 6, verify(layout[6], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 7, verify(layout[7], as: RawExprSyntax.self))
+
+    assertNoError(kind, 8, verify(layout[8], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 9, verify(layout[9], as: RawTokenSyntax?.self, tokenChoices: [.tokenKind(.doubleBar)]))
+
+    assertNoError(kind, 10, verify(layout[10], as: RawUnexpectedNodesSyntax?.self))
+  }
+
+  func validateSkipStmtSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 5)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 1, verify(layout[1], as: RawTokenSyntax.self, tokenChoices: [.keyword("skip")]))
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 3, verify(layout[3], as: RawTokenSyntax?.self, tokenChoices: [.tokenKind(.semicolon)]))
+
+    assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+  }
+
   func validateSourceFileSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
     assert(layout.count == 5)
 
@@ -2121,6 +2958,12 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
     assertNoError(kind, 3, verify(layout[3], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.endOfFile)]))
 
     assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+  }
+
+  func validateStmtListSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    for (index, element) in layout.enumerated() {
+      assertNoError(kind, index, verify(element, as: RawStmtSyntax.self))
+    }
   }
 
   func validateStringLiteralExprSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
@@ -2413,6 +3256,80 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
     assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
   }
 
+  func validateWhileStmtSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 19)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 1, verify(layout[1], as: RawTokenSyntax.self, tokenChoices: [.keyword("while")]))
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 3, verify(layout[3], as: RawTokenSyntax?.self, tokenChoices: [.tokenKind(.leftParen)]))
+
+    assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 5, verify(layout[5], as: RawExprSyntax.self))
+
+    assertNoError(kind, 6, verify(layout[6], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 7, verify(layout[7], as: RawTokenSyntax?.self, tokenChoices: [.tokenKind(.rightParen)]))
+
+    assertNoError(kind, 8, verify(layout[8], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 9, verify(layout[9], as: RawTokenSyntax?.self, tokenChoices: [.keyword("do")]))
+
+    assertNoError(kind, 10, verify(layout[10], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 11, verify(layout[11], as: RawStmtListSyntax.self))
+
+    assertNoError(kind, 12, verify(layout[12], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 13, verify(layout[13], as: RawTokenSyntax?.self, tokenChoices: [.keyword("end")]))
+
+    assertNoError(kind, 14, verify(layout[14], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 15, verify(layout[15], as: RawTokenSyntax?.self, tokenChoices: [.keyword("while")]))
+
+    assertNoError(kind, 16, verify(layout[16], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 17, verify(layout[17], as: RawTokenSyntax?.self, tokenChoices: [.tokenKind(.semicolon)]))
+
+    assertNoError(kind, 18, verify(layout[18], as: RawUnexpectedNodesSyntax?.self))
+  }
+
+  func validateWithBindingListSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    for (index, element) in layout.enumerated() {
+      assertNoError(kind, index, verify(element, as: RawWithBindingSyntax.self))
+    }
+  }
+
+  func validateWithBindingSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 9)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 1, verify(layout[1], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.identifier)]))
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 3, verify(layout[3], as: RawTokenSyntax.self, tokenChoices: [.tokenKind(.infixOperator)]))
+
+    assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 5, verify(layout[5], as: RawExprSyntax.self))
+
+    assertNoError(kind, 6, verify(layout[6], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(
+      kind,
+      7,
+      verify(layout[7], as: RawTokenSyntax?.self, tokenChoices: [.tokenKind(.comma), .tokenKind(.semicolon)])
+    )
+
+    assertNoError(kind, 8, verify(layout[8], as: RawUnexpectedNodesSyntax?.self))
+  }
+
   func validateWithClauseSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
     assert(layout.count == 5)
 
@@ -2425,6 +3342,48 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
     assertNoError(kind, 3, verify(layout[3], as: RawSubstitutionListSyntax.self))
 
     assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+  }
+
+  func validateWithStmtSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
+    assert(layout.count == 19)
+
+    assertNoError(kind, 0, verify(layout[0], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 1, verify(layout[1], as: RawTokenSyntax.self, tokenChoices: [.keyword("with")]))
+
+    assertNoError(kind, 2, verify(layout[2], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 3, verify(layout[3], as: RawTokenSyntax?.self, tokenChoices: [.tokenKind(.leftParen)]))
+
+    assertNoError(kind, 4, verify(layout[4], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 5, verify(layout[5], as: RawWithBindingListSyntax.self))
+
+    assertNoError(kind, 6, verify(layout[6], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 7, verify(layout[7], as: RawTokenSyntax?.self, tokenChoices: [.tokenKind(.rightParen)]))
+
+    assertNoError(kind, 8, verify(layout[8], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 9, verify(layout[9], as: RawTokenSyntax?.self, tokenChoices: [.keyword("do")]))
+
+    assertNoError(kind, 10, verify(layout[10], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 11, verify(layout[11], as: RawStmtListSyntax.self))
+
+    assertNoError(kind, 12, verify(layout[12], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 13, verify(layout[13], as: RawTokenSyntax?.self, tokenChoices: [.keyword("end")]))
+
+    assertNoError(kind, 14, verify(layout[14], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 15, verify(layout[15], as: RawTokenSyntax?.self, tokenChoices: [.keyword("with")]))
+
+    assertNoError(kind, 16, verify(layout[16], as: RawUnexpectedNodesSyntax?.self))
+
+    assertNoError(kind, 17, verify(layout[17], as: RawTokenSyntax?.self, tokenChoices: [.tokenKind(.semicolon)]))
+
+    assertNoError(kind, 18, verify(layout[18], as: RawUnexpectedNodesSyntax?.self))
   }
 
   func validateWitnessStepSyntax(kind: SyntaxKind, layout: RawSyntaxBuffer) {
@@ -2446,6 +3405,16 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
     assertionFailure("validateLayout for .token kind is not supported")
   case .actionExpr:
     validateActionExprSyntax(kind: kind, layout: layout)
+  case .algorithmBody:
+    validateAlgorithmBodySyntax(kind: kind, layout: layout)
+  case .algorithm:
+    validateAlgorithmSyntax(kind: kind, layout: layout)
+  case .algorithmVariableList:
+    validateAlgorithmVariableListSyntax(kind: kind, layout: layout)
+  case .algorithmVariable:
+    validateAlgorithmVariableSyntax(kind: kind, layout: layout)
+  case .algorithmVariables:
+    validateAlgorithmVariablesSyntax(kind: kind, layout: layout)
   case .argumentClause:
     validateArgumentClauseSyntax(kind: kind, layout: layout)
   case .argumentList:
@@ -2456,16 +3425,28 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
     validateArityClauseSyntax(kind: kind, layout: layout)
   case .assertStep:
     validateAssertStepSyntax(kind: kind, layout: layout)
+  case .assertStmt:
+    validateAssertStmtSyntax(kind: kind, layout: layout)
+  case .assignmentSelectorList:
+    validateAssignmentSelectorListSyntax(kind: kind, layout: layout)
+  case .assignmentStmt:
+    validateAssignmentStmtSyntax(kind: kind, layout: layout)
   case .assumeProve:
     validateAssumeProveSyntax(kind: kind, layout: layout)
   case .assumptionDecl:
     validateAssumptionDeclSyntax(kind: kind, layout: layout)
+  case .awaitStmt:
+    validateAwaitStmtSyntax(kind: kind, layout: layout)
+  case .blockStmt:
+    validateBlockStmtSyntax(kind: kind, layout: layout)
   case .boundClause:
     validateBoundClauseSyntax(kind: kind, layout: layout)
   case .boundQuantifierExpr:
     validateBoundQuantifierExprSyntax(kind: kind, layout: layout)
   case .byProof:
     validateByProofSyntax(kind: kind, layout: layout)
+  case .callStmt:
+    validateCallStmtSyntax(kind: kind, layout: layout)
   case .caseArmList:
     validateCaseArmListSyntax(kind: kind, layout: layout)
   case .caseArm:
@@ -2488,6 +3469,8 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
     validateConstantItemListSyntax(kind: kind, layout: layout)
   case .constantItem:
     validateConstantItemSyntax(kind: kind, layout: layout)
+  case .defineBlock:
+    validateDefineBlockSyntax(kind: kind, layout: layout)
   case .defineStep:
     validateDefineStepSyntax(kind: kind, layout: layout)
   case .definitionList:
@@ -2500,6 +3483,10 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
     validateDisjunctionItemListSyntax(kind: kind, layout: layout)
   case .disjunctionItem:
     validateDisjunctionItemSyntax(kind: kind, layout: layout)
+  case .eitherStmt:
+    validateEitherStmtSyntax(kind: kind, layout: layout)
+  case .elseClause:
+    validateElseClauseSyntax(kind: kind, layout: layout)
   case .exceptComponentList:
     validateExceptComponentListSyntax(kind: kind, layout: layout)
   case .exceptExpr:
@@ -2520,6 +3507,8 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
     validateExtendsClauseSyntax(kind: kind, layout: layout)
   case .fairnessExpr:
     validateFairnessExprSyntax(kind: kind, layout: layout)
+  case .fieldSelector:
+    validateFieldSelectorSyntax(kind: kind, layout: layout)
   case .functionApplicationExpr:
     validateFunctionApplicationExprSyntax(kind: kind, layout: layout)
   case .functionConstructorExpr:
@@ -2530,6 +3519,8 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
     validateFunctionSetExprSyntax(kind: kind, layout: layout)
   case .generalIdentifierExpr:
     validateGeneralIdentifierExprSyntax(kind: kind, layout: layout)
+  case .gotoStmt:
+    validateGotoStmtSyntax(kind: kind, layout: layout)
   case .haveStep:
     validateHaveStepSyntax(kind: kind, layout: layout)
   case .hypothesisList:
@@ -2548,6 +3539,10 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
     validateIdentifierTupleSyntax(kind: kind, layout: layout)
   case .ifExpr:
     validateIfExprSyntax(kind: kind, layout: layout)
+  case .ifStmt:
+    validateIfStmtSyntax(kind: kind, layout: layout)
+  case .indexSelector:
+    validateIndexSelectorSyntax(kind: kind, layout: layout)
   case .infixOperatorDeclarator:
     validateInfixOperatorDeclaratorSyntax(kind: kind, layout: layout)
   case .infixOperatorExpr:
@@ -2562,18 +3557,28 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
     validateLabelExprSyntax(kind: kind, layout: layout)
   case .labeledAssumeProve:
     validateLabeledAssumeProveSyntax(kind: kind, layout: layout)
+  case .labeledStmt:
+    validateLabeledStmtSyntax(kind: kind, layout: layout)
   case .lambdaExpr:
     validateLambdaExprSyntax(kind: kind, layout: layout)
   case .letDefinitionList:
     validateLetDefinitionListSyntax(kind: kind, layout: layout)
   case .letExpr:
     validateLetExprSyntax(kind: kind, layout: layout)
+  case .macroCallStmt:
+    validateMacroCallStmtSyntax(kind: kind, layout: layout)
+  case .macroDeclList:
+    validateMacroDeclListSyntax(kind: kind, layout: layout)
+  case .macroDecl:
+    validateMacroDeclSyntax(kind: kind, layout: layout)
   case .missingDecl:
     validateMissingDeclSyntax(kind: kind, layout: layout)
   case .missingExpr:
     validateMissingExprSyntax(kind: kind, layout: layout)
   case .missingProof:
     validateMissingProofSyntax(kind: kind, layout: layout)
+  case .missingStmt:
+    validateMissingStmtSyntax(kind: kind, layout: layout)
   case .missing:
     validateMissingSyntax(kind: kind, layout: layout)
   case .moduleDecl:
@@ -2604,6 +3609,10 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
     validateOperatorDeclSyntax(kind: kind, layout: layout)
   case .operatorReferenceExpr:
     validateOperatorReferenceExprSyntax(kind: kind, layout: layout)
+  case .orClauseList:
+    validateOrClauseListSyntax(kind: kind, layout: layout)
+  case .orClause:
+    validateOrClauseSyntax(kind: kind, layout: layout)
   case .otherArm:
     validateOtherArmSyntax(kind: kind, layout: layout)
   case .parameterClause:
@@ -2632,6 +3641,20 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
     validatePrefixOperatorExprSyntax(kind: kind, layout: layout)
   case .prefixOperatorLHS:
     validatePrefixOperatorLHSSyntax(kind: kind, layout: layout)
+  case .printStmt:
+    validatePrintStmtSyntax(kind: kind, layout: layout)
+  case .procedureDeclList:
+    validateProcedureDeclListSyntax(kind: kind, layout: layout)
+  case .procedureDecl:
+    validateProcedureDeclSyntax(kind: kind, layout: layout)
+  case .procedureParameterList:
+    validateProcedureParameterListSyntax(kind: kind, layout: layout)
+  case .procedureParameter:
+    validateProcedureParameterSyntax(kind: kind, layout: layout)
+  case .processDeclList:
+    validateProcessDeclListSyntax(kind: kind, layout: layout)
+  case .processDecl:
+    validateProcessDeclSyntax(kind: kind, layout: layout)
   case .proofFactList:
     validateProofFactListSyntax(kind: kind, layout: layout)
   case .proofFact:
@@ -2664,14 +3687,24 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
     validateRecordSetExprSyntax(kind: kind, layout: layout)
   case .recursiveDecl:
     validateRecursiveDeclSyntax(kind: kind, layout: layout)
+  case .returnStmt:
+    validateReturnStmtSyntax(kind: kind, layout: layout)
   case .separatorDecl:
     validateSeparatorDeclSyntax(kind: kind, layout: layout)
   case .setEnumerationExpr:
     validateSetEnumerationExprSyntax(kind: kind, layout: layout)
   case .setOfAllExpr:
     validateSetOfAllExprSyntax(kind: kind, layout: layout)
+  case .singleAssignmentList:
+    validateSingleAssignmentListSyntax(kind: kind, layout: layout)
+  case .singleAssignment:
+    validateSingleAssignmentSyntax(kind: kind, layout: layout)
+  case .skipStmt:
+    validateSkipStmtSyntax(kind: kind, layout: layout)
   case .sourceFile:
     validateSourceFileSyntax(kind: kind, layout: layout)
+  case .stmtList:
+    validateStmtListSyntax(kind: kind, layout: layout)
   case .stringLiteralExpr:
     validateStringLiteralExprSyntax(kind: kind, layout: layout)
   case .structuredProof:
@@ -2700,8 +3733,16 @@ func validateLayout(layout: RawSyntaxBuffer, as kind: SyntaxKind) {
     validateUseOrHideDeclSyntax(kind: kind, layout: layout)
   case .variableDecl:
     validateVariableDeclSyntax(kind: kind, layout: layout)
+  case .whileStmt:
+    validateWhileStmtSyntax(kind: kind, layout: layout)
+  case .withBindingList:
+    validateWithBindingListSyntax(kind: kind, layout: layout)
+  case .withBinding:
+    validateWithBindingSyntax(kind: kind, layout: layout)
   case .withClause:
     validateWithClauseSyntax(kind: kind, layout: layout)
+  case .withStmt:
+    validateWithStmtSyntax(kind: kind, layout: layout)
   case .witnessStep:
     validateWitnessStepSyntax(kind: kind, layout: layout)
   }

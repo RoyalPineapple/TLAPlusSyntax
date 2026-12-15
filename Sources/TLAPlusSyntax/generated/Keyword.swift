@@ -118,6 +118,60 @@ public enum Keyword: UInt8, Hashable, Sendable {
 
   case WITNESS
 
+  case algorithm
+
+  case assert
+
+  case await
+
+  case begin
+
+  case call
+
+  case define
+
+  case `do`
+
+  case either
+
+  case `else`
+
+  case elsif
+
+  case end
+
+  case fair
+
+  case goto
+
+  case `if`
+
+  case macro
+
+  case or
+
+  case print
+
+  case procedure
+
+  case process
+
+  case `return`
+
+  case skip
+
+  case then
+
+  case variable
+
+  case variables
+
+  case when
+
+  case `while`
+
+  case with
+
   @_spi(RawSyntax) public init?(_ text: SyntaxText) {
     switch text.count {
     case 2:
@@ -152,6 +206,12 @@ public enum Keyword: UInt8, Hashable, Sendable {
       self = .IF
     case "IN":
       self = .IN
+    case "do":
+      self = .do
+    case "if":
+      self = .if
+    case "or":
+      self = .or
     default: return nil
     }
   }
@@ -172,6 +232,8 @@ public enum Keyword: UInt8, Hashable, Sendable {
       self = .USE
     case "WF_":
       self = .WF_
+    case "end":
+      self = .end
     default: return nil
     }
   }
@@ -198,6 +260,22 @@ public enum Keyword: UInt8, Hashable, Sendable {
       self = .THEN
     case "WITH":
       self = .WITH
+    case "call":
+      self = .call
+    case "else":
+      self = .else
+    case "fair":
+      self = .fair
+    case "goto":
+      self = .goto
+    case "skip":
+      self = .skip
+    case "then":
+      self = .then
+    case "when":
+      self = .when
+    case "with":
+      self = .with
     default: return nil
     }
   }
@@ -218,6 +296,18 @@ public enum Keyword: UInt8, Hashable, Sendable {
       self = .PROVE
     case "STATE":
       self = .STATE
+    case "await":
+      self = .await
+    case "begin":
+      self = .begin
+    case "elsif":
+      self = .elsif
+    case "macro":
+      self = .macro
+    case "print":
+      self = .print
+    case "while":
+      self = .while
     default: return nil
     }
   }
@@ -238,6 +328,14 @@ public enum Keyword: UInt8, Hashable, Sendable {
       self = .LAMBDA
     case "MODULE":
       self = .MODULE
+    case "assert":
+      self = .assert
+    case "define":
+      self = .define
+    case "either":
+      self = .either
+    case "return":
+      self = .return
     default: return nil
     }
   }
@@ -256,6 +354,8 @@ public enum Keyword: UInt8, Hashable, Sendable {
       self = .THEOREM
     case "WITNESS":
       self = .WITNESS
+    case "process":
+      self = .process
     default: return nil
     }
   }
@@ -272,6 +372,8 @@ public enum Keyword: UInt8, Hashable, Sendable {
       self = .TEMPORAL
     case "VARIABLE":
       self = .VARIABLE
+    case "variable":
+      self = .variable
     default: return nil
     }
   }
@@ -288,6 +390,12 @@ public enum Keyword: UInt8, Hashable, Sendable {
       self = .TEMPORALS
     case "VARIABLES":
       self = .VARIABLES
+    case "algorithm":
+      self = .algorithm
+    case "procedure":
+      self = .procedure
+    case "variables":
+      self = .variables
     default: return nil
     }
   }
@@ -366,6 +474,33 @@ public enum Keyword: UInt8, Hashable, Sendable {
     "WF_",
     "WITH",
     "WITNESS",
+    "algorithm",
+    "assert",
+    "await",
+    "begin",
+    "call",
+    "define",
+    "do",
+    "either",
+    "else",
+    "elsif",
+    "end",
+    "fair",
+    "goto",
+    "if",
+    "macro",
+    "or",
+    "print",
+    "procedure",
+    "process",
+    "return",
+    "skip",
+    "then",
+    "variable",
+    "variables",
+    "when",
+    "while",
+    "with",
   ]
 
   @_spi(RawSyntax)

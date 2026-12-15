@@ -136,7 +136,9 @@ enum TokenPrecedence: Comparable {
     case  // Chaining punctuators
     .period, .bang,
       // Misc
-      .arrow, .mapsTo, .substitute, .caseSeparator, .colonColon:
+      .arrow, .mapsTo, .substitute, .caseSeparator, .colonColon,
+      // PlusCal assignment and multiple assignment
+      .colonEquals, .doubleBar:
       self = .weakPunctuator
 
     case .colon, .comma, .defineEquals:
@@ -150,6 +152,8 @@ enum TokenPrecedence: Comparable {
     // MARK: Strong punctuator
     case  // `----` separates units
     .separator,
+      // Semicolon separates two PlusCal statements
+      .semicolon,
       // `[]ASSUME` and `[]PROVE` start the parts of a theorem's statement
       .boxAssume, .boxProve,
       // endOfFile is here because it is a very strong marker and doesn't belong anywhere else
@@ -187,8 +191,17 @@ enum TokenPrecedence: Comparable {
       // Declarations
       .CONSTANT, .CONSTANTS, .VARIABLE, .VARIABLES,
       // Assumptions and theorems
-      .ASSUME, .ASSUMPTION, .AXIOM, .THEOREM, .PROPOSITION, .LEMMA, .COROLLARY:
+      .ASSUME, .ASSUMPTION, .AXIOM, .THEOREM, .PROPOSITION, .LEMMA, .COROLLARY,
+      // PlusCal algorithm parts
+      .algorithm, .define, .fair, .macro, .procedure, .process, .variable, .variables:
       self = .declKeyword
+
+    // MARK: PlusCal statements
+    case  // Statements
+    .assert, .await, .call, .either, .goto, .if, .print, .return, .skip, .when, .while, .with,
+      // Parts of compound statements and bodies
+      .begin, .do, .else, .elsif, .end, .or, .then:
+      self = .stmtKeyword
     }
   }
 }

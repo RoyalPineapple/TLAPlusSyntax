@@ -136,6 +136,13 @@ public struct Parser {
   /// SANY's `proofLevelStack`; its last index is SANY's `proofDepth`.
   var proofLevelStack: [Int] = []
 
+  /// Whether the lexer is in PlusCal mode (see `parseAlgorithm`).
+  var inPlusCal = false
+
+  /// pcal's `cSyntax`: the PlusCal algorithm being parsed uses braces rather
+  /// than `begin` and `end`.
+  var plusCalUsesBraces = false
+
   /// A default maximum nesting level that is used if the client didn't
   /// explicitly specify one. Debug builds of the parser consume a lot more stack
   /// space and thus have a lower default maximum nesting level.

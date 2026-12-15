@@ -108,6 +108,41 @@ open class SyntaxRewriter {
     return ExprSyntax(ActionExprSyntax(unsafeCasting: visitChildren(node._syntaxNode)))
   }
 
+  /// Visit a ``AlgorithmBodySyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: AlgorithmBodySyntax) -> AlgorithmBodySyntax {
+    return AlgorithmBodySyntax(unsafeCasting: visitChildren(node._syntaxNode))
+  }
+
+  /// Visit a ``AlgorithmSyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: AlgorithmSyntax) -> AlgorithmSyntax {
+    return AlgorithmSyntax(unsafeCasting: visitChildren(node._syntaxNode))
+  }
+
+  /// Visit a ``AlgorithmVariableListSyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: AlgorithmVariableListSyntax) -> AlgorithmVariableListSyntax {
+    return AlgorithmVariableListSyntax(unsafeCasting: visitChildren(node._syntaxNode))
+  }
+
+  /// Visit a ``AlgorithmVariableSyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: AlgorithmVariableSyntax) -> AlgorithmVariableSyntax {
+    return AlgorithmVariableSyntax(unsafeCasting: visitChildren(node._syntaxNode))
+  }
+
+  /// Visit a ``AlgorithmVariablesSyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: AlgorithmVariablesSyntax) -> AlgorithmVariablesSyntax {
+    return AlgorithmVariablesSyntax(unsafeCasting: visitChildren(node._syntaxNode))
+  }
+
   /// Visit a ``ArgumentClauseSyntax``.
   ///   - Parameter node: the node that is being visited
   ///   - Returns: the rewritten node
@@ -143,6 +178,27 @@ open class SyntaxRewriter {
     return AssertStepSyntax(unsafeCasting: visitChildren(node._syntaxNode))
   }
 
+  /// Visit a ``AssertStmtSyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: AssertStmtSyntax) -> StmtSyntax {
+    return StmtSyntax(AssertStmtSyntax(unsafeCasting: visitChildren(node._syntaxNode)))
+  }
+
+  /// Visit a ``AssignmentSelectorListSyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: AssignmentSelectorListSyntax) -> AssignmentSelectorListSyntax {
+    return AssignmentSelectorListSyntax(unsafeCasting: visitChildren(node._syntaxNode))
+  }
+
+  /// Visit a ``AssignmentStmtSyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: AssignmentStmtSyntax) -> StmtSyntax {
+    return StmtSyntax(AssignmentStmtSyntax(unsafeCasting: visitChildren(node._syntaxNode)))
+  }
+
   /// Visit a ``AssumeProveSyntax``.
   ///   - Parameter node: the node that is being visited
   ///   - Returns: the rewritten node
@@ -155,6 +211,20 @@ open class SyntaxRewriter {
   ///   - Returns: the rewritten node
   open func visit(_ node: AssumptionDeclSyntax) -> DeclSyntax {
     return DeclSyntax(AssumptionDeclSyntax(unsafeCasting: visitChildren(node._syntaxNode)))
+  }
+
+  /// Visit a ``AwaitStmtSyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: AwaitStmtSyntax) -> StmtSyntax {
+    return StmtSyntax(AwaitStmtSyntax(unsafeCasting: visitChildren(node._syntaxNode)))
+  }
+
+  /// Visit a ``BlockStmtSyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: BlockStmtSyntax) -> StmtSyntax {
+    return StmtSyntax(BlockStmtSyntax(unsafeCasting: visitChildren(node._syntaxNode)))
   }
 
   /// Visit a ``BoundClauseSyntax``.
@@ -176,6 +246,13 @@ open class SyntaxRewriter {
   ///   - Returns: the rewritten node
   open func visit(_ node: ByProofSyntax) -> ProofSyntax {
     return ProofSyntax(ByProofSyntax(unsafeCasting: visitChildren(node._syntaxNode)))
+  }
+
+  /// Visit a ``CallStmtSyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: CallStmtSyntax) -> StmtSyntax {
+    return StmtSyntax(CallStmtSyntax(unsafeCasting: visitChildren(node._syntaxNode)))
   }
 
   /// Visit a ``CaseArmListSyntax``.
@@ -255,6 +332,13 @@ open class SyntaxRewriter {
     return ConstantItemSyntax(unsafeCasting: visitChildren(node._syntaxNode))
   }
 
+  /// Visit a ``DefineBlockSyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: DefineBlockSyntax) -> DefineBlockSyntax {
+    return DefineBlockSyntax(unsafeCasting: visitChildren(node._syntaxNode))
+  }
+
   /// Visit a ``DefineStepSyntax``.
   ///   - Parameter node: the node that is being visited
   ///   - Returns: the rewritten node
@@ -295,6 +379,20 @@ open class SyntaxRewriter {
   ///   - Returns: the rewritten node
   open func visit(_ node: DisjunctionItemSyntax) -> DisjunctionItemSyntax {
     return DisjunctionItemSyntax(unsafeCasting: visitChildren(node._syntaxNode))
+  }
+
+  /// Visit a ``EitherStmtSyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: EitherStmtSyntax) -> StmtSyntax {
+    return StmtSyntax(EitherStmtSyntax(unsafeCasting: visitChildren(node._syntaxNode)))
+  }
+
+  /// Visit a ``ElseClauseSyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: ElseClauseSyntax) -> ElseClauseSyntax {
+    return ElseClauseSyntax(unsafeCasting: visitChildren(node._syntaxNode))
   }
 
   /// Visit a ``ExceptComponentListSyntax``.
@@ -367,6 +465,13 @@ open class SyntaxRewriter {
     return ExprSyntax(FairnessExprSyntax(unsafeCasting: visitChildren(node._syntaxNode)))
   }
 
+  /// Visit a ``FieldSelectorSyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: FieldSelectorSyntax) -> FieldSelectorSyntax {
+    return FieldSelectorSyntax(unsafeCasting: visitChildren(node._syntaxNode))
+  }
+
   /// Visit a ``FunctionApplicationExprSyntax``.
   ///   - Parameter node: the node that is being visited
   ///   - Returns: the rewritten node
@@ -400,6 +505,13 @@ open class SyntaxRewriter {
   ///   - Returns: the rewritten node
   open func visit(_ node: GeneralIdentifierExprSyntax) -> ExprSyntax {
     return ExprSyntax(GeneralIdentifierExprSyntax(unsafeCasting: visitChildren(node._syntaxNode)))
+  }
+
+  /// Visit a ``GotoStmtSyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: GotoStmtSyntax) -> StmtSyntax {
+    return StmtSyntax(GotoStmtSyntax(unsafeCasting: visitChildren(node._syntaxNode)))
   }
 
   /// Visit a ``HaveStepSyntax``.
@@ -465,6 +577,20 @@ open class SyntaxRewriter {
     return ExprSyntax(IfExprSyntax(unsafeCasting: visitChildren(node._syntaxNode)))
   }
 
+  /// Visit a ``IfStmtSyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: IfStmtSyntax) -> StmtSyntax {
+    return StmtSyntax(IfStmtSyntax(unsafeCasting: visitChildren(node._syntaxNode)))
+  }
+
+  /// Visit a ``IndexSelectorSyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: IndexSelectorSyntax) -> IndexSelectorSyntax {
+    return IndexSelectorSyntax(unsafeCasting: visitChildren(node._syntaxNode))
+  }
+
   /// Visit a ``InfixOperatorDeclaratorSyntax``.
   ///   - Parameter node: the node that is being visited
   ///   - Returns: the rewritten node
@@ -514,6 +640,13 @@ open class SyntaxRewriter {
     return LabeledAssumeProveSyntax(unsafeCasting: visitChildren(node._syntaxNode))
   }
 
+  /// Visit a ``LabeledStmtSyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: LabeledStmtSyntax) -> StmtSyntax {
+    return StmtSyntax(LabeledStmtSyntax(unsafeCasting: visitChildren(node._syntaxNode)))
+  }
+
   /// Visit a ``LambdaExprSyntax``.
   ///   - Parameter node: the node that is being visited
   ///   - Returns: the rewritten node
@@ -535,6 +668,27 @@ open class SyntaxRewriter {
     return ExprSyntax(LetExprSyntax(unsafeCasting: visitChildren(node._syntaxNode)))
   }
 
+  /// Visit a ``MacroCallStmtSyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: MacroCallStmtSyntax) -> StmtSyntax {
+    return StmtSyntax(MacroCallStmtSyntax(unsafeCasting: visitChildren(node._syntaxNode)))
+  }
+
+  /// Visit a ``MacroDeclListSyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: MacroDeclListSyntax) -> MacroDeclListSyntax {
+    return MacroDeclListSyntax(unsafeCasting: visitChildren(node._syntaxNode))
+  }
+
+  /// Visit a ``MacroDeclSyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: MacroDeclSyntax) -> MacroDeclSyntax {
+    return MacroDeclSyntax(unsafeCasting: visitChildren(node._syntaxNode))
+  }
+
   /// Visit a ``MissingDeclSyntax``.
   ///   - Parameter node: the node that is being visited
   ///   - Returns: the rewritten node
@@ -554,6 +708,13 @@ open class SyntaxRewriter {
   ///   - Returns: the rewritten node
   open func visit(_ node: MissingProofSyntax) -> ProofSyntax {
     return ProofSyntax(MissingProofSyntax(unsafeCasting: visitChildren(node._syntaxNode)))
+  }
+
+  /// Visit a ``MissingStmtSyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: MissingStmtSyntax) -> StmtSyntax {
+    return StmtSyntax(MissingStmtSyntax(unsafeCasting: visitChildren(node._syntaxNode)))
   }
 
   /// Visit a ``MissingSyntax``.
@@ -661,6 +822,20 @@ open class SyntaxRewriter {
     return ExprSyntax(OperatorReferenceExprSyntax(unsafeCasting: visitChildren(node._syntaxNode)))
   }
 
+  /// Visit a ``OrClauseListSyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: OrClauseListSyntax) -> OrClauseListSyntax {
+    return OrClauseListSyntax(unsafeCasting: visitChildren(node._syntaxNode))
+  }
+
+  /// Visit a ``OrClauseSyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: OrClauseSyntax) -> OrClauseSyntax {
+    return OrClauseSyntax(unsafeCasting: visitChildren(node._syntaxNode))
+  }
+
   /// Visit a ``OtherArmSyntax``.
   ///   - Parameter node: the node that is being visited
   ///   - Returns: the rewritten node
@@ -757,6 +932,55 @@ open class SyntaxRewriter {
   ///   - Returns: the rewritten node
   open func visit(_ node: PrefixOperatorLHSSyntax) -> PrefixOperatorLHSSyntax {
     return PrefixOperatorLHSSyntax(unsafeCasting: visitChildren(node._syntaxNode))
+  }
+
+  /// Visit a ``PrintStmtSyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: PrintStmtSyntax) -> StmtSyntax {
+    return StmtSyntax(PrintStmtSyntax(unsafeCasting: visitChildren(node._syntaxNode)))
+  }
+
+  /// Visit a ``ProcedureDeclListSyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: ProcedureDeclListSyntax) -> ProcedureDeclListSyntax {
+    return ProcedureDeclListSyntax(unsafeCasting: visitChildren(node._syntaxNode))
+  }
+
+  /// Visit a ``ProcedureDeclSyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: ProcedureDeclSyntax) -> ProcedureDeclSyntax {
+    return ProcedureDeclSyntax(unsafeCasting: visitChildren(node._syntaxNode))
+  }
+
+  /// Visit a ``ProcedureParameterListSyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: ProcedureParameterListSyntax) -> ProcedureParameterListSyntax {
+    return ProcedureParameterListSyntax(unsafeCasting: visitChildren(node._syntaxNode))
+  }
+
+  /// Visit a ``ProcedureParameterSyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: ProcedureParameterSyntax) -> ProcedureParameterSyntax {
+    return ProcedureParameterSyntax(unsafeCasting: visitChildren(node._syntaxNode))
+  }
+
+  /// Visit a ``ProcessDeclListSyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: ProcessDeclListSyntax) -> ProcessDeclListSyntax {
+    return ProcessDeclListSyntax(unsafeCasting: visitChildren(node._syntaxNode))
+  }
+
+  /// Visit a ``ProcessDeclSyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: ProcessDeclSyntax) -> ProcessDeclSyntax {
+    return ProcessDeclSyntax(unsafeCasting: visitChildren(node._syntaxNode))
   }
 
   /// Visit a ``ProofFactListSyntax``.
@@ -871,6 +1095,13 @@ open class SyntaxRewriter {
     return DeclSyntax(RecursiveDeclSyntax(unsafeCasting: visitChildren(node._syntaxNode)))
   }
 
+  /// Visit a ``ReturnStmtSyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: ReturnStmtSyntax) -> StmtSyntax {
+    return StmtSyntax(ReturnStmtSyntax(unsafeCasting: visitChildren(node._syntaxNode)))
+  }
+
   /// Visit a ``SeparatorDeclSyntax``.
   ///   - Parameter node: the node that is being visited
   ///   - Returns: the rewritten node
@@ -892,11 +1123,39 @@ open class SyntaxRewriter {
     return ExprSyntax(SetOfAllExprSyntax(unsafeCasting: visitChildren(node._syntaxNode)))
   }
 
+  /// Visit a ``SingleAssignmentListSyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: SingleAssignmentListSyntax) -> SingleAssignmentListSyntax {
+    return SingleAssignmentListSyntax(unsafeCasting: visitChildren(node._syntaxNode))
+  }
+
+  /// Visit a ``SingleAssignmentSyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: SingleAssignmentSyntax) -> SingleAssignmentSyntax {
+    return SingleAssignmentSyntax(unsafeCasting: visitChildren(node._syntaxNode))
+  }
+
+  /// Visit a ``SkipStmtSyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: SkipStmtSyntax) -> StmtSyntax {
+    return StmtSyntax(SkipStmtSyntax(unsafeCasting: visitChildren(node._syntaxNode)))
+  }
+
   /// Visit a ``SourceFileSyntax``.
   ///   - Parameter node: the node that is being visited
   ///   - Returns: the rewritten node
   open func visit(_ node: SourceFileSyntax) -> SourceFileSyntax {
     return SourceFileSyntax(unsafeCasting: visitChildren(node._syntaxNode))
+  }
+
+  /// Visit a ``StmtListSyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: StmtListSyntax) -> StmtListSyntax {
+    return StmtListSyntax(unsafeCasting: visitChildren(node._syntaxNode))
   }
 
   /// Visit a ``StringLiteralExprSyntax``.
@@ -997,11 +1256,39 @@ open class SyntaxRewriter {
     return DeclSyntax(VariableDeclSyntax(unsafeCasting: visitChildren(node._syntaxNode)))
   }
 
+  /// Visit a ``WhileStmtSyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: WhileStmtSyntax) -> StmtSyntax {
+    return StmtSyntax(WhileStmtSyntax(unsafeCasting: visitChildren(node._syntaxNode)))
+  }
+
+  /// Visit a ``WithBindingListSyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: WithBindingListSyntax) -> WithBindingListSyntax {
+    return WithBindingListSyntax(unsafeCasting: visitChildren(node._syntaxNode))
+  }
+
+  /// Visit a ``WithBindingSyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: WithBindingSyntax) -> WithBindingSyntax {
+    return WithBindingSyntax(unsafeCasting: visitChildren(node._syntaxNode))
+  }
+
   /// Visit a ``WithClauseSyntax``.
   ///   - Parameter node: the node that is being visited
   ///   - Returns: the rewritten node
   open func visit(_ node: WithClauseSyntax) -> WithClauseSyntax {
     return WithClauseSyntax(unsafeCasting: visitChildren(node._syntaxNode))
+  }
+
+  /// Visit a ``WithStmtSyntax``.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  open func visit(_ node: WithStmtSyntax) -> StmtSyntax {
+    return StmtSyntax(WithStmtSyntax(unsafeCasting: visitChildren(node._syntaxNode)))
   }
 
   /// Visit a ``WitnessStepSyntax``.
@@ -1032,6 +1319,13 @@ open class SyntaxRewriter {
     visitImpl(Syntax(node)).cast(ProofSyntax.self)
   }
 
+  /// Visit any StmtSyntax node.
+  ///   - Parameter node: the node that is being visited
+  ///   - Returns: the rewritten node
+  public func visit(_ node: StmtSyntax) -> StmtSyntax {
+    visitImpl(Syntax(node)).cast(StmtSyntax.self)
+  }
+
   @inline(never)
   private func visitTokenSyntaxImpl(_ node: Syntax) -> Syntax {
     Syntax(visit(TokenSyntax(unsafeCasting: node)))
@@ -1040,6 +1334,31 @@ open class SyntaxRewriter {
   @inline(never)
   private func visitActionExprSyntaxImpl(_ node: Syntax) -> Syntax {
     Syntax(visit(ActionExprSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
+  private func visitAlgorithmBodySyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(AlgorithmBodySyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
+  private func visitAlgorithmSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(AlgorithmSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
+  private func visitAlgorithmVariableListSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(AlgorithmVariableListSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
+  private func visitAlgorithmVariableSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(AlgorithmVariableSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
+  private func visitAlgorithmVariablesSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(AlgorithmVariablesSyntax(unsafeCasting: node)))
   }
 
   @inline(never)
@@ -1068,6 +1387,21 @@ open class SyntaxRewriter {
   }
 
   @inline(never)
+  private func visitAssertStmtSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(AssertStmtSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
+  private func visitAssignmentSelectorListSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(AssignmentSelectorListSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
+  private func visitAssignmentStmtSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(AssignmentStmtSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
   private func visitAssumeProveSyntaxImpl(_ node: Syntax) -> Syntax {
     Syntax(visit(AssumeProveSyntax(unsafeCasting: node)))
   }
@@ -1075,6 +1409,16 @@ open class SyntaxRewriter {
   @inline(never)
   private func visitAssumptionDeclSyntaxImpl(_ node: Syntax) -> Syntax {
     Syntax(visit(AssumptionDeclSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
+  private func visitAwaitStmtSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(AwaitStmtSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
+  private func visitBlockStmtSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(BlockStmtSyntax(unsafeCasting: node)))
   }
 
   @inline(never)
@@ -1090,6 +1434,11 @@ open class SyntaxRewriter {
   @inline(never)
   private func visitByProofSyntaxImpl(_ node: Syntax) -> Syntax {
     Syntax(visit(ByProofSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
+  private func visitCallStmtSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(CallStmtSyntax(unsafeCasting: node)))
   }
 
   @inline(never)
@@ -1148,6 +1497,11 @@ open class SyntaxRewriter {
   }
 
   @inline(never)
+  private func visitDefineBlockSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(DefineBlockSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
   private func visitDefineStepSyntaxImpl(_ node: Syntax) -> Syntax {
     Syntax(visit(DefineStepSyntax(unsafeCasting: node)))
   }
@@ -1175,6 +1529,16 @@ open class SyntaxRewriter {
   @inline(never)
   private func visitDisjunctionItemSyntaxImpl(_ node: Syntax) -> Syntax {
     Syntax(visit(DisjunctionItemSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
+  private func visitEitherStmtSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(EitherStmtSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
+  private func visitElseClauseSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(ElseClauseSyntax(unsafeCasting: node)))
   }
 
   @inline(never)
@@ -1228,6 +1592,11 @@ open class SyntaxRewriter {
   }
 
   @inline(never)
+  private func visitFieldSelectorSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(FieldSelectorSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
   private func visitFunctionApplicationExprSyntaxImpl(_ node: Syntax) -> Syntax {
     Syntax(visit(FunctionApplicationExprSyntax(unsafeCasting: node)))
   }
@@ -1250,6 +1619,11 @@ open class SyntaxRewriter {
   @inline(never)
   private func visitGeneralIdentifierExprSyntaxImpl(_ node: Syntax) -> Syntax {
     Syntax(visit(GeneralIdentifierExprSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
+  private func visitGotoStmtSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(GotoStmtSyntax(unsafeCasting: node)))
   }
 
   @inline(never)
@@ -1298,6 +1672,16 @@ open class SyntaxRewriter {
   }
 
   @inline(never)
+  private func visitIfStmtSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(IfStmtSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
+  private func visitIndexSelectorSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(IndexSelectorSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
   private func visitInfixOperatorDeclaratorSyntaxImpl(_ node: Syntax) -> Syntax {
     Syntax(visit(InfixOperatorDeclaratorSyntax(unsafeCasting: node)))
   }
@@ -1333,6 +1717,11 @@ open class SyntaxRewriter {
   }
 
   @inline(never)
+  private func visitLabeledStmtSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(LabeledStmtSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
   private func visitLambdaExprSyntaxImpl(_ node: Syntax) -> Syntax {
     Syntax(visit(LambdaExprSyntax(unsafeCasting: node)))
   }
@@ -1348,6 +1737,21 @@ open class SyntaxRewriter {
   }
 
   @inline(never)
+  private func visitMacroCallStmtSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(MacroCallStmtSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
+  private func visitMacroDeclListSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(MacroDeclListSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
+  private func visitMacroDeclSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(MacroDeclSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
   private func visitMissingDeclSyntaxImpl(_ node: Syntax) -> Syntax {
     Syntax(visit(MissingDeclSyntax(unsafeCasting: node)))
   }
@@ -1360,6 +1764,11 @@ open class SyntaxRewriter {
   @inline(never)
   private func visitMissingProofSyntaxImpl(_ node: Syntax) -> Syntax {
     Syntax(visit(MissingProofSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
+  private func visitMissingStmtSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(MissingStmtSyntax(unsafeCasting: node)))
   }
 
   @inline(never)
@@ -1438,6 +1847,16 @@ open class SyntaxRewriter {
   }
 
   @inline(never)
+  private func visitOrClauseListSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(OrClauseListSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
+  private func visitOrClauseSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(OrClauseSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
   private func visitOtherArmSyntaxImpl(_ node: Syntax) -> Syntax {
     Syntax(visit(OtherArmSyntax(unsafeCasting: node)))
   }
@@ -1505,6 +1924,41 @@ open class SyntaxRewriter {
   @inline(never)
   private func visitPrefixOperatorLHSSyntaxImpl(_ node: Syntax) -> Syntax {
     Syntax(visit(PrefixOperatorLHSSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
+  private func visitPrintStmtSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(PrintStmtSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
+  private func visitProcedureDeclListSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(ProcedureDeclListSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
+  private func visitProcedureDeclSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(ProcedureDeclSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
+  private func visitProcedureParameterListSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(ProcedureParameterListSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
+  private func visitProcedureParameterSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(ProcedureParameterSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
+  private func visitProcessDeclListSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(ProcessDeclListSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
+  private func visitProcessDeclSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(ProcessDeclSyntax(unsafeCasting: node)))
   }
 
   @inline(never)
@@ -1588,6 +2042,11 @@ open class SyntaxRewriter {
   }
 
   @inline(never)
+  private func visitReturnStmtSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(ReturnStmtSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
   private func visitSeparatorDeclSyntaxImpl(_ node: Syntax) -> Syntax {
     Syntax(visit(SeparatorDeclSyntax(unsafeCasting: node)))
   }
@@ -1603,8 +2062,28 @@ open class SyntaxRewriter {
   }
 
   @inline(never)
+  private func visitSingleAssignmentListSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(SingleAssignmentListSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
+  private func visitSingleAssignmentSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(SingleAssignmentSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
+  private func visitSkipStmtSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(SkipStmtSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
   private func visitSourceFileSyntaxImpl(_ node: Syntax) -> Syntax {
     Syntax(visit(SourceFileSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
+  private func visitStmtListSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(StmtListSyntax(unsafeCasting: node)))
   }
 
   @inline(never)
@@ -1678,8 +2157,28 @@ open class SyntaxRewriter {
   }
 
   @inline(never)
+  private func visitWhileStmtSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(WhileStmtSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
+  private func visitWithBindingListSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(WithBindingListSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
+  private func visitWithBindingSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(WithBindingSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
   private func visitWithClauseSyntaxImpl(_ node: Syntax) -> Syntax {
     Syntax(visit(WithClauseSyntax(unsafeCasting: node)))
+  }
+
+  @inline(never)
+  private func visitWithStmtSyntaxImpl(_ node: Syntax) -> Syntax {
+    Syntax(visit(WithStmtSyntax(unsafeCasting: node)))
   }
 
   @inline(never)
@@ -1717,6 +2216,16 @@ open class SyntaxRewriter {
       return self.visitTokenSyntaxImpl(_:)
     case .actionExpr:
       return self.visitActionExprSyntaxImpl(_:)
+    case .algorithmBody:
+      return self.visitAlgorithmBodySyntaxImpl(_:)
+    case .algorithm:
+      return self.visitAlgorithmSyntaxImpl(_:)
+    case .algorithmVariableList:
+      return self.visitAlgorithmVariableListSyntaxImpl(_:)
+    case .algorithmVariable:
+      return self.visitAlgorithmVariableSyntaxImpl(_:)
+    case .algorithmVariables:
+      return self.visitAlgorithmVariablesSyntaxImpl(_:)
     case .argumentClause:
       return self.visitArgumentClauseSyntaxImpl(_:)
     case .argumentList:
@@ -1727,16 +2236,28 @@ open class SyntaxRewriter {
       return self.visitArityClauseSyntaxImpl(_:)
     case .assertStep:
       return self.visitAssertStepSyntaxImpl(_:)
+    case .assertStmt:
+      return self.visitAssertStmtSyntaxImpl(_:)
+    case .assignmentSelectorList:
+      return self.visitAssignmentSelectorListSyntaxImpl(_:)
+    case .assignmentStmt:
+      return self.visitAssignmentStmtSyntaxImpl(_:)
     case .assumeProve:
       return self.visitAssumeProveSyntaxImpl(_:)
     case .assumptionDecl:
       return self.visitAssumptionDeclSyntaxImpl(_:)
+    case .awaitStmt:
+      return self.visitAwaitStmtSyntaxImpl(_:)
+    case .blockStmt:
+      return self.visitBlockStmtSyntaxImpl(_:)
     case .boundClause:
       return self.visitBoundClauseSyntaxImpl(_:)
     case .boundQuantifierExpr:
       return self.visitBoundQuantifierExprSyntaxImpl(_:)
     case .byProof:
       return self.visitByProofSyntaxImpl(_:)
+    case .callStmt:
+      return self.visitCallStmtSyntaxImpl(_:)
     case .caseArmList:
       return self.visitCaseArmListSyntaxImpl(_:)
     case .caseArm:
@@ -1759,6 +2280,8 @@ open class SyntaxRewriter {
       return self.visitConstantItemListSyntaxImpl(_:)
     case .constantItem:
       return self.visitConstantItemSyntaxImpl(_:)
+    case .defineBlock:
+      return self.visitDefineBlockSyntaxImpl(_:)
     case .defineStep:
       return self.visitDefineStepSyntaxImpl(_:)
     case .definitionList:
@@ -1771,6 +2294,10 @@ open class SyntaxRewriter {
       return self.visitDisjunctionItemListSyntaxImpl(_:)
     case .disjunctionItem:
       return self.visitDisjunctionItemSyntaxImpl(_:)
+    case .eitherStmt:
+      return self.visitEitherStmtSyntaxImpl(_:)
+    case .elseClause:
+      return self.visitElseClauseSyntaxImpl(_:)
     case .exceptComponentList:
       return self.visitExceptComponentListSyntaxImpl(_:)
     case .exceptExpr:
@@ -1791,6 +2318,8 @@ open class SyntaxRewriter {
       return self.visitExtendsClauseSyntaxImpl(_:)
     case .fairnessExpr:
       return self.visitFairnessExprSyntaxImpl(_:)
+    case .fieldSelector:
+      return self.visitFieldSelectorSyntaxImpl(_:)
     case .functionApplicationExpr:
       return self.visitFunctionApplicationExprSyntaxImpl(_:)
     case .functionConstructorExpr:
@@ -1801,6 +2330,8 @@ open class SyntaxRewriter {
       return self.visitFunctionSetExprSyntaxImpl(_:)
     case .generalIdentifierExpr:
       return self.visitGeneralIdentifierExprSyntaxImpl(_:)
+    case .gotoStmt:
+      return self.visitGotoStmtSyntaxImpl(_:)
     case .haveStep:
       return self.visitHaveStepSyntaxImpl(_:)
     case .hypothesisList:
@@ -1819,6 +2350,10 @@ open class SyntaxRewriter {
       return self.visitIdentifierTupleSyntaxImpl(_:)
     case .ifExpr:
       return self.visitIfExprSyntaxImpl(_:)
+    case .ifStmt:
+      return self.visitIfStmtSyntaxImpl(_:)
+    case .indexSelector:
+      return self.visitIndexSelectorSyntaxImpl(_:)
     case .infixOperatorDeclarator:
       return self.visitInfixOperatorDeclaratorSyntaxImpl(_:)
     case .infixOperatorExpr:
@@ -1833,18 +2368,28 @@ open class SyntaxRewriter {
       return self.visitLabelExprSyntaxImpl(_:)
     case .labeledAssumeProve:
       return self.visitLabeledAssumeProveSyntaxImpl(_:)
+    case .labeledStmt:
+      return self.visitLabeledStmtSyntaxImpl(_:)
     case .lambdaExpr:
       return self.visitLambdaExprSyntaxImpl(_:)
     case .letDefinitionList:
       return self.visitLetDefinitionListSyntaxImpl(_:)
     case .letExpr:
       return self.visitLetExprSyntaxImpl(_:)
+    case .macroCallStmt:
+      return self.visitMacroCallStmtSyntaxImpl(_:)
+    case .macroDeclList:
+      return self.visitMacroDeclListSyntaxImpl(_:)
+    case .macroDecl:
+      return self.visitMacroDeclSyntaxImpl(_:)
     case .missingDecl:
       return self.visitMissingDeclSyntaxImpl(_:)
     case .missingExpr:
       return self.visitMissingExprSyntaxImpl(_:)
     case .missingProof:
       return self.visitMissingProofSyntaxImpl(_:)
+    case .missingStmt:
+      return self.visitMissingStmtSyntaxImpl(_:)
     case .missing:
       return self.visitMissingSyntaxImpl(_:)
     case .moduleDecl:
@@ -1875,6 +2420,10 @@ open class SyntaxRewriter {
       return self.visitOperatorDeclSyntaxImpl(_:)
     case .operatorReferenceExpr:
       return self.visitOperatorReferenceExprSyntaxImpl(_:)
+    case .orClauseList:
+      return self.visitOrClauseListSyntaxImpl(_:)
+    case .orClause:
+      return self.visitOrClauseSyntaxImpl(_:)
     case .otherArm:
       return self.visitOtherArmSyntaxImpl(_:)
     case .parameterClause:
@@ -1903,6 +2452,20 @@ open class SyntaxRewriter {
       return self.visitPrefixOperatorExprSyntaxImpl(_:)
     case .prefixOperatorLHS:
       return self.visitPrefixOperatorLHSSyntaxImpl(_:)
+    case .printStmt:
+      return self.visitPrintStmtSyntaxImpl(_:)
+    case .procedureDeclList:
+      return self.visitProcedureDeclListSyntaxImpl(_:)
+    case .procedureDecl:
+      return self.visitProcedureDeclSyntaxImpl(_:)
+    case .procedureParameterList:
+      return self.visitProcedureParameterListSyntaxImpl(_:)
+    case .procedureParameter:
+      return self.visitProcedureParameterSyntaxImpl(_:)
+    case .processDeclList:
+      return self.visitProcessDeclListSyntaxImpl(_:)
+    case .processDecl:
+      return self.visitProcessDeclSyntaxImpl(_:)
     case .proofFactList:
       return self.visitProofFactListSyntaxImpl(_:)
     case .proofFact:
@@ -1935,14 +2498,24 @@ open class SyntaxRewriter {
       return self.visitRecordSetExprSyntaxImpl(_:)
     case .recursiveDecl:
       return self.visitRecursiveDeclSyntaxImpl(_:)
+    case .returnStmt:
+      return self.visitReturnStmtSyntaxImpl(_:)
     case .separatorDecl:
       return self.visitSeparatorDeclSyntaxImpl(_:)
     case .setEnumerationExpr:
       return self.visitSetEnumerationExprSyntaxImpl(_:)
     case .setOfAllExpr:
       return self.visitSetOfAllExprSyntaxImpl(_:)
+    case .singleAssignmentList:
+      return self.visitSingleAssignmentListSyntaxImpl(_:)
+    case .singleAssignment:
+      return self.visitSingleAssignmentSyntaxImpl(_:)
+    case .skipStmt:
+      return self.visitSkipStmtSyntaxImpl(_:)
     case .sourceFile:
       return self.visitSourceFileSyntaxImpl(_:)
+    case .stmtList:
+      return self.visitStmtListSyntaxImpl(_:)
     case .stringLiteralExpr:
       return self.visitStringLiteralExprSyntaxImpl(_:)
     case .structuredProof:
@@ -1971,8 +2544,16 @@ open class SyntaxRewriter {
       return self.visitUseOrHideDeclSyntaxImpl(_:)
     case .variableDecl:
       return self.visitVariableDeclSyntaxImpl(_:)
+    case .whileStmt:
+      return self.visitWhileStmtSyntaxImpl(_:)
+    case .withBindingList:
+      return self.visitWithBindingListSyntaxImpl(_:)
+    case .withBinding:
+      return self.visitWithBindingSyntaxImpl(_:)
     case .withClause:
       return self.visitWithClauseSyntaxImpl(_:)
+    case .withStmt:
+      return self.visitWithStmtSyntaxImpl(_:)
     case .witnessStep:
       return self.visitWitnessStepSyntaxImpl(_:)
     }
@@ -1988,6 +2569,16 @@ open class SyntaxRewriter {
       return visitTokenSyntaxImpl(node)
     case .actionExpr:
       return visitActionExprSyntaxImpl(node)
+    case .algorithmBody:
+      return visitAlgorithmBodySyntaxImpl(node)
+    case .algorithm:
+      return visitAlgorithmSyntaxImpl(node)
+    case .algorithmVariableList:
+      return visitAlgorithmVariableListSyntaxImpl(node)
+    case .algorithmVariable:
+      return visitAlgorithmVariableSyntaxImpl(node)
+    case .algorithmVariables:
+      return visitAlgorithmVariablesSyntaxImpl(node)
     case .argumentClause:
       return visitArgumentClauseSyntaxImpl(node)
     case .argumentList:
@@ -1998,16 +2589,28 @@ open class SyntaxRewriter {
       return visitArityClauseSyntaxImpl(node)
     case .assertStep:
       return visitAssertStepSyntaxImpl(node)
+    case .assertStmt:
+      return visitAssertStmtSyntaxImpl(node)
+    case .assignmentSelectorList:
+      return visitAssignmentSelectorListSyntaxImpl(node)
+    case .assignmentStmt:
+      return visitAssignmentStmtSyntaxImpl(node)
     case .assumeProve:
       return visitAssumeProveSyntaxImpl(node)
     case .assumptionDecl:
       return visitAssumptionDeclSyntaxImpl(node)
+    case .awaitStmt:
+      return visitAwaitStmtSyntaxImpl(node)
+    case .blockStmt:
+      return visitBlockStmtSyntaxImpl(node)
     case .boundClause:
       return visitBoundClauseSyntaxImpl(node)
     case .boundQuantifierExpr:
       return visitBoundQuantifierExprSyntaxImpl(node)
     case .byProof:
       return visitByProofSyntaxImpl(node)
+    case .callStmt:
+      return visitCallStmtSyntaxImpl(node)
     case .caseArmList:
       return visitCaseArmListSyntaxImpl(node)
     case .caseArm:
@@ -2030,6 +2633,8 @@ open class SyntaxRewriter {
       return visitConstantItemListSyntaxImpl(node)
     case .constantItem:
       return visitConstantItemSyntaxImpl(node)
+    case .defineBlock:
+      return visitDefineBlockSyntaxImpl(node)
     case .defineStep:
       return visitDefineStepSyntaxImpl(node)
     case .definitionList:
@@ -2042,6 +2647,10 @@ open class SyntaxRewriter {
       return visitDisjunctionItemListSyntaxImpl(node)
     case .disjunctionItem:
       return visitDisjunctionItemSyntaxImpl(node)
+    case .eitherStmt:
+      return visitEitherStmtSyntaxImpl(node)
+    case .elseClause:
+      return visitElseClauseSyntaxImpl(node)
     case .exceptComponentList:
       return visitExceptComponentListSyntaxImpl(node)
     case .exceptExpr:
@@ -2062,6 +2671,8 @@ open class SyntaxRewriter {
       return visitExtendsClauseSyntaxImpl(node)
     case .fairnessExpr:
       return visitFairnessExprSyntaxImpl(node)
+    case .fieldSelector:
+      return visitFieldSelectorSyntaxImpl(node)
     case .functionApplicationExpr:
       return visitFunctionApplicationExprSyntaxImpl(node)
     case .functionConstructorExpr:
@@ -2072,6 +2683,8 @@ open class SyntaxRewriter {
       return visitFunctionSetExprSyntaxImpl(node)
     case .generalIdentifierExpr:
       return visitGeneralIdentifierExprSyntaxImpl(node)
+    case .gotoStmt:
+      return visitGotoStmtSyntaxImpl(node)
     case .haveStep:
       return visitHaveStepSyntaxImpl(node)
     case .hypothesisList:
@@ -2090,6 +2703,10 @@ open class SyntaxRewriter {
       return visitIdentifierTupleSyntaxImpl(node)
     case .ifExpr:
       return visitIfExprSyntaxImpl(node)
+    case .ifStmt:
+      return visitIfStmtSyntaxImpl(node)
+    case .indexSelector:
+      return visitIndexSelectorSyntaxImpl(node)
     case .infixOperatorDeclarator:
       return visitInfixOperatorDeclaratorSyntaxImpl(node)
     case .infixOperatorExpr:
@@ -2104,18 +2721,28 @@ open class SyntaxRewriter {
       return visitLabelExprSyntaxImpl(node)
     case .labeledAssumeProve:
       return visitLabeledAssumeProveSyntaxImpl(node)
+    case .labeledStmt:
+      return visitLabeledStmtSyntaxImpl(node)
     case .lambdaExpr:
       return visitLambdaExprSyntaxImpl(node)
     case .letDefinitionList:
       return visitLetDefinitionListSyntaxImpl(node)
     case .letExpr:
       return visitLetExprSyntaxImpl(node)
+    case .macroCallStmt:
+      return visitMacroCallStmtSyntaxImpl(node)
+    case .macroDeclList:
+      return visitMacroDeclListSyntaxImpl(node)
+    case .macroDecl:
+      return visitMacroDeclSyntaxImpl(node)
     case .missingDecl:
       return visitMissingDeclSyntaxImpl(node)
     case .missingExpr:
       return visitMissingExprSyntaxImpl(node)
     case .missingProof:
       return visitMissingProofSyntaxImpl(node)
+    case .missingStmt:
+      return visitMissingStmtSyntaxImpl(node)
     case .missing:
       return visitMissingSyntaxImpl(node)
     case .moduleDecl:
@@ -2146,6 +2773,10 @@ open class SyntaxRewriter {
       return visitOperatorDeclSyntaxImpl(node)
     case .operatorReferenceExpr:
       return visitOperatorReferenceExprSyntaxImpl(node)
+    case .orClauseList:
+      return visitOrClauseListSyntaxImpl(node)
+    case .orClause:
+      return visitOrClauseSyntaxImpl(node)
     case .otherArm:
       return visitOtherArmSyntaxImpl(node)
     case .parameterClause:
@@ -2174,6 +2805,20 @@ open class SyntaxRewriter {
       return visitPrefixOperatorExprSyntaxImpl(node)
     case .prefixOperatorLHS:
       return visitPrefixOperatorLHSSyntaxImpl(node)
+    case .printStmt:
+      return visitPrintStmtSyntaxImpl(node)
+    case .procedureDeclList:
+      return visitProcedureDeclListSyntaxImpl(node)
+    case .procedureDecl:
+      return visitProcedureDeclSyntaxImpl(node)
+    case .procedureParameterList:
+      return visitProcedureParameterListSyntaxImpl(node)
+    case .procedureParameter:
+      return visitProcedureParameterSyntaxImpl(node)
+    case .processDeclList:
+      return visitProcessDeclListSyntaxImpl(node)
+    case .processDecl:
+      return visitProcessDeclSyntaxImpl(node)
     case .proofFactList:
       return visitProofFactListSyntaxImpl(node)
     case .proofFact:
@@ -2206,14 +2851,24 @@ open class SyntaxRewriter {
       return visitRecordSetExprSyntaxImpl(node)
     case .recursiveDecl:
       return visitRecursiveDeclSyntaxImpl(node)
+    case .returnStmt:
+      return visitReturnStmtSyntaxImpl(node)
     case .separatorDecl:
       return visitSeparatorDeclSyntaxImpl(node)
     case .setEnumerationExpr:
       return visitSetEnumerationExprSyntaxImpl(node)
     case .setOfAllExpr:
       return visitSetOfAllExprSyntaxImpl(node)
+    case .singleAssignmentList:
+      return visitSingleAssignmentListSyntaxImpl(node)
+    case .singleAssignment:
+      return visitSingleAssignmentSyntaxImpl(node)
+    case .skipStmt:
+      return visitSkipStmtSyntaxImpl(node)
     case .sourceFile:
       return visitSourceFileSyntaxImpl(node)
+    case .stmtList:
+      return visitStmtListSyntaxImpl(node)
     case .stringLiteralExpr:
       return visitStringLiteralExprSyntaxImpl(node)
     case .structuredProof:
@@ -2242,8 +2897,16 @@ open class SyntaxRewriter {
       return visitUseOrHideDeclSyntaxImpl(node)
     case .variableDecl:
       return visitVariableDeclSyntaxImpl(node)
+    case .whileStmt:
+      return visitWhileStmtSyntaxImpl(node)
+    case .withBindingList:
+      return visitWithBindingListSyntaxImpl(node)
+    case .withBinding:
+      return visitWithBindingSyntaxImpl(node)
     case .withClause:
       return visitWithClauseSyntaxImpl(node)
+    case .withStmt:
+      return visitWithStmtSyntaxImpl(node)
     case .witnessStep:
       return visitWitnessStepSyntaxImpl(node)
     }

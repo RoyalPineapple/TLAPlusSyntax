@@ -19,6 +19,16 @@ public enum SyntaxEnum: Sendable {
 
   case actionExpr(ActionExprSyntax)
 
+  case algorithmBody(AlgorithmBodySyntax)
+
+  case algorithm(AlgorithmSyntax)
+
+  case algorithmVariableList(AlgorithmVariableListSyntax)
+
+  case algorithmVariable(AlgorithmVariableSyntax)
+
+  case algorithmVariables(AlgorithmVariablesSyntax)
+
   case argumentClause(ArgumentClauseSyntax)
 
   case argumentList(ArgumentListSyntax)
@@ -29,15 +39,27 @@ public enum SyntaxEnum: Sendable {
 
   case assertStep(AssertStepSyntax)
 
+  case assertStmt(AssertStmtSyntax)
+
+  case assignmentSelectorList(AssignmentSelectorListSyntax)
+
+  case assignmentStmt(AssignmentStmtSyntax)
+
   case assumeProve(AssumeProveSyntax)
 
   case assumptionDecl(AssumptionDeclSyntax)
+
+  case awaitStmt(AwaitStmtSyntax)
+
+  case blockStmt(BlockStmtSyntax)
 
   case boundClause(BoundClauseSyntax)
 
   case boundQuantifierExpr(BoundQuantifierExprSyntax)
 
   case byProof(ByProofSyntax)
+
+  case callStmt(CallStmtSyntax)
 
   case caseArmList(CaseArmListSyntax)
 
@@ -61,6 +83,8 @@ public enum SyntaxEnum: Sendable {
 
   case constantItem(ConstantItemSyntax)
 
+  case defineBlock(DefineBlockSyntax)
+
   case defineStep(DefineStepSyntax)
 
   case definitionList(DefinitionListSyntax)
@@ -72,6 +96,10 @@ public enum SyntaxEnum: Sendable {
   case disjunctionItemList(DisjunctionItemListSyntax)
 
   case disjunctionItem(DisjunctionItemSyntax)
+
+  case eitherStmt(EitherStmtSyntax)
+
+  case elseClause(ElseClauseSyntax)
 
   case exceptComponentList(ExceptComponentListSyntax)
 
@@ -93,6 +121,8 @@ public enum SyntaxEnum: Sendable {
 
   case fairnessExpr(FairnessExprSyntax)
 
+  case fieldSelector(FieldSelectorSyntax)
+
   case functionApplicationExpr(FunctionApplicationExprSyntax)
 
   case functionConstructorExpr(FunctionConstructorExprSyntax)
@@ -102,6 +132,8 @@ public enum SyntaxEnum: Sendable {
   case functionSetExpr(FunctionSetExprSyntax)
 
   case generalIdentifierExpr(GeneralIdentifierExprSyntax)
+
+  case gotoStmt(GotoStmtSyntax)
 
   case haveStep(HaveStepSyntax)
 
@@ -121,6 +153,10 @@ public enum SyntaxEnum: Sendable {
 
   case ifExpr(IfExprSyntax)
 
+  case ifStmt(IfStmtSyntax)
+
+  case indexSelector(IndexSelectorSyntax)
+
   case infixOperatorDeclarator(InfixOperatorDeclaratorSyntax)
 
   case infixOperatorExpr(InfixOperatorExprSyntax)
@@ -135,17 +171,27 @@ public enum SyntaxEnum: Sendable {
 
   case labeledAssumeProve(LabeledAssumeProveSyntax)
 
+  case labeledStmt(LabeledStmtSyntax)
+
   case lambdaExpr(LambdaExprSyntax)
 
   case letDefinitionList(LetDefinitionListSyntax)
 
   case letExpr(LetExprSyntax)
 
+  case macroCallStmt(MacroCallStmtSyntax)
+
+  case macroDeclList(MacroDeclListSyntax)
+
+  case macroDecl(MacroDeclSyntax)
+
   case missingDecl(MissingDeclSyntax)
 
   case missingExpr(MissingExprSyntax)
 
   case missingProof(MissingProofSyntax)
+
+  case missingStmt(MissingStmtSyntax)
 
   case missing(MissingSyntax)
 
@@ -177,6 +223,10 @@ public enum SyntaxEnum: Sendable {
 
   case operatorReferenceExpr(OperatorReferenceExprSyntax)
 
+  case orClauseList(OrClauseListSyntax)
+
+  case orClause(OrClauseSyntax)
+
   case otherArm(OtherArmSyntax)
 
   case parameterClause(ParameterClauseSyntax)
@@ -204,6 +254,20 @@ public enum SyntaxEnum: Sendable {
   case prefixOperatorExpr(PrefixOperatorExprSyntax)
 
   case prefixOperatorLHS(PrefixOperatorLHSSyntax)
+
+  case printStmt(PrintStmtSyntax)
+
+  case procedureDeclList(ProcedureDeclListSyntax)
+
+  case procedureDecl(ProcedureDeclSyntax)
+
+  case procedureParameterList(ProcedureParameterListSyntax)
+
+  case procedureParameter(ProcedureParameterSyntax)
+
+  case processDeclList(ProcessDeclListSyntax)
+
+  case processDecl(ProcessDeclSyntax)
 
   case proofFactList(ProofFactListSyntax)
 
@@ -237,13 +301,23 @@ public enum SyntaxEnum: Sendable {
 
   case recursiveDecl(RecursiveDeclSyntax)
 
+  case returnStmt(ReturnStmtSyntax)
+
   case separatorDecl(SeparatorDeclSyntax)
 
   case setEnumerationExpr(SetEnumerationExprSyntax)
 
   case setOfAllExpr(SetOfAllExprSyntax)
 
+  case singleAssignmentList(SingleAssignmentListSyntax)
+
+  case singleAssignment(SingleAssignmentSyntax)
+
+  case skipStmt(SkipStmtSyntax)
+
   case sourceFile(SourceFileSyntax)
+
+  case stmtList(StmtListSyntax)
 
   case stringLiteralExpr(StringLiteralExprSyntax)
 
@@ -273,7 +347,15 @@ public enum SyntaxEnum: Sendable {
 
   case variableDecl(VariableDeclSyntax)
 
+  case whileStmt(WhileStmtSyntax)
+
+  case withBindingList(WithBindingListSyntax)
+
+  case withBinding(WithBindingSyntax)
+
   case withClause(WithClauseSyntax)
+
+  case withStmt(WithStmtSyntax)
 
   case witnessStep(WitnessStepSyntax)
 }
@@ -286,6 +368,16 @@ extension Syntax {
       return .token(TokenSyntax(self)!)
     case .actionExpr:
       return .actionExpr(ActionExprSyntax(self)!)
+    case .algorithmBody:
+      return .algorithmBody(AlgorithmBodySyntax(self)!)
+    case .algorithm:
+      return .algorithm(AlgorithmSyntax(self)!)
+    case .algorithmVariableList:
+      return .algorithmVariableList(AlgorithmVariableListSyntax(self)!)
+    case .algorithmVariable:
+      return .algorithmVariable(AlgorithmVariableSyntax(self)!)
+    case .algorithmVariables:
+      return .algorithmVariables(AlgorithmVariablesSyntax(self)!)
     case .argumentClause:
       return .argumentClause(ArgumentClauseSyntax(self)!)
     case .argumentList:
@@ -296,16 +388,28 @@ extension Syntax {
       return .arityClause(ArityClauseSyntax(self)!)
     case .assertStep:
       return .assertStep(AssertStepSyntax(self)!)
+    case .assertStmt:
+      return .assertStmt(AssertStmtSyntax(self)!)
+    case .assignmentSelectorList:
+      return .assignmentSelectorList(AssignmentSelectorListSyntax(self)!)
+    case .assignmentStmt:
+      return .assignmentStmt(AssignmentStmtSyntax(self)!)
     case .assumeProve:
       return .assumeProve(AssumeProveSyntax(self)!)
     case .assumptionDecl:
       return .assumptionDecl(AssumptionDeclSyntax(self)!)
+    case .awaitStmt:
+      return .awaitStmt(AwaitStmtSyntax(self)!)
+    case .blockStmt:
+      return .blockStmt(BlockStmtSyntax(self)!)
     case .boundClause:
       return .boundClause(BoundClauseSyntax(self)!)
     case .boundQuantifierExpr:
       return .boundQuantifierExpr(BoundQuantifierExprSyntax(self)!)
     case .byProof:
       return .byProof(ByProofSyntax(self)!)
+    case .callStmt:
+      return .callStmt(CallStmtSyntax(self)!)
     case .caseArmList:
       return .caseArmList(CaseArmListSyntax(self)!)
     case .caseArm:
@@ -328,6 +432,8 @@ extension Syntax {
       return .constantItemList(ConstantItemListSyntax(self)!)
     case .constantItem:
       return .constantItem(ConstantItemSyntax(self)!)
+    case .defineBlock:
+      return .defineBlock(DefineBlockSyntax(self)!)
     case .defineStep:
       return .defineStep(DefineStepSyntax(self)!)
     case .definitionList:
@@ -340,6 +446,10 @@ extension Syntax {
       return .disjunctionItemList(DisjunctionItemListSyntax(self)!)
     case .disjunctionItem:
       return .disjunctionItem(DisjunctionItemSyntax(self)!)
+    case .eitherStmt:
+      return .eitherStmt(EitherStmtSyntax(self)!)
+    case .elseClause:
+      return .elseClause(ElseClauseSyntax(self)!)
     case .exceptComponentList:
       return .exceptComponentList(ExceptComponentListSyntax(self)!)
     case .exceptExpr:
@@ -360,6 +470,8 @@ extension Syntax {
       return .extendsClause(ExtendsClauseSyntax(self)!)
     case .fairnessExpr:
       return .fairnessExpr(FairnessExprSyntax(self)!)
+    case .fieldSelector:
+      return .fieldSelector(FieldSelectorSyntax(self)!)
     case .functionApplicationExpr:
       return .functionApplicationExpr(FunctionApplicationExprSyntax(self)!)
     case .functionConstructorExpr:
@@ -370,6 +482,8 @@ extension Syntax {
       return .functionSetExpr(FunctionSetExprSyntax(self)!)
     case .generalIdentifierExpr:
       return .generalIdentifierExpr(GeneralIdentifierExprSyntax(self)!)
+    case .gotoStmt:
+      return .gotoStmt(GotoStmtSyntax(self)!)
     case .haveStep:
       return .haveStep(HaveStepSyntax(self)!)
     case .hypothesisList:
@@ -388,6 +502,10 @@ extension Syntax {
       return .identifierTuple(IdentifierTupleSyntax(self)!)
     case .ifExpr:
       return .ifExpr(IfExprSyntax(self)!)
+    case .ifStmt:
+      return .ifStmt(IfStmtSyntax(self)!)
+    case .indexSelector:
+      return .indexSelector(IndexSelectorSyntax(self)!)
     case .infixOperatorDeclarator:
       return .infixOperatorDeclarator(InfixOperatorDeclaratorSyntax(self)!)
     case .infixOperatorExpr:
@@ -402,18 +520,28 @@ extension Syntax {
       return .labelExpr(LabelExprSyntax(self)!)
     case .labeledAssumeProve:
       return .labeledAssumeProve(LabeledAssumeProveSyntax(self)!)
+    case .labeledStmt:
+      return .labeledStmt(LabeledStmtSyntax(self)!)
     case .lambdaExpr:
       return .lambdaExpr(LambdaExprSyntax(self)!)
     case .letDefinitionList:
       return .letDefinitionList(LetDefinitionListSyntax(self)!)
     case .letExpr:
       return .letExpr(LetExprSyntax(self)!)
+    case .macroCallStmt:
+      return .macroCallStmt(MacroCallStmtSyntax(self)!)
+    case .macroDeclList:
+      return .macroDeclList(MacroDeclListSyntax(self)!)
+    case .macroDecl:
+      return .macroDecl(MacroDeclSyntax(self)!)
     case .missingDecl:
       return .missingDecl(MissingDeclSyntax(self)!)
     case .missingExpr:
       return .missingExpr(MissingExprSyntax(self)!)
     case .missingProof:
       return .missingProof(MissingProofSyntax(self)!)
+    case .missingStmt:
+      return .missingStmt(MissingStmtSyntax(self)!)
     case .missing:
       return .missing(MissingSyntax(self)!)
     case .moduleDecl:
@@ -444,6 +572,10 @@ extension Syntax {
       return .operatorDecl(OperatorDeclSyntax(self)!)
     case .operatorReferenceExpr:
       return .operatorReferenceExpr(OperatorReferenceExprSyntax(self)!)
+    case .orClauseList:
+      return .orClauseList(OrClauseListSyntax(self)!)
+    case .orClause:
+      return .orClause(OrClauseSyntax(self)!)
     case .otherArm:
       return .otherArm(OtherArmSyntax(self)!)
     case .parameterClause:
@@ -472,6 +604,20 @@ extension Syntax {
       return .prefixOperatorExpr(PrefixOperatorExprSyntax(self)!)
     case .prefixOperatorLHS:
       return .prefixOperatorLHS(PrefixOperatorLHSSyntax(self)!)
+    case .printStmt:
+      return .printStmt(PrintStmtSyntax(self)!)
+    case .procedureDeclList:
+      return .procedureDeclList(ProcedureDeclListSyntax(self)!)
+    case .procedureDecl:
+      return .procedureDecl(ProcedureDeclSyntax(self)!)
+    case .procedureParameterList:
+      return .procedureParameterList(ProcedureParameterListSyntax(self)!)
+    case .procedureParameter:
+      return .procedureParameter(ProcedureParameterSyntax(self)!)
+    case .processDeclList:
+      return .processDeclList(ProcessDeclListSyntax(self)!)
+    case .processDecl:
+      return .processDecl(ProcessDeclSyntax(self)!)
     case .proofFactList:
       return .proofFactList(ProofFactListSyntax(self)!)
     case .proofFact:
@@ -504,14 +650,24 @@ extension Syntax {
       return .recordSetExpr(RecordSetExprSyntax(self)!)
     case .recursiveDecl:
       return .recursiveDecl(RecursiveDeclSyntax(self)!)
+    case .returnStmt:
+      return .returnStmt(ReturnStmtSyntax(self)!)
     case .separatorDecl:
       return .separatorDecl(SeparatorDeclSyntax(self)!)
     case .setEnumerationExpr:
       return .setEnumerationExpr(SetEnumerationExprSyntax(self)!)
     case .setOfAllExpr:
       return .setOfAllExpr(SetOfAllExprSyntax(self)!)
+    case .singleAssignmentList:
+      return .singleAssignmentList(SingleAssignmentListSyntax(self)!)
+    case .singleAssignment:
+      return .singleAssignment(SingleAssignmentSyntax(self)!)
+    case .skipStmt:
+      return .skipStmt(SkipStmtSyntax(self)!)
     case .sourceFile:
       return .sourceFile(SourceFileSyntax(self)!)
+    case .stmtList:
+      return .stmtList(StmtListSyntax(self)!)
     case .stringLiteralExpr:
       return .stringLiteralExpr(StringLiteralExprSyntax(self)!)
     case .structuredProof:
@@ -540,8 +696,16 @@ extension Syntax {
       return .useOrHideDecl(UseOrHideDeclSyntax(self)!)
     case .variableDecl:
       return .variableDecl(VariableDeclSyntax(self)!)
+    case .whileStmt:
+      return .whileStmt(WhileStmtSyntax(self)!)
+    case .withBindingList:
+      return .withBindingList(WithBindingListSyntax(self)!)
+    case .withBinding:
+      return .withBinding(WithBindingSyntax(self)!)
     case .withClause:
       return .withClause(WithClauseSyntax(self)!)
+    case .withStmt:
+      return .withStmt(WithStmtSyntax(self)!)
     case .witnessStep:
       return .witnessStep(WitnessStepSyntax(self)!)
     }
@@ -787,6 +951,83 @@ extension ProofSyntax {
       return .terminalProof(TerminalProofSyntax(self)!)
     default:
       preconditionFailure("unknown Proof syntax kind")
+    }
+  }
+}
+
+/// Enum to exhaustively switch over all different Stmt syntax nodes.
+public enum StmtSyntaxEnum {
+  case assertStmt(AssertStmtSyntax)
+
+  case assignmentStmt(AssignmentStmtSyntax)
+
+  case awaitStmt(AwaitStmtSyntax)
+
+  case blockStmt(BlockStmtSyntax)
+
+  case callStmt(CallStmtSyntax)
+
+  case eitherStmt(EitherStmtSyntax)
+
+  case gotoStmt(GotoStmtSyntax)
+
+  case ifStmt(IfStmtSyntax)
+
+  case labeledStmt(LabeledStmtSyntax)
+
+  case macroCallStmt(MacroCallStmtSyntax)
+
+  case missingStmt(MissingStmtSyntax)
+
+  case printStmt(PrintStmtSyntax)
+
+  case returnStmt(ReturnStmtSyntax)
+
+  case skipStmt(SkipStmtSyntax)
+
+  case whileStmt(WhileStmtSyntax)
+
+  case withStmt(WithStmtSyntax)
+}
+
+extension StmtSyntax {
+  /// Get an enum that can be used to exhaustively switch over all Stmt syntax nodes.
+  public func `as`(_: StmtSyntaxEnum.Type) -> StmtSyntaxEnum {
+    switch raw.kind {
+    case .assertStmt:
+      return .assertStmt(AssertStmtSyntax(self)!)
+    case .assignmentStmt:
+      return .assignmentStmt(AssignmentStmtSyntax(self)!)
+    case .awaitStmt:
+      return .awaitStmt(AwaitStmtSyntax(self)!)
+    case .blockStmt:
+      return .blockStmt(BlockStmtSyntax(self)!)
+    case .callStmt:
+      return .callStmt(CallStmtSyntax(self)!)
+    case .eitherStmt:
+      return .eitherStmt(EitherStmtSyntax(self)!)
+    case .gotoStmt:
+      return .gotoStmt(GotoStmtSyntax(self)!)
+    case .ifStmt:
+      return .ifStmt(IfStmtSyntax(self)!)
+    case .labeledStmt:
+      return .labeledStmt(LabeledStmtSyntax(self)!)
+    case .macroCallStmt:
+      return .macroCallStmt(MacroCallStmtSyntax(self)!)
+    case .missingStmt:
+      return .missingStmt(MissingStmtSyntax(self)!)
+    case .printStmt:
+      return .printStmt(PrintStmtSyntax(self)!)
+    case .returnStmt:
+      return .returnStmt(ReturnStmtSyntax(self)!)
+    case .skipStmt:
+      return .skipStmt(SkipStmtSyntax(self)!)
+    case .whileStmt:
+      return .whileStmt(WhileStmtSyntax(self)!)
+    case .withStmt:
+      return .withStmt(WithStmtSyntax(self)!)
+    default:
+      preconditionFailure("unknown Stmt syntax kind")
     }
   }
 }

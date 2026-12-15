@@ -19,6 +19,19 @@
 @_spi(RawSyntax) @_spi(ExperimentalLanguageFeatures) import TLAPlusSyntax
 #endif
 
+// MARK: - AlgorithmVariableListBuilder
+
+@resultBuilder
+public struct AlgorithmVariableListBuilder: ListBuilder {
+  public typealias FinalResult = AlgorithmVariableListSyntax
+}
+
+extension AlgorithmVariableListSyntax {
+  public init(@AlgorithmVariableListBuilder itemsBuilder: () throws -> AlgorithmVariableListSyntax) rethrows {
+    self = try itemsBuilder()
+  }
+}
+
 // MARK: - ArgumentListBuilder
 
 @resultBuilder
@@ -28,6 +41,27 @@ public struct ArgumentListBuilder: ListBuilder {
 
 extension ArgumentListSyntax {
   public init(@ArgumentListBuilder itemsBuilder: () throws -> ArgumentListSyntax) rethrows {
+    self = try itemsBuilder()
+  }
+}
+
+// MARK: - AssignmentSelectorListBuilder
+
+@resultBuilder
+public struct AssignmentSelectorListBuilder: ListBuilder {
+  public typealias FinalResult = AssignmentSelectorListSyntax
+
+  public static func buildExpression(_ expression: IndexSelectorSyntax) -> Component {
+    buildExpression(.init(expression))
+  }
+
+  public static func buildExpression(_ expression: FieldSelectorSyntax) -> Component {
+    buildExpression(.init(expression))
+  }
+}
+
+extension AssignmentSelectorListSyntax {
+  public init(@AssignmentSelectorListBuilder itemsBuilder: () throws -> AssignmentSelectorListSyntax) rethrows {
     self = try itemsBuilder()
   }
 }
@@ -219,6 +253,19 @@ extension LetDefinitionListSyntax {
   }
 }
 
+// MARK: - MacroDeclListBuilder
+
+@resultBuilder
+public struct MacroDeclListBuilder: ListBuilder {
+  public typealias FinalResult = MacroDeclListSyntax
+}
+
+extension MacroDeclListSyntax {
+  public init(@MacroDeclListBuilder itemsBuilder: () throws -> MacroDeclListSyntax) rethrows {
+    self = try itemsBuilder()
+  }
+}
+
 // MARK: - ModuleNameListBuilder
 
 @resultBuilder
@@ -245,6 +292,19 @@ extension NameListSyntax {
   }
 }
 
+// MARK: - OrClauseListBuilder
+
+@resultBuilder
+public struct OrClauseListBuilder: ListBuilder {
+  public typealias FinalResult = OrClauseListSyntax
+}
+
+extension OrClauseListSyntax {
+  public init(@OrClauseListBuilder itemsBuilder: () throws -> OrClauseListSyntax) rethrows {
+    self = try itemsBuilder()
+  }
+}
+
 // MARK: - ParameterListBuilder
 
 @resultBuilder
@@ -267,6 +327,45 @@ public struct PlaceholderListBuilder: ListBuilder {
 
 extension PlaceholderListSyntax {
   public init(@PlaceholderListBuilder itemsBuilder: () throws -> PlaceholderListSyntax) rethrows {
+    self = try itemsBuilder()
+  }
+}
+
+// MARK: - ProcedureDeclListBuilder
+
+@resultBuilder
+public struct ProcedureDeclListBuilder: ListBuilder {
+  public typealias FinalResult = ProcedureDeclListSyntax
+}
+
+extension ProcedureDeclListSyntax {
+  public init(@ProcedureDeclListBuilder itemsBuilder: () throws -> ProcedureDeclListSyntax) rethrows {
+    self = try itemsBuilder()
+  }
+}
+
+// MARK: - ProcedureParameterListBuilder
+
+@resultBuilder
+public struct ProcedureParameterListBuilder: ListBuilder {
+  public typealias FinalResult = ProcedureParameterListSyntax
+}
+
+extension ProcedureParameterListSyntax {
+  public init(@ProcedureParameterListBuilder itemsBuilder: () throws -> ProcedureParameterListSyntax) rethrows {
+    self = try itemsBuilder()
+  }
+}
+
+// MARK: - ProcessDeclListBuilder
+
+@resultBuilder
+public struct ProcessDeclListBuilder: ListBuilder {
+  public typealias FinalResult = ProcessDeclListSyntax
+}
+
+extension ProcessDeclListSyntax {
+  public init(@ProcessDeclListBuilder itemsBuilder: () throws -> ProcessDeclListSyntax) rethrows {
     self = try itemsBuilder()
   }
 }
@@ -336,6 +435,32 @@ extension RecordFieldSetListSyntax {
   }
 }
 
+// MARK: - SingleAssignmentListBuilder
+
+@resultBuilder
+public struct SingleAssignmentListBuilder: ListBuilder {
+  public typealias FinalResult = SingleAssignmentListSyntax
+}
+
+extension SingleAssignmentListSyntax {
+  public init(@SingleAssignmentListBuilder itemsBuilder: () throws -> SingleAssignmentListSyntax) rethrows {
+    self = try itemsBuilder()
+  }
+}
+
+// MARK: - StmtListBuilder
+
+@resultBuilder
+public struct StmtListBuilder: ListBuilder {
+  public typealias FinalResult = StmtListSyntax
+}
+
+extension StmtListSyntax {
+  public init(@StmtListBuilder itemsBuilder: () throws -> StmtListSyntax) rethrows {
+    self = try itemsBuilder()
+  }
+}
+
 // MARK: - SubstitutionListBuilder
 
 @resultBuilder
@@ -371,6 +496,19 @@ public struct UnitListBuilder: ListBuilder {
 
 extension UnitListSyntax {
   public init(@UnitListBuilder itemsBuilder: () throws -> UnitListSyntax) rethrows {
+    self = try itemsBuilder()
+  }
+}
+
+// MARK: - WithBindingListBuilder
+
+@resultBuilder
+public struct WithBindingListBuilder: ListBuilder {
+  public typealias FinalResult = WithBindingListSyntax
+}
+
+extension WithBindingListSyntax {
+  public init(@WithBindingListBuilder itemsBuilder: () throws -> WithBindingListSyntax) rethrows {
     self = try itemsBuilder()
   }
 }

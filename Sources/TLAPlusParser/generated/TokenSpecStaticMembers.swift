@@ -34,6 +34,8 @@ extension TokenSpec {
 
   static var colonColon: TokenSpec { return TokenSpec(.colonColon) }
 
+  static var colonEquals: TokenSpec { return TokenSpec(.colonEquals) }
+
   static var comma: TokenSpec { return TokenSpec(.comma) }
 
   static var conjunctionBullet: TokenSpec { return TokenSpec(.conjunctionBullet) }
@@ -41,6 +43,8 @@ extension TokenSpec {
   static var defineEquals: TokenSpec { return TokenSpec(.defineEquals) }
 
   static var disjunctionBullet: TokenSpec { return TokenSpec(.disjunctionBullet) }
+
+  static var doubleBar: TokenSpec { return TokenSpec(.doubleBar) }
 
   static var endOfFile: TokenSpec { return TokenSpec(.endOfFile) }
 
@@ -83,6 +87,8 @@ extension TokenSpec {
   static var rightSquare: TokenSpec { return TokenSpec(.rightSquare) }
 
   static var rightSquareUnderscore: TokenSpec { return TokenSpec(.rightSquareUnderscore) }
+
+  static var semicolon: TokenSpec { return TokenSpec(.semicolon) }
 
   static var separator: TokenSpec { return TokenSpec(.separator) }
 

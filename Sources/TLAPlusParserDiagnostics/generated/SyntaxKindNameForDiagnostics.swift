@@ -26,20 +26,38 @@ extension SyntaxKind {
       return "token"
     case .actionExpr:
       return "action"
+    case .algorithmBody:
+      return "algorithm body"
+    case .algorithm:
+      return "algorithm"
+    case .algorithmVariable:
+      return "variable declaration"
+    case .algorithmVariables:
+      return "variable declarations"
     case .argumentClause:
       return "arguments"
     case .argument:
       return "argument"
     case .assertStep:
       return "assertion step"
+    case .assertStmt:
+      return "assert statement"
+    case .assignmentStmt:
+      return "assignment"
     case .assumeProve:
       return "ASSUME/PROVE"
     case .assumptionDecl:
       return "assumption"
+    case .awaitStmt:
+      return "await statement"
+    case .blockStmt:
+      return "statement sequence"
     case .boundQuantifierExpr:
       return "quantifier"
     case .byProof:
       return "BY proof"
+    case .callStmt:
+      return "call statement"
     case .caseArm:
       return "CASE arm"
     case .caseExpr:
@@ -52,12 +70,18 @@ extension SyntaxKind {
       return "conjunction list"
     case .constantDecl:
       return "constant declaration"
+    case .defineBlock:
+      return "define block"
     case .defineStep:
       return "DEFINE step"
     case .definitionsClause:
       return "DEF clause"
     case .disjunctionExpr:
       return "disjunction list"
+    case .eitherStmt:
+      return "either statement"
+    case .elseClause:
+      return "else clause"
     case .exceptExpr:
       return "EXCEPT"
     case .exceptSpec:
@@ -66,6 +90,8 @@ extension SyntaxKind {
       return "EXTENDS clause"
     case .fairnessExpr:
       return "fairness"
+    case .fieldSelector:
+      return "field"
     case .functionApplicationExpr:
       return "function application"
     case .functionConstructorExpr:
@@ -76,6 +102,8 @@ extension SyntaxKind {
       return "function set"
     case .generalIdentifierExpr:
       return "identifier"
+    case .gotoStmt:
+      return "goto statement"
     case .haveStep:
       return "HAVE step"
     case .hypothesis:
@@ -86,6 +114,10 @@ extension SyntaxKind {
       return "identifier tuple"
     case .ifExpr:
       return "IF"
+    case .ifStmt:
+      return "if statement"
+    case .indexSelector:
+      return "subscript"
     case .infixOperatorDeclarator:
       return "declarator"
     case .infixOperatorExpr:
@@ -98,16 +130,24 @@ extension SyntaxKind {
       return "labeled expression"
     case .labeledAssumeProve:
       return "ASSUME/PROVE"
+    case .labeledStmt:
+      return "labeled statement"
     case .lambdaExpr:
       return "LAMBDA"
     case .letExpr:
       return "LET"
+    case .macroCallStmt:
+      return "macro call"
+    case .macroDecl:
+      return "macro"
     case .missingDecl:
       return "declaration"
     case .missingExpr:
       return "expression"
     case .missingProof:
       return "proof"
+    case .missingStmt:
+      return "statement"
     case .moduleDecl:
       return "module"
     case .moduleDefinitionDecl:
@@ -124,6 +164,8 @@ extension SyntaxKind {
       return "operator definition"
     case .operatorReferenceExpr:
       return "operator"
+    case .orClause:
+      return "or clause"
     case .otherArm:
       return "OTHER arm"
     case .parameter:
@@ -140,6 +182,14 @@ extension SyntaxKind {
       return "declarator"
     case .prefixOperatorExpr:
       return "prefix operator expression"
+    case .printStmt:
+      return "print statement"
+    case .procedureDecl:
+      return "procedure"
+    case .procedureParameter:
+      return "parameter"
+    case .processDecl:
+      return "process"
     case .proofFact:
       return "fact"
     case .proofStep:
@@ -162,12 +212,18 @@ extension SyntaxKind {
       return "record set"
     case .recursiveDecl:
       return "RECURSIVE declaration"
+    case .returnStmt:
+      return "return statement"
     case .separatorDecl:
       return "separator"
     case .setEnumerationExpr:
       return "set"
     case .setOfAllExpr:
       return "set map"
+    case .singleAssignment:
+      return "assignment"
+    case .skipStmt:
+      return "skip statement"
     case .sourceFile:
       return "source file"
     case .stringLiteralExpr:
@@ -192,8 +248,14 @@ extension SyntaxKind {
       return "USE or HIDE"
     case .variableDecl:
       return "variable declaration"
+    case .whileStmt:
+      return "while statement"
+    case .withBinding:
+      return "binding"
     case .withClause:
       return "WITH clause"
+    case .withStmt:
+      return "with statement"
     case .witnessStep:
       return "WITNESS step"
     default:

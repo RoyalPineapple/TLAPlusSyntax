@@ -19,6 +19,16 @@ public enum SyntaxKind: Sendable {
 
   case actionExpr
 
+  case algorithmBody
+
+  case algorithm
+
+  case algorithmVariableList
+
+  case algorithmVariable
+
+  case algorithmVariables
+
   case argumentClause
 
   case argumentList
@@ -29,15 +39,27 @@ public enum SyntaxKind: Sendable {
 
   case assertStep
 
+  case assertStmt
+
+  case assignmentSelectorList
+
+  case assignmentStmt
+
   case assumeProve
 
   case assumptionDecl
+
+  case awaitStmt
+
+  case blockStmt
 
   case boundClause
 
   case boundQuantifierExpr
 
   case byProof
+
+  case callStmt
 
   case caseArmList
 
@@ -61,6 +83,8 @@ public enum SyntaxKind: Sendable {
 
   case constantItem
 
+  case defineBlock
+
   case defineStep
 
   case definitionList
@@ -72,6 +96,10 @@ public enum SyntaxKind: Sendable {
   case disjunctionItemList
 
   case disjunctionItem
+
+  case eitherStmt
+
+  case elseClause
 
   case exceptComponentList
 
@@ -93,6 +121,8 @@ public enum SyntaxKind: Sendable {
 
   case fairnessExpr
 
+  case fieldSelector
+
   case functionApplicationExpr
 
   case functionConstructorExpr
@@ -102,6 +132,8 @@ public enum SyntaxKind: Sendable {
   case functionSetExpr
 
   case generalIdentifierExpr
+
+  case gotoStmt
 
   case haveStep
 
@@ -121,6 +153,10 @@ public enum SyntaxKind: Sendable {
 
   case ifExpr
 
+  case ifStmt
+
+  case indexSelector
+
   case infixOperatorDeclarator
 
   case infixOperatorExpr
@@ -135,17 +171,27 @@ public enum SyntaxKind: Sendable {
 
   case labeledAssumeProve
 
+  case labeledStmt
+
   case lambdaExpr
 
   case letDefinitionList
 
   case letExpr
 
+  case macroCallStmt
+
+  case macroDeclList
+
+  case macroDecl
+
   case missingDecl
 
   case missingExpr
 
   case missingProof
+
+  case missingStmt
 
   case missing
 
@@ -177,6 +223,10 @@ public enum SyntaxKind: Sendable {
 
   case operatorReferenceExpr
 
+  case orClauseList
+
+  case orClause
+
   case otherArm
 
   case parameterClause
@@ -204,6 +254,20 @@ public enum SyntaxKind: Sendable {
   case prefixOperatorExpr
 
   case prefixOperatorLHS
+
+  case printStmt
+
+  case procedureDeclList
+
+  case procedureDecl
+
+  case procedureParameterList
+
+  case procedureParameter
+
+  case processDeclList
+
+  case processDecl
 
   case proofFactList
 
@@ -237,13 +301,23 @@ public enum SyntaxKind: Sendable {
 
   case recursiveDecl
 
+  case returnStmt
+
   case separatorDecl
 
   case setEnumerationExpr
 
   case setOfAllExpr
 
+  case singleAssignmentList
+
+  case singleAssignment
+
+  case skipStmt
+
   case sourceFile
+
+  case stmtList
 
   case stringLiteralExpr
 
@@ -273,13 +347,25 @@ public enum SyntaxKind: Sendable {
 
   case variableDecl
 
+  case whileStmt
+
+  case withBindingList
+
+  case withBinding
+
   case withClause
+
+  case withStmt
 
   case witnessStep
 
   public var isSyntaxCollection: Bool {
     switch self {
+    case .algorithmVariableList:
+      return true
     case .argumentList:
+      return true
+    case .assignmentSelectorList:
       return true
     case .caseArmList:
       return true
@@ -303,13 +389,23 @@ public enum SyntaxKind: Sendable {
       return true
     case .letDefinitionList:
       return true
+    case .macroDeclList:
+      return true
     case .moduleNameList:
       return true
     case .nameList:
       return true
+    case .orClauseList:
+      return true
     case .parameterList:
       return true
     case .placeholderList:
+      return true
+    case .procedureDeclList:
+      return true
+    case .procedureParameterList:
+      return true
+    case .processDeclList:
       return true
     case .proofFactList:
       return true
@@ -321,11 +417,17 @@ public enum SyntaxKind: Sendable {
       return true
     case .recordFieldSetList:
       return true
+    case .singleAssignmentList:
+      return true
+    case .stmtList:
+      return true
     case .substitutionList:
       return true
     case .unexpectedNodes:
       return true
     case .unitList:
+      return true
+    case .withBindingList:
       return true
     default:
       return false
@@ -342,6 +444,8 @@ public enum SyntaxKind: Sendable {
       return true
     case .missingProof:
       return true
+    case .missingStmt:
+      return true
     default:
       return false
     }
@@ -353,6 +457,16 @@ public enum SyntaxKind: Sendable {
       return TokenSyntax.self
     case .actionExpr:
       return ActionExprSyntax.self
+    case .algorithmBody:
+      return AlgorithmBodySyntax.self
+    case .algorithm:
+      return AlgorithmSyntax.self
+    case .algorithmVariableList:
+      return AlgorithmVariableListSyntax.self
+    case .algorithmVariable:
+      return AlgorithmVariableSyntax.self
+    case .algorithmVariables:
+      return AlgorithmVariablesSyntax.self
     case .argumentClause:
       return ArgumentClauseSyntax.self
     case .argumentList:
@@ -363,16 +477,28 @@ public enum SyntaxKind: Sendable {
       return ArityClauseSyntax.self
     case .assertStep:
       return AssertStepSyntax.self
+    case .assertStmt:
+      return AssertStmtSyntax.self
+    case .assignmentSelectorList:
+      return AssignmentSelectorListSyntax.self
+    case .assignmentStmt:
+      return AssignmentStmtSyntax.self
     case .assumeProve:
       return AssumeProveSyntax.self
     case .assumptionDecl:
       return AssumptionDeclSyntax.self
+    case .awaitStmt:
+      return AwaitStmtSyntax.self
+    case .blockStmt:
+      return BlockStmtSyntax.self
     case .boundClause:
       return BoundClauseSyntax.self
     case .boundQuantifierExpr:
       return BoundQuantifierExprSyntax.self
     case .byProof:
       return ByProofSyntax.self
+    case .callStmt:
+      return CallStmtSyntax.self
     case .caseArmList:
       return CaseArmListSyntax.self
     case .caseArm:
@@ -395,6 +521,8 @@ public enum SyntaxKind: Sendable {
       return ConstantItemListSyntax.self
     case .constantItem:
       return ConstantItemSyntax.self
+    case .defineBlock:
+      return DefineBlockSyntax.self
     case .defineStep:
       return DefineStepSyntax.self
     case .definitionList:
@@ -407,6 +535,10 @@ public enum SyntaxKind: Sendable {
       return DisjunctionItemListSyntax.self
     case .disjunctionItem:
       return DisjunctionItemSyntax.self
+    case .eitherStmt:
+      return EitherStmtSyntax.self
+    case .elseClause:
+      return ElseClauseSyntax.self
     case .exceptComponentList:
       return ExceptComponentListSyntax.self
     case .exceptExpr:
@@ -427,6 +559,8 @@ public enum SyntaxKind: Sendable {
       return ExtendsClauseSyntax.self
     case .fairnessExpr:
       return FairnessExprSyntax.self
+    case .fieldSelector:
+      return FieldSelectorSyntax.self
     case .functionApplicationExpr:
       return FunctionApplicationExprSyntax.self
     case .functionConstructorExpr:
@@ -437,6 +571,8 @@ public enum SyntaxKind: Sendable {
       return FunctionSetExprSyntax.self
     case .generalIdentifierExpr:
       return GeneralIdentifierExprSyntax.self
+    case .gotoStmt:
+      return GotoStmtSyntax.self
     case .haveStep:
       return HaveStepSyntax.self
     case .hypothesisList:
@@ -455,6 +591,10 @@ public enum SyntaxKind: Sendable {
       return IdentifierTupleSyntax.self
     case .ifExpr:
       return IfExprSyntax.self
+    case .ifStmt:
+      return IfStmtSyntax.self
+    case .indexSelector:
+      return IndexSelectorSyntax.self
     case .infixOperatorDeclarator:
       return InfixOperatorDeclaratorSyntax.self
     case .infixOperatorExpr:
@@ -469,18 +609,28 @@ public enum SyntaxKind: Sendable {
       return LabelExprSyntax.self
     case .labeledAssumeProve:
       return LabeledAssumeProveSyntax.self
+    case .labeledStmt:
+      return LabeledStmtSyntax.self
     case .lambdaExpr:
       return LambdaExprSyntax.self
     case .letDefinitionList:
       return LetDefinitionListSyntax.self
     case .letExpr:
       return LetExprSyntax.self
+    case .macroCallStmt:
+      return MacroCallStmtSyntax.self
+    case .macroDeclList:
+      return MacroDeclListSyntax.self
+    case .macroDecl:
+      return MacroDeclSyntax.self
     case .missingDecl:
       return MissingDeclSyntax.self
     case .missingExpr:
       return MissingExprSyntax.self
     case .missingProof:
       return MissingProofSyntax.self
+    case .missingStmt:
+      return MissingStmtSyntax.self
     case .missing:
       return MissingSyntax.self
     case .moduleDecl:
@@ -511,6 +661,10 @@ public enum SyntaxKind: Sendable {
       return OperatorDeclSyntax.self
     case .operatorReferenceExpr:
       return OperatorReferenceExprSyntax.self
+    case .orClauseList:
+      return OrClauseListSyntax.self
+    case .orClause:
+      return OrClauseSyntax.self
     case .otherArm:
       return OtherArmSyntax.self
     case .parameterClause:
@@ -539,6 +693,20 @@ public enum SyntaxKind: Sendable {
       return PrefixOperatorExprSyntax.self
     case .prefixOperatorLHS:
       return PrefixOperatorLHSSyntax.self
+    case .printStmt:
+      return PrintStmtSyntax.self
+    case .procedureDeclList:
+      return ProcedureDeclListSyntax.self
+    case .procedureDecl:
+      return ProcedureDeclSyntax.self
+    case .procedureParameterList:
+      return ProcedureParameterListSyntax.self
+    case .procedureParameter:
+      return ProcedureParameterSyntax.self
+    case .processDeclList:
+      return ProcessDeclListSyntax.self
+    case .processDecl:
+      return ProcessDeclSyntax.self
     case .proofFactList:
       return ProofFactListSyntax.self
     case .proofFact:
@@ -571,14 +739,24 @@ public enum SyntaxKind: Sendable {
       return RecordSetExprSyntax.self
     case .recursiveDecl:
       return RecursiveDeclSyntax.self
+    case .returnStmt:
+      return ReturnStmtSyntax.self
     case .separatorDecl:
       return SeparatorDeclSyntax.self
     case .setEnumerationExpr:
       return SetEnumerationExprSyntax.self
     case .setOfAllExpr:
       return SetOfAllExprSyntax.self
+    case .singleAssignmentList:
+      return SingleAssignmentListSyntax.self
+    case .singleAssignment:
+      return SingleAssignmentSyntax.self
+    case .skipStmt:
+      return SkipStmtSyntax.self
     case .sourceFile:
       return SourceFileSyntax.self
+    case .stmtList:
+      return StmtListSyntax.self
     case .stringLiteralExpr:
       return StringLiteralExprSyntax.self
     case .structuredProof:
@@ -607,8 +785,16 @@ public enum SyntaxKind: Sendable {
       return UseOrHideDeclSyntax.self
     case .variableDecl:
       return VariableDeclSyntax.self
+    case .whileStmt:
+      return WhileStmtSyntax.self
+    case .withBindingList:
+      return WithBindingListSyntax.self
+    case .withBinding:
+      return WithBindingSyntax.self
     case .withClause:
       return WithClauseSyntax.self
+    case .withStmt:
+      return WithStmtSyntax.self
     case .witnessStep:
       return WitnessStepSyntax.self
     }

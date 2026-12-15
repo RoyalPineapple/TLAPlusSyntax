@@ -46,6 +46,61 @@ open class SyntaxVisitor {
   ///   - node: the node we just finished visiting.
   open func visitPost(_ node: ActionExprSyntax) {}
 
+  /// Visiting ``AlgorithmBodySyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: AlgorithmBodySyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``AlgorithmBodySyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: AlgorithmBodySyntax) {}
+
+  /// Visiting ``AlgorithmSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: AlgorithmSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``AlgorithmSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: AlgorithmSyntax) {}
+
+  /// Visiting ``AlgorithmVariableListSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: AlgorithmVariableListSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``AlgorithmVariableListSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: AlgorithmVariableListSyntax) {}
+
+  /// Visiting ``AlgorithmVariableSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: AlgorithmVariableSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``AlgorithmVariableSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: AlgorithmVariableSyntax) {}
+
+  /// Visiting ``AlgorithmVariablesSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: AlgorithmVariablesSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``AlgorithmVariablesSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: AlgorithmVariablesSyntax) {}
+
   /// Visiting ``ArgumentClauseSyntax`` specifically.
   ///   - Parameter node: the node we are visiting.
   ///   - Returns: how should we continue visiting.
@@ -101,6 +156,39 @@ open class SyntaxVisitor {
   ///   - node: the node we just finished visiting.
   open func visitPost(_ node: AssertStepSyntax) {}
 
+  /// Visiting ``AssertStmtSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: AssertStmtSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``AssertStmtSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: AssertStmtSyntax) {}
+
+  /// Visiting ``AssignmentSelectorListSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: AssignmentSelectorListSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``AssignmentSelectorListSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: AssignmentSelectorListSyntax) {}
+
+  /// Visiting ``AssignmentStmtSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: AssignmentStmtSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``AssignmentStmtSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: AssignmentStmtSyntax) {}
+
   /// Visiting ``AssumeProveSyntax`` specifically.
   ///   - Parameter node: the node we are visiting.
   ///   - Returns: how should we continue visiting.
@@ -122,6 +210,28 @@ open class SyntaxVisitor {
   /// The function called after visiting ``AssumptionDeclSyntax`` and its descendants.
   ///   - node: the node we just finished visiting.
   open func visitPost(_ node: AssumptionDeclSyntax) {}
+
+  /// Visiting ``AwaitStmtSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: AwaitStmtSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``AwaitStmtSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: AwaitStmtSyntax) {}
+
+  /// Visiting ``BlockStmtSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: BlockStmtSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``BlockStmtSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: BlockStmtSyntax) {}
 
   /// Visiting ``BoundClauseSyntax`` specifically.
   ///   - Parameter node: the node we are visiting.
@@ -155,6 +265,17 @@ open class SyntaxVisitor {
   /// The function called after visiting ``ByProofSyntax`` and its descendants.
   ///   - node: the node we just finished visiting.
   open func visitPost(_ node: ByProofSyntax) {}
+
+  /// Visiting ``CallStmtSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: CallStmtSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``CallStmtSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: CallStmtSyntax) {}
 
   /// Visiting ``CaseArmListSyntax`` specifically.
   ///   - Parameter node: the node we are visiting.
@@ -277,6 +398,17 @@ open class SyntaxVisitor {
   ///   - node: the node we just finished visiting.
   open func visitPost(_ node: ConstantItemSyntax) {}
 
+  /// Visiting ``DefineBlockSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: DefineBlockSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``DefineBlockSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: DefineBlockSyntax) {}
+
   /// Visiting ``DefineStepSyntax`` specifically.
   ///   - Parameter node: the node we are visiting.
   ///   - Returns: how should we continue visiting.
@@ -342,6 +474,28 @@ open class SyntaxVisitor {
   /// The function called after visiting ``DisjunctionItemSyntax`` and its descendants.
   ///   - node: the node we just finished visiting.
   open func visitPost(_ node: DisjunctionItemSyntax) {}
+
+  /// Visiting ``EitherStmtSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: EitherStmtSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``EitherStmtSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: EitherStmtSyntax) {}
+
+  /// Visiting ``ElseClauseSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: ElseClauseSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``ElseClauseSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: ElseClauseSyntax) {}
 
   /// Visiting ``ExceptComponentListSyntax`` specifically.
   ///   - Parameter node: the node we are visiting.
@@ -453,6 +607,17 @@ open class SyntaxVisitor {
   ///   - node: the node we just finished visiting.
   open func visitPost(_ node: FairnessExprSyntax) {}
 
+  /// Visiting ``FieldSelectorSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: FieldSelectorSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``FieldSelectorSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: FieldSelectorSyntax) {}
+
   /// Visiting ``FunctionApplicationExprSyntax`` specifically.
   ///   - Parameter node: the node we are visiting.
   ///   - Returns: how should we continue visiting.
@@ -507,6 +672,17 @@ open class SyntaxVisitor {
   /// The function called after visiting ``GeneralIdentifierExprSyntax`` and its descendants.
   ///   - node: the node we just finished visiting.
   open func visitPost(_ node: GeneralIdentifierExprSyntax) {}
+
+  /// Visiting ``GotoStmtSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: GotoStmtSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``GotoStmtSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: GotoStmtSyntax) {}
 
   /// Visiting ``HaveStepSyntax`` specifically.
   ///   - Parameter node: the node we are visiting.
@@ -607,6 +783,28 @@ open class SyntaxVisitor {
   ///   - node: the node we just finished visiting.
   open func visitPost(_ node: IfExprSyntax) {}
 
+  /// Visiting ``IfStmtSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: IfStmtSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``IfStmtSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: IfStmtSyntax) {}
+
+  /// Visiting ``IndexSelectorSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: IndexSelectorSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``IndexSelectorSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: IndexSelectorSyntax) {}
+
   /// Visiting ``InfixOperatorDeclaratorSyntax`` specifically.
   ///   - Parameter node: the node we are visiting.
   ///   - Returns: how should we continue visiting.
@@ -684,6 +882,17 @@ open class SyntaxVisitor {
   ///   - node: the node we just finished visiting.
   open func visitPost(_ node: LabeledAssumeProveSyntax) {}
 
+  /// Visiting ``LabeledStmtSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: LabeledStmtSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``LabeledStmtSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: LabeledStmtSyntax) {}
+
   /// Visiting ``LambdaExprSyntax`` specifically.
   ///   - Parameter node: the node we are visiting.
   ///   - Returns: how should we continue visiting.
@@ -717,6 +926,39 @@ open class SyntaxVisitor {
   ///   - node: the node we just finished visiting.
   open func visitPost(_ node: LetExprSyntax) {}
 
+  /// Visiting ``MacroCallStmtSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: MacroCallStmtSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``MacroCallStmtSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: MacroCallStmtSyntax) {}
+
+  /// Visiting ``MacroDeclListSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: MacroDeclListSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``MacroDeclListSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: MacroDeclListSyntax) {}
+
+  /// Visiting ``MacroDeclSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: MacroDeclSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``MacroDeclSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: MacroDeclSyntax) {}
+
   /// Visiting ``MissingDeclSyntax`` specifically.
   ///   - Parameter node: the node we are visiting.
   ///   - Returns: how should we continue visiting.
@@ -749,6 +991,17 @@ open class SyntaxVisitor {
   /// The function called after visiting ``MissingProofSyntax`` and its descendants.
   ///   - node: the node we just finished visiting.
   open func visitPost(_ node: MissingProofSyntax) {}
+
+  /// Visiting ``MissingStmtSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: MissingStmtSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``MissingStmtSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: MissingStmtSyntax) {}
 
   /// Visiting ``MissingSyntax`` specifically.
   ///   - Parameter node: the node we are visiting.
@@ -915,6 +1168,28 @@ open class SyntaxVisitor {
   ///   - node: the node we just finished visiting.
   open func visitPost(_ node: OperatorReferenceExprSyntax) {}
 
+  /// Visiting ``OrClauseListSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: OrClauseListSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``OrClauseListSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: OrClauseListSyntax) {}
+
+  /// Visiting ``OrClauseSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: OrClauseSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``OrClauseSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: OrClauseSyntax) {}
+
   /// Visiting ``OtherArmSyntax`` specifically.
   ///   - Parameter node: the node we are visiting.
   ///   - Returns: how should we continue visiting.
@@ -1068,6 +1343,83 @@ open class SyntaxVisitor {
   /// The function called after visiting ``PrefixOperatorLHSSyntax`` and its descendants.
   ///   - node: the node we just finished visiting.
   open func visitPost(_ node: PrefixOperatorLHSSyntax) {}
+
+  /// Visiting ``PrintStmtSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: PrintStmtSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``PrintStmtSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: PrintStmtSyntax) {}
+
+  /// Visiting ``ProcedureDeclListSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: ProcedureDeclListSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``ProcedureDeclListSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: ProcedureDeclListSyntax) {}
+
+  /// Visiting ``ProcedureDeclSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: ProcedureDeclSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``ProcedureDeclSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: ProcedureDeclSyntax) {}
+
+  /// Visiting ``ProcedureParameterListSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: ProcedureParameterListSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``ProcedureParameterListSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: ProcedureParameterListSyntax) {}
+
+  /// Visiting ``ProcedureParameterSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: ProcedureParameterSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``ProcedureParameterSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: ProcedureParameterSyntax) {}
+
+  /// Visiting ``ProcessDeclListSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: ProcessDeclListSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``ProcessDeclListSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: ProcessDeclListSyntax) {}
+
+  /// Visiting ``ProcessDeclSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: ProcessDeclSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``ProcessDeclSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: ProcessDeclSyntax) {}
 
   /// Visiting ``ProofFactListSyntax`` specifically.
   ///   - Parameter node: the node we are visiting.
@@ -1245,6 +1597,17 @@ open class SyntaxVisitor {
   ///   - node: the node we just finished visiting.
   open func visitPost(_ node: RecursiveDeclSyntax) {}
 
+  /// Visiting ``ReturnStmtSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: ReturnStmtSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``ReturnStmtSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: ReturnStmtSyntax) {}
+
   /// Visiting ``SeparatorDeclSyntax`` specifically.
   ///   - Parameter node: the node we are visiting.
   ///   - Returns: how should we continue visiting.
@@ -1278,6 +1641,39 @@ open class SyntaxVisitor {
   ///   - node: the node we just finished visiting.
   open func visitPost(_ node: SetOfAllExprSyntax) {}
 
+  /// Visiting ``SingleAssignmentListSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: SingleAssignmentListSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``SingleAssignmentListSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: SingleAssignmentListSyntax) {}
+
+  /// Visiting ``SingleAssignmentSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: SingleAssignmentSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``SingleAssignmentSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: SingleAssignmentSyntax) {}
+
+  /// Visiting ``SkipStmtSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: SkipStmtSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``SkipStmtSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: SkipStmtSyntax) {}
+
   /// Visiting ``SourceFileSyntax`` specifically.
   ///   - Parameter node: the node we are visiting.
   ///   - Returns: how should we continue visiting.
@@ -1288,6 +1684,17 @@ open class SyntaxVisitor {
   /// The function called after visiting ``SourceFileSyntax`` and its descendants.
   ///   - node: the node we just finished visiting.
   open func visitPost(_ node: SourceFileSyntax) {}
+
+  /// Visiting ``StmtListSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: StmtListSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``StmtListSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: StmtListSyntax) {}
 
   /// Visiting ``StringLiteralExprSyntax`` specifically.
   ///   - Parameter node: the node we are visiting.
@@ -1443,6 +1850,39 @@ open class SyntaxVisitor {
   ///   - node: the node we just finished visiting.
   open func visitPost(_ node: VariableDeclSyntax) {}
 
+  /// Visiting ``WhileStmtSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: WhileStmtSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``WhileStmtSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: WhileStmtSyntax) {}
+
+  /// Visiting ``WithBindingListSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: WithBindingListSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``WithBindingListSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: WithBindingListSyntax) {}
+
+  /// Visiting ``WithBindingSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: WithBindingSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``WithBindingSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: WithBindingSyntax) {}
+
   /// Visiting ``WithClauseSyntax`` specifically.
   ///   - Parameter node: the node we are visiting.
   ///   - Returns: how should we continue visiting.
@@ -1453,6 +1893,17 @@ open class SyntaxVisitor {
   /// The function called after visiting ``WithClauseSyntax`` and its descendants.
   ///   - node: the node we just finished visiting.
   open func visitPost(_ node: WithClauseSyntax) {}
+
+  /// Visiting ``WithStmtSyntax`` specifically.
+  ///   - Parameter node: the node we are visiting.
+  ///   - Returns: how should we continue visiting.
+  open func visit(_ node: WithStmtSyntax) -> SyntaxVisitorContinueKind {
+    return .visitChildren
+  }
+
+  /// The function called after visiting ``WithStmtSyntax`` and its descendants.
+  ///   - node: the node we just finished visiting.
+  open func visitPost(_ node: WithStmtSyntax) {}
 
   /// Visiting ``WitnessStepSyntax`` specifically.
   ///   - Parameter node: the node we are visiting.
@@ -1489,6 +1940,46 @@ open class SyntaxVisitor {
       visitChildren(node)
     }
     visitPost(ActionExprSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitAlgorithmBodySyntaxImpl(_ node: Syntax) {
+    if visit(AlgorithmBodySyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(AlgorithmBodySyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitAlgorithmSyntaxImpl(_ node: Syntax) {
+    if visit(AlgorithmSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(AlgorithmSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitAlgorithmVariableListSyntaxImpl(_ node: Syntax) {
+    if visit(AlgorithmVariableListSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(AlgorithmVariableListSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitAlgorithmVariableSyntaxImpl(_ node: Syntax) {
+    if visit(AlgorithmVariableSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(AlgorithmVariableSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitAlgorithmVariablesSyntaxImpl(_ node: Syntax) {
+    if visit(AlgorithmVariablesSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(AlgorithmVariablesSyntax(unsafeCasting: node))
   }
 
   @inline(never)
@@ -1532,6 +2023,30 @@ open class SyntaxVisitor {
   }
 
   @inline(never)
+  private func visitAssertStmtSyntaxImpl(_ node: Syntax) {
+    if visit(AssertStmtSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(AssertStmtSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitAssignmentSelectorListSyntaxImpl(_ node: Syntax) {
+    if visit(AssignmentSelectorListSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(AssignmentSelectorListSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitAssignmentStmtSyntaxImpl(_ node: Syntax) {
+    if visit(AssignmentStmtSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(AssignmentStmtSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
   private func visitAssumeProveSyntaxImpl(_ node: Syntax) {
     if visit(AssumeProveSyntax(unsafeCasting: node)) == .visitChildren {
       visitChildren(node)
@@ -1545,6 +2060,22 @@ open class SyntaxVisitor {
       visitChildren(node)
     }
     visitPost(AssumptionDeclSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitAwaitStmtSyntaxImpl(_ node: Syntax) {
+    if visit(AwaitStmtSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(AwaitStmtSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitBlockStmtSyntaxImpl(_ node: Syntax) {
+    if visit(BlockStmtSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(BlockStmtSyntax(unsafeCasting: node))
   }
 
   @inline(never)
@@ -1569,6 +2100,14 @@ open class SyntaxVisitor {
       visitChildren(node)
     }
     visitPost(ByProofSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitCallStmtSyntaxImpl(_ node: Syntax) {
+    if visit(CallStmtSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(CallStmtSyntax(unsafeCasting: node))
   }
 
   @inline(never)
@@ -1660,6 +2199,14 @@ open class SyntaxVisitor {
   }
 
   @inline(never)
+  private func visitDefineBlockSyntaxImpl(_ node: Syntax) {
+    if visit(DefineBlockSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(DefineBlockSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
   private func visitDefineStepSyntaxImpl(_ node: Syntax) {
     if visit(DefineStepSyntax(unsafeCasting: node)) == .visitChildren {
       visitChildren(node)
@@ -1705,6 +2252,22 @@ open class SyntaxVisitor {
       visitChildren(node)
     }
     visitPost(DisjunctionItemSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitEitherStmtSyntaxImpl(_ node: Syntax) {
+    if visit(EitherStmtSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(EitherStmtSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitElseClauseSyntaxImpl(_ node: Syntax) {
+    if visit(ElseClauseSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(ElseClauseSyntax(unsafeCasting: node))
   }
 
   @inline(never)
@@ -1788,6 +2351,14 @@ open class SyntaxVisitor {
   }
 
   @inline(never)
+  private func visitFieldSelectorSyntaxImpl(_ node: Syntax) {
+    if visit(FieldSelectorSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(FieldSelectorSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
   private func visitFunctionApplicationExprSyntaxImpl(_ node: Syntax) {
     if visit(FunctionApplicationExprSyntax(unsafeCasting: node)) == .visitChildren {
       visitChildren(node)
@@ -1825,6 +2396,14 @@ open class SyntaxVisitor {
       visitChildren(node)
     }
     visitPost(GeneralIdentifierExprSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitGotoStmtSyntaxImpl(_ node: Syntax) {
+    if visit(GotoStmtSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(GotoStmtSyntax(unsafeCasting: node))
   }
 
   @inline(never)
@@ -1900,6 +2479,22 @@ open class SyntaxVisitor {
   }
 
   @inline(never)
+  private func visitIfStmtSyntaxImpl(_ node: Syntax) {
+    if visit(IfStmtSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(IfStmtSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitIndexSelectorSyntaxImpl(_ node: Syntax) {
+    if visit(IndexSelectorSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(IndexSelectorSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
   private func visitInfixOperatorDeclaratorSyntaxImpl(_ node: Syntax) {
     if visit(InfixOperatorDeclaratorSyntax(unsafeCasting: node)) == .visitChildren {
       visitChildren(node)
@@ -1956,6 +2551,14 @@ open class SyntaxVisitor {
   }
 
   @inline(never)
+  private func visitLabeledStmtSyntaxImpl(_ node: Syntax) {
+    if visit(LabeledStmtSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(LabeledStmtSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
   private func visitLambdaExprSyntaxImpl(_ node: Syntax) {
     if visit(LambdaExprSyntax(unsafeCasting: node)) == .visitChildren {
       visitChildren(node)
@@ -1980,6 +2583,30 @@ open class SyntaxVisitor {
   }
 
   @inline(never)
+  private func visitMacroCallStmtSyntaxImpl(_ node: Syntax) {
+    if visit(MacroCallStmtSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(MacroCallStmtSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitMacroDeclListSyntaxImpl(_ node: Syntax) {
+    if visit(MacroDeclListSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(MacroDeclListSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitMacroDeclSyntaxImpl(_ node: Syntax) {
+    if visit(MacroDeclSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(MacroDeclSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
   private func visitMissingDeclSyntaxImpl(_ node: Syntax) {
     if visit(MissingDeclSyntax(unsafeCasting: node)) == .visitChildren {
       visitChildren(node)
@@ -2001,6 +2628,14 @@ open class SyntaxVisitor {
       visitChildren(node)
     }
     visitPost(MissingProofSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitMissingStmtSyntaxImpl(_ node: Syntax) {
+    if visit(MissingStmtSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(MissingStmtSyntax(unsafeCasting: node))
   }
 
   @inline(never)
@@ -2124,6 +2759,22 @@ open class SyntaxVisitor {
   }
 
   @inline(never)
+  private func visitOrClauseListSyntaxImpl(_ node: Syntax) {
+    if visit(OrClauseListSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(OrClauseListSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitOrClauseSyntaxImpl(_ node: Syntax) {
+    if visit(OrClauseSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(OrClauseSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
   private func visitOtherArmSyntaxImpl(_ node: Syntax) {
     if visit(OtherArmSyntax(unsafeCasting: node)) == .visitChildren {
       visitChildren(node)
@@ -2233,6 +2884,62 @@ open class SyntaxVisitor {
       visitChildren(node)
     }
     visitPost(PrefixOperatorLHSSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitPrintStmtSyntaxImpl(_ node: Syntax) {
+    if visit(PrintStmtSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(PrintStmtSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitProcedureDeclListSyntaxImpl(_ node: Syntax) {
+    if visit(ProcedureDeclListSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(ProcedureDeclListSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitProcedureDeclSyntaxImpl(_ node: Syntax) {
+    if visit(ProcedureDeclSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(ProcedureDeclSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitProcedureParameterListSyntaxImpl(_ node: Syntax) {
+    if visit(ProcedureParameterListSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(ProcedureParameterListSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitProcedureParameterSyntaxImpl(_ node: Syntax) {
+    if visit(ProcedureParameterSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(ProcedureParameterSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitProcessDeclListSyntaxImpl(_ node: Syntax) {
+    if visit(ProcessDeclListSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(ProcessDeclListSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitProcessDeclSyntaxImpl(_ node: Syntax) {
+    if visit(ProcessDeclSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(ProcessDeclSyntax(unsafeCasting: node))
   }
 
   @inline(never)
@@ -2364,6 +3071,14 @@ open class SyntaxVisitor {
   }
 
   @inline(never)
+  private func visitReturnStmtSyntaxImpl(_ node: Syntax) {
+    if visit(ReturnStmtSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(ReturnStmtSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
   private func visitSeparatorDeclSyntaxImpl(_ node: Syntax) {
     if visit(SeparatorDeclSyntax(unsafeCasting: node)) == .visitChildren {
       visitChildren(node)
@@ -2388,11 +3103,43 @@ open class SyntaxVisitor {
   }
 
   @inline(never)
+  private func visitSingleAssignmentListSyntaxImpl(_ node: Syntax) {
+    if visit(SingleAssignmentListSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(SingleAssignmentListSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitSingleAssignmentSyntaxImpl(_ node: Syntax) {
+    if visit(SingleAssignmentSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(SingleAssignmentSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitSkipStmtSyntaxImpl(_ node: Syntax) {
+    if visit(SkipStmtSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(SkipStmtSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
   private func visitSourceFileSyntaxImpl(_ node: Syntax) {
     if visit(SourceFileSyntax(unsafeCasting: node)) == .visitChildren {
       visitChildren(node)
     }
     visitPost(SourceFileSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitStmtListSyntaxImpl(_ node: Syntax) {
+    if visit(StmtListSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(StmtListSyntax(unsafeCasting: node))
   }
 
   @inline(never)
@@ -2508,11 +3255,43 @@ open class SyntaxVisitor {
   }
 
   @inline(never)
+  private func visitWhileStmtSyntaxImpl(_ node: Syntax) {
+    if visit(WhileStmtSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(WhileStmtSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitWithBindingListSyntaxImpl(_ node: Syntax) {
+    if visit(WithBindingListSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(WithBindingListSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitWithBindingSyntaxImpl(_ node: Syntax) {
+    if visit(WithBindingSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(WithBindingSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
   private func visitWithClauseSyntaxImpl(_ node: Syntax) {
     if visit(WithClauseSyntax(unsafeCasting: node)) == .visitChildren {
       visitChildren(node)
     }
     visitPost(WithClauseSyntax(unsafeCasting: node))
+  }
+
+  @inline(never)
+  private func visitWithStmtSyntaxImpl(_ node: Syntax) {
+    if visit(WithStmtSyntax(unsafeCasting: node)) == .visitChildren {
+      visitChildren(node)
+    }
+    visitPost(WithStmtSyntax(unsafeCasting: node))
   }
 
   @inline(never)
@@ -2553,6 +3332,16 @@ open class SyntaxVisitor {
       return self.visitTokenSyntaxImpl(_:)
     case .actionExpr:
       return self.visitActionExprSyntaxImpl(_:)
+    case .algorithmBody:
+      return self.visitAlgorithmBodySyntaxImpl(_:)
+    case .algorithm:
+      return self.visitAlgorithmSyntaxImpl(_:)
+    case .algorithmVariableList:
+      return self.visitAlgorithmVariableListSyntaxImpl(_:)
+    case .algorithmVariable:
+      return self.visitAlgorithmVariableSyntaxImpl(_:)
+    case .algorithmVariables:
+      return self.visitAlgorithmVariablesSyntaxImpl(_:)
     case .argumentClause:
       return self.visitArgumentClauseSyntaxImpl(_:)
     case .argumentList:
@@ -2563,16 +3352,28 @@ open class SyntaxVisitor {
       return self.visitArityClauseSyntaxImpl(_:)
     case .assertStep:
       return self.visitAssertStepSyntaxImpl(_:)
+    case .assertStmt:
+      return self.visitAssertStmtSyntaxImpl(_:)
+    case .assignmentSelectorList:
+      return self.visitAssignmentSelectorListSyntaxImpl(_:)
+    case .assignmentStmt:
+      return self.visitAssignmentStmtSyntaxImpl(_:)
     case .assumeProve:
       return self.visitAssumeProveSyntaxImpl(_:)
     case .assumptionDecl:
       return self.visitAssumptionDeclSyntaxImpl(_:)
+    case .awaitStmt:
+      return self.visitAwaitStmtSyntaxImpl(_:)
+    case .blockStmt:
+      return self.visitBlockStmtSyntaxImpl(_:)
     case .boundClause:
       return self.visitBoundClauseSyntaxImpl(_:)
     case .boundQuantifierExpr:
       return self.visitBoundQuantifierExprSyntaxImpl(_:)
     case .byProof:
       return self.visitByProofSyntaxImpl(_:)
+    case .callStmt:
+      return self.visitCallStmtSyntaxImpl(_:)
     case .caseArmList:
       return self.visitCaseArmListSyntaxImpl(_:)
     case .caseArm:
@@ -2595,6 +3396,8 @@ open class SyntaxVisitor {
       return self.visitConstantItemListSyntaxImpl(_:)
     case .constantItem:
       return self.visitConstantItemSyntaxImpl(_:)
+    case .defineBlock:
+      return self.visitDefineBlockSyntaxImpl(_:)
     case .defineStep:
       return self.visitDefineStepSyntaxImpl(_:)
     case .definitionList:
@@ -2607,6 +3410,10 @@ open class SyntaxVisitor {
       return self.visitDisjunctionItemListSyntaxImpl(_:)
     case .disjunctionItem:
       return self.visitDisjunctionItemSyntaxImpl(_:)
+    case .eitherStmt:
+      return self.visitEitherStmtSyntaxImpl(_:)
+    case .elseClause:
+      return self.visitElseClauseSyntaxImpl(_:)
     case .exceptComponentList:
       return self.visitExceptComponentListSyntaxImpl(_:)
     case .exceptExpr:
@@ -2627,6 +3434,8 @@ open class SyntaxVisitor {
       return self.visitExtendsClauseSyntaxImpl(_:)
     case .fairnessExpr:
       return self.visitFairnessExprSyntaxImpl(_:)
+    case .fieldSelector:
+      return self.visitFieldSelectorSyntaxImpl(_:)
     case .functionApplicationExpr:
       return self.visitFunctionApplicationExprSyntaxImpl(_:)
     case .functionConstructorExpr:
@@ -2637,6 +3446,8 @@ open class SyntaxVisitor {
       return self.visitFunctionSetExprSyntaxImpl(_:)
     case .generalIdentifierExpr:
       return self.visitGeneralIdentifierExprSyntaxImpl(_:)
+    case .gotoStmt:
+      return self.visitGotoStmtSyntaxImpl(_:)
     case .haveStep:
       return self.visitHaveStepSyntaxImpl(_:)
     case .hypothesisList:
@@ -2655,6 +3466,10 @@ open class SyntaxVisitor {
       return self.visitIdentifierTupleSyntaxImpl(_:)
     case .ifExpr:
       return self.visitIfExprSyntaxImpl(_:)
+    case .ifStmt:
+      return self.visitIfStmtSyntaxImpl(_:)
+    case .indexSelector:
+      return self.visitIndexSelectorSyntaxImpl(_:)
     case .infixOperatorDeclarator:
       return self.visitInfixOperatorDeclaratorSyntaxImpl(_:)
     case .infixOperatorExpr:
@@ -2669,18 +3484,28 @@ open class SyntaxVisitor {
       return self.visitLabelExprSyntaxImpl(_:)
     case .labeledAssumeProve:
       return self.visitLabeledAssumeProveSyntaxImpl(_:)
+    case .labeledStmt:
+      return self.visitLabeledStmtSyntaxImpl(_:)
     case .lambdaExpr:
       return self.visitLambdaExprSyntaxImpl(_:)
     case .letDefinitionList:
       return self.visitLetDefinitionListSyntaxImpl(_:)
     case .letExpr:
       return self.visitLetExprSyntaxImpl(_:)
+    case .macroCallStmt:
+      return self.visitMacroCallStmtSyntaxImpl(_:)
+    case .macroDeclList:
+      return self.visitMacroDeclListSyntaxImpl(_:)
+    case .macroDecl:
+      return self.visitMacroDeclSyntaxImpl(_:)
     case .missingDecl:
       return self.visitMissingDeclSyntaxImpl(_:)
     case .missingExpr:
       return self.visitMissingExprSyntaxImpl(_:)
     case .missingProof:
       return self.visitMissingProofSyntaxImpl(_:)
+    case .missingStmt:
+      return self.visitMissingStmtSyntaxImpl(_:)
     case .missing:
       return self.visitMissingSyntaxImpl(_:)
     case .moduleDecl:
@@ -2711,6 +3536,10 @@ open class SyntaxVisitor {
       return self.visitOperatorDeclSyntaxImpl(_:)
     case .operatorReferenceExpr:
       return self.visitOperatorReferenceExprSyntaxImpl(_:)
+    case .orClauseList:
+      return self.visitOrClauseListSyntaxImpl(_:)
+    case .orClause:
+      return self.visitOrClauseSyntaxImpl(_:)
     case .otherArm:
       return self.visitOtherArmSyntaxImpl(_:)
     case .parameterClause:
@@ -2739,6 +3568,20 @@ open class SyntaxVisitor {
       return self.visitPrefixOperatorExprSyntaxImpl(_:)
     case .prefixOperatorLHS:
       return self.visitPrefixOperatorLHSSyntaxImpl(_:)
+    case .printStmt:
+      return self.visitPrintStmtSyntaxImpl(_:)
+    case .procedureDeclList:
+      return self.visitProcedureDeclListSyntaxImpl(_:)
+    case .procedureDecl:
+      return self.visitProcedureDeclSyntaxImpl(_:)
+    case .procedureParameterList:
+      return self.visitProcedureParameterListSyntaxImpl(_:)
+    case .procedureParameter:
+      return self.visitProcedureParameterSyntaxImpl(_:)
+    case .processDeclList:
+      return self.visitProcessDeclListSyntaxImpl(_:)
+    case .processDecl:
+      return self.visitProcessDeclSyntaxImpl(_:)
     case .proofFactList:
       return self.visitProofFactListSyntaxImpl(_:)
     case .proofFact:
@@ -2771,14 +3614,24 @@ open class SyntaxVisitor {
       return self.visitRecordSetExprSyntaxImpl(_:)
     case .recursiveDecl:
       return self.visitRecursiveDeclSyntaxImpl(_:)
+    case .returnStmt:
+      return self.visitReturnStmtSyntaxImpl(_:)
     case .separatorDecl:
       return self.visitSeparatorDeclSyntaxImpl(_:)
     case .setEnumerationExpr:
       return self.visitSetEnumerationExprSyntaxImpl(_:)
     case .setOfAllExpr:
       return self.visitSetOfAllExprSyntaxImpl(_:)
+    case .singleAssignmentList:
+      return self.visitSingleAssignmentListSyntaxImpl(_:)
+    case .singleAssignment:
+      return self.visitSingleAssignmentSyntaxImpl(_:)
+    case .skipStmt:
+      return self.visitSkipStmtSyntaxImpl(_:)
     case .sourceFile:
       return self.visitSourceFileSyntaxImpl(_:)
+    case .stmtList:
+      return self.visitStmtListSyntaxImpl(_:)
     case .stringLiteralExpr:
       return self.visitStringLiteralExprSyntaxImpl(_:)
     case .structuredProof:
@@ -2807,8 +3660,16 @@ open class SyntaxVisitor {
       return self.visitUseOrHideDeclSyntaxImpl(_:)
     case .variableDecl:
       return self.visitVariableDeclSyntaxImpl(_:)
+    case .whileStmt:
+      return self.visitWhileStmtSyntaxImpl(_:)
+    case .withBindingList:
+      return self.visitWithBindingListSyntaxImpl(_:)
+    case .withBinding:
+      return self.visitWithBindingSyntaxImpl(_:)
     case .withClause:
       return self.visitWithClauseSyntaxImpl(_:)
+    case .withStmt:
+      return self.visitWithStmtSyntaxImpl(_:)
     case .witnessStep:
       return self.visitWitnessStepSyntaxImpl(_:)
     }
@@ -2824,6 +3685,16 @@ open class SyntaxVisitor {
       self.visitTokenSyntaxImpl(node)
     case .actionExpr:
       self.visitActionExprSyntaxImpl(node)
+    case .algorithmBody:
+      self.visitAlgorithmBodySyntaxImpl(node)
+    case .algorithm:
+      self.visitAlgorithmSyntaxImpl(node)
+    case .algorithmVariableList:
+      self.visitAlgorithmVariableListSyntaxImpl(node)
+    case .algorithmVariable:
+      self.visitAlgorithmVariableSyntaxImpl(node)
+    case .algorithmVariables:
+      self.visitAlgorithmVariablesSyntaxImpl(node)
     case .argumentClause:
       self.visitArgumentClauseSyntaxImpl(node)
     case .argumentList:
@@ -2834,16 +3705,28 @@ open class SyntaxVisitor {
       self.visitArityClauseSyntaxImpl(node)
     case .assertStep:
       self.visitAssertStepSyntaxImpl(node)
+    case .assertStmt:
+      self.visitAssertStmtSyntaxImpl(node)
+    case .assignmentSelectorList:
+      self.visitAssignmentSelectorListSyntaxImpl(node)
+    case .assignmentStmt:
+      self.visitAssignmentStmtSyntaxImpl(node)
     case .assumeProve:
       self.visitAssumeProveSyntaxImpl(node)
     case .assumptionDecl:
       self.visitAssumptionDeclSyntaxImpl(node)
+    case .awaitStmt:
+      self.visitAwaitStmtSyntaxImpl(node)
+    case .blockStmt:
+      self.visitBlockStmtSyntaxImpl(node)
     case .boundClause:
       self.visitBoundClauseSyntaxImpl(node)
     case .boundQuantifierExpr:
       self.visitBoundQuantifierExprSyntaxImpl(node)
     case .byProof:
       self.visitByProofSyntaxImpl(node)
+    case .callStmt:
+      self.visitCallStmtSyntaxImpl(node)
     case .caseArmList:
       self.visitCaseArmListSyntaxImpl(node)
     case .caseArm:
@@ -2866,6 +3749,8 @@ open class SyntaxVisitor {
       self.visitConstantItemListSyntaxImpl(node)
     case .constantItem:
       self.visitConstantItemSyntaxImpl(node)
+    case .defineBlock:
+      self.visitDefineBlockSyntaxImpl(node)
     case .defineStep:
       self.visitDefineStepSyntaxImpl(node)
     case .definitionList:
@@ -2878,6 +3763,10 @@ open class SyntaxVisitor {
       self.visitDisjunctionItemListSyntaxImpl(node)
     case .disjunctionItem:
       self.visitDisjunctionItemSyntaxImpl(node)
+    case .eitherStmt:
+      self.visitEitherStmtSyntaxImpl(node)
+    case .elseClause:
+      self.visitElseClauseSyntaxImpl(node)
     case .exceptComponentList:
       self.visitExceptComponentListSyntaxImpl(node)
     case .exceptExpr:
@@ -2898,6 +3787,8 @@ open class SyntaxVisitor {
       self.visitExtendsClauseSyntaxImpl(node)
     case .fairnessExpr:
       self.visitFairnessExprSyntaxImpl(node)
+    case .fieldSelector:
+      self.visitFieldSelectorSyntaxImpl(node)
     case .functionApplicationExpr:
       self.visitFunctionApplicationExprSyntaxImpl(node)
     case .functionConstructorExpr:
@@ -2908,6 +3799,8 @@ open class SyntaxVisitor {
       self.visitFunctionSetExprSyntaxImpl(node)
     case .generalIdentifierExpr:
       self.visitGeneralIdentifierExprSyntaxImpl(node)
+    case .gotoStmt:
+      self.visitGotoStmtSyntaxImpl(node)
     case .haveStep:
       self.visitHaveStepSyntaxImpl(node)
     case .hypothesisList:
@@ -2926,6 +3819,10 @@ open class SyntaxVisitor {
       self.visitIdentifierTupleSyntaxImpl(node)
     case .ifExpr:
       self.visitIfExprSyntaxImpl(node)
+    case .ifStmt:
+      self.visitIfStmtSyntaxImpl(node)
+    case .indexSelector:
+      self.visitIndexSelectorSyntaxImpl(node)
     case .infixOperatorDeclarator:
       self.visitInfixOperatorDeclaratorSyntaxImpl(node)
     case .infixOperatorExpr:
@@ -2940,18 +3837,28 @@ open class SyntaxVisitor {
       self.visitLabelExprSyntaxImpl(node)
     case .labeledAssumeProve:
       self.visitLabeledAssumeProveSyntaxImpl(node)
+    case .labeledStmt:
+      self.visitLabeledStmtSyntaxImpl(node)
     case .lambdaExpr:
       self.visitLambdaExprSyntaxImpl(node)
     case .letDefinitionList:
       self.visitLetDefinitionListSyntaxImpl(node)
     case .letExpr:
       self.visitLetExprSyntaxImpl(node)
+    case .macroCallStmt:
+      self.visitMacroCallStmtSyntaxImpl(node)
+    case .macroDeclList:
+      self.visitMacroDeclListSyntaxImpl(node)
+    case .macroDecl:
+      self.visitMacroDeclSyntaxImpl(node)
     case .missingDecl:
       self.visitMissingDeclSyntaxImpl(node)
     case .missingExpr:
       self.visitMissingExprSyntaxImpl(node)
     case .missingProof:
       self.visitMissingProofSyntaxImpl(node)
+    case .missingStmt:
+      self.visitMissingStmtSyntaxImpl(node)
     case .missing:
       self.visitMissingSyntaxImpl(node)
     case .moduleDecl:
@@ -2982,6 +3889,10 @@ open class SyntaxVisitor {
       self.visitOperatorDeclSyntaxImpl(node)
     case .operatorReferenceExpr:
       self.visitOperatorReferenceExprSyntaxImpl(node)
+    case .orClauseList:
+      self.visitOrClauseListSyntaxImpl(node)
+    case .orClause:
+      self.visitOrClauseSyntaxImpl(node)
     case .otherArm:
       self.visitOtherArmSyntaxImpl(node)
     case .parameterClause:
@@ -3010,6 +3921,20 @@ open class SyntaxVisitor {
       self.visitPrefixOperatorExprSyntaxImpl(node)
     case .prefixOperatorLHS:
       self.visitPrefixOperatorLHSSyntaxImpl(node)
+    case .printStmt:
+      self.visitPrintStmtSyntaxImpl(node)
+    case .procedureDeclList:
+      self.visitProcedureDeclListSyntaxImpl(node)
+    case .procedureDecl:
+      self.visitProcedureDeclSyntaxImpl(node)
+    case .procedureParameterList:
+      self.visitProcedureParameterListSyntaxImpl(node)
+    case .procedureParameter:
+      self.visitProcedureParameterSyntaxImpl(node)
+    case .processDeclList:
+      self.visitProcessDeclListSyntaxImpl(node)
+    case .processDecl:
+      self.visitProcessDeclSyntaxImpl(node)
     case .proofFactList:
       self.visitProofFactListSyntaxImpl(node)
     case .proofFact:
@@ -3042,14 +3967,24 @@ open class SyntaxVisitor {
       self.visitRecordSetExprSyntaxImpl(node)
     case .recursiveDecl:
       self.visitRecursiveDeclSyntaxImpl(node)
+    case .returnStmt:
+      self.visitReturnStmtSyntaxImpl(node)
     case .separatorDecl:
       self.visitSeparatorDeclSyntaxImpl(node)
     case .setEnumerationExpr:
       self.visitSetEnumerationExprSyntaxImpl(node)
     case .setOfAllExpr:
       self.visitSetOfAllExprSyntaxImpl(node)
+    case .singleAssignmentList:
+      self.visitSingleAssignmentListSyntaxImpl(node)
+    case .singleAssignment:
+      self.visitSingleAssignmentSyntaxImpl(node)
+    case .skipStmt:
+      self.visitSkipStmtSyntaxImpl(node)
     case .sourceFile:
       self.visitSourceFileSyntaxImpl(node)
+    case .stmtList:
+      self.visitStmtListSyntaxImpl(node)
     case .stringLiteralExpr:
       self.visitStringLiteralExprSyntaxImpl(node)
     case .structuredProof:
@@ -3078,8 +4013,16 @@ open class SyntaxVisitor {
       self.visitUseOrHideDeclSyntaxImpl(node)
     case .variableDecl:
       self.visitVariableDeclSyntaxImpl(node)
+    case .whileStmt:
+      self.visitWhileStmtSyntaxImpl(node)
+    case .withBindingList:
+      self.visitWithBindingListSyntaxImpl(node)
+    case .withBinding:
+      self.visitWithBindingSyntaxImpl(node)
     case .withClause:
       self.visitWithClauseSyntaxImpl(node)
+    case .withStmt:
+      self.visitWithStmtSyntaxImpl(node)
     case .witnessStep:
       self.visitWitnessStepSyntaxImpl(node)
     }

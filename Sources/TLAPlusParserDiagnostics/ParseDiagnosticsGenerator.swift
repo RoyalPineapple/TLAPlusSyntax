@@ -305,6 +305,10 @@ public class ParseDiagnosticsGenerator: SyntaxAnyVisitor {
     return handleMissingSyntax(node, additionalHandledNodes: [node.placeholder.id])
   }
 
+  public override func visit(_ node: MissingStmtSyntax) -> SyntaxVisitorContinueKind {
+    return handleMissingSyntax(node, additionalHandledNodes: [node.placeholder.id])
+  }
+
   public override func visit(_ node: MissingSyntax) -> SyntaxVisitorContinueKind {
     return handleMissingSyntax(node, additionalHandledNodes: [node.placeholder.id])
   }

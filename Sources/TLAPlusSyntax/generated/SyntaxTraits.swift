@@ -179,6 +179,8 @@ extension ArgumentSyntax: WithTrailingCommaSyntax {}
 
 extension ArityClauseSyntax: ParenthesizedSyntax {}
 
+extension BlockStmtSyntax: BracedSyntax {}
+
 extension ConstantItemSyntax: WithTrailingCommaSyntax {}
 
 extension ExceptSpecSyntax: WithTrailingCommaSyntax {}
@@ -195,6 +197,8 @@ extension MissingExprSyntax: MissingNodeSyntax {}
 
 extension MissingProofSyntax: MissingNodeSyntax {}
 
+extension MissingStmtSyntax: MissingNodeSyntax {}
+
 extension MissingSyntax: MissingNodeSyntax {}
 
 extension ModuleNameSyntax: WithTrailingCommaSyntax {}
@@ -208,6 +212,8 @@ extension ParameterSyntax: WithTrailingCommaSyntax {}
 extension ParenExprSyntax: ParenthesizedSyntax {}
 
 extension PlaceholderSyntax: WithTrailingCommaSyntax {}
+
+extension ProcedureParameterSyntax: WithTrailingCommaSyntax {}
 
 extension ProofFactSyntax: WithTrailingCommaSyntax {}
 

@@ -19,6 +19,16 @@
 @_spi(RawSyntax) @_spi(ExperimentalLanguageFeatures) import TLAPlusSyntax
 #endif
 
+extension AlgorithmSyntax: SyntaxExpressibleByStringInterpolation {}
+
+#if compiler(>=6)
+extension AlgorithmSyntax: Swift.ExpressibleByStringInterpolation {}
+// Work around https://github.com/swiftlang/swift/issues/85153 by restating the implicit conformances.
+extension AlgorithmSyntax: Swift.ExpressibleByStringLiteral, Swift.ExpressibleByExtendedGraphemeClusterLiteral, Swift
+    .ExpressibleByUnicodeScalarLiteral
+{}
+#endif
+
 extension DeclSyntax: SyntaxExpressibleByStringInterpolation {}
 
 #if compiler(>=6)
@@ -55,6 +65,16 @@ extension SourceFileSyntax: SyntaxExpressibleByStringInterpolation {}
 extension SourceFileSyntax: Swift.ExpressibleByStringInterpolation {}
 // Work around https://github.com/swiftlang/swift/issues/85153 by restating the implicit conformances.
 extension SourceFileSyntax: Swift.ExpressibleByStringLiteral, Swift.ExpressibleByExtendedGraphemeClusterLiteral, Swift
+    .ExpressibleByUnicodeScalarLiteral
+{}
+#endif
+
+extension StmtSyntax: SyntaxExpressibleByStringInterpolation {}
+
+#if compiler(>=6)
+extension StmtSyntax: Swift.ExpressibleByStringInterpolation {}
+// Work around https://github.com/swiftlang/swift/issues/85153 by restating the implicit conformances.
+extension StmtSyntax: Swift.ExpressibleByStringLiteral, Swift.ExpressibleByExtendedGraphemeClusterLiteral, Swift
     .ExpressibleByUnicodeScalarLiteral
 {}
 #endif
