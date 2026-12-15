@@ -25,7 +25,7 @@ compare() {
     --strip-prefix "$prefix" --expect "$here/$name.$set_name.baseline" || status=1
 }
 compare Probes "$here/Probes/" "$here"/Probes/*.tla
-compare Models Tools/Conformance/Models/ Tools/Conformance/Models/*.tla
+compare Models Tools/SANYComparison/Models/ Tools/SANYComparison/Models/*.tla
 compare LegacyTests "$here/LegacyTests/" "$here"/LegacyTests/*/*.tla
 compare RFCCorpus "$here/RFCCorpus/" "$here"/RFCCorpus/*/*.tla
 python3 -I "$here/extract-corpus.py" Tests/TLAPlusParserTest/Inputs/tla2sany-corpus "$work/corpus"

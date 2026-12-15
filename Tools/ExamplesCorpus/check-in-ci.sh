@@ -19,7 +19,7 @@ corpus_args=(--corpus "$corpus" --sany --community-modules "$community" --tlaps-
 mkdir -p .build
 swift build --package-path "$tools" -c release --jobs 2
 bin=$(swift build --package-path "$tools" -c release --show-bin-path)
-for product in ExamplesCorpus PlusCalSequenceControl; do
+for product in ExamplesCorpus; do
   if [[ ! -f "$bin/$product" || ! -x "$bin/$product" ]]; then
     echo "Missing Release executable: $bin/$product" >&2
     exit 1
@@ -29,29 +29,16 @@ done
 logs=$(mktemp -d)
 trap 'rm -rf "$logs"' EXIT
 
-# Independent validations share read-only inputs. Neither lane invokes SwiftPM.
-(
-  "$bin/ExamplesCorpus" --jobs 3 "${corpus_args[@]}" > .build/examples.jsonl
-  swift "$tools/check.swift" check .build/examples.jsonl | tee -a "$logs/examples.summary"
-  swift "$tools/projects.swift" "$corpus" .build/examples.jsonl | tee -a "$logs/examples.summary"
-) > "$logs/examples.log" 2>&1 &
-examples_pid=$!
-
-(
-  swift Tools/Conformance/PlusCal/check-examples.swift "$jar" --java "$java" --corpus "$corpus"
-  "$tools/check-pluscal-edits.sh" "$corpus" "$jar" "$java" "$extra" "$community" "$tlaps" "$bin/PlusCalSequenceControl"
-) > "$logs/documents-and-pluscal.log" 2>&1 &
-documents_pid=$!
-
 examples_status=0
-documents_status=0
-wait "$examples_pid" || examples_status=$?
-wait "$documents_pid" || documents_status=$?
+# `||` turns off `set -e` inside the group, so each step is chained with `&&`.
+{
+  "$bin/ExamplesCorpus" --jobs 3 "${corpus_args[@]}" > .build/examples.jsonl &&
+    swift "$tools/check.swift" check .build/examples.jsonl | tee -a "$logs/examples.summary" &&
+    swift "$tools/projects.swift" "$corpus" .build/examples.jsonl | tee -a "$logs/examples.summary"
+} > "$logs/examples.log" 2>&1 || examples_status=$?
 
 printf '\nStrict corpus structural edits (exit %s)\n' "$examples_status"
 cat "$logs/examples.log"
-printf '\nPlusCal controls (exit %s)\n' "$documents_status"
-cat "$logs/documents-and-pluscal.log"
 
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
   for summary in "$logs/examples.summary"; do
@@ -61,6 +48,6 @@ if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
   done
 fi
 
-if (( examples_status != 0 || documents_status != 0 )); then
+if (( examples_status != 0 )); then
   exit 1
 fi

@@ -1,4 +1,4 @@
-# Known differences from SANY v1.7.4 on Tools/Conformance/Models.
+# Known differences from SANY v1.7.4 on Tools/SANYComparison/Models.
 # NamedFrameCalls: in `[A]_V(x)` SANY's tree ends the subscript at V and keeps no
 #   node for `(x)`; its semantic tree is [A]_V. TLAPlusSyntax reads the frame as V(x).
 # JunctionUnionChain, LetUnionChain, PrefixFirstUnion, QuantifiedSubsetDifference,

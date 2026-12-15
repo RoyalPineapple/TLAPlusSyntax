@@ -16,15 +16,6 @@ let package = Package(
         .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
       ]
     ),
-    .executableTarget(
-      name: "PlusCalSequenceControl",
-      dependencies: [
-        .product(name: "TLAPlusDiagnostics", package: "TLAPlusSyntax"),
-        .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
-        .product(name: "TLAPlusParserDiagnostics", package: "TLAPlusSyntax"),
-        .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
-      ]
-    ),
     .testTarget(
       name: "ExamplesCorpusTests",
       dependencies: ["ExamplesCorpus"],

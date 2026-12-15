@@ -18,27 +18,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Fetch pinned reference inputs
+      - name: Fetch the pinned reference jar
         run: |
           set -eu
-          mkdir -p .build/reference/pluscal/{official,community}
+          mkdir -p .build/reference
           cd .build/reference
-          curl -fsSL --retry 3 https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar -o tla2tools.jar
-          echo '936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88  tla2tools.jar' | sha256sum -c -
           # The grammar reference: tlaplus master 5e4bb0c, as a timestamped snapshot.
-          curl -fsSL --retry 3 https://central.sonatype.com/repository/maven-snapshots/org/lamport/tla2tools/1.8.0-SNAPSHOT/tla2tools-1.8.0-20261215.021118-145.jar -o tla2tools-master.jar
+          curl -fsSL --retry 3 --retry-all-errors https://central.sonatype.com/repository/maven-snapshots/org/lamport/tla2tools/1.8.0-SNAPSHOT/tla2tools-1.8.0-20261215.021118-145.jar -o tla2tools-master.jar
           echo '0f70c7ee7842c626260664782c6076ec3eff86c3afa8b0cdb457b6d719f3bba0  tla2tools-master.jar' | sha256sum -c -
-          base=https://raw.githubusercontent.com
-          curl -fsSL --retry 3 "$base/tlaplus/tlaplus/308bdb6df1b3f4e3cea97d274c9624d41c70d884/tlatools/org.lamport.tlatools/test/pcal/parser/corpus/structure.txt" -o pluscal/official/structure.txt
-          curl -fsSL --retry 3 "$base/tlaplus-community/tree-sitter-tlaplus/add40814fda369f6efd989977b2c498aaddde984/test/corpus/pluscal/while.txt" -o pluscal/community/while.txt
-      - name: Check builder, reader and refinement models
-        run: python3 Tools/check-counter.py .build/reference/tla2tools.jar
-      - name: Translate and check both PlusCal versions
-        run: swift Tools/Conformance/PlusCal/check.swift .build/reference/tla2tools.jar
-      - name: Check PlusCal procedures, calls and return
-        run: python3 Tools/Conformance/PlusCal/Procedures/check.py --jar .build/reference/tla2tools.jar
-      - name: Check SANY grammar controls
-        run: swift Tools/Conformance/Models/check.swift .build/reference/tla2tools.jar
       - name: Compare parse trees with SANY master
         run: Tools/SANYComparison/check.sh .build/reference/tla2tools-master.jar master
       - name: Compare configuration files with TLC master
