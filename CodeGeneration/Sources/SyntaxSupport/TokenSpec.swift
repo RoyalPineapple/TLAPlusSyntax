@@ -8,6 +8,8 @@
 // See https://swift.org/LICENSE.txt for license information
 // See https://swift.org/CONTRIBUTORS.txt for the list of Swift project authors
 //
+// Adapted for TLAPlusSyntax: the token kinds are those of SANY's tla+.jj.
+//
 //===----------------------------------------------------------------------===//
 
 import SwiftSyntax
@@ -87,20 +89,6 @@ public struct TokenSpec: IdentifierConvertible {
     )
   }
 
-  /// Creates a new `TokenSpec` instance representing a pound keyword token.
-  ///
-  /// - Parameters:
-  ///   - name: A name of the token.
-  ///   - text: An actual text of the pound keyword token.
-  static func poundKeyword(name: String, text: String) -> TokenSpec {
-    return TokenSpec(
-      name: name,
-      nameForDiagnostics: text,
-      text: text,
-      kind: .other
-    )
-  }
-
   /// Creates a new `TokenSpec` instance representing an other token.
   ///
   /// - Parameters:
@@ -121,161 +109,131 @@ public enum Token: CaseIterable {
   // Please keep this list sorted alphabetically
 
   case arrow
-  case atSign
-  case backslash
-  case backtick
-  case binaryOperator
+  case bang
+  case boxAssume
+  case boxProve
+  case caseSeparator
   case colon
   case colonColon
   case comma
-  case dollarIdentifier
-  case ellipsis
+  case conjunctionBullet
+  case defineEquals
+  case disjunctionBullet
   case endOfFile
-  case equal
-  case exclamationMark
-  case floatLiteral
+  case existentialQuantifier
   case identifier
-  case infixQuestionMark
+  case infixOperator
   case integerLiteral
   case keyword
   case leftAngle
   case leftBrace
   case leftParen
   case leftSquare
-  case multilineStringQuote
+  case mapsTo
+  case moduleEnd
   case period
   case postfixOperator
-  case postfixQuestionMark
-  case pound
-  case poundAvailable
-  case poundElse
-  case poundElseif
-  case poundEndif
-  case poundIf
-  case poundSourceLocation
-  case poundUnavailable
-  case prefixAmpersand
   case prefixOperator
-  case rawStringPoundDelimiter
-  case regexLiteralPattern
-  case regexPoundDelimiter
-  case regexSlash
+  case proofStepLabel
   case rightAngle
+  case rightAngleUnderscore
   case rightBrace
   case rightParen
   case rightSquare
-  case semicolon
-  case shebang
-  case singleQuote
-  case stringQuote
-  case stringSegment
+  case rightSquareUnderscore
+  case separator
+  case stringLiteral
+  case substitute
+  case temporalExistentialQuantifier
+  case temporalUniversalQuantifier
+  case underscore
+  case universalQuantifier
   case unknown
-  case wildcard
 
   public var spec: TokenSpec {
     switch self {
     case .arrow:
       return .punctuator(name: "arrow", text: "->")
-    case .atSign:
-      return .punctuator(name: "atSign", text: "@")
-    case .backslash:
-      return .punctuator(name: "backslash", text: "\\")
-    case .backtick:
-      return .punctuator(name: "backtick", text: "`")
-    case .binaryOperator:
-      return .other(name: "binaryOperator", nameForDiagnostics: "binary operator")
+    case .bang:
+      return .punctuator(name: "bang", text: "!")
+    case .boxAssume:
+      return .punctuator(name: "boxAssume", text: "[]ASSUME")
+    case .boxProve:
+      return .punctuator(name: "boxProve", text: "[]PROVE")
+    case .caseSeparator:
+      return .punctuator(name: "caseSeparator", text: "[]")
     case .colon:
       return .punctuator(name: "colon", text: ":")
     case .colonColon:
       return .punctuator(name: "colonColon", text: "::")
     case .comma:
       return .punctuator(name: "comma", text: ",")
-    case .dollarIdentifier:
-      return .other(name: "dollarIdentifier", nameForDiagnostics: "dollar identifier")
-    case .ellipsis:
-      return .punctuator(name: "ellipsis", text: "...")
+    case .conjunctionBullet:
+      return .other(name: "conjunctionBullet", nameForDiagnostics: "conjunction bullet")
+    case .defineEquals:
+      return .punctuator(name: "defineEquals", text: "==")
+    case .disjunctionBullet:
+      return .other(name: "disjunctionBullet", nameForDiagnostics: "disjunction bullet")
     case .endOfFile:
       return .other(name: "endOfFile", nameForDiagnostics: "end of file", text: "")
-    case .equal:
-      return .punctuator(name: "equal", text: "=")
-    case .exclamationMark:
-      return .punctuator(name: "exclamationMark", text: "!")
-    case .floatLiteral:
-      return .other(name: "floatLiteral", nameForDiagnostics: "float literal")
+    case .existentialQuantifier:
+      return .other(name: "existentialQuantifier", nameForDiagnostics: "existential quantifier")
     case .identifier:
       return .other(name: "identifier", nameForDiagnostics: "identifier")
-    case .infixQuestionMark:
-      return .punctuator(name: "infixQuestionMark", text: "?")
+    case .infixOperator:
+      return .other(name: "infixOperator", nameForDiagnostics: "infix operator")
     case .integerLiteral:
-      return .other(name: "integerLiteral", nameForDiagnostics: "integer literal")
+      return .other(name: "integerLiteral", nameForDiagnostics: "number literal")
     case .keyword:
       return TokenSpec(name: "keyword", nameForDiagnostics: "keyword", text: nil, kind: .keyword)
     case .leftAngle:
-      return .punctuator(name: "leftAngle", text: "<")
+      return .punctuator(name: "leftAngle", text: "<<")
     case .leftBrace:
       return .punctuator(name: "leftBrace", text: "{")
     case .leftParen:
       return .punctuator(name: "leftParen", text: "(")
     case .leftSquare:
       return .punctuator(name: "leftSquare", text: "[")
-    case .multilineStringQuote:
-      return .punctuator(name: "multilineStringQuote", text: "\"\"\"")
+    case .mapsTo:
+      return .punctuator(name: "mapsTo", text: "|->")
+    case .moduleEnd:
+      return .other(name: "moduleEnd", nameForDiagnostics: "end of module")
     case .period:
       return .punctuator(name: "period", text: ".")
     case .postfixOperator:
       return .other(name: "postfixOperator", nameForDiagnostics: "postfix operator")
-    case .postfixQuestionMark:
-      return .punctuator(name: "postfixQuestionMark", text: "?")
-    case .pound:
-      return .punctuator(name: "pound", text: "#")
-    case .poundAvailable:
-      return .poundKeyword(name: "poundAvailable", text: "#available")
-    case .poundElse:
-      return .poundKeyword(name: "poundElse", text: "#else")
-    case .poundElseif:
-      return .poundKeyword(name: "poundElseif", text: "#elseif")
-    case .poundEndif:
-      return .poundKeyword(name: "poundEndif", text: "#endif")
-    case .poundIf:
-      return .poundKeyword(name: "poundIf", text: "#if")
-    case .poundSourceLocation:
-      return .poundKeyword(name: "poundSourceLocation", text: "#sourceLocation")
-    case .poundUnavailable:
-      return .poundKeyword(name: "poundUnavailable", text: "#unavailable")
-    case .prefixAmpersand:
-      return .punctuator(name: "prefixAmpersand", text: "&")
     case .prefixOperator:
       return .other(name: "prefixOperator", nameForDiagnostics: "prefix operator")
-    case .rawStringPoundDelimiter:
-      return .other(name: "rawStringPoundDelimiter", nameForDiagnostics: "raw string delimiter")
-    case .regexLiteralPattern:
-      return .other(name: "regexLiteralPattern", nameForDiagnostics: "regex pattern")
-    case .regexPoundDelimiter:
-      return .other(name: "regexPoundDelimiter", nameForDiagnostics: "extended delimiter")
-    case .regexSlash:
-      return .punctuator(name: "regexSlash", text: "/")
+    case .proofStepLabel:
+      return .other(name: "proofStepLabel", nameForDiagnostics: "proof step")
     case .rightAngle:
-      return .punctuator(name: "rightAngle", text: ">")
+      return .punctuator(name: "rightAngle", text: ">>")
+    case .rightAngleUnderscore:
+      return .punctuator(name: "rightAngleUnderscore", text: ">>_")
     case .rightBrace:
       return .punctuator(name: "rightBrace", text: "}")
     case .rightParen:
       return .punctuator(name: "rightParen", text: ")")
     case .rightSquare:
       return .punctuator(name: "rightSquare", text: "]")
-    case .semicolon:
-      return .punctuator(name: "semicolon", text: ";")
-    case .shebang:
-      return .other(name: "shebang", nameForDiagnostics: "shebang")
-    case .singleQuote:
-      return .punctuator(name: "singleQuote", text: "\'")
-    case .stringQuote:
-      return .punctuator(name: "stringQuote", text: "\"")
-    case .stringSegment:
-      return .other(name: "stringSegment", nameForDiagnostics: "string segment")
+    case .rightSquareUnderscore:
+      return .punctuator(name: "rightSquareUnderscore", text: "]_")
+    case .separator:
+      return .other(name: "separator", nameForDiagnostics: "separator")
+    case .stringLiteral:
+      return .other(name: "stringLiteral", nameForDiagnostics: "string literal")
+    case .substitute:
+      return .punctuator(name: "substitute", text: "<-")
+    case .temporalExistentialQuantifier:
+      return .other(name: "temporalExistentialQuantifier", nameForDiagnostics: "temporal existential quantifier")
+    case .temporalUniversalQuantifier:
+      return .other(name: "temporalUniversalQuantifier", nameForDiagnostics: "temporal universal quantifier")
+    case .underscore:
+      return .punctuator(name: "underscore", text: "_")
+    case .universalQuantifier:
+      return .other(name: "universalQuantifier", nameForDiagnostics: "universal quantifier")
     case .unknown:
       return .other(name: "unknown", nameForDiagnostics: "token")
-    case .wildcard:
-      return .other(name: "wildcard", nameForDiagnostics: "wildcard", text: "_")
     }
   }
 }

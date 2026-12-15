@@ -2,278 +2,100 @@
 //
 // This source file is part of the Swift.org open source project
 //
-// Copyright (c) 2014 - 2023 Apple Inc. and the Swift project authors
+// Copyright (c) 2014 - 2024 Apple Inc. and the Swift project authors
 // Licensed under Apache License v2.0 with Runtime Library Exception
 //
 // See https://swift.org/LICENSE.txt for license information
 // See https://swift.org/CONTRIBUTORS.txt for the list of Swift project authors
 //
+// Adapted for TLAPlusSyntax: the nodes follow the productions of SANY's
+// tla+.jj and the node kinds of tla2sany/st/SyntaxTreeConstants.java at
+// tlaplus 5e4bb0c (MIT License, LICENSES/TLAPlus.txt).
+//
 //===----------------------------------------------------------------------===//
 
 public let EXPR_NODES: [Node] = [
   Node(
-    kind: .arrayElementList,
+    kind: .generalIdentifierExpr,
+    base: .expr,
+    nameForDiagnostics: "identifier",
+    documentation: "A possibly qualified name. SANY: N_GeneralId, whose prefix is N_IdPrefix.",
+    children: [
+      Child(
+        name: "prefixElements",
+        kind: .collection(kind: .idPrefixElementList, collectionElementName: "Element", defaultsToEmpty: true)
+      ),
+      Child(
+        name: "name",
+        kind: .token(choices: [.token(.identifier), .token(.proofStepLabel), .token(.prefixOperator), .token(.infixOperator), .token(.postfixOperator), .token(.leftAngle), .token(.rightAngle), .token(.colon), .token(.integerLiteral)]),
+        documentation: "Missing when the last selector is positional, as in `A!(1)`.",
+        isOptional: true
+      ),
+    ]
+  ),
+
+  Node(
+    kind: .idPrefixElement,
+    base: .syntax,
+    nameForDiagnostics: nil,
+    documentation: "One `Name(args)!` selector of a qualified name. SANY: N_IdPrefixElement; `<<`, `>>`, `:`, numbers and `@` are N_StructOp.",
+    children: [
+      Child(
+        name: "name",
+        kind: .token(choices: [.token(.identifier), .token(.proofStepLabel), .token(.prefixOperator), .token(.infixOperator), .token(.postfixOperator), .token(.leftAngle), .token(.rightAngle), .token(.colon), .token(.integerLiteral)]),
+        isOptional: true
+      ),
+      Child(
+        name: "arguments",
+        kind: .node(kind: .argumentClause),
+        isOptional: true
+      ),
+      Child(
+        name: "bang",
+        kind: .token(choices: [.token(.bang)])
+      ),
+    ]
+  ),
+
+  Node(
+    kind: .idPrefixElementList,
     base: .syntaxCollection,
     nameForDiagnostics: nil,
-    elementChoices: [.arrayElement]
+    documentation: "SANY: N_IdPrefix.",
+    elementChoices: [.idPrefixElement]
   ),
 
   Node(
-    kind: .arrayElement,
+    kind: .operatorApplicationExpr,
+    base: .expr,
+    nameForDiagnostics: "operator application",
+    documentation: "SANY: N_OpApplication.",
+    children: [
+      Child(
+        name: "callee",
+        kind: .node(kind: .generalIdentifierExpr)
+      ),
+      Child(
+        name: "arguments",
+        kind: .node(kind: .argumentClause)
+      ),
+    ]
+  ),
+
+  Node(
+    kind: .argumentClause,
     base: .syntax,
-    nameForDiagnostics: "array element",
-    documentation: "An element inside an array literal.",
-    traits: [
-      "WithTrailingComma"
-    ],
+    nameForDiagnostics: "arguments",
+    documentation: "SANY: N_OpArgs.",
+    traits: ["Parenthesized"],
     children: [
-      Child(
-        name: "expression",
-        kind: .node(kind: .expr),
-        nameForDiagnostics: "value"
-      ),
-      Child(
-        name: "trailingComma",
-        kind: .token(choices: [.token(.comma)]),
-        isOptional: true
-      ),
-    ]
-  ),
-
-  Node(
-    kind: .arrayExpr,
-    base: .expr,
-    nameForDiagnostics: "array",
-    documentation: "An array literal.",
-    children: [
-      Child(
-        name: "leftSquare",
-        kind: .token(choices: [.token(.leftSquare)])
-      ),
-      Child(
-        name: "elements",
-        kind: .collection(kind: .arrayElementList, collectionElementName: "Element")
-      ),
-      Child(
-        name: "rightSquare",
-        kind: .token(choices: [.token(.rightSquare)])
-      ),
-    ],
-    childHistory: [
-      [
-        "leftSquare": .renamed(from: "leftSquareBracket"),
-        "rightSquare": .renamed(from: "rightSquareBracket"),
-      ]
-    ]
-  ),
-
-  Node(
-    kind: .arrowExpr,
-    base: .expr,
-    nameForDiagnostics: nil,
-    documentation: """
-      The arrow when a type is used at a position that syntactically expectes an expression.
-
-      ### Examples
-
-      This represents the arrow in
-
-      ```swift
-      let array = [(Int) -> Int]()
-      ```
-      """,
-    children: [
-      Child(
-        name: "effectSpecifiers",
-        kind: .node(kind: .typeEffectSpecifiers),
-        isOptional: true
-      ),
-      Child(
-        name: "arrow",
-        kind: .token(choices: [.token(.arrow)])
-      ),
-    ],
-    childHistory: [
-      [
-        "arrow": .renamed(from: "arrowToken")
-      ]
-    ]
-  ),
-
-  Node(
-    kind: .asExpr,
-    base: .expr,
-    nameForDiagnostics: "'as'",
-    documentation: """
-      The cast of an expression to a different type.
-
-      ### Examples
-
-      ```swift
-      dog as Animal
-      ``` 
-
-      ```swift
-      myPet as? Dog
-      ```
-
-      - Note: This node is only generated after operators are folded using the `SwiftOperators` library. 
-        Beforehand, the parser does not know the precedences of operators and thus represents `is` by an ``UnresolvedAsExprSyntax``.
-      """,
-    children: [
-      Child(
-        name: "expression",
-        kind: .node(kind: .expr)
-      ),
-      Child(
-        name: "asKeyword",
-        kind: .token(choices: [.keyword(.as)])
-      ),
-      Child(
-        name: "questionOrExclamationMark",
-        kind: .token(choices: [.token(.postfixQuestionMark), .token(.exclamationMark)]),
-        isOptional: true
-      ),
-      Child(
-        name: "type",
-        kind: .node(kind: .type)
-      ),
-    ],
-    childHistory: [
-      [
-        "asKeyword": .renamed(from: "asTok"),
-        "type": .renamed(from: "typeName"),
-      ]
-    ]
-  ),
-
-  Node(
-    kind: .assignmentExpr,
-    base: .expr,
-    nameForDiagnostics: nil,
-    children: [
-      Child(
-        name: "equal",
-        kind: .token(choices: [.token(.equal)])
-      )
-    ],
-    childHistory: [
-      [
-        "equal": .renamed(from: "assignToken")
-      ]
-    ]
-  ),
-
-  Node(
-    kind: .awaitExpr,
-    base: .expr,
-    nameForDiagnostics: "'await' expression",
-    children: [
-      Child(
-        name: "awaitKeyword",
-        kind: .token(choices: [.keyword(.await)])
-      ),
-      Child(
-        name: "expression",
-        kind: .node(kind: .expr)
-      ),
-    ]
-  ),
-
-  Node(
-    kind: .unsafeExpr,
-    base: .expr,
-    nameForDiagnostics: "'unsafe' expression",
-    children: [
-      Child(
-        name: "unsafeKeyword",
-        kind: .token(choices: [.keyword(.unsafe)])
-      ),
-      Child(
-        name: "expression",
-        kind: .node(kind: .expr)
-      ),
-    ]
-  ),
-
-  Node(
-    kind: .binaryOperatorExpr,
-    base: .expr,
-    nameForDiagnostics: "operator",
-    documentation: """
-      An operator like `+` or `-`.
-
-      This node represents the binary operator itself. It can occur inside a ``SequenceExprSyntax`` 
-      after parsing and will be the `operator` child of an ``InfixOperatorExprSyntax`` 
-      after folding operator using the `SwiftOperators` library.
-      """,
-    children: [
-      Child(
-        name: "operator",
-        kind: .token(choices: [.token(.binaryOperator)])
-      )
-    ],
-    childHistory: [
-      [
-        "operator": .renamed(from: "operatorToken")
-      ]
-    ]
-  ),
-
-  Node(
-    kind: .booleanLiteralExpr,
-    base: .expr,
-    nameForDiagnostics: "bool literal",
-    children: [
-      Child(
-        name: "literal",
-        kind: .token(choices: [.keyword(.true), .keyword(.false)])
-      )
-    ],
-    childHistory: [
-      [
-        "literal": .renamed(from: "booleanLiteral")
-      ]
-    ]
-  ),
-
-  Node(
-    kind: .borrowExpr,
-    base: .expr,
-    nameForDiagnostics: "'_borrow' expression",
-    children: [
-      Child(
-        name: "borrowKeyword",
-        kind: .token(choices: [.keyword(._borrow), .keyword(.borrow)])
-      ),
-      Child(
-        name: "expression",
-        kind: .node(kind: .expr)
-      ),
-    ]
-  ),
-
-  Node(
-    kind: ._canImportExpr,
-    base: .expr,
-    nameForDiagnostics: "'canImport' expression",
-    children: [
-      Child(
-        name: "canImportKeyword",
-        kind: .token(choices: [.keyword(.canImport)])
-      ),
       Child(
         name: "leftParen",
         kind: .token(choices: [.token(.leftParen)])
       ),
       Child(
-        name: "importPath",
-        kind: .token(choices: [.token(.identifier)])
-      ),
-      Child(
-        name: "versionInfo",
-        kind: .node(kind: ._canImportVersionInfo),
-        isOptional: true
+        name: "arguments",
+        kind: .collection(kind: .argumentList, collectionElementName: "Argument")
       ),
       Child(
         name: "rightParen",
@@ -283,260 +105,247 @@ public let EXPR_NODES: [Node] = [
   ),
 
   Node(
-    kind: ._canImportVersionInfo,
-    base: .expr,
-    nameForDiagnostics: nil,
+    kind: .argument,
+    base: .syntax,
+    nameForDiagnostics: "argument",
+    documentation: "SANY: OpOrExpr.",
+    traits: ["WithTrailingComma"],
     children: [
       Child(
-        name: "comma",
-        kind: .token(choices: [.token(.comma)])
+        name: "value",
+        kind: .nodeChoices(choices: [
+          Child(
+            name: "expression",
+            kind: .node(kind: .expr)
+          ),
+          Child(
+            name: "operator",
+            kind: .node(kind: .operatorReferenceExpr)
+          ),
+          Child(
+            name: "lambda",
+            kind: .node(kind: .lambdaExpr)
+          ),
+        ])
       ),
+      Child(
+        name: "trailingComma",
+        kind: .token(choices: [.token(.comma)]),
+        isOptional: true
+      ),
+    ]
+  ),
+
+  Node(
+    kind: .argumentList,
+    base: .syntaxCollection,
+    nameForDiagnostics: nil,
+    documentation: "A comma-separated list of arguments.",
+    elementChoices: [.argument]
+  ),
+
+  Node(
+    kind: .operatorReferenceExpr,
+    base: .expr,
+    nameForDiagnostics: "operator",
+    documentation: "An operator passed as an argument. SANY: N_GenNonExpPrefixOp, N_GenInfixOp or N_GenPostfixOp.",
+    children: [
+      Child(
+        name: "operator",
+        kind: .token(choices: [.token(.prefixOperator), .token(.infixOperator), .token(.postfixOperator)])
+      ),
+    ]
+  ),
+
+  Node(
+    kind: .prefixOperatorExpr,
+    base: .expr,
+    nameForDiagnostics: "prefix operator expression",
+    documentation: "SANY: N_PrefixExpr.",
+    children: [
+      Child(
+        name: "operator",
+        kind: .token(choices: [.token(.prefixOperator)])
+      ),
+      Child(
+        name: "operand",
+        kind: .node(kind: .expr)
+      ),
+    ]
+  ),
+
+  Node(
+    kind: .infixOperatorExpr,
+    base: .expr,
+    nameForDiagnostics: "infix operator expression",
+    documentation: "SANY: N_InfixExpr, as OperatorStack reduces it.",
+    children: [
+      Child(
+        name: "leftOperand",
+        kind: .node(kind: .expr)
+      ),
+      Child(
+        name: "operator",
+        kind: .token(choices: [.token(.infixOperator)])
+      ),
+      Child(
+        name: "rightOperand",
+        kind: .node(kind: .expr)
+      ),
+    ]
+  ),
+
+  Node(
+    kind: .postfixOperatorExpr,
+    base: .expr,
+    nameForDiagnostics: "postfix operator expression",
+    documentation: "SANY: N_PostfixExpr.",
+    children: [
+      Child(
+        name: "operand",
+        kind: .node(kind: .expr)
+      ),
+      Child(
+        name: "operator",
+        kind: .token(choices: [.token(.postfixOperator)])
+      ),
+    ]
+  ),
+
+  Node(
+    kind: .recordFieldAccessExpr,
+    base: .expr,
+    nameForDiagnostics: "field access",
+    documentation: "SANY: N_RecordComponent.",
+    children: [
+      Child(
+        name: "base",
+        kind: .node(kind: .expr)
+      ),
+      Child(
+        name: "period",
+        kind: .token(choices: [.token(.period)])
+      ),
+      Child(
+        name: "field",
+        kind: .token(choices: [.token(.identifier)])
+      ),
+    ]
+  ),
+
+  Node(
+    kind: .labelExpr,
+    base: .expr,
+    nameForDiagnostics: "labeled expression",
+    documentation: "SANY: N_Label.",
+    children: [
       Child(
         name: "label",
-        kind: .token(choices: [.keyword(._version), .keyword(._underlyingVersion)])
+        kind: .nodeChoices(choices: [
+          Child(
+            name: "name",
+            kind: .node(kind: .generalIdentifierExpr)
+          ),
+          Child(
+            name: "application",
+            kind: .node(kind: .operatorApplicationExpr)
+          ),
+        ])
       ),
       Child(
-        name: "colon",
-        kind: .token(choices: [.token(.colon)])
+        name: "colonColon",
+        kind: .token(choices: [.token(.colonColon)])
       ),
       Child(
-        name: "version",
-        kind: .node(kind: .versionTuple)
-      ),
-    ],
-    childHistory: [
-      [
-        "version": .renamed(from: "versionTuple")
-      ]
-    ]
-  ),
-
-  Node(
-    kind: .switchCaseItem,
-    base: .syntax,
-    nameForDiagnostics: nil,
-    traits: [
-      "WithTrailingComma"
-    ],
-    children: [
-      Child(
-        name: "pattern",
-        kind: .node(kind: .pattern)
-      ),
-      Child(
-        name: "whereClause",
-        kind: .node(kind: .whereClause),
-        isOptional: true
-      ),
-      Child(
-        name: "trailingComma",
-        kind: .token(choices: [.token(.comma)]),
-        isOptional: true
+        name: "body",
+        kind: .node(kind: .expr)
       ),
     ]
   ),
 
   Node(
-    kind: .closureCaptureList,
-    base: .syntaxCollection,
-    nameForDiagnostics: nil,
-    elementChoices: [.closureCapture]
-  ),
-
-  Node(
-    kind: .closureCaptureSpecifier,
-    base: .syntax,
-    nameForDiagnostics: "closure capture specifier",
-    children: [
-      Child(
-        name: "specifier",
-        kind: .token(choices: [.keyword(.weak), .keyword(.unowned)])
-      ),
-      Child(
-        name: "leftParen",
-        kind: .token(choices: [.token(.leftParen)]),
-        isOptional: true
-      ),
-      Child(
-        name: "detail",
-        kind: .token(choices: [.keyword(.safe), .keyword(.unsafe)]),
-        isOptional: true
-      ),
-      Child(
-        name: "rightParen",
-        kind: .token(choices: [.token(.rightParen)]),
-        isOptional: true
-      ),
-    ]
-  ),
-
-  Node(
-    kind: .closureCapture,
-    base: .syntax,
-    nameForDiagnostics: "closure capture",
-    traits: [
-      "WithTrailingComma"
-    ],
-    children: [
-      Child(
-        name: "specifier",
-        kind: .node(kind: .closureCaptureSpecifier),
-        isOptional: true
-      ),
-      Child(
-        name: "name",
-        kind: .token(choices: [.token(.identifier), .keyword(.self)])
-      ),
-      Child(
-        name: "initializer",
-        kind: .node(kind: .initializerClause),
-        isOptional: true
-      ),
-      Child(
-        name: "trailingComma",
-        kind: .token(choices: [.token(.comma)]),
-        isOptional: true
-      ),
-    ]
-  ),
-
-  Node(
-    kind: .closureCaptureClause,
-    base: .syntax,
-    nameForDiagnostics: "closure capture clause",
-    children: [
-      Child(
-        name: "leftSquare",
-        kind: .token(choices: [.token(.leftSquare)])
-      ),
-      Child(
-        name: "items",
-        kind: .collection(kind: .closureCaptureList, collectionElementName: "Item")
-      ),
-      Child(
-        name: "rightSquare",
-        kind: .token(choices: [.token(.rightSquare)])
-      ),
-    ]
-  ),
-
-  Node(
-    kind: .closureParameter,
-    base: .syntax,
-    nameForDiagnostics: "parameter",
-    parserFunction: "parseClosureParameter",
-    traits: ["WithTrailingComma", "WithAttributes", "WithModifiers"],
-    children: [
-      Child(
-        name: "attributes",
-        kind: .collection(kind: .attributeList, collectionElementName: "Attribute", defaultsToEmpty: true),
-        nameForDiagnostics: "attributes"
-      ),
-      Child(
-        name: "modifiers",
-        kind: .collection(kind: .declModifierList, collectionElementName: "Modifier", defaultsToEmpty: true),
-        nameForDiagnostics: "modifiers"
-      ),
-      Child(
-        name: "firstName",
-        kind: .token(choices: [.token(.identifier), .token(.wildcard)]),
-        documentation: "The label of this parameter that will be used when the closure is called."
-      ),
-      Child(
-        name: "secondName",
-        kind: .token(choices: [.token(.identifier), .token(.wildcard)]),
-        documentation:
-          "If this is specified, it is the name by which the parameter can be referenced inside the closure body. If it is `nil`, the closure parameter is referenced by the first name.",
-        isOptional: true
-      ),
-      Child(
-        name: "colon",
-        kind: .token(choices: [.token(.colon)]),
-        documentation: "The colon separating the parameter's name and type.",
-        isOptional: true
-      ),
-      Child(
-        name: "type",
-        kind: .node(kind: .type),
-        nameForDiagnostics: "type",
-        documentation: "The type of the parameter.",
-        isOptional: true
-      ),
-      Child(
-        name: "ellipsis",
-        kind: .token(choices: [.token(.ellipsis)]),
-        documentation: "If the parameter is variadic, `...` to indicate that.",
-        isOptional: true
-      ),
-      Child(
-        name: "trailingComma",
-        kind: .token(choices: [.token(.comma)]),
-        documentation: "If the parameter is followed by another parameter, the comma separating them.",
-        isOptional: true
-      ),
-    ]
-  ),
-
-  Node(
-    kind: .closureParameterList,
-    base: .syntaxCollection,
-    nameForDiagnostics: "parameter list",
-    elementChoices: [.closureParameter]
-  ),
-
-  Node(
-    kind: .closureParameterClause,
-    base: .syntax,
-    nameForDiagnostics: "parameter clause",
-    traits: [
-      "Parenthesized"
-    ],
-    children: [
-      Child(
-        name: "leftParen",
-        kind: .token(choices: [.token(.leftParen)]),
-        documentation: "The '(' to open the parameter clause."
-      ),
-      Child(
-        name: "parameters",
-        kind: .collection(kind: .closureParameterList, collectionElementName: "Parameter"),
-        nameForDiagnostics: "parameters",
-        documentation: "The actual parameters."
-      ),
-      Child(
-        name: "rightParen",
-        kind: .token(choices: [.token(.rightParen)]),
-        documentation: "The ')' to close the parameter clause."
-      ),
-    ],
-    childHistory: [
-      [
-        "parameters": .renamed(from: "parameterList")
-      ]
-    ]
-  ),
-
-  Node(
-    kind: .closureExpr,
+    kind: .stringLiteralExpr,
     base: .expr,
-    nameForDiagnostics: "closure",
-    traits: [
-      "Braced",
-      "WithStatements",
-    ],
+    nameForDiagnostics: "string literal",
+    documentation: "SANY: N_String.",
+    children: [
+      Child(
+        name: "literal",
+        kind: .token(choices: [.token(.stringLiteral)])
+      ),
+    ]
+  ),
+
+  Node(
+    kind: .numberLiteralExpr,
+    base: .expr,
+    nameForDiagnostics: "number literal",
+    documentation: "SANY: N_Number, including the `\\b`, `\\o` and `\\h` forms.",
+    children: [
+      Child(
+        name: "literal",
+        kind: .token(choices: [.token(.integerLiteral)])
+      ),
+    ]
+  ),
+
+  Node(
+    kind: .realLiteralExpr,
+    base: .expr,
+    nameForDiagnostics: "decimal literal",
+    documentation: "SANY: N_Real.",
+    children: [
+      Child(
+        name: "integerPart",
+        kind: .token(choices: [.token(.integerLiteral)])
+      ),
+      Child(
+        name: "period",
+        kind: .token(choices: [.token(.period)])
+      ),
+      Child(
+        name: "fractionPart",
+        kind: .token(choices: [.token(.integerLiteral)])
+      ),
+    ]
+  ),
+
+  Node(
+    kind: .parenExpr,
+    base: .expr,
+    nameForDiagnostics: "parenthesized expression",
+    documentation: "SANY: N_ParenExpr.",
+    traits: ["Parenthesized"],
+    children: [
+      Child(
+        name: "leftParen",
+        kind: .token(choices: [.token(.leftParen)])
+      ),
+      Child(
+        name: "expression",
+        kind: .node(kind: .expr)
+      ),
+      Child(
+        name: "rightParen",
+        kind: .token(choices: [.token(.rightParen)])
+      ),
+    ]
+  ),
+
+  Node(
+    kind: .setEnumerationExpr,
+    base: .expr,
+    nameForDiagnostics: "set",
+    documentation: "SANY: N_SetEnumerate.",
+    traits: ["Braced"],
     children: [
       Child(
         name: "leftBrace",
         kind: .token(choices: [.token(.leftBrace)])
       ),
       Child(
-        name: "signature",
-        kind: .node(kind: .closureSignature),
-        isOptional: true
-      ),
-      Child(
-        name: "statements",
-        kind: .collection(kind: .codeBlockItemList, collectionElementName: "Statement")
+        name: "elements",
+        kind: .collection(kind: .exprList, collectionElementName: "Element", defaultsToEmpty: true)
       ),
       Child(
         name: "rightBrace",
@@ -546,222 +355,210 @@ public let EXPR_NODES: [Node] = [
   ),
 
   Node(
-    kind: .closureShorthandParameterList,
-    base: .syntaxCollection,
-    nameForDiagnostics: nil,
-    documentation: """
-      A list of closure parameters that are not parenthesized and don't have type annotations.
-
-      If the closure parameters are parenthesized, they can also carry type annotations. 
-      In that case, the closure parameters are represented by ``ClosureParameterListSyntax``.
-
-      ### Examples
-
-      ```
-      let closure = { a, b in
-        return a + b
-      }
-      ```
-      """,
-    elementChoices: [.closureShorthandParameter]
-  ),
-
-  Node(
-    kind: .closureShorthandParameter,
-    base: .syntax,
-    nameForDiagnostics: "closure parameter",
-    traits: [
-      "WithTrailingComma"
-    ],
+    kind: .subsetOfExpr,
+    base: .expr,
+    nameForDiagnostics: "set filter",
+    documentation: "SANY: N_SubsetOf.",
+    traits: ["Braced"],
     children: [
       Child(
-        name: "name",
-        kind: .token(choices: [.token(.identifier), .token(.wildcard)]),
-        nameForDiagnostics: "name"
+        name: "leftBrace",
+        kind: .token(choices: [.token(.leftBrace)])
       ),
       Child(
-        name: "trailingComma",
-        kind: .token(choices: [.token(.comma)]),
-        isOptional: true
-      ),
-    ]
-  ),
-
-  Node(
-    kind: .closureSignature,
-    base: .syntax,
-    nameForDiagnostics: "closure signature",
-    traits: [
-      "WithAttributes"
-    ],
-    children: [
-      Child(
-        name: "attributes",
-        kind: .collection(kind: .attributeList, collectionElementName: "Attribute", defaultsToEmpty: true),
-        nameForDiagnostics: "attributes"
+        name: "binder",
+        kind: .nodeChoices(choices: [
+          Child(
+            name: "name",
+            kind: .token(choices: [.token(.identifier)])
+          ),
+          Child(
+            name: "tuple",
+            kind: .node(kind: .identifierTuple)
+          ),
+        ])
       ),
       Child(
-        name: "capture",
-        kind: .node(kind: .closureCaptureClause),
-        isOptional: true
+        name: "inOperator",
+        kind: .token(choices: [.token(.infixOperator)]),
+        documentation: "The `\\in` operator."
       ),
       Child(
-        name: "parameterClause",
-        kind: .nodeChoices(
-          choices: [
-            Child(
-              name: "simpleInput",
-              kind: .node(kind: .closureShorthandParameterList)
-            ),
-            Child(
-              name: "parameterClause",
-              kind: .node(kind: .closureParameterClause)
-            ),
-          ],
-          childHistory: [
-            [
-              "parameterClause": .renamed(from: "input")
-            ]
-          ]
-        ),
-        isOptional: true
-      ),
-      Child(
-        name: "effectSpecifiers",
-        kind: .node(kind: .typeEffectSpecifiers),
-        isOptional: true
-      ),
-      Child(
-        name: "returnClause",
-        kind: .node(kind: .returnClause),
-        isOptional: true
-      ),
-      Child(
-        name: "inKeyword",
-        kind: .token(choices: [.keyword(.in)])
-      ),
-    ],
-    childHistory: [
-      [
-        "parameterClause": .renamed(from: "input"),
-        "returnClause": .renamed(from: "output"),
-        "inKeyword": .renamed(from: "inTok"),
-      ]
-    ]
-  ),
-
-  Node(
-    kind: .declNameArgumentList,
-    base: .syntaxCollection,
-    nameForDiagnostics: nil,
-    elementChoices: [.declNameArgument]
-  ),
-
-  Node(
-    kind: .declNameArgument,
-    base: .syntax,
-    nameForDiagnostics: nil,
-    children: [
-      Child(
-        name: "name",
-        kind: .node(kind: .token)
-      ),
-      Child(
-        name: "colon",
-        kind: .token(choices: [.token(.colon)], requiresTrailingSpace: false)
-      ),
-    ]
-  ),
-
-  Node(
-    kind: .declNameArguments,
-    base: .syntax,
-    nameForDiagnostics: nil,
-    traits: [
-      "Parenthesized"
-    ],
-    children: [
-      Child(
-        name: "leftParen",
-        kind: .token(choices: [.token(.leftParen)])
-      ),
-      Child(
-        name: "arguments",
-        kind: .collection(kind: .declNameArgumentList, collectionElementName: "Argument")
-      ),
-      Child(
-        name: "rightParen",
-        kind: .token(choices: [.token(.rightParen)])
-      ),
-    ]
-  ),
-
-  Node(
-    kind: .dictionaryElementList,
-    base: .syntaxCollection,
-    nameForDiagnostics: nil,
-    elementChoices: [.dictionaryElement]
-  ),
-
-  Node(
-    kind: .dictionaryElement,
-    base: .syntax,
-    nameForDiagnostics: "dictionary element",
-    documentation: "An element inside a dictionary literal.",
-    traits: [
-      "WithTrailingComma"
-    ],
-    children: [
-      Child(
-        name: "key",
-        kind: .node(kind: .expr),
-        nameForDiagnostics: "key"
+        name: "domain",
+        kind: .node(kind: .expr)
       ),
       Child(
         name: "colon",
         kind: .token(choices: [.token(.colon)])
       ),
       Child(
+        name: "predicate",
+        kind: .node(kind: .expr)
+      ),
+      Child(
+        name: "rightBrace",
+        kind: .token(choices: [.token(.rightBrace)])
+      ),
+    ]
+  ),
+
+  Node(
+    kind: .setOfAllExpr,
+    base: .expr,
+    nameForDiagnostics: "set map",
+    documentation: "SANY: N_SetOfAll.",
+    traits: ["Braced"],
+    children: [
+      Child(
+        name: "leftBrace",
+        kind: .token(choices: [.token(.leftBrace)])
+      ),
+      Child(
+        name: "element",
+        kind: .node(kind: .expr)
+      ),
+      Child(
+        name: "colon",
+        kind: .token(choices: [.token(.colon)])
+      ),
+      Child(
+        name: "bounds",
+        kind: .collection(kind: .quantifierBoundList, collectionElementName: "Bound")
+      ),
+      Child(
+        name: "rightBrace",
+        kind: .token(choices: [.token(.rightBrace)])
+      ),
+    ]
+  ),
+
+  Node(
+    kind: .functionConstructorExpr,
+    base: .expr,
+    nameForDiagnostics: "function",
+    documentation: "SANY: N_FcnConst.",
+    children: [
+      Child(
+        name: "leftSquare",
+        kind: .token(choices: [.token(.leftSquare)])
+      ),
+      Child(
+        name: "bounds",
+        kind: .collection(kind: .quantifierBoundList, collectionElementName: "Bound")
+      ),
+      Child(
+        name: "mapsTo",
+        kind: .token(choices: [.token(.mapsTo)])
+      ),
+      Child(
+        name: "body",
+        kind: .node(kind: .expr)
+      ),
+      Child(
+        name: "rightSquare",
+        kind: .token(choices: [.token(.rightSquare)])
+      ),
+    ]
+  ),
+
+  Node(
+    kind: .functionSetExpr,
+    base: .expr,
+    nameForDiagnostics: "function set",
+    documentation: "SANY: N_SetOfFcns.",
+    children: [
+      Child(
+        name: "leftSquare",
+        kind: .token(choices: [.token(.leftSquare)])
+      ),
+      Child(
+        name: "domain",
+        kind: .node(kind: .expr)
+      ),
+      Child(
+        name: "arrow",
+        kind: .token(choices: [.token(.arrow)])
+      ),
+      Child(
+        name: "codomain",
+        kind: .node(kind: .expr)
+      ),
+      Child(
+        name: "rightSquare",
+        kind: .token(choices: [.token(.rightSquare)])
+      ),
+    ]
+  ),
+
+  Node(
+    kind: .recordConstructorExpr,
+    base: .expr,
+    nameForDiagnostics: "record",
+    documentation: "SANY: N_RcdConstructor.",
+    children: [
+      Child(
+        name: "leftSquare",
+        kind: .token(choices: [.token(.leftSquare)])
+      ),
+      Child(
+        name: "fields",
+        kind: .collection(kind: .recordFieldList, collectionElementName: "Field")
+      ),
+      Child(
+        name: "rightSquare",
+        kind: .token(choices: [.token(.rightSquare)])
+      ),
+    ]
+  ),
+
+  Node(
+    kind: .recordField,
+    base: .syntax,
+    nameForDiagnostics: "field",
+    documentation: "SANY: N_FieldVal.",
+    traits: ["WithTrailingComma"],
+    children: [
+      Child(
+        name: "name",
+        kind: .token(choices: [.token(.identifier)])
+      ),
+      Child(
+        name: "mapsTo",
+        kind: .token(choices: [.token(.mapsTo)])
+      ),
+      Child(
         name: "value",
-        kind: .node(kind: .expr),
-        nameForDiagnostics: "value"
+        kind: .node(kind: .expr)
       ),
       Child(
         name: "trailingComma",
         kind: .token(choices: [.token(.comma)]),
         isOptional: true
       ),
-    ],
-    childHistory: [
-      [
-        "key": .renamed(from: "keyExpression"),
-        "value": .renamed(from: "valueExpression"),
-      ]
     ]
   ),
 
   Node(
-    kind: .dictionaryExpr,
+    kind: .recordFieldList,
+    base: .syntaxCollection,
+    nameForDiagnostics: nil,
+    documentation: "The fields of a record.",
+    elementChoices: [.recordField]
+  ),
+
+  Node(
+    kind: .recordSetExpr,
     base: .expr,
-    nameForDiagnostics: "dictionary",
-    documentation: "A dictionary literal",
+    nameForDiagnostics: "record set",
+    documentation: "SANY: N_SetOfRcds.",
     children: [
       Child(
         name: "leftSquare",
         kind: .token(choices: [.token(.leftSquare)])
       ),
       Child(
-        name: "content",
-        kind: .nodeChoices(choices: [
-          Child(
-            name: "colon",
-            kind: .token(choices: [.token(.colon)], requiresTrailingSpace: false)
-          ),
-          Child(
-            name: "elements",
-            kind: .node(kind: .dictionaryElementList)
-          ),
-        ])
+        name: "fields",
+        kind: .collection(kind: .recordFieldSetList, collectionElementName: "Field")
       ),
       Child(
         name: "rightSquare",
@@ -771,1448 +568,202 @@ public let EXPR_NODES: [Node] = [
   ),
 
   Node(
-    kind: .discardAssignmentExpr,
-    base: .expr,
-    nameForDiagnostics: nil,
-    documentation: """
-      A `_` that discards a value inside an assignment.
-
-      ### Examples
-
-      ```swift
-      _ = 42
-      ``` 
-
-
-      ```swift
-      if case .foo(_) = myValue
-      ```
-      """,
-    children: [
-      Child(
-        name: "wildcard",
-        kind: .token(choices: [.token(.wildcard)])
-      )
-    ]
-  ),
-
-  Node(
-    kind: .doExpr,
-    base: .expr,
-    experimentalFeature: .doExpressions,
-    nameForDiagnostics: "'do' block",
-    documentation: """
-      A `do` block with one of more optional `catch` clauses.
-
-      This represents do blocks in both expression and statement postitions
-      (where the latter are wrapped in ExpressionStmtSyntax).
-
-      ### Examples
-
-      ```swift
-      do {
-        let x = 0
-        print(x)
-      }
-      ```
-
-      ```swift
-      let x = do {
-        try someThrowingFn()
-      } catch {
-        defaultValue
-      }
-      ```
-      """,
-    traits: [
-      "WithCodeBlock"
-    ],
-    children: [
-      Child(
-        name: "doKeyword",
-        kind: .token(choices: [.keyword(.do)])
-      ),
-      Child(
-        name: "body",
-        kind: .node(kind: .codeBlock),
-        nameForDiagnostics: "body"
-      ),
-      Child(
-        name: "catchClauses",
-        kind: .collection(kind: .catchClauseList, collectionElementName: "CatchClause", defaultsToEmpty: true)
-      ),
-    ]
-  ),
-
-  Node(
-    kind: .editorPlaceholderExpr,
-    base: .expr,
-    nameForDiagnostics: "editor placeholder",
-    documentation: """
-      - Warning: This ``EditorPlaceholderExprSyntax`` node is not generated by the parser anymore. Placeholders are represented by a ``DeclReferenceExprSyntax``.
-      """,
-    children: [
-      Child(
-        name: "placeholder",
-        kind: .token(choices: [.token(.identifier)])
-      )
-    ],
-    childHistory: [
-      [
-        "placeholder": .renamed(from: "identifier")
-      ]
-    ]
-  ),
-
-  Node(
-    kind: .exprList,
-    base: .syntaxCollection,
-    nameForDiagnostics: nil,
-    documentation: "A list of expressions connected by operators. This list is contained by a ``SequenceExprSyntax``.",
-    elementChoices: [.expr]
-  ),
-
-  Node(
-    kind: .expressionSegment,
+    kind: .recordFieldSet,
     base: .syntax,
-    nameForDiagnostics: nil,
-    documentation: """
-      An interpolated expression inside a string literal.
-
-      - SeeAlso: ``StringSegmentSyntax``
-      """,
-    traits: [
-      "Parenthesized"
-    ],
+    nameForDiagnostics: "field",
+    documentation: "SANY: N_FieldSet.",
+    traits: ["WithTrailingComma"],
     children: [
       Child(
-        name: "backslash",
-        kind: .token(choices: [.token(.backslash)])
+        name: "name",
+        kind: .token(choices: [.token(.identifier)])
       ),
       Child(
-        name: "pounds",
-        kind: .token(choices: [.token(.rawStringPoundDelimiter)]),
-        isOptional: true
+        name: "colon",
+        kind: .token(choices: [.token(.colon)])
       ),
       Child(
-        name: "leftParen",
-        kind: .token(choices: [.token(.leftParen)])
-      ),
-      Child(
-        name: "expressions",
-        kind: .collection(kind: .labeledExprList, collectionElementName: "Expression")
-      ),
-      Child(
-        name: "rightParen",
-        kind: .token(choices: [.token(.rightParen)])
-      ),
-    ],
-    childHistory: [
-      [
-        "pounds": .renamed(from: "delimiter")
-      ]
-    ]
-  ),
-
-  Node(
-    kind: .floatLiteralExpr,
-    base: .expr,
-    nameForDiagnostics: "floating literal",
-    children: [
-      Child(
-        name: "literal",
-        kind: .token(choices: [.token(.floatLiteral)])
-      )
-    ],
-    childHistory: [
-      [
-        "literal": .renamed(from: "floatingDigits")
-      ]
-    ]
-  ),
-
-  Node(
-    kind: .forceUnwrapExpr,
-    base: .expr,
-    nameForDiagnostics: "force unwrap",
-    children: [
-      Child(
-        name: "expression",
+        name: "domain",
         kind: .node(kind: .expr)
       ),
       Child(
-        name: "exclamationMark",
-        kind: .token(choices: [.token(.exclamationMark)])
+        name: "trailingComma",
+        kind: .token(choices: [.token(.comma)]),
+        isOptional: true
       ),
     ]
   ),
 
   Node(
-    kind: .functionCallExpr,
+    kind: .recordFieldSetList,
+    base: .syntaxCollection,
+    nameForDiagnostics: nil,
+    documentation: "The fields of a record set.",
+    elementChoices: [.recordFieldSet]
+  ),
+
+  Node(
+    kind: .functionApplicationExpr,
     base: .expr,
-    nameForDiagnostics: "function call",
+    nameForDiagnostics: "function application",
+    documentation: "SANY: N_FcnAppl.",
     children: [
       Child(
-        name: "calledExpression",
-        kind: .node(kind: .expr),
-        nameForDiagnostics: "called expression"
+        name: "function",
+        kind: .node(kind: .expr)
       ),
       Child(
-        name: "leftParen",
-        kind: .token(choices: [.token(.leftParen)]),
-        isOptional: true,
-        providesDefaultInitialization: false
+        name: "leftSquare",
+        kind: .token(choices: [.token(.leftSquare)])
       ),
       Child(
         name: "arguments",
-        kind: .collection(kind: .labeledExprList, collectionElementName: "Argument"),
-        nameForDiagnostics: "arguments"
+        kind: .collection(kind: .exprList, collectionElementName: "Argument")
       ),
       Child(
-        name: "rightParen",
-        kind: .token(choices: [.token(.rightParen)]),
-        isOptional: true,
-        providesDefaultInitialization: false
-      ),
-      Child(
-        name: "trailingClosure",
-        kind: .node(kind: .closureExpr),
-        nameForDiagnostics: "trailing closure",
-        isOptional: true
-      ),
-      Child(
-        name: "additionalTrailingClosures",
-        kind: .collection(
-          kind: .multipleTrailingClosureElementList,
-          collectionElementName: "AdditionalTrailingClosure",
-          defaultsToEmpty: true
-        ),
-        nameForDiagnostics: "trailing closures"
-      ),
-    ],
-    childHistory: [
-      [
-        "arguments": .renamed(from: "argumentList")
-      ]
-    ]
-  ),
-
-  Node(
-    kind: .declReferenceExpr,
-    base: .expr,
-    nameForDiagnostics: nil,
-    children: [
-      Child(
-        name: "moduleSelector",
-        kind: .node(kind: .moduleSelector),
-        isOptional: true
-      ),
-      Child(
-        name: "baseName",
-        kind: .token(choices: [
-          .token(.identifier),
-          .keyword(.self),
-          .keyword(.Self),
-          .keyword(.`init`),
-          .keyword(.`deinit`),
-          .keyword(.`subscript`),
-          .token(.dollarIdentifier),
-          .token(.binaryOperator),
-          .token(.integerLiteral),
-        ])
-      ),
-      Child(
-        name: "argumentNames",
-        kind: .node(kind: .declNameArguments),
-        isOptional: true
-      ),
-    ],
-    childHistory: [
-      [
-        "moduleSelector": .introduced
-      ],
-      [
-        "baseName": .renamed(from: "identifier"),
-        "argumentNames": .renamed(from: "declNameArguments"),
-      ],
-    ]
-  ),
-
-  Node(
-    kind: .ifExpr,
-    base: .expr,
-    nameForDiagnostics: "'if' statement",
-    traits: [
-      "WithCodeBlock"
-    ],
-    children: [
-      Child(
-        name: "ifKeyword",
-        kind: .token(choices: [.keyword(.if)])
-      ),
-      Child(
-        name: "conditions",
-        kind: .collection(kind: .conditionElementList, collectionElementName: "Condition")
-      ),
-      Child(
-        name: "body",
-        kind: .node(kind: .codeBlock),
-        nameForDiagnostics: "body"
-      ),
-      Child(
-        name: "elseKeyword",
-        kind: .token(choices: [.keyword(.else)]),
-        isOptional: true
-      ),
-      Child(
-        name: "elseBody",
-        kind: .nodeChoices(choices: [
-          Child(
-            name: "ifExpr",
-            kind: .node(kind: .ifExpr)
-          ),
-          Child(
-            name: "codeBlock",
-            kind: .node(kind: .codeBlock)
-          ),
-        ]),
-        nameForDiagnostics: "else body",
-        isOptional: true
+        name: "rightSquare",
+        kind: .token(choices: [.token(.rightSquare)])
       ),
     ]
   ),
 
   Node(
-    kind: .inOutExpr,
+    kind: .exceptExpr,
     base: .expr,
-    nameForDiagnostics: "inout expression",
-    documentation: "An expression prefixed with `&` to pass an argument to an `inout` parameter.",
+    nameForDiagnostics: "EXCEPT",
+    documentation: "SANY: N_Except.",
     children: [
       Child(
-        name: "ampersand",
-        kind: .token(choices: [.token(.prefixAmpersand)])
+        name: "leftSquare",
+        kind: .token(choices: [.token(.leftSquare)])
       ),
       Child(
-        name: "expression",
-        kind: .node(kind: .expr)
-      ),
-    ]
-  ),
-
-  Node(
-    kind: .infixOperatorExpr,
-    base: .expr,
-    nameForDiagnostics: nil,
-    documentation: """
-      An infix operator call like `1 + 2`.
-
-      - Note: This node is only generated after operators are folded using the `SwiftOperators` library. 
-        Beforehand, the parser does not know the precedences of operators and thus the operator is just
-        a ``BinaryOperatorExprSyntax`` in a ``SequenceExprSyntax``.
-      """,
-    children: [
-      Child(
-        name: "leftOperand",
+        name: "base",
         kind: .node(kind: .expr)
       ),
       Child(
-        name: "operator",
-        kind: .node(kind: .expr)
+        name: "exceptKeyword",
+        kind: .token(choices: [.keyword(.EXCEPT)])
       ),
       Child(
-        name: "rightOperand",
-        kind: .node(kind: .expr)
+        name: "updates",
+        kind: .collection(kind: .exceptSpecList, collectionElementName: "Update")
       ),
-    ],
-    childHistory: [
-      [
-        "operator": .renamed(from: "operatorOperand")
-      ]
+      Child(
+        name: "rightSquare",
+        kind: .token(choices: [.token(.rightSquare)])
+      ),
     ]
   ),
 
   Node(
-    kind: .integerLiteralExpr,
-    base: .expr,
-    nameForDiagnostics: "integer literal",
-    children: [
-      Child(
-        name: "literal",
-        kind: .token(choices: [.token(.integerLiteral)])
-      )
-    ],
-    childHistory: [
-      [
-        "literal": .renamed(from: "digits")
-      ]
-    ]
-  ),
-
-  Node(
-    kind: .isExpr,
-    base: .expr,
-    nameForDiagnostics: "'is'",
-    documentation: """
-      Checks if an expression is of a given type.
-
-      An example of an `is` expression is
-
-      ```swift
-      value is Double
-      ```
-
-      - Note: This node is only generated after operators are folded using the `SwiftOperators` library. 
-        Beforehand, the parser does not know the precedences of operators and thus represents `is` by an `UnresolvedIsExpr`.
-      """,
-    children: [
-      Child(
-        name: "expression",
-        kind: .node(kind: .expr),
-        documentation: "The expression which will be checked to determine whether it can be cast to a specific type."
-      ),
-      Child(
-        name: "isKeyword",
-        kind: .token(choices: [.keyword(.is)]),
-        documentation: "The `is` keyword for this expression."
-      ),
-      Child(
-        name: "type",
-        kind: .node(kind: .type),
-        documentation:
-          "The type against which the expression will be checked to see if the expression can be cast to it."
-      ),
-    ],
-    childHistory: [
-      [
-        "isKeyword": .renamed(from: "isTok"),
-        "type": .renamed(from: "typeName"),
-      ]
-    ]
-  ),
-
-  Node(
-    kind: .keyPathComponentList,
-    base: .syntaxCollection,
-    nameForDiagnostics: nil,
-    documentation: "The components of a key path",
-    elementChoices: [.keyPathComponent]
-  ),
-
-  Node(
-    kind: .keyPathComponent,
+    kind: .exceptSpec,
     base: .syntax,
-    nameForDiagnostics: "key path component",
-    documentation: "A single key path component",
+    nameForDiagnostics: "EXCEPT update",
+    documentation: "SANY: N_ExceptSpec.",
+    traits: ["WithTrailingComma"],
     children: [
       Child(
-        name: "period",
-        kind: .token(choices: [.token(.period)]),
-        isOptional: true
-      ),
-      Child(
-        name: "component",
-        kind: .nodeChoices(choices: [
-          Child(
-            name: "property",
-            kind: .node(kind: .keyPathPropertyComponent)
-          ),
-          Child(
-            name: "method",
-            kind: .node(kind: .keyPathMethodComponent),
-            experimentalFeature: .keypathWithMethodMembers
-          ),
-          Child(
-            name: "subscript",
-            kind: .node(kind: .keyPathSubscriptComponent)
-          ),
-          Child(
-            name: "optional",
-            kind: .node(kind: .keyPathOptionalComponent)
-          ),
-        ])
-      ),
-    ]
-  ),
-
-  Node(
-    kind: .keyPathExpr,
-    base: .expr,
-    nameForDiagnostics: "key path",
-    documentation: #"""
-      A key path.
-
-      ### Examples
-
-      ```swift
-      \a.b[2].a
-      ```
-      """#,
-    children: [
-      Child(
-        name: "backslash",
-        kind: .token(choices: [.token(.backslash)])
-      ),
-      Child(
-        name: "root",
-        kind: .node(kind: .type),
-        nameForDiagnostics: "root",
-        isOptional: true
+        name: "bang",
+        kind: .token(choices: [.token(.bang)])
       ),
       Child(
         name: "components",
-        kind: .collection(kind: .keyPathComponentList, collectionElementName: "KeyPathComponent")
+        kind: .collection(kind: .exceptComponentList, collectionElementName: "Component")
+      ),
+      Child(
+        name: "equal",
+        kind: .token(choices: [.token(.infixOperator)]),
+        documentation: "The `=` operator."
+      ),
+      Child(
+        name: "value",
+        kind: .node(kind: .expr)
+      ),
+      Child(
+        name: "trailingComma",
+        kind: .token(choices: [.token(.comma)]),
+        isOptional: true
       ),
     ]
   ),
 
   Node(
-    kind: .keyPathOptionalComponent,
+    kind: .exceptSpecList,
+    base: .syntaxCollection,
+    nameForDiagnostics: nil,
+    documentation: "The updates of an EXCEPT.",
+    elementChoices: [.exceptSpec]
+  ),
+
+  Node(
+    kind: .exceptFieldComponent,
     base: .syntax,
-    nameForDiagnostics: "key path optional component",
-    documentation: "A key path component like `?` or `!`.",
+    nameForDiagnostics: nil,
+    documentation: "SANY: N_ExceptComponent with `.field`.",
     children: [
-      Child(
-        name: "questionOrExclamationMark",
-        kind: .token(choices: [.token(.postfixQuestionMark), .token(.exclamationMark)])
-      )
-    ]
-  ),
-
-  Node(
-    kind: .keyPathPropertyComponent,
-    base: .syntax,
-    nameForDiagnostics: "key path property component",
-    documentation: "A key path component like `.property` or `.1`.",
-    children: [
-      Child(
-        name: "declName",
-        kind: .node(kind: .declReferenceExpr)
-      ),
-      Child(
-        name: "genericArgumentClause",
-        kind: .node(kind: .genericArgumentClause),
-        isOptional: true
-      ),
-    ]
-  ),
-
-  Node(
-    kind: .keyPathSubscriptComponent,
-    base: .syntax,
-    nameForDiagnostics: "key path subscript component",
-    documentation: "A key path component like `.[17]`",
-    children: [
-      Child(
-        name: "leftSquare",
-        kind: .token(choices: [.token(.leftSquare)])
-      ),
-      Child(
-        name: "arguments",
-        kind: .collection(kind: .labeledExprList, collectionElementName: "Argument"),
-        nameForDiagnostics: "arguments"
-      ),
-      Child(
-        name: "rightSquare",
-        kind: .token(choices: [.token(.rightSquare)])
-      ),
-    ],
-    childHistory: [
-      [
-        "leftSquare": .renamed(from: "leftBracket"),
-        "arguments": .renamed(from: "argumentList"),
-        "rightSquare": .renamed(from: "rightBracket"),
-      ]
-    ]
-  ),
-
-  Node(
-    kind: .keyPathMethodComponent,
-    base: .syntax,
-    experimentalFeature: .keypathWithMethodMembers,
-    nameForDiagnostics: "key path method component",
-    documentation: "A key path component like `.method()`, `.method(10)`, or `.method(val: 10)`.",
-    children: [
-      Child(
-        name: "declName",
-        kind: .node(kind: .declReferenceExpr)
-      ),
-      Child(
-        name: "leftParen",
-        kind: .token(choices: [.token(.leftParen)])
-      ),
-      Child(
-        name: "arguments",
-        kind: .collection(kind: .labeledExprList, collectionElementName: "Argument"),
-        nameForDiagnostics: "arguments"
-      ),
-      Child(
-        name: "rightParen",
-        kind: .token(choices: [.token(.rightParen)])
-      ),
-    ]
-  ),
-
-  Node(
-    kind: .macroExpansionExpr,
-    base: .expr,
-    nameForDiagnostics: "macro expansion",
-    documentation: "The expansion of a freestanding macro in a position that expects an expression.",
-    traits: [
-      "FreestandingMacroExpansion"
-    ],
-    children: [
-      Child(
-        name: "pound",
-        kind: .token(choices: [.token(.pound)]),
-        documentation: "The `#` sign."
-      ),
-      Child(
-        name: "moduleSelector",
-        kind: .node(kind: .moduleSelector),
-        isOptional: true
-      ),
-      Child(
-        name: "macroName",
-        kind: .token(choices: [.token(.identifier)])
-      ),
-      Child(
-        name: "genericArgumentClause",
-        kind: .node(kind: .genericArgumentClause),
-        isOptional: true
-      ),
-      Child(
-        name: "leftParen",
-        kind: .token(choices: [.token(.leftParen)]),
-        isOptional: true
-      ),
-      Child(
-        name: "arguments",
-        kind: .collection(kind: .labeledExprList, collectionElementName: "Argument")
-      ),
-      Child(
-        name: "rightParen",
-        kind: .token(choices: [.token(.rightParen)]),
-        isOptional: true
-      ),
-      Child(
-        name: "trailingClosure",
-        kind: .node(kind: .closureExpr),
-        isOptional: true
-      ),
-      Child(
-        name: "additionalTrailingClosures",
-        kind: .collection(
-          kind: .multipleTrailingClosureElementList,
-          collectionElementName: "AdditionalTrailingClosure",
-          defaultsToEmpty: true
-        )
-      ),
-    ],
-    childHistory: [
-      [
-        "moduleSelector": .introduced
-      ],
-      [
-        "pound": .renamed(from: "poundToken"),
-        "macroName": .renamed(from: "macro"),
-        "genericArgumentClause": .renamed(from: "genericArguments"),
-        "arguments": .renamed(from: "argumentList"),
-      ],
-    ]
-  ),
-
-  Node(
-    kind: .memberAccessExpr,
-    base: .expr,
-    nameForDiagnostics: "member access",
-    documentation: "An expression that access a member like a function or a property.",
-    children: [
-      Child(
-        name: "base",
-        kind: .node(kind: .expr),
-        nameForDiagnostics: "base",
-        documentation: "The base of the member access, optionally specified.",
-        isOptional: true
-      ),
       Child(
         name: "period",
         kind: .token(choices: [.token(.period)])
       ),
       Child(
-        name: "declName",
-        kind: .node(kind: .declReferenceExpr),
-        nameForDiagnostics: "name",
-        documentation: "The name of the referenced function or a property."
-      ),
-    ],
-    childHistory: [
-      [
-        "period": .renamed(from: "dot")
-      ]
-    ]
-  ),
-
-  Node(
-    kind: .consumeExpr,
-    base: .expr,
-    nameForDiagnostics: "'consume' expression",
-    children: [
-      Child(
-        name: "consumeKeyword",
-        kind: .token(choices: [.keyword(._move), .keyword(.consume)])
-      ),
-      Child(
-        name: "expression",
-        kind: .node(kind: .expr)
-      ),
-    ],
-    childHistory: [
-      [
-        "consumeKeyword": .renamed(from: "moveKeyword")
-      ]
-    ]
-  ),
-
-  Node(
-    kind: .copyExpr,
-    base: .expr,
-    nameForDiagnostics: "'copy' expression",
-    children: [
-      Child(
-        name: "copyKeyword",
-        kind: .token(choices: [.keyword(.copy)])
-      ),
-      Child(
-        name: "expression",
-        kind: .node(kind: .expr)
+        name: "field",
+        kind: .token(choices: [.token(.identifier)])
       ),
     ]
   ),
 
   Node(
-    kind: .multipleTrailingClosureElementList,
-    base: .syntaxCollection,
-    nameForDiagnostics: nil,
-    elementChoices: [.multipleTrailingClosureElement]
-  ),
-
-  Node(
-    kind: .multipleTrailingClosureElement,
-    base: .syntax,
-    nameForDiagnostics: "trailing closure",
-    children: [
-      Child(
-        name: "label",
-        kind: .token(choices: [.token(.identifier), .token(.wildcard)]),
-        nameForDiagnostics: "label"
-      ),
-      Child(
-        name: "colon",
-        kind: .token(choices: [.token(.colon)])
-      ),
-      Child(
-        name: "closure",
-        kind: .node(kind: .closureExpr)
-      ),
-    ]
-  ),
-
-  Node(
-    kind: .nilLiteralExpr,
-    base: .expr,
-    nameForDiagnostics: nil,
-    children: [
-      Child(
-        name: "nilKeyword",
-        kind: .token(choices: [.keyword(.nil)])
-      )
-    ]
-  ),
-
-  Node(
-    kind: .optionalChainingExpr,
-    base: .expr,
-    nameForDiagnostics: "optional chaining",
-    children: [
-      Child(
-        name: "expression",
-        kind: .node(kind: .expr)
-      ),
-      Child(
-        name: "questionMark",
-        kind: .token(choices: [.token(.postfixQuestionMark)])
-      ),
-    ]
-  ),
-
-  Node(
-    kind: .packElementExpr,
-    base: .expr,
-    nameForDiagnostics: nil,
-    documentation: "A pack element expression spelled with `each`.",
-    children: [
-      Child(
-        name: "eachKeyword",
-        kind: .token(choices: [.keyword(.each)])
-      ),
-      Child(
-        name: "pack",
-        kind: .node(kind: .expr)
-      ),
-    ],
-    childHistory: [
-      [
-        "pack": .renamed(from: "packRefExpr")
-      ]
-    ]
-  ),
-
-  Node(
-    kind: .packExpansionExpr,
-    base: .expr,
-    nameForDiagnostics: nil,
-    documentation: "A pack expansion expression spelled with `repeat`.",
-    children: [
-      Child(
-        name: "repeatKeyword",
-        kind: .token(choices: [.keyword(.repeat)])
-      ),
-      Child(
-        name: "repetitionPattern",
-        kind: .node(kind: .expr)
-      ),
-    ],
-    childHistory: [
-      [
-        "repetitionPattern": .renamed(from: "patternExpr")
-      ]
-    ]
-  ),
-
-  Node(
-    kind: .postfixIfConfigExpr,
-    base: .expr,
-    nameForDiagnostics: nil,
-    children: [
-      Child(
-        name: "base",
-        kind: .node(kind: .expr),
-        isOptional: true
-      ),
-      Child(
-        name: "config",
-        kind: .node(kind: .ifConfigDecl)
-      ),
-    ]
-  ),
-
-  Node(
-    kind: .postfixOperatorExpr,
-    base: .expr,
-    nameForDiagnostics: "postfix expression",
-    children: [
-      Child(
-        name: "expression",
-        kind: .node(kind: .expr)
-      ),
-      Child(
-        name: "operator",
-        kind: .token(choices: [.token(.postfixOperator)])
-      ),
-    ],
-    childHistory: [
-      [
-        "operator": .renamed(from: "operatorToken")
-      ]
-    ]
-  ),
-
-  Node(
-    kind: .prefixOperatorExpr,
-    base: .expr,
-    nameForDiagnostics: "operator",
-    documentation: """
-      A prefix operator applied to a value.
-
-      ### Examples
-
-      ```swift
-      -x
-      ```
-
-      ```swift
-      !true
-      ```
-      """,
-    children: [
-      Child(
-        name: "operator",
-        kind: .token(choices: [.token(.prefixOperator)])
-      ),
-      Child(
-        name: "expression",
-        kind: .node(kind: .expr)
-      ),
-    ],
-    childHistory: [
-      [
-        "operator": .renamed(from: "operatorToken"),
-        "expression": .renamed(from: "postfixExpression"),
-      ]
-    ]
-  ),
-
-  Node(
-    kind: .regexLiteralExpr,
-    base: .expr,
-    nameForDiagnostics: "regex literal",
-    children: [
-      Child(
-        name: "openingPounds",
-        kind: .token(choices: [.token(.regexPoundDelimiter)]),
-        isOptional: true
-      ),
-      Child(
-        name: "openingSlash",
-        kind: .token(choices: [.token(.regexSlash)])
-      ),
-      Child(
-        name: "regex",
-        kind: .token(choices: [.token(.regexLiteralPattern)])
-      ),
-      Child(
-        name: "closingSlash",
-        kind: .token(choices: [.token(.regexSlash)])
-      ),
-      Child(
-        name: "closingPounds",
-        kind: .token(choices: [.token(.regexPoundDelimiter)]),
-        isOptional: true
-      ),
-    ],
-    childHistory: [
-      [
-        "openingSlash": .renamed(from: "openSlash"),
-        "regex": .renamed(from: "regexPattern"),
-        "closingSlash": .renamed(from: "closeSlash"),
-      ]
-    ]
-  ),
-
-  Node(
-    kind: .sequenceExpr,
-    base: .expr,
-    nameForDiagnostics: nil,
-    documentation: """
-      A flat list of expressions before operator folding using the `SwiftOperators` library.
-
-      ### Examples
-
-      ```swift
-      1 + 2 + 3
-      ```
-      """,
-    children: [
-      Child(
-        name: "elements",
-        kind: .collection(kind: .exprList, collectionElementName: "Element")
-      )
-    ]
-  ),
-
-  Node(
-    kind: .genericSpecializationExpr,
-    base: .expr,
-    nameForDiagnostics: nil,
-    children: [
-      Child(
-        name: "expression",
-        kind: .node(kind: .expr)
-      ),
-      Child(
-        name: "genericArgumentClause",
-        kind: .node(kind: .genericArgumentClause)
-      ),
-    ]
-  ),
-
-  Node(
-    kind: .stringLiteralExpr,
-    base: .expr,
-    nameForDiagnostics: "string literal",
-    documentation: #"""
-      A string literal.
-
-      ### Examples
-
-      ```swift
-      "Hello \(userName())!"
-      ```
-      """#,
-    children: [
-      Child(
-        name: "openingPounds",
-        kind: .token(choices: [.token(.rawStringPoundDelimiter)]),
-        isOptional: true
-      ),
-      Child(
-        name: "openingQuote",
-        kind: .token(choices: [.token(.stringQuote), .token(.multilineStringQuote), .token(.singleQuote)])
-      ),
-      Child(
-        name: "segments",
-        kind: .collection(kind: .stringLiteralSegmentList, collectionElementName: "Segment")
-      ),
-      Child(
-        name: "closingQuote",
-        kind: .token(choices: [.token(.stringQuote), .token(.multilineStringQuote), .token(.singleQuote)])
-      ),
-      Child(
-        name: "closingPounds",
-        kind: .token(choices: [.token(.rawStringPoundDelimiter)]),
-        isOptional: true
-      ),
-    ],
-    childHistory: [
-      [
-        "openingPounds": .renamed(from: "openDelimiter"),
-        "openingQuote": .renamed(from: "openQuote"),
-        "closingQuote": .renamed(from: "closeQuote"),
-        "closingPounds": .renamed(from: "closeDelimiter"),
-      ]
-    ]
-  ),
-
-  Node(
-    kind: .stringLiteralSegmentList,
-    base: .syntaxCollection,
-    nameForDiagnostics: nil,
-    elementChoices: [.stringSegment, .expressionSegment]
-  ),
-
-  Node(
-    kind: .simpleStringLiteralExpr,
-    base: .expr,
-    nameForDiagnostics: "simple string literal",
-    documentation: "A simple string that can’t contain string interpolation and cannot have raw string delimiters.",
-    children: [
-      Child(
-        name: "openingQuote",
-        kind: .token(choices: [.token(.stringQuote), .token(.multilineStringQuote)]),
-        documentation: "Open quote for the string literal"
-      ),
-      Child(
-        name: "segments",
-        kind: .collection(kind: .simpleStringLiteralSegmentList, collectionElementName: "Segment"),
-        documentation: "String content"
-      ),
-      Child(
-        name: "closingQuote",
-        kind: .token(choices: [.token(.stringQuote), .token(.multilineStringQuote)]),
-        documentation: "Close quote for the string literal"
-      ),
-    ]
-  ),
-
-  Node(
-    kind: .simpleStringLiteralSegmentList,
-    base: .syntaxCollection,
-    nameForDiagnostics: nil,
-    documentation: "String literal segments that only can contain non string interpolated or extended escaped strings",
-    elementChoices: [.stringSegment]
-  ),
-
-  Node(
-    kind: .stringSegment,
+    kind: .exceptIndexComponent,
     base: .syntax,
     nameForDiagnostics: nil,
-    documentation: """
-      A literal segment inside a string segment.
-
-      - SeeAlso: ``ExpressionSegmentSyntax``
-      """,
+    documentation: "SANY: N_ExceptComponent with `[index]`.",
     children: [
-      Child(
-        name: "content",
-        kind: .token(choices: [.token(.stringSegment)])
-      )
-    ]
-  ),
-
-  Node(
-    kind: .subscriptCallExpr,
-    base: .expr,
-    nameForDiagnostics: "subscript",
-    children: [
-      Child(
-        name: "calledExpression",
-        kind: .node(kind: .expr),
-        nameForDiagnostics: "called expression"
-      ),
       Child(
         name: "leftSquare",
         kind: .token(choices: [.token(.leftSquare)])
       ),
       Child(
-        name: "arguments",
-        kind: .collection(kind: .labeledExprList, collectionElementName: "Argument"),
-        nameForDiagnostics: "arguments"
+        name: "indices",
+        kind: .collection(kind: .exprList, collectionElementName: "Index")
       ),
       Child(
         name: "rightSquare",
         kind: .token(choices: [.token(.rightSquare)])
       ),
-      Child(
-        name: "trailingClosure",
-        kind: .node(kind: .closureExpr),
-        nameForDiagnostics: "trailing closure",
-        isOptional: true
-      ),
-      Child(
-        name: "additionalTrailingClosures",
-        kind: .collection(
-          kind: .multipleTrailingClosureElementList,
-          collectionElementName: "AdditionalTrailingClosure",
-          defaultsToEmpty: true
-        ),
-        nameForDiagnostics: "trailing closures"
-      ),
-    ],
-    childHistory: [
-      [
-        "leftSquare": .renamed(from: "leftBracket"),
-        "arguments": .renamed(from: "argumentList"),
-        "rightSquare": .renamed(from: "rightBracket"),
-      ]
     ]
   ),
 
   Node(
-    kind: .superExpr,
-    base: .expr,
-    nameForDiagnostics: nil,
-    children: [
-      Child(
-        name: "superKeyword",
-        kind: .token(choices: [.keyword(.super)])
-      )
-    ]
-  ),
-
-  Node(
-    kind: .switchCaseLabel,
-    base: .syntax,
-    nameForDiagnostics: nil,
-    documentation: """
-      A label that introduces one or more cases in a switch statement.
-
-      Written as:
-      ```swift
-      case <items>:
-      ```
-
-      ### Examples
-
-      ```swift
-      case 1:
-      ```
-
-      ```swift
-      case 1, 2, 3:
-      ```
-      """,
-    children: [
-      Child(
-        name: "caseKeyword",
-        kind: .token(choices: [.keyword(.case)])
-      ),
-      Child(
-        name: "caseItems",
-        kind: .collection(kind: .switchCaseItemList, collectionElementName: "CaseItem")
-      ),
-      Child(
-        name: "colon",
-        kind: .token(choices: [.token(.colon)], requiresTrailingSpace: false)
-      ),
-    ]
-  ),
-
-  Node(
-    kind: .switchCaseList,
+    kind: .exceptComponentList,
     base: .syntaxCollection,
     nameForDiagnostics: nil,
-    elementChoices: [.switchCase, .ifConfigDecl]
+    documentation: "SANY: the N_ExceptComponent path of an update.",
+    elementChoices: [.exceptFieldComponent, .exceptIndexComponent]
   ),
 
   Node(
-    kind: .switchCase,
-    base: .syntax,
-    nameForDiagnostics: "switch case",
-    documentation: """
-      A single case within a `switch` statement.
-
-      A switch case consists of a label (`case` or `default`),
-      an optional `@unknown` attribute, and the statements
-      that are executed when the case is matched.
-
-      ### Examples
-
-      ```swift
-      case 1:
-        print("one")
-      ```
-
-      ```swift
-      default:
-        print("other")
-      ```
-      """,
-    parserFunction: "parseSwitchCase",
-    traits: ["WithStatements"],
-    children: [
-      Child(
-        name: "attribute",
-        kind: .node(kind: .attribute),
-        documentation: "The `@unknown` attribute of a default label, if present.",
-        isOptional: true
-      ),
-      Child(
-        name: "label",
-        kind: .nodeChoices(choices: [
-          Child(
-            name: "default",
-            kind: .node(kind: .switchDefaultLabel)
-          ),
-          Child(
-            name: "case",
-            kind: .node(kind: .switchCaseLabel)
-          ),
-        ]),
-        nameForDiagnostics: "label"
-      ),
-      Child(
-        name: "statements",
-        kind: .collection(kind: .codeBlockItemList, collectionElementName: "Statement")
-      ),
-    ],
-    childHistory: [
-      [
-        "attribute": .renamed(from: "unknownAttr")
-      ]
-    ]
-  ),
-
-  Node(
-    kind: .switchDefaultLabel,
-    base: .syntax,
-    nameForDiagnostics: nil,
-    documentation: """
-      The default label is executed when none of the `case` patterns
-      match the value being switched over.
-
-      Written as:
-      ```swift
-      default:
-      ```
-      """,
-    children: [
-      Child(
-        name: "defaultKeyword",
-        kind: .token(choices: [.keyword(.default)])
-      ),
-      Child(
-        name: "colon",
-        kind: .token(choices: [.token(.colon)], requiresTrailingSpace: false)
-      ),
-    ]
-  ),
-
-  Node(
-    kind: .switchExpr,
+    kind: .actionExpr,
     base: .expr,
-    nameForDiagnostics: "'switch' statement",
-    documentation: """
-      A `switch` expression.
-
-      ### Examples
-
-      This represents the switch expression in
-
-      ```swift
-      switch self.foo {
-      }
-      ```
-
-      A switch expression may be declared without any cases.
-      """,
-    traits: [
-      "Braced"
-    ],
+    nameForDiagnostics: "action",
+    documentation: "SANY: N_ActionExpr: `[A]_v` or `<<A>>_v`.",
     children: [
       Child(
-        name: "switchKeyword",
-        kind: .token(choices: [.keyword(.switch)]),
-        documentation: "The `switch` keyword."
+        name: "leftDelimiter",
+        kind: .token(choices: [.token(.leftSquare), .token(.leftAngle)])
       ),
       Child(
-        name: "subject",
-        kind: .node(kind: .expr),
-        documentation: "The expression to switch over."
+        name: "actions",
+        kind: .collection(kind: .exprList, collectionElementName: "Action"),
+        documentation: "Exactly one in the `[A]_v` form. SANY's grammar accepts a list in the `<<A>>_v` form."
       ),
       Child(
-        name: "leftBrace",
-        kind: .token(choices: [.token(.leftBrace)]),
-        documentation: "The brace introducing the switch body."
+        name: "rightDelimiter",
+        kind: .token(choices: [.token(.rightSquareUnderscore), .token(.rightAngleUnderscore)])
       ),
       Child(
-        name: "cases",
-        kind: .collection(kind: .switchCaseList, collectionElementName: "Case"),
-        documentation: "The switch's body that contains all possible cases."
-      ),
-      Child(
-        name: "rightBrace",
-        kind: .token(choices: [.token(.rightBrace)]),
-        documentation: "The brace closing the switch body."
-      ),
-    ],
-    childHistory: [
-      [
-        "subject": .renamed(from: "expression")
-      ]
-    ]
-  ),
-
-  Node(
-    kind: .ternaryExpr,
-    base: .expr,
-    nameForDiagnostics: "ternary expression",
-    documentation: """
-      The ternary operator with operator precedences resolved.
-
-      ### Examples 
-
-      ```swift
-      a ? 1 : 0
-      ```
-
-      - Note: This node is only generated after operators are folded using the `SwiftOperators` library. 
-        Beforehand, the parser does not know the precedences of operators and thus represents the `?` and `:` by an ``UnresolvedTernaryExprSyntax``.
-      """,
-    children: [
-      Child(
-        name: "condition",
-        kind: .node(kind: .expr),
-        nameForDiagnostics: "condition"
-      ),
-      Child(
-        name: "questionMark",
-        kind: .token(choices: [.token(.infixQuestionMark)])
-      ),
-      Child(
-        name: "thenExpression",
-        kind: .node(kind: .expr),
-        nameForDiagnostics: "first choice"
-      ),
-      Child(
-        name: "colon",
-        kind: .token(choices: [.token(.colon)])
-      ),
-      Child(
-        name: "elseExpression",
-        kind: .node(kind: .expr),
-        nameForDiagnostics: "second choice"
-      ),
-    ],
-    childHistory: [
-      [
-        "condition": .renamed(from: "conditionExpression"),
-        "thenExpression": .renamed(from: "firstChoice"),
-        "colon": .renamed(from: "colonMark"),
-        "elseExpression": .renamed(from: "secondChoice"),
-      ]
-    ]
-  ),
-
-  Node(
-    kind: .tryExpr,
-    base: .expr,
-    nameForDiagnostics: "'try' expression",
-    documentation: """
-      An expression prefixed with `try`.
-
-      ### Examples
-
-      ```swift
-      try foo()
-      ```
-
-      ```swift
-      try? foo()
-      ```
-
-      ```swift
-      try! foo()
-      ```
-      """,
-    children: [
-      Child(
-        name: "tryKeyword",
-        kind: .token(choices: [.keyword(.try)])
-      ),
-      Child(
-        name: "questionOrExclamationMark",
-        kind: .token(choices: [.token(.postfixQuestionMark), .token(.exclamationMark)], requiresTrailingSpace: true),
-        isOptional: true
-      ),
-      Child(
-        name: "expression",
+        name: "subscript",
         kind: .node(kind: .expr)
-      ),
-    ]
-  ),
-
-  Node(
-    kind: .labeledExprList,
-    base: .syntaxCollection,
-    nameForDiagnostics: nil,
-    elementChoices: [.labeledExpr]
-  ),
-
-  Node(
-    kind: .labeledExpr,
-    base: .syntax,
-    nameForDiagnostics: nil,
-    documentation: """
-      An expression that is prefixed by a label.
-
-      For example, labeled expressions occur in
-      - Function calls, where the label is the parameter label.
-      - Tuples, where the label is the name of the tuple element.
-      """,
-    traits: [
-      "WithTrailingComma"
-    ],
-    children: [
-      Child(
-        name: "label",
-        kind: .token(choices: [.token(.identifier), .token(.wildcard)]),
-        nameForDiagnostics: "label",
-        isOptional: true
-      ),
-      Child(
-        name: "colon",
-        kind: .token(choices: [.token(.colon)]),
-        isOptional: true
-      ),
-      Child(
-        name: "expression",
-        kind: .node(kind: .expr),
-        nameForDiagnostics: "value"
-      ),
-      Child(
-        name: "trailingComma",
-        kind: .token(choices: [.token(.comma)]),
-        isOptional: true
       ),
     ]
   ),
@@ -2221,160 +772,383 @@ public let EXPR_NODES: [Node] = [
     kind: .tupleExpr,
     base: .expr,
     nameForDiagnostics: "tuple",
-    traits: [
-      "Parenthesized"
-    ],
+    documentation: "SANY: N_Tuple.",
     children: [
+      Child(
+        name: "leftAngle",
+        kind: .token(choices: [.token(.leftAngle)])
+      ),
+      Child(
+        name: "elements",
+        kind: .collection(kind: .exprList, collectionElementName: "Element", defaultsToEmpty: true)
+      ),
+      Child(
+        name: "rightAngle",
+        kind: .token(choices: [.token(.rightAngle)])
+      ),
+    ]
+  ),
+
+  Node(
+    kind: .fairnessExpr,
+    base: .expr,
+    nameForDiagnostics: "fairness",
+    documentation: "SANY: N_FairnessExpr.",
+    traits: ["Parenthesized"],
+    children: [
+      Child(
+        name: "fairnessSpecifier",
+        kind: .token(choices: [.keyword(.WF_), .keyword(.SF_)])
+      ),
+      Child(
+        name: "subscript",
+        kind: .node(kind: .expr)
+      ),
       Child(
         name: "leftParen",
         kind: .token(choices: [.token(.leftParen)])
       ),
       Child(
-        name: "elements",
-        kind: .collection(kind: .labeledExprList, collectionElementName: "Element")
+        name: "action",
+        kind: .node(kind: .expr)
       ),
       Child(
         name: "rightParen",
         kind: .token(choices: [.token(.rightParen)])
       ),
-    ],
-    childHistory: [
-      [
-        "elements": .renamed(from: "elementList")
-      ]
     ]
   ),
 
   Node(
-    kind: .typeExpr,
+    kind: .ifExpr,
     base: .expr,
-    nameForDiagnostics: nil,
+    nameForDiagnostics: "IF",
+    documentation: "SANY: N_IfThenElse.",
     children: [
       Child(
-        name: "type",
-        kind: .node(kind: .type)
-      )
-    ]
-  ),
-
-  Node(
-    kind: .unresolvedAsExpr,
-    base: .expr,
-    nameForDiagnostics: "'as'",
-    documentation: """
-      The `as` keyword without any operands.
-
-      - Note: The parser does not know the precedences of operators and thus represents `as` by an ``UnresolvedAsExprSyntax``.
-        After operator folding using the `SwiftOperators` library, this gets translated to an ``AsExprSyntax``.
-      """,
-    children: [
-      Child(
-        name: "asKeyword",
-        kind: .token(choices: [.keyword(.as)])
+        name: "ifKeyword",
+        kind: .token(choices: [.keyword(.IF)])
       ),
       Child(
-        name: "questionOrExclamationMark",
-        kind: .token(choices: [.token(.postfixQuestionMark), .token(.exclamationMark)]),
+        name: "condition",
+        kind: .node(kind: .expr)
+      ),
+      Child(
+        name: "thenKeyword",
+        kind: .token(choices: [.keyword(.THEN)])
+      ),
+      Child(
+        name: "thenBody",
+        kind: .node(kind: .expr)
+      ),
+      Child(
+        name: "elseKeyword",
+        kind: .token(choices: [.keyword(.ELSE)])
+      ),
+      Child(
+        name: "elseBody",
+        kind: .node(kind: .expr)
+      ),
+    ]
+  ),
+
+  Node(
+    kind: .caseExpr,
+    base: .expr,
+    nameForDiagnostics: "CASE",
+    documentation: "SANY: N_Case.",
+    children: [
+      Child(
+        name: "caseKeyword",
+        kind: .token(choices: [.keyword(.CASE)])
+      ),
+      Child(
+        name: "arms",
+        kind: .collection(kind: .caseArmList, collectionElementName: "Arm")
+      ),
+    ]
+  ),
+
+  Node(
+    kind: .caseArm,
+    base: .syntax,
+    nameForDiagnostics: "CASE arm",
+    documentation: "SANY: N_CaseArm.",
+    children: [
+      Child(
+        name: "caseSeparator",
+        kind: .token(choices: [.token(.caseSeparator)]),
+        documentation: "The `[]` before every arm but the first.",
         isOptional: true
       ),
-    ],
-    childHistory: [
-      [
-        "asKeyword": .renamed(from: "asTok")
-      ]
-    ]
-  ),
-
-  Node(
-    kind: .unresolvedIsExpr,
-    base: .expr,
-    nameForDiagnostics: "'is'",
-    documentation: """
-      The `is` keyword without any operands.
-
-      - Note: The parser does not know the precedences of operators and thus represents `is` by an ``UnresolvedIsExprSyntax``.
-        After operator folding using the `SwiftOperators` library, this gets translated to an ``IsExprSyntax``.
-      """,
-    children: [
       Child(
-        name: "isKeyword",
-        kind: .token(choices: [.keyword(.is)])
-      )
-    ],
-    childHistory: [
-      [
-        "isKeyword": .renamed(from: "isTok")
-      ]
-    ]
-  ),
-
-  Node(
-    kind: .patternExpr,
-    base: .expr,
-    nameForDiagnostics: nil,
-    children: [
-      Child(
-        name: "pattern",
-        kind: .node(kind: .pattern)
-      )
-    ]
-  ),
-
-  Node(
-    kind: .unresolvedTernaryExpr,
-    base: .expr,
-    nameForDiagnostics: "ternary operator",
-    documentation: """
-      The middle section of a ternary operator between `?` and `:`.
-
-      - Note: The parser does not know the precedences of operators and thus represents the 
-        middle section of a ternary operator by an ``UnresolvedTernaryExprSyntax``.
-        After operator folding using the `SwiftOperators` library, this gets translated to an ``TernaryExprSyntax``.
-      """,
-    children: [
-      Child(
-        name: "questionMark",
-        kind: .token(choices: [.token(.infixQuestionMark)])
+        name: "condition",
+        kind: .node(kind: .expr)
       ),
       Child(
-        name: "thenExpression",
+        name: "arrow",
+        kind: .token(choices: [.token(.arrow)])
+      ),
+      Child(
+        name: "value",
         kind: .node(kind: .expr)
+      ),
+    ]
+  ),
+
+  Node(
+    kind: .otherArm,
+    base: .syntax,
+    nameForDiagnostics: "OTHER arm",
+    documentation: "SANY: N_OtherArm.",
+    children: [
+      Child(
+        name: "caseSeparator",
+        kind: .token(choices: [.token(.caseSeparator)])
+      ),
+      Child(
+        name: "otherKeyword",
+        kind: .token(choices: [.keyword(.OTHER)])
+      ),
+      Child(
+        name: "arrow",
+        kind: .token(choices: [.token(.arrow)])
+      ),
+      Child(
+        name: "value",
+        kind: .node(kind: .expr)
+      ),
+    ]
+  ),
+
+  Node(
+    kind: .caseArmList,
+    base: .syntaxCollection,
+    nameForDiagnostics: nil,
+    documentation: "The arms of a CASE.",
+    elementChoices: [.caseArm, .otherArm]
+  ),
+
+  Node(
+    kind: .letExpr,
+    base: .expr,
+    nameForDiagnostics: "LET",
+    documentation: "SANY: N_LetIn.",
+    children: [
+      Child(
+        name: "letKeyword",
+        kind: .token(choices: [.keyword(.LET)])
+      ),
+      Child(
+        name: "definitions",
+        kind: .collection(kind: .letDefinitionList, collectionElementName: "Definition")
+      ),
+      Child(
+        name: "inKeyword",
+        kind: .token(choices: [.keyword(.IN)])
+      ),
+      Child(
+        name: "body",
+        kind: .node(kind: .expr)
+      ),
+    ]
+  ),
+
+  Node(
+    kind: .letDefinitionList,
+    base: .syntaxCollection,
+    nameForDiagnostics: nil,
+    documentation: "SANY: N_LetDefinitions.",
+    elementChoices: [.operatorDecl, .functionDecl, .moduleDefinitionDecl, .recursiveDecl]
+  ),
+
+  Node(
+    kind: .conjunctionExpr,
+    base: .expr,
+    nameForDiagnostics: "conjunction list",
+    documentation: "SANY: N_ConjList, aligned by JunctionListContext.",
+    children: [
+      Child(
+        name: "items",
+        kind: .collection(kind: .conjunctionItemList, collectionElementName: "Item")
+      ),
+    ]
+  ),
+
+  Node(
+    kind: .conjunctionItem,
+    base: .syntax,
+    nameForDiagnostics: nil,
+    documentation: "SANY: N_ConjItem.",
+    children: [
+      Child(
+        name: "conjunctionBullet",
+        kind: .token(choices: [.token(.conjunctionBullet)])
+      ),
+      Child(
+        name: "expression",
+        kind: .node(kind: .expr)
+      ),
+    ]
+  ),
+
+  Node(
+    kind: .conjunctionItemList,
+    base: .syntaxCollection,
+    nameForDiagnostics: nil,
+    documentation: "The items of a conjunction list.",
+    elementChoices: [.conjunctionItem]
+  ),
+
+  Node(
+    kind: .disjunctionExpr,
+    base: .expr,
+    nameForDiagnostics: "disjunction list",
+    documentation: "SANY: N_DisjList, aligned by JunctionListContext.",
+    children: [
+      Child(
+        name: "items",
+        kind: .collection(kind: .disjunctionItemList, collectionElementName: "Item")
+      ),
+    ]
+  ),
+
+  Node(
+    kind: .disjunctionItem,
+    base: .syntax,
+    nameForDiagnostics: nil,
+    documentation: "SANY: N_DisjItem.",
+    children: [
+      Child(
+        name: "disjunctionBullet",
+        kind: .token(choices: [.token(.disjunctionBullet)])
+      ),
+      Child(
+        name: "expression",
+        kind: .node(kind: .expr)
+      ),
+    ]
+  ),
+
+  Node(
+    kind: .disjunctionItemList,
+    base: .syntaxCollection,
+    nameForDiagnostics: nil,
+    documentation: "The items of a disjunction list.",
+    elementChoices: [.disjunctionItem]
+  ),
+
+  Node(
+    kind: .chooseExpr,
+    base: .expr,
+    nameForDiagnostics: "CHOOSE",
+    documentation: "SANY: N_UnboundOrBoundChoose.",
+    children: [
+      Child(
+        name: "chooseKeyword",
+        kind: .token(choices: [.keyword(.CHOOSE)])
+      ),
+      Child(
+        name: "binder",
+        kind: .nodeChoices(choices: [
+          Child(
+            name: "name",
+            kind: .token(choices: [.token(.identifier)])
+          ),
+          Child(
+            name: "tuple",
+            kind: .node(kind: .identifierTuple)
+          ),
+        ])
+      ),
+      Child(
+        name: "bound",
+        kind: .node(kind: .boundClause),
+        isOptional: true
       ),
       Child(
         name: "colon",
         kind: .token(choices: [.token(.colon)])
       ),
-    ],
-    childHistory: [
-      [
-        "thenExpression": .renamed(from: "firstChoice"),
-        "colon": .renamed(from: "colonMark"),
-      ]
-    ]
-  ),
-
-  Node(
-    kind: .yieldedExpression,
-    base: .syntax,
-    nameForDiagnostics: nil,
-    children: [
       Child(
-        name: "expression",
+        name: "predicate",
         kind: .node(kind: .expr)
       ),
+    ]
+  ),
+
+  Node(
+    kind: .boundQuantifierExpr,
+    base: .expr,
+    nameForDiagnostics: "quantifier",
+    documentation: "SANY: N_BoundQuant.",
+    children: [
       Child(
-        name: "comma",
-        kind: .token(choices: [.token(.comma)]),
-        isOptional: true
+        name: "quantifier",
+        kind: .token(choices: [.token(.universalQuantifier), .token(.existentialQuantifier)])
+      ),
+      Child(
+        name: "bounds",
+        kind: .collection(kind: .quantifierBoundList, collectionElementName: "Bound")
+      ),
+      Child(
+        name: "colon",
+        kind: .token(choices: [.token(.colon)])
+      ),
+      Child(
+        name: "body",
+        kind: .node(kind: .expr)
       ),
     ]
   ),
 
   Node(
-    kind: .yieldedExpressionList,
-    base: .syntaxCollection,
-    nameForDiagnostics: "yield list",
-    elementChoices: [.yieldedExpression]
+    kind: .unboundQuantifierExpr,
+    base: .expr,
+    nameForDiagnostics: "quantifier",
+    documentation: "SANY: N_UnboundQuant.",
+    children: [
+      Child(
+        name: "quantifier",
+        kind: .token(choices: [.token(.universalQuantifier), .token(.existentialQuantifier), .token(.temporalUniversalQuantifier), .token(.temporalExistentialQuantifier)])
+      ),
+      Child(
+        name: "names",
+        kind: .collection(kind: .nameList, collectionElementName: "Name")
+      ),
+      Child(
+        name: "colon",
+        kind: .token(choices: [.token(.colon)])
+      ),
+      Child(
+        name: "body",
+        kind: .node(kind: .expr)
+      ),
+    ]
   ),
 
+  Node(
+    kind: .lambdaExpr,
+    base: .expr,
+    nameForDiagnostics: "LAMBDA",
+    documentation: "SANY: N_Lambda.",
+    children: [
+      Child(
+        name: "lambdaKeyword",
+        kind: .token(choices: [.keyword(.LAMBDA)])
+      ),
+      Child(
+        name: "parameters",
+        kind: .collection(kind: .nameList, collectionElementName: "Parameter")
+      ),
+      Child(
+        name: "colon",
+        kind: .token(choices: [.token(.colon)])
+      ),
+      Child(
+        name: "body",
+        kind: .node(kind: .expr)
+      ),
+    ]
+  ),
 ]

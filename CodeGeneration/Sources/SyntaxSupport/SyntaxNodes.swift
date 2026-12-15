@@ -7,20 +7,17 @@
 //
 // See https://swift.org/LICENSE.txt for license information
 // See https://swift.org/CONTRIBUTORS.txt for the list of Swift project authors
+
+//
+// Adapted for TLAPlusSyntax: the node groups are those of the TLA+ schema.
 //
 //===----------------------------------------------------------------------===//
 
 private let unsortedSyntaxNodes: [Node] =
   COMMON_NODES
-  + EXPR_NODES
   + DECL_NODES
-  + ATTRIBUTE_NODES
-  + STMT_NODES
-  + GENERIC_NODES
-  + TYPE_NODES
-  + PATTERN_NODES
-  + AVAILABILITY_NODES
-  + COMPILER_NODES
+  + EXPR_NODES
+  + PROOF_NODES
 
 public let SYNTAX_NODES: [Node] =
   unsortedSyntaxNodes

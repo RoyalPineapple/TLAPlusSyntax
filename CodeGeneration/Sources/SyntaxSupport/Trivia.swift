@@ -8,6 +8,8 @@
 // See https://swift.org/LICENSE.txt for license information
 // See https://swift.org/CONTRIBUTORS.txt for the list of Swift project authors
 //
+// Adapted for TLAPlusSyntax: the trivia pieces are TLA+ whitespace and comments.
+//
 //===----------------------------------------------------------------------===//
 
 import SwiftSyntax
@@ -90,14 +92,8 @@ public class Trivia {
 
 public let TRIVIAS: [Trivia] = [
   Trivia(
-    name: "Backslash",
-    comment: #"A backslash that is at the end of a line in a multi-line string literal to escape the newline."#,
-    characters: "\\"
-  ),
-
-  Trivia(
     name: "BlockComment",
-    comment: #"A developer block comment, starting with `/*` and ending with `*/`."#,
+    comment: #"A block comment, starting with `(*` and ending with `*)`. Block comments nest."#,
     traits: [.comment]
   ),
 
@@ -115,18 +111,6 @@ public let TRIVIAS: [Trivia] = [
     traits: [.whitespace, .newline]
   ),
 
-  Trivia(
-    name: "DocBlockComment",
-    comment: #"A documentation block comment, starting with `/**` and ending with `*/`."#,
-    traits: [.comment]
-  ),
-
-  Trivia(
-    name: "DocLineComment",
-    comment: #"A documentation line comment, starting with `///` and excluding the trailing newline."#,
-    traits: [.comment]
-  ),
-
   // Swift doesn't support form feed `\f` so we use the raw unicode
   Trivia(
     name: "Formfeed",
@@ -137,7 +121,13 @@ public let TRIVIAS: [Trivia] = [
 
   Trivia(
     name: "LineComment",
-    comment: #"A developer line comment, starting with `//` and excluding the trailing newline."#,
+    comment: #"A line comment, starting with `\*` and excluding the trailing newline."#,
+    traits: [.comment]
+  ),
+
+  Trivia(
+    name: "ModuleProse",
+    comment: #"Text outside a module: before its first `----` line or after its closing `====`. SANY skips this text."#,
     traits: [.comment]
   ),
 
@@ -146,12 +136,6 @@ public let TRIVIAS: [Trivia] = [
     comment: #"A newline `\n` character."#,
     characters: "\n",
     traits: [.whitespace, .newline]
-  ),
-
-  Trivia(
-    name: "Pound",
-    comment: #"A `#` that is at the end of a line in a multi-line string literal to escape the newline."#,
-    characters: "#"
   ),
 
   Trivia(
@@ -171,13 +155,5 @@ public let TRIVIAS: [Trivia] = [
   Trivia(
     name: "UnexpectedText",
     comment: #"Any skipped unexpected text."#
-  ),
-
-  // Swift doesn't support vertical tab `\v` so we use the raw unicode
-  Trivia(
-    name: "VerticalTab",
-    comment: #"A vertical tab `\v` character."#,
-    characters: "\u{000B}",
-    traits: [.whitespace]
   ),
 ]

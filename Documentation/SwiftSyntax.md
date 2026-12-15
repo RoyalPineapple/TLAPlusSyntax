@@ -29,6 +29,25 @@ Templates use a throwing initializer to report invalid syntax and check
 each parenthesized expression hole. Raw interpolation is intentionally
 absent. Parsing is confined to the builder and parser products.
 
+## CodeGeneration at 604.0.0
+
+The 0.2.0 port starts from the schema half of [swift-syntax 604.0.0](https://github.com/swiftlang/swift-syntax/tree/050f1a346fbbac0ca2cfb15a95274f7bd1cf0ccf/CodeGeneration). `CodeGeneration/` was first committed unchanged, so `git log -p CodeGeneration` shows every adaptation.
+
+| Upstream | Adaptation |
+|---|---|
+| SyntaxSupport/AttributeNodes, AvailabilityNodes, CompilerNodes, GenericNodes, PatternNodes, StmtNodes, TypeNodes | Removed: Swift-only node groups |
+| SyntaxSupport/CommonNodes, DeclNodes, ExprNodes | Replaced by the TLA+ schema, one node per SANY node kind, plus ProofNodes |
+| SyntaxSupport/SyntaxNodeKind, SyntaxNodes | TLA+ kinds; base kinds are `decl`, `expr` and `proof` |
+| SyntaxSupport/TokenSpec, KeywordSpec, Trivia, Traits, BuilderInitializableTypes, ExperimentalFeatures | TLA+ tokens, reserved words, trivia (nested `(* *)`, `\*`, module prose) and traits; no experimental features |
+| generate-swift-syntax, Utils | Not taken yet: ported in phase 3, rewritten with TLAPlusSyntax names |
+| Tests/ValidateSyntaxNodes | Keyword children are named after the lowercased spelling; expected failures list the TLA+ exceptions |
+
+Deliberate differences from SANY's tree, recorded in the node documentation:
+
+- `moduleHeader` keeps `----`, `MODULE` and the closing dashes as separate tokens; SANY lexes `---- MODULE` as one token.
+- `terminalProof` (OBVIOUS, OMITTED) and `byProof` (BY) split SANY's single N_TerminalProof kind, so each has fixed slots.
+- `exceptFieldComponent` and `exceptIndexComponent` split N_ExceptComponent for the same reason.
+
 ## Standalone productions
 
 The fragment entry points follow SwiftParser's `SyntaxParseable` and

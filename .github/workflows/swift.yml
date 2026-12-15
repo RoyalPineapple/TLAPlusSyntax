@@ -38,3 +38,6 @@ jobs:
       - name: Check generated source
         if: runner.os == 'macOS'
         run: CodeGeneration/generate.sh --check
+      - name: Validate the 0.2.0 node schema
+        if: runner.os == 'Linux'
+        run: swift test --package-path CodeGeneration
