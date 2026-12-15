@@ -3,7 +3,7 @@
 # controls and, when given, a checkout of tlaplus/Examples.
 # Usage: Tools/SANYComparison/check.sh TLA2TOOLS_JAR BASELINE_SET [EXAMPLES_DIR]
 # BASELINE_SET names the reference release the baselines were recorded with:
-# v1.7.4 for the pinned release, or current for the rolling 1.8.0 build.
+# master for the pinned tla2tools master snapshot (the reference), or v1.7.4.
 set -eu
 jar=$1
 set_name=$2

@@ -39,21 +39,24 @@ Make the changes for a phase first and validate once at the end of the phase.
 
 ```sh
 swift test --parallel
-Tools/SANYComparison/check.sh TLA2TOOLS_JAR v1.7.4 [EXAMPLES_DIR]
-Tools/SANYComparison/check.sh TLA2TOOLS_1_8_JAR current [EXAMPLES_DIR]
-Tools/TLCConfigComparison/check.sh TLA2TOOLS_1_8_JAR [EXAMPLES_DIR]
-Tools/PlusCalComparison/check.sh TLA2TOOLS_JAR
+Tools/SANYComparison/check.sh MASTER_JAR master [EXAMPLES_DIR]
+Tools/TLCConfigComparison/check.sh MASTER_JAR [EXAMPLES_DIR]
+Tools/PlusCalComparison/check.sh MASTER_JAR
 python3 Tools/Benchmarks/build_time.py --baseline 0.1.1 --candidate HEAD
 ```
 
+- The grammar reference is **tlaplus master 5e4bb0c**, fetched as the
+  timestamped snapshot `tla2tools-1.8.0-20261215.021118-145.jar` and pinned by
+  digest in `reference.yml` and `examples.yml`. Port from that revision of the
+  tlaplus sources. The `Reference drift` job reports how the newest snapshot
+  and the v1.7.4 release differ from it, without gating merges. Moving the pin
+  is a deliberate change: update the URL, digest and `*.master.baseline` files
+  together.
 - The comparison tools run SANY, pcal.trans and TLC's configuration reader
   only. They never run the TLC model checker.
 - Each `*.baseline` file lists known differences from a reference, each with
   its reason in the comment header. A change that removes a difference must
   delete its line; a change that adds one needs a reason or a fix.
-- `v1.7.4` is the pinned release (digest-checked in CI). `current` is the
-  rolling tla2tools 1.8.0 build from tlaplus master; it is rebuilt in place, so
-  its CI job reports drift without gating merges.
 - Clean release build time must not grow past 0.1.1. The critical path is
   TLAPlusSyntax then TLAPlusParser; most of it is SIL optimization spread over
   the hand-written builder and editing APIs, not one hot function.

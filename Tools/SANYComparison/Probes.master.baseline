@@ -1,0 +1,3 @@
+# Known differences from tla2tools master 5e4bb0c (snapshot 1.8.0-20261215.021118-145).
+# U1: UTF-16 column counting, as in Probes.v1.7.4.baseline.
+U1.tla	crossings=1

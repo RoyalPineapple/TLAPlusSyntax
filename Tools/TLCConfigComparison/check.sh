@@ -2,7 +2,7 @@
 # Compare TLCSyntax's reading of .cfg files with TLC's own ModelConfig on the
 # probes and, when given, a checkout of tlaplus/Examples.
 # Usage: Tools/TLCConfigComparison/check.sh TLA2TOOLS_JAR [EXAMPLES_DIR]
-# The baselines were recorded with the rolling tla2tools 1.8.0 build; v1.7.4
+# The baselines were recorded with tla2tools master 5e4bb0c (snapshot 1.8.0-20261215.021118-145); v1.7.4
 # predates ALIAS and POSTCONDITION, so it is not used here.
 set -eu
 jar=$1
@@ -20,7 +20,7 @@ compare() {
   "$projection" "$@" > "$work/$name.ours"
   echo "== $name"
   python3 -I "$here/compare.py" "$work/$name.tlc" "$work/$name.ours" \
-    --strip-prefix "$prefix" --expect "$here/$name.current.baseline" || status=1
+    --strip-prefix "$prefix" --expect "$here/$name.master.baseline" || status=1
 }
 compare Probes "$here/Probes/" "$here"/Probes/*.cfg
 if [ -n "$examples" ]; then

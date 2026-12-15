@@ -1,4 +1,4 @@
-# Known differences from the rolling tla2tools 1.8.0 build (2026-12-15) on the cfg probes.
+# Known differences from tla2tools master 5e4bb0c (snapshot 1.8.0-20261215.021118-145) on the cfg probes.
 # TLC's ModelConfig rejects these; TLCSyntax accepts them (looser than TLC):
 # string escapes, integers outside Int32, and a negative integer literal.
 LargeInteger.cfg	tlc-rejects
