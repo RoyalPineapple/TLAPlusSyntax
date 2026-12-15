@@ -23,7 +23,7 @@ extension TokenKind {
   var nameForDiagnostics: String {
     switch self {
     case .arrow:
-      return "->"
+      return "'->'"
     case .bang:
       return "!"
     case .boxAssume:
@@ -31,17 +31,17 @@ extension TokenKind {
     case .boxProve:
       return "[]PROVE"
     case .caseSeparator:
-      return "[]"
+      return "'[]'"
     case .colon:
       return ":"
     case .colonColon:
-      return "::"
+      return "'::'"
     case .comma:
       return ","
     case .conjunctionBullet:
       return "conjunction bullet"
     case .defineEquals:
-      return "=="
+      return "'=='"
     case .disjunctionBullet:
       return "disjunction bullet"
     case .endOfFile:
@@ -55,7 +55,7 @@ extension TokenKind {
     case .integerLiteral:
       return "number literal"
     case .leftAngle:
-      return "<<"
+      return "'<<'"
     case .leftBrace:
       return "{"
     case .leftParen:
@@ -63,7 +63,7 @@ extension TokenKind {
     case .leftSquare:
       return "["
     case .mapsTo:
-      return "|->"
+      return "'|->'"
     case .moduleEnd:
       return "end of module"
     case .period:
@@ -75,9 +75,9 @@ extension TokenKind {
     case .proofStepLabel:
       return "proof step"
     case .rightAngle:
-      return ">>"
+      return "'>>'"
     case .rightAngleUnderscore:
-      return ">>_"
+      return "'>>_'"
     case .rightBrace:
       return "}"
     case .rightParen:
@@ -91,7 +91,7 @@ extension TokenKind {
     case .stringLiteral:
       return "string literal"
     case .substitute:
-      return "<-"
+      return "'<-'"
     case .temporalExistentialQuantifier:
       return "temporal existential quantifier"
     case .temporalUniversalQuantifier:

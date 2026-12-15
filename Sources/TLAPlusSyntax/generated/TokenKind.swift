@@ -13,9 +13,9 @@
 // Do not edit directly!
 // swift-format-ignore-file
 
-/// Enumerates the kinds of tokens in the Swift language.
+/// Enumerates the kinds of tokens in TLA+.
 public enum TokenKind: Hashable, Sendable {
-  case arrow
+  case arrow(String)
 
   case bang
 
@@ -23,17 +23,17 @@ public enum TokenKind: Hashable, Sendable {
 
   case boxProve
 
-  case caseSeparator
+  case caseSeparator(String)
 
   case colon
 
-  case colonColon
+  case colonColon(String)
 
   case comma
 
   case conjunctionBullet(String)
 
-  case defineEquals
+  case defineEquals(String)
 
   case disjunctionBullet(String)
 
@@ -49,7 +49,7 @@ public enum TokenKind: Hashable, Sendable {
 
   case keyword(Keyword)
 
-  case leftAngle
+  case leftAngle(String)
 
   case leftBrace
 
@@ -57,7 +57,7 @@ public enum TokenKind: Hashable, Sendable {
 
   case leftSquare
 
-  case mapsTo
+  case mapsTo(String)
 
   case moduleEnd(String)
 
@@ -69,9 +69,9 @@ public enum TokenKind: Hashable, Sendable {
 
   case proofStepLabel(String)
 
-  case rightAngle
+  case rightAngle(String)
 
-  case rightAngleUnderscore
+  case rightAngleUnderscore(String)
 
   case rightBrace
 
@@ -85,7 +85,7 @@ public enum TokenKind: Hashable, Sendable {
 
   case stringLiteral(String)
 
-  case substitute
+  case substitute(String)
 
   case temporalExistentialQuantifier(String)
 
@@ -101,26 +101,26 @@ public enum TokenKind: Hashable, Sendable {
   @_spi(Testing)
   public var text: String {
     switch self {
-    case .arrow:
-      return "->"
+    case .arrow(let text):
+      return text
     case .bang:
       return "!"
     case .boxAssume:
       return "[]ASSUME"
     case .boxProve:
       return "[]PROVE"
-    case .caseSeparator:
-      return "[]"
+    case .caseSeparator(let text):
+      return text
     case .colon:
       return ":"
-    case .colonColon:
-      return "::"
+    case .colonColon(let text):
+      return text
     case .comma:
       return ","
     case .conjunctionBullet(let text):
       return text
-    case .defineEquals:
-      return "=="
+    case .defineEquals(let text):
+      return text
     case .disjunctionBullet(let text):
       return text
     case .endOfFile:
@@ -135,16 +135,16 @@ public enum TokenKind: Hashable, Sendable {
       return text
     case .keyword(let assoc):
       return String(syntaxText: assoc.defaultText)
-    case .leftAngle:
-      return "<<"
+    case .leftAngle(let text):
+      return text
     case .leftBrace:
       return "{"
     case .leftParen:
       return "("
     case .leftSquare:
       return "["
-    case .mapsTo:
-      return "|->"
+    case .mapsTo(let text):
+      return text
     case .moduleEnd(let text):
       return text
     case .period:
@@ -155,10 +155,10 @@ public enum TokenKind: Hashable, Sendable {
       return text
     case .proofStepLabel(let text):
       return text
-    case .rightAngle:
-      return ">>"
-    case .rightAngleUnderscore:
-      return ">>_"
+    case .rightAngle(let text):
+      return text
+    case .rightAngleUnderscore(let text):
+      return text
     case .rightBrace:
       return "}"
     case .rightParen:
@@ -171,8 +171,8 @@ public enum TokenKind: Hashable, Sendable {
       return text
     case .stringLiteral(let text):
       return text
-    case .substitute:
-      return "<-"
+    case .substitute(let text):
+      return text
     case .temporalExistentialQuantifier(let text):
       return text
     case .temporalUniversalQuantifier(let text):
@@ -190,44 +190,28 @@ public enum TokenKind: Hashable, Sendable {
   @_spi(RawSyntax)
   public var defaultText: SyntaxText? {
     switch self {
-    case .arrow:
-      return "->"
     case .bang:
       return "!"
     case .boxAssume:
       return "[]ASSUME"
     case .boxProve:
       return "[]PROVE"
-    case .caseSeparator:
-      return "[]"
     case .colon:
       return ":"
-    case .colonColon:
-      return "::"
     case .comma:
       return ","
-    case .defineEquals:
-      return "=="
     case .endOfFile:
       return ""
     case .keyword(let assoc):
       return assoc.defaultText
-    case .leftAngle:
-      return "<<"
     case .leftBrace:
       return "{"
     case .leftParen:
       return "("
     case .leftSquare:
       return "["
-    case .mapsTo:
-      return "|->"
     case .period:
       return "."
-    case .rightAngle:
-      return ">>"
-    case .rightAngleUnderscore:
-      return ">>_"
     case .rightBrace:
       return "}"
     case .rightParen:
@@ -236,8 +220,6 @@ public enum TokenKind: Hashable, Sendable {
       return "]"
     case .rightSquareUnderscore:
       return "]_"
-    case .substitute:
-      return "<-"
     case .underscore:
       return "_"
     default:
@@ -253,7 +235,7 @@ public enum TokenKind: Hashable, Sendable {
   public var isPunctuation: Bool {
     switch self {
     case .arrow:
-      return true
+      return false
     case .bang:
       return true
     case .boxAssume:
@@ -261,17 +243,17 @@ public enum TokenKind: Hashable, Sendable {
     case .boxProve:
       return true
     case .caseSeparator:
-      return true
+      return false
     case .colon:
       return true
     case .colonColon:
-      return true
+      return false
     case .comma:
       return true
     case .conjunctionBullet:
       return false
     case .defineEquals:
-      return true
+      return false
     case .disjunctionBullet:
       return false
     case .endOfFile:
@@ -287,7 +269,7 @@ public enum TokenKind: Hashable, Sendable {
     case .keyword:
       return false
     case .leftAngle:
-      return true
+      return false
     case .leftBrace:
       return true
     case .leftParen:
@@ -295,7 +277,7 @@ public enum TokenKind: Hashable, Sendable {
     case .leftSquare:
       return true
     case .mapsTo:
-      return true
+      return false
     case .moduleEnd:
       return false
     case .period:
@@ -307,9 +289,9 @@ public enum TokenKind: Hashable, Sendable {
     case .proofStepLabel:
       return false
     case .rightAngle:
-      return true
+      return false
     case .rightAngleUnderscore:
-      return true
+      return false
     case .rightBrace:
       return true
     case .rightParen:
@@ -323,7 +305,7 @@ public enum TokenKind: Hashable, Sendable {
     case .stringLiteral:
       return false
     case .substitute:
-      return true
+      return false
     case .temporalExistentialQuantifier:
       return false
     case .temporalUniversalQuantifier:
@@ -341,26 +323,26 @@ public enum TokenKind: Hashable, Sendable {
 extension TokenKind: Equatable {
   public static func == (lhs: TokenKind, rhs: TokenKind) -> Bool {
     switch (lhs, rhs) {
-    case (.arrow, .arrow):
-      return true
+    case (.arrow(let lhsText), .arrow(let rhsText)):
+      return lhsText == rhsText
     case (.bang, .bang):
       return true
     case (.boxAssume, .boxAssume):
       return true
     case (.boxProve, .boxProve):
       return true
-    case (.caseSeparator, .caseSeparator):
-      return true
+    case (.caseSeparator(let lhsText), .caseSeparator(let rhsText)):
+      return lhsText == rhsText
     case (.colon, .colon):
       return true
-    case (.colonColon, .colonColon):
-      return true
+    case (.colonColon(let lhsText), .colonColon(let rhsText)):
+      return lhsText == rhsText
     case (.comma, .comma):
       return true
     case (.conjunctionBullet(let lhsText), .conjunctionBullet(let rhsText)):
       return lhsText == rhsText
-    case (.defineEquals, .defineEquals):
-      return true
+    case (.defineEquals(let lhsText), .defineEquals(let rhsText)):
+      return lhsText == rhsText
     case (.disjunctionBullet(let lhsText), .disjunctionBullet(let rhsText)):
       return lhsText == rhsText
     case (.endOfFile, .endOfFile):
@@ -375,16 +357,16 @@ extension TokenKind: Equatable {
       return lhsText == rhsText
     case (.keyword(let lhsText), .keyword(let rhsText)):
       return lhsText == rhsText
-    case (.leftAngle, .leftAngle):
-      return true
+    case (.leftAngle(let lhsText), .leftAngle(let rhsText)):
+      return lhsText == rhsText
     case (.leftBrace, .leftBrace):
       return true
     case (.leftParen, .leftParen):
       return true
     case (.leftSquare, .leftSquare):
       return true
-    case (.mapsTo, .mapsTo):
-      return true
+    case (.mapsTo(let lhsText), .mapsTo(let rhsText)):
+      return lhsText == rhsText
     case (.moduleEnd(let lhsText), .moduleEnd(let rhsText)):
       return lhsText == rhsText
     case (.period, .period):
@@ -395,10 +377,10 @@ extension TokenKind: Equatable {
       return lhsText == rhsText
     case (.proofStepLabel(let lhsText), .proofStepLabel(let rhsText)):
       return lhsText == rhsText
-    case (.rightAngle, .rightAngle):
-      return true
-    case (.rightAngleUnderscore, .rightAngleUnderscore):
-      return true
+    case (.rightAngle(let lhsText), .rightAngle(let rhsText)):
+      return lhsText == rhsText
+    case (.rightAngleUnderscore(let lhsText), .rightAngleUnderscore(let rhsText)):
+      return lhsText == rhsText
     case (.rightBrace, .rightBrace):
       return true
     case (.rightParen, .rightParen):
@@ -411,8 +393,8 @@ extension TokenKind: Equatable {
       return lhsText == rhsText
     case (.stringLiteral(let lhsText), .stringLiteral(let rhsText)):
       return lhsText == rhsText
-    case (.substitute, .substitute):
-      return true
+    case (.substitute(let lhsText), .substitute(let rhsText)):
+      return lhsText == rhsText
     case (.temporalExistentialQuantifier(let lhsText), .temporalExistentialQuantifier(let rhsText)):
       return lhsText == rhsText
     case (.temporalUniversalQuantifier(let lhsText), .temporalUniversalQuantifier(let rhsText)):
@@ -521,42 +503,26 @@ public enum RawTokenKind: UInt8, Equatable, Hashable {
   @_spi(RawSyntax)
   public var defaultText: SyntaxText? {
     switch self {
-    case .arrow:
-      return "->"
     case .bang:
       return "!"
     case .boxAssume:
       return "[]ASSUME"
     case .boxProve:
       return "[]PROVE"
-    case .caseSeparator:
-      return "[]"
     case .colon:
       return ":"
-    case .colonColon:
-      return "::"
     case .comma:
       return ","
-    case .defineEquals:
-      return "=="
     case .endOfFile:
       return ""
-    case .leftAngle:
-      return "<<"
     case .leftBrace:
       return "{"
     case .leftParen:
       return "("
     case .leftSquare:
       return "["
-    case .mapsTo:
-      return "|->"
     case .period:
       return "."
-    case .rightAngle:
-      return ">>"
-    case .rightAngleUnderscore:
-      return ">>_"
     case .rightBrace:
       return "}"
     case .rightParen:
@@ -565,8 +531,6 @@ public enum RawTokenKind: UInt8, Equatable, Hashable {
       return "]"
     case .rightSquareUnderscore:
       return "]_"
-    case .substitute:
-      return "<-"
     case .underscore:
       return "_"
     default:
@@ -582,7 +546,7 @@ public enum RawTokenKind: UInt8, Equatable, Hashable {
   public var isPunctuation: Bool {
     switch self {
     case .arrow:
-      return true
+      return false
     case .bang:
       return true
     case .boxAssume:
@@ -590,17 +554,17 @@ public enum RawTokenKind: UInt8, Equatable, Hashable {
     case .boxProve:
       return true
     case .caseSeparator:
-      return true
+      return false
     case .colon:
       return true
     case .colonColon:
-      return true
+      return false
     case .comma:
       return true
     case .conjunctionBullet:
       return false
     case .defineEquals:
-      return true
+      return false
     case .disjunctionBullet:
       return false
     case .endOfFile:
@@ -616,7 +580,7 @@ public enum RawTokenKind: UInt8, Equatable, Hashable {
     case .keyword:
       return false
     case .leftAngle:
-      return true
+      return false
     case .leftBrace:
       return true
     case .leftParen:
@@ -624,7 +588,7 @@ public enum RawTokenKind: UInt8, Equatable, Hashable {
     case .leftSquare:
       return true
     case .mapsTo:
-      return true
+      return false
     case .moduleEnd:
       return false
     case .period:
@@ -636,9 +600,9 @@ public enum RawTokenKind: UInt8, Equatable, Hashable {
     case .proofStepLabel:
       return false
     case .rightAngle:
-      return true
+      return false
     case .rightAngleUnderscore:
-      return true
+      return false
     case .rightBrace:
       return true
     case .rightParen:
@@ -652,7 +616,7 @@ public enum RawTokenKind: UInt8, Equatable, Hashable {
     case .stringLiteral:
       return false
     case .substitute:
-      return true
+      return false
     case .temporalExistentialQuantifier:
       return false
     case .temporalUniversalQuantifier:
@@ -673,8 +637,7 @@ extension TokenKind {
   public static func fromRaw(kind rawKind: RawTokenKind, text: String) -> TokenKind {
     switch rawKind {
     case .arrow:
-      precondition(text.isEmpty || rawKind.defaultText.map(String.init) == text)
-      return .arrow
+      return .arrow(text)
     case .bang:
       precondition(text.isEmpty || rawKind.defaultText.map(String.init) == text)
       return .bang
@@ -685,22 +648,19 @@ extension TokenKind {
       precondition(text.isEmpty || rawKind.defaultText.map(String.init) == text)
       return .boxProve
     case .caseSeparator:
-      precondition(text.isEmpty || rawKind.defaultText.map(String.init) == text)
-      return .caseSeparator
+      return .caseSeparator(text)
     case .colon:
       precondition(text.isEmpty || rawKind.defaultText.map(String.init) == text)
       return .colon
     case .colonColon:
-      precondition(text.isEmpty || rawKind.defaultText.map(String.init) == text)
-      return .colonColon
+      return .colonColon(text)
     case .comma:
       precondition(text.isEmpty || rawKind.defaultText.map(String.init) == text)
       return .comma
     case .conjunctionBullet:
       return .conjunctionBullet(text)
     case .defineEquals:
-      precondition(text.isEmpty || rawKind.defaultText.map(String.init) == text)
-      return .defineEquals
+      return .defineEquals(text)
     case .disjunctionBullet:
       return .disjunctionBullet(text)
     case .endOfFile:
@@ -720,8 +680,7 @@ extension TokenKind {
         return .keyword(Keyword(text)!)
       }
     case .leftAngle:
-      precondition(text.isEmpty || rawKind.defaultText.map(String.init) == text)
-      return .leftAngle
+      return .leftAngle(text)
     case .leftBrace:
       precondition(text.isEmpty || rawKind.defaultText.map(String.init) == text)
       return .leftBrace
@@ -732,8 +691,7 @@ extension TokenKind {
       precondition(text.isEmpty || rawKind.defaultText.map(String.init) == text)
       return .leftSquare
     case .mapsTo:
-      precondition(text.isEmpty || rawKind.defaultText.map(String.init) == text)
-      return .mapsTo
+      return .mapsTo(text)
     case .moduleEnd:
       return .moduleEnd(text)
     case .period:
@@ -746,11 +704,9 @@ extension TokenKind {
     case .proofStepLabel:
       return .proofStepLabel(text)
     case .rightAngle:
-      precondition(text.isEmpty || rawKind.defaultText.map(String.init) == text)
-      return .rightAngle
+      return .rightAngle(text)
     case .rightAngleUnderscore:
-      precondition(text.isEmpty || rawKind.defaultText.map(String.init) == text)
-      return .rightAngleUnderscore
+      return .rightAngleUnderscore(text)
     case .rightBrace:
       precondition(text.isEmpty || rawKind.defaultText.map(String.init) == text)
       return .rightBrace
@@ -768,8 +724,7 @@ extension TokenKind {
     case .stringLiteral:
       return .stringLiteral(text)
     case .substitute:
-      precondition(text.isEmpty || rawKind.defaultText.map(String.init) == text)
-      return .substitute
+      return .substitute(text)
     case .temporalExistentialQuantifier:
       return .temporalExistentialQuantifier(text)
     case .temporalUniversalQuantifier:
@@ -789,26 +744,26 @@ extension TokenKind {
   @_spi(RawSyntax)
   public func decomposeToRaw() -> (rawKind: RawTokenKind, string: String?) {
     switch self {
-    case .arrow:
-      return (.arrow, nil)
+    case .arrow(let str):
+      return (.arrow, str)
     case .bang:
       return (.bang, nil)
     case .boxAssume:
       return (.boxAssume, nil)
     case .boxProve:
       return (.boxProve, nil)
-    case .caseSeparator:
-      return (.caseSeparator, nil)
+    case .caseSeparator(let str):
+      return (.caseSeparator, str)
     case .colon:
       return (.colon, nil)
-    case .colonColon:
-      return (.colonColon, nil)
+    case .colonColon(let str):
+      return (.colonColon, str)
     case .comma:
       return (.comma, nil)
     case .conjunctionBullet(let str):
       return (.conjunctionBullet, str)
-    case .defineEquals:
-      return (.defineEquals, nil)
+    case .defineEquals(let str):
+      return (.defineEquals, str)
     case .disjunctionBullet(let str):
       return (.disjunctionBullet, str)
     case .endOfFile:
@@ -823,16 +778,16 @@ extension TokenKind {
       return (.integerLiteral, str)
     case .keyword(let keyword):
       return (.keyword, String(syntaxText: keyword.defaultText))
-    case .leftAngle:
-      return (.leftAngle, nil)
+    case .leftAngle(let str):
+      return (.leftAngle, str)
     case .leftBrace:
       return (.leftBrace, nil)
     case .leftParen:
       return (.leftParen, nil)
     case .leftSquare:
       return (.leftSquare, nil)
-    case .mapsTo:
-      return (.mapsTo, nil)
+    case .mapsTo(let str):
+      return (.mapsTo, str)
     case .moduleEnd(let str):
       return (.moduleEnd, str)
     case .period:
@@ -843,10 +798,10 @@ extension TokenKind {
       return (.prefixOperator, str)
     case .proofStepLabel(let str):
       return (.proofStepLabel, str)
-    case .rightAngle:
-      return (.rightAngle, nil)
-    case .rightAngleUnderscore:
-      return (.rightAngleUnderscore, nil)
+    case .rightAngle(let str):
+      return (.rightAngle, str)
+    case .rightAngleUnderscore(let str):
+      return (.rightAngleUnderscore, str)
     case .rightBrace:
       return (.rightBrace, nil)
     case .rightParen:
@@ -859,8 +814,8 @@ extension TokenKind {
       return (.separator, str)
     case .stringLiteral(let str):
       return (.stringLiteral, str)
-    case .substitute:
-      return (.substitute, nil)
+    case .substitute(let str):
+      return (.substitute, str)
     case .temporalExistentialQuantifier(let str):
       return (.temporalExistentialQuantifier, str)
     case .temporalUniversalQuantifier(let str):

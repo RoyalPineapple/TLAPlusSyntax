@@ -110,13 +110,8 @@ public let TRIVIAS: [Trivia] = [
     traits: [.whitespace, .newline]
   ),
 
-  // Swift doesn't support form feed `\f` so we use the raw unicode
-  Trivia(
-    name: "Formfeed",
-    comment: #"A form-feed `f` character."#,
-    characters: "\u{000C}",
-    traits: [.whitespace]
-  ),
+  // Upstream's Formfeed is not taken: SANY's SPEC mode skips only space,
+  // tab, CR and LF, so a form feed is an unexpected character.
 
   Trivia(
     name: "LineComment",

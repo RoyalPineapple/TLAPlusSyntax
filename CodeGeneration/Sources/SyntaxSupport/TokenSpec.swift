@@ -152,7 +152,8 @@ public enum Token: CaseIterable {
   public var spec: TokenSpec {
     switch self {
     case .arrow:
-      return .punctuator(name: "arrow", text: "->")
+      // SANY also spells it `→`, so the token keeps its text.
+      return .other(name: "arrow", nameForDiagnostics: "'->'")
     case .bang:
       return .punctuator(name: "bang", text: "!")
     case .boxAssume:
@@ -160,17 +161,20 @@ public enum Token: CaseIterable {
     case .boxProve:
       return .punctuator(name: "boxProve", text: "[]PROVE")
     case .caseSeparator:
-      return .punctuator(name: "caseSeparator", text: "[]")
+      // SANY also spells it `□`, so the token keeps its text.
+      return .other(name: "caseSeparator", nameForDiagnostics: "'[]'")
     case .colon:
       return .punctuator(name: "colon", text: ":")
     case .colonColon:
-      return .punctuator(name: "colonColon", text: "::")
+      // SANY also spells it `∷`, so the token keeps its text.
+      return .other(name: "colonColon", nameForDiagnostics: "'::'")
     case .comma:
       return .punctuator(name: "comma", text: ",")
     case .conjunctionBullet:
       return .other(name: "conjunctionBullet", nameForDiagnostics: "conjunction bullet")
     case .defineEquals:
-      return .punctuator(name: "defineEquals", text: "==")
+      // SANY also spells it `≜`, so the token keeps its text.
+      return .other(name: "defineEquals", nameForDiagnostics: "'=='")
     case .disjunctionBullet:
       return .other(name: "disjunctionBullet", nameForDiagnostics: "disjunction bullet")
     case .endOfFile:
@@ -186,7 +190,8 @@ public enum Token: CaseIterable {
     case .keyword:
       return TokenSpec(name: "keyword", nameForDiagnostics: "keyword", text: nil, kind: .keyword)
     case .leftAngle:
-      return .punctuator(name: "leftAngle", text: "<<")
+      // SANY also spells it `⟨`, so the token keeps its text.
+      return .other(name: "leftAngle", nameForDiagnostics: "'<<'")
     case .leftBrace:
       return .punctuator(name: "leftBrace", text: "{")
     case .leftParen:
@@ -194,7 +199,8 @@ public enum Token: CaseIterable {
     case .leftSquare:
       return .punctuator(name: "leftSquare", text: "[")
     case .mapsTo:
-      return .punctuator(name: "mapsTo", text: "|->")
+      // SANY also spells it `↦`, so the token keeps its text.
+      return .other(name: "mapsTo", nameForDiagnostics: "'|->'")
     case .moduleEnd:
       return .other(name: "moduleEnd", nameForDiagnostics: "end of module")
     case .period:
@@ -206,9 +212,11 @@ public enum Token: CaseIterable {
     case .proofStepLabel:
       return .other(name: "proofStepLabel", nameForDiagnostics: "proof step")
     case .rightAngle:
-      return .punctuator(name: "rightAngle", text: ">>")
+      // SANY also spells it `⟩`, so the token keeps its text.
+      return .other(name: "rightAngle", nameForDiagnostics: "'>>'")
     case .rightAngleUnderscore:
-      return .punctuator(name: "rightAngleUnderscore", text: ">>_")
+      // SANY also spells it `⟩_`, so the token keeps its text.
+      return .other(name: "rightAngleUnderscore", nameForDiagnostics: "'>>_'")
     case .rightBrace:
       return .punctuator(name: "rightBrace", text: "}")
     case .rightParen:
@@ -222,7 +230,8 @@ public enum Token: CaseIterable {
     case .stringLiteral:
       return .other(name: "stringLiteral", nameForDiagnostics: "string literal")
     case .substitute:
-      return .punctuator(name: "substitute", text: "<-")
+      // SANY also spells it `←`, so the token keeps its text.
+      return .other(name: "substitute", nameForDiagnostics: "'<-'")
     case .temporalExistentialQuantifier:
       return .other(name: "temporalExistentialQuantifier", nameForDiagnostics: "temporal existential quantifier")
     case .temporalUniversalQuantifier:

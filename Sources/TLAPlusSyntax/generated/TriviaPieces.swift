@@ -31,9 +31,6 @@ public enum TriviaPiece: Sendable {
   /// A newline consists of contiguous `\r` and `\n` characters.
   case carriageReturnLineFeeds(Int)
 
-  /// A form-feed `f` character.
-  case formfeeds(Int)
-
   /// A line comment, starting with `\*` and excluding the trailing newline.
   case lineComment(String)
 
@@ -69,8 +66,6 @@ extension TriviaPiece: TextOutputStreamable {
       printRepeated("\r", count: count)
     case let .carriageReturnLineFeeds(count):
       printRepeated("\r\n", count: count)
-    case let .formfeeds(count):
-      printRepeated("\u{C}", count: count)
     case let .lineComment(text):
       stream.write(text)
     case let .moduleProse(text):
@@ -97,8 +92,6 @@ extension TriviaPiece: CustomDebugStringConvertible {
       return "carriageReturns(\(data))"
     case .carriageReturnLineFeeds(let data):
       return "carriageReturnLineFeeds(\(data))"
-    case .formfeeds(let data):
-      return "formfeeds(\(data))"
     case .lineComment(let name):
       return "lineComment(\(name.debugDescription))"
     case .moduleProse(let name):
@@ -139,16 +132,6 @@ extension Trivia {
   /// Gets a piece of trivia for "\r\n" characters.
   public static var carriageReturnLineFeed: Trivia {
     return .carriageReturnLineFeeds(1)
-  }
-
-  /// Returns a piece of trivia for some number of "\u{C}" characters.
-  public static func formfeeds(_ count: Int) -> Trivia {
-    return [.formfeeds(count)]
-  }
-
-  /// Gets a piece of trivia for "\u{C}" characters.
-  public static var formfeed: Trivia {
-    return .formfeeds(1)
   }
 
   /// Returns a piece of trivia for LineComment.
@@ -208,8 +191,6 @@ extension TriviaPiece {
       return SourceLength(utf8Length: count)
     case let .carriageReturnLineFeeds(count):
       return SourceLength(utf8Length: count * 2)
-    case let .formfeeds(count):
-      return SourceLength(utf8Length: count)
     case let .lineComment(text):
       return SourceLength(of: text)
     case let .moduleProse(text):
@@ -238,8 +219,6 @@ public enum RawTriviaPiece: Equatable, Sendable {
 
   case carriageReturnLineFeeds(Int)
 
-  case formfeeds(Int)
-
   case lineComment(SyntaxText)
 
   case moduleProse(SyntaxText)
@@ -260,8 +239,6 @@ public enum RawTriviaPiece: Equatable, Sendable {
       return .carriageReturns(count)
     case let .carriageReturnLineFeeds(count):
       return .carriageReturnLineFeeds(count)
-    case let .formfeeds(count):
-      return .formfeeds(count)
     case let .lineComment(text):
       return .lineComment(arena.intern(text))
     case let .moduleProse(text):
@@ -287,8 +264,6 @@ extension TriviaPiece {
       self = .carriageReturns(count)
     case let .carriageReturnLineFeeds(count):
       self = .carriageReturnLineFeeds(count)
-    case let .formfeeds(count):
-      self = .formfeeds(count)
     case let .lineComment(text):
       self = .lineComment(String(syntaxText: text))
     case let .moduleProse(text):
@@ -314,8 +289,6 @@ extension RawTriviaPiece {
       return count
     case let .carriageReturnLineFeeds(count):
       return count * 2
-    case let .formfeeds(count):
-      return count
     case let .lineComment(text):
       return text.count
     case let .moduleProse(text):
@@ -338,8 +311,6 @@ extension RawTriviaPiece {
     case .carriageReturns(_):
       return nil
     case .carriageReturnLineFeeds(_):
-      return nil
-    case .formfeeds(_):
       return nil
     case .lineComment(let text):
       return text
@@ -364,8 +335,6 @@ extension TriviaPiece {
     case .carriageReturns:
       return true
     case .carriageReturnLineFeeds:
-      return true
-    case .formfeeds:
       return true
     case .newlines:
       return true
@@ -426,8 +395,6 @@ extension RawTriviaPiece {
     case .carriageReturns:
       return true
     case .carriageReturnLineFeeds:
-      return true
-    case .formfeeds:
       return true
     case .newlines:
       return true

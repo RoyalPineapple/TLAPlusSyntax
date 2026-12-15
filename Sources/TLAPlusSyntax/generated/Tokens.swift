@@ -14,13 +14,14 @@
 // swift-format-ignore-file
 
 extension TokenSyntax {
-  public static func arrowToken(
+  public static func arrow(
+    _ text: String,
     leadingTrivia: Trivia = [],
     trailingTrivia: Trivia = [],
     presence: SourcePresence = .present
   ) -> TokenSyntax {
     return TokenSyntax(
-      .arrow,
+      .arrow(text),
       leadingTrivia: leadingTrivia,
       trailingTrivia: trailingTrivia,
       presence: presence
@@ -66,13 +67,14 @@ extension TokenSyntax {
     )
   }
 
-  public static func caseSeparatorToken(
+  public static func caseSeparator(
+    _ text: String,
     leadingTrivia: Trivia = [],
     trailingTrivia: Trivia = [],
     presence: SourcePresence = .present
   ) -> TokenSyntax {
     return TokenSyntax(
-      .caseSeparator,
+      .caseSeparator(text),
       leadingTrivia: leadingTrivia,
       trailingTrivia: trailingTrivia,
       presence: presence
@@ -92,13 +94,14 @@ extension TokenSyntax {
     )
   }
 
-  public static func colonColonToken(
+  public static func colonColon(
+    _ text: String,
     leadingTrivia: Trivia = [],
     trailingTrivia: Trivia = [],
     presence: SourcePresence = .present
   ) -> TokenSyntax {
     return TokenSyntax(
-      .colonColon,
+      .colonColon(text),
       leadingTrivia: leadingTrivia,
       trailingTrivia: trailingTrivia,
       presence: presence
@@ -132,13 +135,14 @@ extension TokenSyntax {
     )
   }
 
-  public static func defineEqualsToken(
+  public static func defineEquals(
+    _ text: String,
     leadingTrivia: Trivia = [],
     trailingTrivia: Trivia = [],
     presence: SourcePresence = .present
   ) -> TokenSyntax {
     return TokenSyntax(
-      .defineEquals,
+      .defineEquals(text),
       leadingTrivia: leadingTrivia,
       trailingTrivia: trailingTrivia,
       presence: presence
@@ -242,13 +246,14 @@ extension TokenSyntax {
     )
   }
 
-  public static func leftAngleToken(
+  public static func leftAngle(
+    _ text: String,
     leadingTrivia: Trivia = [],
     trailingTrivia: Trivia = [],
     presence: SourcePresence = .present
   ) -> TokenSyntax {
     return TokenSyntax(
-      .leftAngle,
+      .leftAngle(text),
       leadingTrivia: leadingTrivia,
       trailingTrivia: trailingTrivia,
       presence: presence
@@ -294,13 +299,14 @@ extension TokenSyntax {
     )
   }
 
-  public static func mapsToToken(
+  public static func mapsTo(
+    _ text: String,
     leadingTrivia: Trivia = [],
     trailingTrivia: Trivia = [],
     presence: SourcePresence = .present
   ) -> TokenSyntax {
     return TokenSyntax(
-      .mapsTo,
+      .mapsTo(text),
       leadingTrivia: leadingTrivia,
       trailingTrivia: trailingTrivia,
       presence: presence
@@ -376,26 +382,28 @@ extension TokenSyntax {
     )
   }
 
-  public static func rightAngleToken(
+  public static func rightAngle(
+    _ text: String,
     leadingTrivia: Trivia = [],
     trailingTrivia: Trivia = [],
     presence: SourcePresence = .present
   ) -> TokenSyntax {
     return TokenSyntax(
-      .rightAngle,
+      .rightAngle(text),
       leadingTrivia: leadingTrivia,
       trailingTrivia: trailingTrivia,
       presence: presence
     )
   }
 
-  public static func rightAngleUnderscoreToken(
+  public static func rightAngleUnderscore(
+    _ text: String,
     leadingTrivia: Trivia = [],
     trailingTrivia: Trivia = [],
     presence: SourcePresence = .present
   ) -> TokenSyntax {
     return TokenSyntax(
-      .rightAngleUnderscore,
+      .rightAngleUnderscore(text),
       leadingTrivia: leadingTrivia,
       trailingTrivia: trailingTrivia,
       presence: presence
@@ -482,13 +490,14 @@ extension TokenSyntax {
     )
   }
 
-  public static func substituteToken(
+  public static func substitute(
+    _ text: String,
     leadingTrivia: Trivia = [],
     trailingTrivia: Trivia = [],
     presence: SourcePresence = .present
   ) -> TokenSyntax {
     return TokenSyntax(
-      .substitute,
+      .substitute(text),
       leadingTrivia: leadingTrivia,
       trailingTrivia: trailingTrivia,
       presence: presence

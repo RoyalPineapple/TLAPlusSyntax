@@ -16,6 +16,8 @@
 public enum Keyword: UInt8, Hashable, Sendable {
   case ACTION
 
+  case ACTIONS
+
   case ASSUME
 
   case ASSUMPTION
@@ -97,6 +99,8 @@ public enum Keyword: UInt8, Hashable, Sendable {
   case TAKE
 
   case TEMPORAL
+
+  case TEMPORALS
 
   case THEN
 
@@ -240,6 +244,8 @@ public enum Keyword: UInt8, Hashable, Sendable {
 
   private init?(_length7 text: SyntaxText) {
     switch text {
+    case "ACTIONS":
+      self = .ACTIONS
     case "EXTENDS":
       self = .EXTENDS
     case "OBVIOUS":
@@ -278,6 +284,8 @@ public enum Keyword: UInt8, Hashable, Sendable {
       self = .COROLLARY
     case "RECURSIVE":
       self = .RECURSIVE
+    case "TEMPORALS":
+      self = .TEMPORALS
     case "VARIABLES":
       self = .VARIABLES
     default: return nil
@@ -307,6 +315,7 @@ public enum Keyword: UInt8, Hashable, Sendable {
   /// see how that's possible right now.
   private static let keywordTextLookupTable: [SyntaxText] = [
     "ACTION",
+    "ACTIONS",
     "ASSUME",
     "ASSUMPTION",
     "AXIOM",
@@ -348,6 +357,7 @@ public enum Keyword: UInt8, Hashable, Sendable {
     "SUFFICES",
     "TAKE",
     "TEMPORAL",
+    "TEMPORALS",
     "THEN",
     "THEOREM",
     "USE",

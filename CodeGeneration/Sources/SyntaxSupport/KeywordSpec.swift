@@ -71,6 +71,7 @@ public enum Keyword: CaseIterable {
   // The reserved words of SANY's tla+.jj, sorted alphabetically.
 
   case ACTION
+  case ACTIONS
   case ASSUME
   case ASSUMPTION
   case AXIOM
@@ -112,6 +113,7 @@ public enum Keyword: CaseIterable {
   case SUFFICES
   case TAKE
   case TEMPORAL
+  case TEMPORALS
   case THEN
   case THEOREM
   case USE
@@ -125,6 +127,8 @@ public enum Keyword: CaseIterable {
     switch self {
     case .ACTION:
       return KeywordSpec("ACTION", isLexerClassified: true)
+    case .ACTIONS:
+      return KeywordSpec("ACTIONS", isLexerClassified: true)
     case .ASSUME:
       return KeywordSpec("ASSUME", isLexerClassified: true)
     case .ASSUMPTION:
@@ -207,6 +211,8 @@ public enum Keyword: CaseIterable {
       return KeywordSpec("TAKE", isLexerClassified: true)
     case .TEMPORAL:
       return KeywordSpec("TEMPORAL", isLexerClassified: true)
+    case .TEMPORALS:
+      return KeywordSpec("TEMPORALS", isLexerClassified: true)
     case .THEN:
       return KeywordSpec("THEN", isLexerClassified: true)
     case .THEOREM:

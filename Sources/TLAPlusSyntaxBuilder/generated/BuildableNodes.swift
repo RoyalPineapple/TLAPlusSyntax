@@ -258,7 +258,7 @@ extension FunctionConstructorExprSyntax {
     leftSquare: TokenSyntax = .leftSquareToken(),
     unexpectedBetweenLeftSquareAndBounds: UnexpectedNodesSyntax? = nil,
     unexpectedBetweenBoundsAndMapsTo: UnexpectedNodesSyntax? = nil,
-    mapsTo: TokenSyntax = .mapsToToken(),
+    mapsTo: TokenSyntax,
     unexpectedBetweenMapsToAndBody: UnexpectedNodesSyntax? = nil,
     body: ExprSyntaxProtocol,
     unexpectedBetweenBodyAndRightSquare: UnexpectedNodesSyntax? = nil,
@@ -299,7 +299,7 @@ extension FunctionDeclSyntax {
     unexpectedBetweenBoundsAndRightSquare: UnexpectedNodesSyntax? = nil,
     rightSquare: TokenSyntax = .rightSquareToken(),
     unexpectedBetweenRightSquareAndDefineEquals: UnexpectedNodesSyntax? = nil,
-    defineEquals: TokenSyntax = .defineEqualsToken(),
+    defineEquals: TokenSyntax,
     unexpectedBetweenDefineEqualsAndBody: UnexpectedNodesSyntax? = nil,
     body: ExprSyntaxProtocol,
     unexpectedAfterBody: UnexpectedNodesSyntax? = nil,
@@ -333,10 +333,10 @@ extension IdentifierTupleSyntax {
   public init(
     leadingTrivia: Trivia? = nil,
     unexpectedBeforeLeftAngle: UnexpectedNodesSyntax? = nil,
-    leftAngle: TokenSyntax = .leftAngleToken(),
+    leftAngle: TokenSyntax,
     unexpectedBetweenLeftAngleAndNames: UnexpectedNodesSyntax? = nil,
     unexpectedBetweenNamesAndRightAngle: UnexpectedNodesSyntax? = nil,
-    rightAngle: TokenSyntax = .rightAngleToken(),
+    rightAngle: TokenSyntax,
     unexpectedAfterRightAngle: UnexpectedNodesSyntax? = nil,
     @NameListBuilder namesBuilder: () throws -> NameListSyntax,
     trailingTrivia: Trivia? = nil
@@ -615,10 +615,10 @@ extension TupleExprSyntax {
   public init(
     leadingTrivia: Trivia? = nil,
     unexpectedBeforeLeftAngle: UnexpectedNodesSyntax? = nil,
-    leftAngle: TokenSyntax = .leftAngleToken(),
+    leftAngle: TokenSyntax,
     unexpectedBetweenLeftAngleAndElements: UnexpectedNodesSyntax? = nil,
     unexpectedBetweenElementsAndRightAngle: UnexpectedNodesSyntax? = nil,
-    rightAngle: TokenSyntax = .rightAngleToken(),
+    rightAngle: TokenSyntax,
     unexpectedAfterRightAngle: UnexpectedNodesSyntax? = nil,
     @ExprListBuilder elementsBuilder: () throws -> ExprListSyntax,
     trailingTrivia: Trivia? = nil

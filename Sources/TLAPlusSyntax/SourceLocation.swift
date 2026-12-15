@@ -8,7 +8,7 @@
 // See https://swift.org/LICENSE.txt for license information
 // See https://swift.org/CONTRIBUTORS.txt for the list of Swift project authors
 //
-// Adapted for TLAPlusSyntax from TLAPlusSyntax 604.0.0.
+// Adapted for TLAPlusSyntax from swift-syntax 604.0.0.
 //
 //===----------------------------------------------------------------------===//
 
@@ -658,8 +658,7 @@ fileprivate extension RawTriviaPiece {
     var position = position
     switch self {
     case let .spaces(count),
-      let .tabs(count),
-      let .formfeeds(count):
+      let .tabs(count):
       position = position.advanced(by: count)
     case let .newlines(count),
       let .carriageReturns(count):

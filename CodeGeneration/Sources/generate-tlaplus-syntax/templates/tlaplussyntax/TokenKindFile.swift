@@ -8,7 +8,7 @@
 // See https://swift.org/LICENSE.txt for license information
 // See https://swift.org/CONTRIBUTORS.txt for the list of Swift project authors
 //
-// Adapted for TLAPlusSyntax from TLAPlusSyntax 604.0.0.
+// Adapted for TLAPlusSyntax from swift-syntax 604.0.0.
 //
 //===----------------------------------------------------------------------===//
 
@@ -18,7 +18,7 @@ import Utils
 let tokenKindFile = SourceFile {
   Decl(
     """
-    /// Enumerates the kinds of tokens in the Swift language.
+    /// Enumerates the kinds of tokens in TLA+.
     public enum TokenKind: Hashable, Sendable
     """
   ) {

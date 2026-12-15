@@ -8,7 +8,7 @@
 // See https://swift.org/LICENSE.txt for license information
 // See https://swift.org/CONTRIBUTORS.txt for the list of Swift project authors
 //
-// Adapted for TLAPlusSyntax from TLAPlusSyntax 604.0.0.
+// Adapted for TLAPlusSyntax from swift-syntax 604.0.0.
 //
 //===----------------------------------------------------------------------===//
 
@@ -180,8 +180,6 @@ extension Trivia {
         return Array(repeating: TriviaPiece.spaces(1), count: count)
       case .tabs(let count):
         return Array(repeating: TriviaPiece.tabs(1), count: count)
-      case .formfeeds(let count):
-        return Array(repeating: TriviaPiece.formfeeds(1), count: count)
       case .newlines(let count):
         return Array(repeating: TriviaPiece.newlines(1), count: count)
       case .carriageReturns(let count):
