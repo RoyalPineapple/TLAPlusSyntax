@@ -28,6 +28,8 @@ jobs:
           echo '0f70c7ee7842c626260664782c6076ec3eff86c3afa8b0cdb457b6d719f3bba0  tla2tools-master.jar' | sha256sum -c -
       - name: Compare parse trees with SANY master
         run: Tools/SANYComparison/check.sh .build/reference/tla2tools-master.jar master
+      - name: Compare first syntax diagnostics with the pinned tools
+        run: Tools/DiagnosticComparison/check.sh .build/reference/tla2tools-master.jar .build/reference/diagnostics.jsonl
       - name: Compare configuration files with TLC master
         run: Tools/TLCConfigComparison/check.sh .build/reference/tla2tools-master.jar
       - name: Compare PlusCal acceptance with pcal.trans master

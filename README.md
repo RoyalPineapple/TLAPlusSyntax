@@ -15,8 +15,9 @@ with their own test suites.
 - **Faithful.** The parser accepts what SANY accepts and groups expressions
   the way SANY does. This is checked in CI against the reference jar on
   every module in [tlaplus/Examples](https://github.com/tlaplus/Examples).
-- **Tolerant.** Invalid input still produces a tree, with the reference
-  tool's error message on the token where the tool reports it.
+- **Tolerant.** Invalid input still produces a tree. Diagnostics identify
+  syntax errors and missing tokens. Wording and source ranges can differ
+  from the reference tools.
 - **No dependencies.** Pure Swift, macOS 10.15+, iOS 13+ and Linux. No Java
   at run time, and no dependency on swift-syntax.
 
@@ -44,7 +45,7 @@ targets: [
 |---|---|---|
 | `TLAPlusSyntax` | SwiftSyntax | The syntax tree, every node type, `SyntaxVisitor` and `SyntaxRewriter` |
 | `TLAPlusParser` | SwiftParser | `Parser.parse(source:)` for modules, plus PlusCal and `.cfg` entry points |
-| `TLAPlusParserDiagnostics` | SwiftParserDiagnostics | Errors for a parsed tree, in SANY's, pcal's or TLC's words |
+| `TLAPlusParserDiagnostics` | SwiftParserDiagnostics | Syntax diagnostics for modules, algorithms and configurations |
 | `TLAPlusDiagnostics` | SwiftDiagnostics | Diagnostic types and `DiagnosticsFormatter` |
 | `TLAPlusSyntaxBuilder` | SwiftSyntaxBuilder | Build trees from string interpolation and result builders |
 | `TLAPlusBasicFormat` | SwiftBasicFormat | `formatted()`: spacing, newlines and aligned junction bullets |
@@ -222,7 +223,11 @@ and for TLA+ the same grouping, on:
 - All 420 modules, 35 PlusCal algorithms and 235 `.cfg` files in
   tlaplus/Examples.
 
-Known differences live in the `*.baseline` files next to each tool in
+The [first-error comparison](Tools/DiagnosticComparison) checks selected
+diagnostic locations and messages and reports differences across a wider
+set of malformed inputs.
+
+Known acceptance and grouping differences live in the `*.baseline` files next to each tool in
 [Tools](Tools), each with its reason. Against SANY master there is one. In
 `[A]_v(x)`, SANY's tree drops `(x)`. [TLA+ tools port](Documentation/TLATools.md)
 lists everything ported from the tools and each deliberate difference.
