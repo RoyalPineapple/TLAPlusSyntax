@@ -90,6 +90,13 @@ result builders, `ValidatingSyntaxNodes` and convenience initializers, with
 TLA+ literals. Interpolation in the middle of a line keeps the line's column,
 so an interpolated junction stays aligned.
 
+SwiftSyntaxBuilder's `ValidatingSyntaxNodes.swift` uses `hasError` to decide
+when to generate diagnostics. Here, `init(validating:)` also runs the default
+diagnostic generator for algorithm and configuration roots. A complete tree
+can still violate pcal's label rules or TLC's configuration rules. Validation
+throws with the full set of diagnostics if any is an error. Other structurally
+clean nodes keep the upstream fast path.
+
 ## IDEUtils, test support and performance tests
 
 - `TLAPlusIDEUtils` takes only `FixItApplier` from SwiftIDEUtils; syntax
