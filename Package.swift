@@ -7,6 +7,8 @@ let package = Package(
     .library(name: "TLAPlusSyntaxBuilder", targets: ["TLAPlusSyntaxBuilder"]),
     .library(name: "TLAPlusSyntax", targets: ["TLAPlusSyntax"]),
     .library(name: "TLAPlusParser", targets: ["TLAPlusParser"]),
+    .library(name: "TLAPlusBasicFormat", targets: ["TLAPlusBasicFormat"]),
+    .library(name: "TLAPlusParserDiagnostics", targets: ["TLAPlusParserDiagnostics"]),
     .library(name: "PlusCalSyntax", targets: ["PlusCalSyntax"]),
     .library(name: "PlusCalParser", targets: ["PlusCalParser"]),
     .library(name: "TLCSyntax", targets: ["TLCSyntax"]),
@@ -18,6 +20,11 @@ let package = Package(
     .target(name: "TLAPlusDiagnostics", dependencies: ["TLAPlusSyntax"]),
     .target(name: "TLAPlusSyntax", dependencies: ["_TLAPlusSyntaxCShims"]),
     .target(name: "TLAPlusParser", dependencies: ["TLAPlusSyntax"]),
+    .target(name: "TLAPlusBasicFormat", dependencies: ["TLAPlusSyntax"]),
+    .target(
+      name: "TLAPlusParserDiagnostics",
+      dependencies: ["TLAPlusBasicFormat", "TLAPlusDiagnostics", "TLAPlusParser", "TLAPlusSyntax"]
+    ),
     .target(name: "PlusCalSyntax", dependencies: ["TLAPlusSyntax"]),
     .target(name: "PlusCalParser", dependencies: ["PlusCalSyntax", "TLAPlusParser", "TLAPlusSyntax"]),
     .target(name: "TLCSyntax", dependencies: ["TLAPlusSyntax"]),
