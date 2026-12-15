@@ -48,8 +48,11 @@ extension Parser {
       && self.hasProgressed(&loopProgress)
     {
       if self.currentToken.isMinus {
+        // SANY reads this `-` with `InfixOp()` and pushes the infix operator;
+        // `reduceStack` resolves it to its prefix reading `-.`, and reports a
+        // precedence conflict with an infix operator before it.
         let op = self.consumeAnyToken(remapping: .prefixOperator)
-        self.pushOperator(Operators.mixfix(Operators.operator("-")!)!, .token(op), on: &stack)
+        self.pushOperator(Operators.operator("-")!, .token(op), on: &stack)
       } else {
         self.pushOperator(token: self.consumeAnyToken(remapping: .prefixOperator), on: &stack)
       }
@@ -145,7 +148,7 @@ extension Parser {
           let unexpectedBeforeField: RawUnexpectedNodesSyntax?
           let field: RawTokenSyntax
           if self.isAboveCurrent {
-            (unexpectedBeforeField, field) = self.expectName(allowingFieldNames: true)
+            (unexpectedBeforeField, field) = self.expectFieldSelector()
           } else {
             (unexpectedBeforeField, field) = (nil, self.missingToken(.identifier))
           }
@@ -194,7 +197,7 @@ extension Parser {
   /// the stack is a label for the expression that follows.
   mutating func parseLabel(on stack: inout OperatorStack) {
     var unexpectedBeforeLabel: RawUnexpectedNodesSyntax? = nil
-    let label: RawLabelExprSyntax.Label
+    var label: RawLabelExprSyntax.Label
     if case .expression(let top)? = stack.elements.last {
       stack.elements.removeLast()
       if let name = top.as(RawGeneralIdentifierExprSyntax.self) {
@@ -209,6 +212,7 @@ extension Parser {
     } else {
       label = .name(self.missingGeneralIdentifier())
     }
+    label = self.rejectingAtLabel(label)
     var colonColon = self.consumeAnyToken()
     let body = self.parseExpression()
     // SANY's `labelDoesNotChangeParse`: an infix or postfix body whose last
@@ -479,11 +483,16 @@ extension Parser {
   /// `LAMBDA`, or an expression.
   mutating func parseOpOrExpr() -> OpOrExpr {
     if self.currentToken.isOperatorToken, self.isAboveCurrent, self.operatorReferenceEndsHere() {
-      let op: RawTokenSyntax
+      var op: RawTokenSyntax
       if self.currentToken.isNEPrefixOpToken {
         op = self.consumeAnyToken(remapping: .prefixOperator)
       } else {
         op = self.consumeAnyToken()
+        // SANY: "\X may not be used as an infix operator", for exactly these
+        // two spellings.
+        if op.tokenText == "\\X" || op.tokenText == "\\times" {
+          op = self.withDiagnostic(.timesAsInfixOperator, on: op)
+        }
       }
       return .operator(RawOperatorReferenceExprSyntax(operator: op, arena: self.arena))
     }
@@ -794,7 +803,7 @@ extension Parser {
     if self.at(.leftAngle) {
       binder = .tuple(self.parseIdentifierTuple())
     } else {
-      binder = .name(self.expectIdentifier().1)
+      binder = .name(self.expectName().1)
     }
     let bound = self.parseMaybeBound()
     let (unexpectedBeforeColon, colon) = self.expect(.colon)
@@ -954,7 +963,7 @@ extension Parser {
         binderTuple = self.parseIdentifierTuple()
         binderToken = nil
       } else {
-        binderToken = self.expectIdentifier().1
+        binderToken = self.expectName().1
         binderTuple = nil
       }
       let (unexpectedBeforeInOperator, inOperator) = self.expectIn()
@@ -1138,7 +1147,7 @@ extension Parser {
       var keepGoing: RawTokenSyntax? = nil
       var loopProgress = LoopProgressCondition()
       repeat {
-        let (unexpectedBeforeName, name) = self.expectIdentifier()
+        let (unexpectedBeforeName, name) = self.expectName()
         let (unexpectedBeforeColon, colon) = self.expect(.colon)
         let domain = self.parseExpression()
         keepGoing = self.consume(if: .comma)
@@ -1268,7 +1277,7 @@ extension Parser {
     var loopProgress = LoopProgressCondition()
     repeat {
       if let period = self.consume(if: .period) {
-        let (unexpectedBeforeField, field) = self.expectName(allowingFieldNames: true)
+        let (unexpectedBeforeField, field) = self.expectFieldSelector()
         components.append(
           .exceptFieldComponent(
             RawExceptFieldComponentSyntax(period: period, unexpectedBeforeField, field: field, arena: self.arena)

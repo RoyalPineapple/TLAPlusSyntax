@@ -281,7 +281,7 @@ extension Parser {
     repeat {
       let fact: RawProofFactSyntax.Fact
       if let moduleKeyword = self.consume(if: .keyword(.MODULE)) {
-        let (unexpectedBeforeName, name) = self.expectIdentifier()
+        let (unexpectedBeforeName, name) = self.expectName()
         fact = .module(
           RawModuleFactSyntax(moduleKeyword: moduleKeyword, unexpectedBeforeName, name: name, arena: self.arena)
         )
@@ -468,7 +468,7 @@ extension Parser {
     if self.at(.keyword(.ASSUME), .boxAssume) {
       return .assumeProve(self.parseAssumeProve())
     }
-    let (unexpectedBeforeLabel, label) = self.expectIdentifier()
+    let (unexpectedBeforeLabel, label) = self.expectName()
     let colonColon = self.consumeAnyToken()
     return .labeledAssumeProve(
       RawLabeledAssumeProveSyntax(
@@ -517,7 +517,7 @@ extension Parser {
     var bound: RawBoundClauseSyntax? = nil
     switch level {
     case .VARIABLE?, .VARIABLES?:
-      let (unexpectedBeforeName, name) = self.expectIdentifier()
+      let (unexpectedBeforeName, name) = self.expectName()
       declarator = .identifier(
         RawIdentifierDeclaratorSyntax(unexpectedBeforeName, name: name, arity: nil, arena: self.arena)
       )

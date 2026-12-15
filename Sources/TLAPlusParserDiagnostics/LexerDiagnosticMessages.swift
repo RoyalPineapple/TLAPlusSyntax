@@ -66,6 +66,10 @@ extension TokenWarning {
 
 /// Please order the cases in this enum alphabetically by case name.
 public enum StaticTokenError: String, DiagnosticMessage {
+  case atAsDeclaredIdentifier = "the @ symbol has special syntactic meaning and cannot be used as an ordinary declared identifier"
+  case atAsLabelName = "the @ symbol has special syntactic meaning and cannot be used as a label name"
+  case atAsLabelParameter = "the @ symbol has special syntactic meaning and cannot be used as a label parameter"
+  case atAsRecordFieldSelector = "the @ symbol has special syntactic meaning and cannot be used as a record field selector"
   case boundOnDeclaratorWithArguments = #"declared symbol with arguments before '\in'"#
   case invalidCharacter = "invalid character in source file"
   case invalidEscapeSequenceInStringLiteral = "invalid escape sequence in string literal"
@@ -76,6 +80,7 @@ public enum StaticTokenError: String, DiagnosticMessage {
   case junctionItemIndentation = "this token is not indented right of its conjunction or disjunction bullet"
   case labelChangesParse = "removing this label would change how the expression parses; add parentheses"
   case proofOfStepWithoutProof = "proof of step that does not take a proof"
+  case timesAsInfixOperator = #"'\X' may not be used as an infix operator"#
   case tokenDiagnosticOffsetOverflow =
     "the lexer discovered an error in this token but was not able to represent its offset due to overflow; please split the token"
   case unterminatedBlockComment = "unterminated '(*' comment"
@@ -108,6 +113,10 @@ extension TLAPlusSyntax.TokenDiagnostic {
   @_spi(RawSyntax)
   public func diagnosticMessage(in token: TokenSyntax) -> DiagnosticMessage {
     switch self.kind {
+    case .atAsDeclaredIdentifier: return StaticTokenError.atAsDeclaredIdentifier
+    case .atAsLabelName: return StaticTokenError.atAsLabelName
+    case .atAsLabelParameter: return StaticTokenError.atAsLabelParameter
+    case .atAsRecordFieldSelector: return StaticTokenError.atAsRecordFieldSelector
     case .boundOnDeclaratorWithArguments: return StaticTokenError.boundOnDeclaratorWithArguments
     case .invalidCharacter: return StaticTokenError.invalidCharacter
     case .invalidEscapeSequenceInStringLiteral: return StaticTokenError.invalidEscapeSequenceInStringLiteral
@@ -119,6 +128,7 @@ extension TLAPlusSyntax.TokenDiagnostic {
     case .labelChangesParse: return StaticTokenError.labelChangesParse
     case .junctionItemIndentation: return StaticTokenError.junctionItemIndentation
     case .proofOfStepWithoutProof: return StaticTokenError.proofOfStepWithoutProof
+    case .timesAsInfixOperator: return StaticTokenError.timesAsInfixOperator
     case .tokenDiagnosticOffsetOverflow: return StaticTokenError.tokenDiagnosticOffsetOverflow
     case .unterminatedBlockComment: return StaticTokenError.unterminatedBlockComment
     case .unterminatedStringLiteral: return StaticTokenError.unterminatedStringLiteral

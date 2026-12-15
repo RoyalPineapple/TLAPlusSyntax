@@ -29,6 +29,18 @@ public struct TokenDiagnostic: Hashable, Sendable {
   public enum Kind: Sendable {
     // Please order these alphabetically
 
+    /// SANY's `Identifier()`: "The @ symbol has special syntactic meaning
+    /// and cannot be used as an ordinary declared identifier", on the `@`.
+    case atAsDeclaredIdentifier
+    /// SANY's `rejectAtLabel`: "... cannot be used as a label name", on the
+    /// `@`.
+    case atAsLabelName
+    /// SANY's `rejectAtLabel`: "... cannot be used as a label parameter", on
+    /// the `@`.
+    case atAsLabelParameter
+    /// SANY's `rejectAtField`: "... cannot be used as a record field
+    /// selector", on the `@`.
+    case atAsRecordFieldSelector
     /// SANY's `NewSymb()`: "declared symbol with arguments before \in", on
     /// the `\in`.
     case boundOnDeclaratorWithArguments
@@ -55,6 +67,9 @@ public struct TokenDiagnostic: Hashable, Sendable {
     /// SANY's `Step()`: "proof of step that does not take a proof", on the
     /// proof's first token.
     case proofOfStepWithoutProof
+    /// SANY's `OpOrExpr()`: "\\X may not be used as an infix operator", on
+    /// `\\X` or `\\times` passed as an operator argument.
+    case timesAsInfixOperator
     case tokenDiagnosticOffsetOverflow
     case unterminatedBlockComment
     case unterminatedStringLiteral
@@ -62,6 +77,10 @@ public struct TokenDiagnostic: Hashable, Sendable {
     /// The severity of the diagnostic, i.e. whether it’s a warning or error.
     public var severity: Severity {
       switch self {
+      case .atAsDeclaredIdentifier: return .error
+      case .atAsLabelName: return .error
+      case .atAsLabelParameter: return .error
+      case .atAsRecordFieldSelector: return .error
       case .boundOnDeclaratorWithArguments: return .error
       case .invalidCharacter: return .error
       case .invalidEscapeSequenceInStringLiteral: return .error
@@ -73,6 +92,7 @@ public struct TokenDiagnostic: Hashable, Sendable {
       case .nulCharacter: return .error
       case .precedenceConflict: return .error
       case .proofOfStepWithoutProof: return .error
+      case .timesAsInfixOperator: return .error
       case .tokenDiagnosticOffsetOverflow: return .error
       case .unterminatedBlockComment: return .error
       case .unterminatedStringLiteral: return .error

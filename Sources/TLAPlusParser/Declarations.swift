@@ -328,7 +328,7 @@ extension Parser {
 
   /// SANY's `IdentDecl()`: `Identifier [( _ (, _)* )]`.
   mutating func parseIdentifierDeclarator(arityNeedsUnderscore: Bool = false) -> RawIdentifierDeclaratorSyntax {
-    let (unexpectedBeforeName, name) = self.expectIdentifier()
+    let (unexpectedBeforeName, name) = self.expectName()
     var arity: RawArityClauseSyntax? = nil
     if self.at(.leftParen), !arityNeedsUnderscore || self.peek(isAt: .underscore) {
       let leftParen = self.consumeAnyToken()
@@ -407,12 +407,14 @@ extension Parser {
     let signature: RawOperatorDeclSyntax.Signature
     if self.at(.identifier), next.isPostfixOpToken {
       signature = .postfixOperator(
-        RawPostfixOperatorLHSSyntax(operand: self.consumeAnyToken(), operator: self.consumeAnyToken(), arena: self.arena)
+        RawPostfixOperatorLHSSyntax(
+          operand: self.rejectingAt(.atAsDeclaredIdentifier, self.consumeAnyToken()),
+          operator: self.consumeAnyToken(), arena: self.arena)
       )
     } else if self.at(.identifier), next.isInfixOpToken {
-      let leftOperand = self.consumeAnyToken()
+      let leftOperand = self.rejectingAt(.atAsDeclaredIdentifier, self.consumeAnyToken())
       let op = self.consumeAnyToken()
-      let (unexpectedBeforeRightOperand, rightOperand) = self.expectIdentifier()
+      let (unexpectedBeforeRightOperand, rightOperand) = self.expectName()
       signature = .infixOperator(
         RawInfixOperatorLHSSyntax(
           leftOperand: leftOperand,
@@ -424,7 +426,7 @@ extension Parser {
       )
     } else if self.currentToken.isNEPrefixOpToken {
       let op = self.consumeAnyToken(remapping: .prefixOperator)
-      let (unexpectedBeforeOperand, operand) = self.expectIdentifier()
+      let (unexpectedBeforeOperand, operand) = self.expectName()
       signature = .prefixOperator(
         RawPrefixOperatorLHSSyntax(operator: op, unexpectedBeforeOperand, operand: operand, arena: self.arena)
       )
@@ -471,7 +473,7 @@ extension Parser {
 
   /// `Identifier [ QuantBound (, QuantBound)* ] == Expression`.
   mutating func parseFunctionDefinition(localKeyword: RawTokenSyntax?) -> RawFunctionDeclSyntax {
-    let name = self.consumeAnyToken()
+    let name = self.rejectingAt(.atAsDeclaredIdentifier, self.consumeAnyToken())
     let leftSquare = self.consumeAnyToken()
     let bounds = self.parseQuantifierBoundList()
     let (unexpectedBeforeRightSquare, rightSquare) = self.expect(.rightSquare)
@@ -493,7 +495,7 @@ extension Parser {
 
   /// SANY's `IdentLHS()`: `Identifier [( (IdentDecl | SomeFixDecl) (, ...)* )]`.
   mutating func parseIdentifierLHS() -> RawIdentifierLHSSyntax {
-    let (unexpectedBeforeName, name) = self.expectIdentifier()
+    let (unexpectedBeforeName, name) = self.expectName()
     var parameterClause: RawParameterClauseSyntax? = nil
     if let leftParen = self.consume(if: .leftParen) {
       var elements: [RawParameterSyntax] = []
@@ -580,7 +582,7 @@ extension Parser {
     } else if self.currentToken.isInfixOpToken || self.currentToken.isPostfixOpToken {
       (unexpectedBeforeTarget, target) = (nil, self.consumeAnyToken())
     } else {
-      (unexpectedBeforeTarget, target) = self.expectIdentifier()
+      (unexpectedBeforeTarget, target) = self.expectName()
     }
     let (unexpectedBeforeSubstitute, substitute) = self.expect(.substitute)
     let replacement: RawSubstitutionSyntax.Replacement
@@ -622,7 +624,7 @@ extension Parser {
     var nameClause: RawNameClauseSyntax? = nil
     if self.at(.identifier), self.peek(isAt: .defineEquals) {
       self.consumeDefinitionBreak()
-      nameClause = RawNameClauseSyntax(name: self.consumeAnyToken(), defineEquals: self.consumeAnyToken(), arena: self.arena)
+      nameClause = RawNameClauseSyntax(name: self.rejectingAt(.atAsDeclaredIdentifier, self.consumeAnyToken()), defineEquals: self.consumeAnyToken(), arena: self.arena)
     }
     self.belchDEF()
     return RawAssumptionDeclSyntax(
@@ -639,7 +641,7 @@ extension Parser {
     let theoremSpecifier = self.consumeAnyToken()
     var nameClause: RawNameClauseSyntax? = nil
     if self.at(.identifier), self.peek(isAt: .defineEquals) {
-      nameClause = RawNameClauseSyntax(name: self.consumeAnyToken(), defineEquals: self.consumeAnyToken(), arena: self.arena)
+      nameClause = RawNameClauseSyntax(name: self.rejectingAt(.atAsDeclaredIdentifier, self.consumeAnyToken()), defineEquals: self.consumeAnyToken(), arena: self.arena)
     }
     self.belchDEF()
     let body: RawTheoremDeclSyntax.Body

@@ -183,12 +183,82 @@ extension Parser {
 
   /// Consumes a name where SANY calls `Identifier()`, first re-kinding a
   /// field name token as SANY's `isFieldNameToken` does if
-  /// `allowingFieldNames` is set.
+  /// `allowingFieldNames` is set. `Identifier()` rejects `@`: the lexer
+  /// reads it as an identifier, but it is not a name that can be declared or
+  /// bound.
   mutating func expectName(allowingFieldNames: Bool = false) -> (RawUnexpectedNodesSyntax?, RawTokenSyntax) {
+    let (unexpected, name) = self.expectNameToken(allowingFieldNames: allowingFieldNames)
+    return (unexpected, self.rejectingAt(.atAsDeclaredIdentifier, name))
+  }
+
+  /// Consumes a record field selector, `r.f` or `!.f`, where SANY calls
+  /// `ExprIdentifier()` and then `rejectAtField`.
+  mutating func expectFieldSelector() -> (RawUnexpectedNodesSyntax?, RawTokenSyntax) {
+    let (unexpected, name) = self.expectNameToken(allowingFieldNames: true)
+    return (unexpected, self.rejectingAt(.atAsRecordFieldSelector, name))
+  }
+
+  private mutating func expectNameToken(allowingFieldNames: Bool) -> (RawUnexpectedNodesSyntax?, RawTokenSyntax) {
     if allowingFieldNames, self.currentToken.isFieldNameToken {
       return (nil, self.consumeAnyToken(remapping: .identifier))
     }
     return self.expectIdentifier()
+  }
+
+  /// `name` carrying `kind` if it is `@`.
+  func rejectingAt(_ kind: TokenDiagnostic.Kind, _ name: RawTokenSyntax) -> RawTokenSyntax {
+    guard name.tokenKind == .identifier, name.tokenText == "@" else {
+      return name
+    }
+    return self.withDiagnostic(kind, on: name)
+  }
+
+  /// SANY's `rejectAtLabel`: a label's name, and each argument of a label
+  /// that is a general identifier, must not be `@`.
+  func rejectingAtLabel(_ label: RawLabelExprSyntax.Label) -> RawLabelExprSyntax.Label {
+    switch label {
+    case .name(let id):
+      guard let name = id.name else {
+        return label
+      }
+      return .name(self.replacing(name, with: self.rejectingAt(.atAsLabelName, name), in: id))
+    case .application(var application):
+      for argument in application.arguments.arguments.elements {
+        if let name = argument.value.as(RawGeneralIdentifierExprSyntax.self)?.name {
+          application = self.replacing(name, with: self.rejectingAt(.atAsLabelParameter, name), in: application)
+        }
+      }
+      if let name = application.callee.name {
+        application = self.replacing(name, with: self.rejectingAt(.atAsLabelName, name), in: application)
+      }
+      return .application(application)
+    }
+  }
+
+  /// `node` with the token `old` (by identity) replaced by `new`.
+  private func replacing<Node: RawSyntaxNodeProtocol>(
+    _ old: RawTokenSyntax,
+    with new: RawTokenSyntax,
+    in node: Node
+  ) -> Node {
+    func replace(_ raw: RawSyntax) -> RawSyntax? {
+      if raw.id == old.raw.id {
+        return new.raw
+      }
+      guard let layout = raw.layoutView else {
+        return nil
+      }
+      for (index, child) in layout.children.enumerated() {
+        if let child, let replaced = replace(child) {
+          return layout.replacingChild(at: index, with: replaced, arena: self.arena)
+        }
+      }
+      return nil
+    }
+    guard old.raw.id != new.raw.id, let replaced = replace(node.raw) else {
+      return node
+    }
+    return replaced.cast(Node.self)
   }
 }
 
