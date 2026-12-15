@@ -126,13 +126,15 @@ print(primed.names)  // ["count"]
 
 ### Change things with a rewriter
 
-Everything you don't touch keeps its exact text.
+Change the existing token's kind to keep its surrounding whitespace and
+comments. A fresh token would replace that trivia too.
 
 ```swift
 final class RaiseBound: SyntaxRewriter {
   override func visit(_ node: NumberLiteralExprSyntax) -> ExprSyntax {
     guard node.literal.text == "3" else { return ExprSyntax(node) }
-    return ExprSyntax(node.with(\.literal, .integerLiteral("10")))
+    let updated = node.literal.with(\.tokenKind, .integerLiteral("10"))
+    return ExprSyntax(node.with(\.literal, updated))
   }
 }
 print(RaiseBound(viewMode: .sourceAccurate).rewrite(file))
@@ -170,7 +172,8 @@ print(next.formatted())
 
 ### PlusCal
 
-A PlusCal algorithm parses into the same tree as TLA+. `algorithmOffset(in:)`
+A module keeps embedded PlusCal in comment trivia. Parse the algorithm
+separately to visit or rewrite its statements. `algorithmOffset(in:)`
 finds the algorithm the same way pcal.trans does. Diagnostics include pcal's
 label rules.
 
@@ -186,6 +189,7 @@ let module = """
 if let offset = Parser.algorithmOffset(in: module) {
   let algorithm = Parser.parseAlgorithm(
     source: String(decoding: module.utf8.dropFirst(offset), as: UTF8.self))
+  print(algorithm.name.text)  // Loop
 }
 ```
 

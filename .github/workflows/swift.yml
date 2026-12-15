@@ -27,11 +27,12 @@ jobs:
       - run: swift --version
       - run: swift test --jobs 2
       - run: swift test --jobs 2 -c release
-      - name: Compile a client importing both syntax and parser pairs
+      - name: Check sibling imports and run the README guide
         run: Tools/Compatibility/check.sh --built-products "$(swift build -c release --show-bin-path)"
       - run: swift test --package-path Tools/ExamplesCorpus --jobs 2
-      - run: swift build --package-path Examples/Reader
-      - run: swift build --package-path Examples/PlusCalCounter
+      - run: swift build --package-path Examples/Counter -Xswiftc -warnings-as-errors
+      - run: swift build --package-path Examples/Reader -Xswiftc -warnings-as-errors
+      - run: swift build --package-path Examples/PlusCalCounter -Xswiftc -warnings-as-errors
       - name: Check generated source
         if: runner.os == 'macOS'
         run: CodeGeneration/generate.sh --check

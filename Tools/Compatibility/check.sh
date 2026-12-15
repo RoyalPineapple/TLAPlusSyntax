@@ -43,3 +43,4 @@ swiftc -swift-version 6 -I "$host" -L "$host" -Xlinker -rpath -Xlinker "$host" \
   -I "$modules" -Xcc -I -Xcc "$shims/include" "${objects[@]}" \
   Tools/Compatibility/SiblingImports.swift -o "$bin/SiblingImports"
 "$bin/SiblingImports"
+Tools/GuideClient/check.sh "$modules" "${objects[@]}"
