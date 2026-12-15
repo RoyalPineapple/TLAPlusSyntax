@@ -1,47 +1,64 @@
 # TLAPlusSyntax
 
-A Swift library for parsing, inspecting, generating and transforming TLA+
-source, including PlusCal algorithms and TLC model configuration (`.cfg`)
-files. It is a port of [swift-syntax](https://github.com/swiftlang/swift-syntax)
-604.0.0 to TLA+: the same modules, file layout, types and API, with the Swift
-grammar replaced by the grammar of the TLA+ tools (SANY, pcal.trans and TLC's
-`ModelConfig`).
+Parse, inspect, generate and transform TLA+ in Swift. That covers TLA+
+modules, PlusCal algorithms and TLC model configuration (`.cfg`) files.
 
-The tree is source accurate: printing a parsed file gives back its bytes,
-comments, line endings and malformed input included. The library has no
-dependencies, and it does no name resolution, level checking, proof checking,
-translation or model checking.
+TLAPlusSyntax is [swift-syntax](https://github.com/swiftlang/swift-syntax)
+for TLA+. It is a port of swift-syntax 604.0.0 with the same modules, types
+and API. If you have written a swift-syntax visitor or macro, you already
+know how to use it. The grammar is not new: it is ported from the reference
+tools themselves, SANY, pcal.trans and TLC's `ModelConfig`. It is tested
+with their own test suites.
 
-## Modules
+- **Source accurate.** Printing a tree gives back the exact input: comments,
+  whitespace, line endings and malformed text included.
+- **Faithful.** The parser accepts what SANY accepts and groups expressions
+  the way SANY does. This is checked in CI against the reference jar on
+  every module in [tlaplus/Examples](https://github.com/tlaplus/Examples).
+- **Tolerant.** Invalid input still produces a tree, with the reference
+  tool's error message on the token where the tool reports it.
+- **No dependencies.** Pure Swift, macOS 10.15+, iOS 13+ and Linux. No Java
+  at run time, and no dependency on swift-syntax.
 
-Each module is the swift-syntax module of the same role, renamed.
+TLAPlusSyntax reads and writes syntax only. It does no name resolution,
+level checking, PlusCal translation, proof checking or model checking.
 
-| Module | swift-syntax | Role |
-|---|---|---|
-| TLAPlusSyntax | SwiftSyntax | Syntax tree, generated nodes, visitor and rewriter |
-| TLAPlusParser | SwiftParser | Parser for TLA+ modules, PlusCal algorithms and `.cfg` files |
-| TLAPlusDiagnostics | SwiftDiagnostics | Diagnostic types and the annotated-source formatter |
-| TLAPlusParserDiagnostics | SwiftParserDiagnostics | Diagnostics for a parsed tree, with the reference tools' wording |
-| TLAPlusBasicFormat | SwiftBasicFormat | Formatter for generated trees (spacing, newlines, junction columns) |
-| TLAPlusSyntaxBuilder | SwiftSyntaxBuilder | Build trees from string interpolation and result builders |
-| TLAPlusIDEUtils | SwiftIDEUtils | Apply fix-its to source (`FixItApplier`) |
-| _TLAPlusSyntaxTestSupport | _SwiftSyntaxTestSupport | Test helpers |
+## Installation
 
-The node schema and the code generator are in [CodeGeneration](CodeGeneration),
-ported from swift-syntax's `CodeGeneration`. Run `CodeGeneration/generate.sh`
-after changing the schema.
-
-## Example
+Add the package to `Package.swift`, then add the products you use to your
+target:
 
 ```swift
-import TLAPlusBasicFormat
-import TLAPlusDiagnostics
-import TLAPlusParser
-import TLAPlusParserDiagnostics
-import TLAPlusSyntax
-import TLAPlusSyntaxBuilder
+dependencies: [
+  .package(url: "https://github.com/RoyalPineapple/TLAPlusSyntax.git", from: "0.2.0"),
+],
+targets: [
+  .target(name: "MyTool", dependencies: [
+    .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
+    .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
+  ]),
+]
+```
 
-// Parse. The tree keeps every byte: `description` is the input.
+| Product | swift-syntax counterpart | What it gives you |
+|---|---|---|
+| `TLAPlusSyntax` | SwiftSyntax | The syntax tree, every node type, `SyntaxVisitor` and `SyntaxRewriter` |
+| `TLAPlusParser` | SwiftParser | `Parser.parse(source:)` for modules, plus PlusCal and `.cfg` entry points |
+| `TLAPlusParserDiagnostics` | SwiftParserDiagnostics | Errors for a parsed tree, in SANY's, pcal's or TLC's words |
+| `TLAPlusDiagnostics` | SwiftDiagnostics | Diagnostic types and `DiagnosticsFormatter` |
+| `TLAPlusSyntaxBuilder` | SwiftSyntaxBuilder | Build trees from string interpolation and result builders |
+| `TLAPlusBasicFormat` | SwiftBasicFormat | `formatted()`: spacing, newlines and aligned junction bullets |
+| `TLAPlusIDEUtils` | SwiftIDEUtils | `FixItApplier` |
+
+## Guide
+
+Every snippet below compiles and prints what is shown. Each one assumes this
+module:
+
+```swift
+import TLAPlusParser
+import TLAPlusSyntax
+
 let source = """
   ---- MODULE Counter ----
   EXTENDS Naturals
@@ -53,66 +70,170 @@ let source = """
 
   """
 let file = Parser.parse(source: source)
-precondition(file.description == source)
+assert(file.description == source)  // every byte is kept
+```
 
-// Diagnostics, with SANY's wording.
-let diagnostics = ParseDiagnosticsGenerator.diagnostics(for: file)
-print(DiagnosticsFormatter.annotatedSource(tree: file, diags: diagnostics))
+### Read a module
 
-// Visit and rewrite, as with swift-syntax.
-final class Bump: SyntaxRewriter {
-  override func visit(_ node: NumberLiteralExprSyntax) -> ExprSyntax {
-    guard node.literal.text == "3" else { return ExprSyntax(node) }
-    return ExprSyntax(node.with(\.literal, node.literal.with(\.tokenKind, .integerLiteral("4"))))
+Nodes have typed children, as in swift-syntax.
+
+```swift
+for unit in file.module.units {
+  if let definition = unit.as(OperatorDeclSyntax.self),
+     case .identifier(let signature) = definition.signature {
+    print(signature.name.text)  // Init, Next
   }
 }
-print(Bump(viewMode: .sourceAccurate).rewrite(file))
+```
 
-// Build with string interpolation, then format.
+### Report errors
+
+```swift
+import TLAPlusDiagnostics
+import TLAPlusParserDiagnostics
+
+let broken = Parser.parse(source: """
+  ---- MODULE Broken ----
+  Bad == SUBSET S \\cup T
+  ====
+
+  """)
+let diagnostics = ParseDiagnosticsGenerator.diagnostics(for: broken)
+print(DiagnosticsFormatter.annotatedSource(tree: broken, diags: diagnostics))
+```
+
+```
+1 | ---- MODULE Broken ----
+2 | Bad == SUBSET S \cup T
+  |        `- error: precedence conflict at 'SUBSET'; add parentheses to group the expression
+3 | ====
+```
+
+### Find things with a visitor
+
+```swift
+final class PrimedVariables: SyntaxVisitor {
+  var names: [String] = []
+  override func visit(_ node: PostfixOperatorExprSyntax) -> SyntaxVisitorContinueKind {
+    if node.operator.text == "'" { names.append(node.operand.trimmedDescription) }
+    return .visitChildren
+  }
+}
+let primed = PrimedVariables(viewMode: .sourceAccurate)
+primed.walk(file)
+print(primed.names)  // ["count"]
+```
+
+### Change things with a rewriter
+
+Everything you don't touch keeps its exact text.
+
+```swift
+final class RaiseBound: SyntaxRewriter {
+  override func visit(_ node: NumberLiteralExprSyntax) -> ExprSyntax {
+    guard node.literal.text == "3" else { return ExprSyntax(node) }
+    return ExprSyntax(node.with(\.literal, .integerLiteral("10")))
+  }
+}
+print(RaiseBound(viewMode: .sourceAccurate).rewrite(file))
+// ...
+// Next == /\ count < 10
+//         /\ count' = count + 1
+```
+
+### Generate TLA+
+
+Write TLA+ with string interpolation, or assemble nodes with result
+builders, then let `formatted()` lay them out.
+
+```swift
+import TLAPlusBasicFormat
+import TLAPlusSyntaxBuilder
+
 let bound = NumberLiteralExprSyntax(5)
-let built: SourceFileSyntax = """
+let small: SourceFileSyntax = """
   ---- MODULE Small ----
   EXTENDS Naturals
   Bounded(x) == x < \(bound)
   ====
 
   """
-print(built.formatted())
 
-// PlusCal and .cfg files use the same tree. pcal's rule finds the algorithm.
+let next = ConjunctionExprSyntax {
+  ConjunctionItemSyntax(conjunctionBullet: .conjunctionBullet("/\\"), expression: ExprSyntax("count < 3"))
+  ConjunctionItemSyntax(conjunctionBullet: .conjunctionBullet("/\\"), expression: ExprSyntax("count' = count + 1"))
+}
+print(next.formatted())
+// /\ count < 3
+// /\ count' = count + 1
+```
+
+### PlusCal
+
+A PlusCal algorithm parses into the same tree as TLA+. `algorithmOffset(in:)`
+finds the algorithm the same way pcal.trans does. Diagnostics include pcal's
+label rules.
+
+```swift
 let module = """
-  ---- MODULE P ----
-  (* --algorithm P {
+  ---- MODULE Loop ----
+  (* --algorithm Loop {
     variables x = 0;
-    { L: x := x + 1; }
+    { L: while (x < 3) { x := x + 1; } }
   } *)
   ====
   """
-let offset = Parser.algorithmOffset(in: module)!
-let algorithm = Parser.parseAlgorithm(source: String(decoding: module.utf8.dropFirst(offset), as: UTF8.self))
-let config = Parser.parseConfigFile(source: "INIT Init\nNEXT Next\n")
+if let offset = Parser.algorithmOffset(in: module) {
+  let algorithm = Parser.parseAlgorithm(
+    source: String(decoding: module.utf8.dropFirst(offset), as: UTF8.self))
+}
 ```
 
-[Examples](Examples) has three small clients: Counter builds a specification
-and its refinement, Reader parses and edits one, and PlusCalCounter builds a
-PlusCal algorithm.
+### TLC configuration files
 
-## Fidelity to the TLA+ tools
+```swift
+let config = Parser.parseConfigFile(source: "INIT Init\nNEXT Next\nCONSTANT N = 3\n")
+for directive in config.directives {
+  print(directive.trimmedDescription)  // INIT Init, NEXT Next, CONSTANT N = 3
+}
+```
 
-The parser ports SANY's grammar (`tla+.jj`, `Operators`, `OperatorStack`,
-`JunctionListContext`, the proof level checks), pcal's `ParseAlgorithm`
-(label rules included) and TLC's `ModelConfig`. The reference is tlaplus
-master 5e4bb0c. [TLA+ tools port](Documentation/TLATools.md) lists the ported
-sources and every deliberate difference.
+There are three more complete clients in [Examples](Examples):
 
-The tests are the reference tools' own: SANY's syntax corpus and pcal's
-parser corpus run through ports of their Java test harnesses
-(`Tests/TLAPlusParserTest`). The comparison tools in [Tools](Tools) run
-SANY, pcal.trans and TLC's configuration reader (never the model checker)
-on probes, the [TLA+ RFC syntax corpus](https://github.com/tlaplus/rfcs) and
-every module, algorithm and `.cfg` file in
-[tlaplus/Examples](https://github.com/tlaplus/Examples), and require the
-same acceptance and the same bracketing:
+- [Counter](Examples/Counter) builds a specification and its refinement.
+- [Reader](Examples/Reader) parses and edits a specification.
+- [PlusCalCounter](Examples/PlusCalCounter) builds a PlusCal algorithm.
+
+## How we know it matches the TLA+ tools
+
+The reference is tlaplus master 5e4bb0c. On every pull request, CI runs the
+reference jar (SANY, pcal.trans and `ModelConfig`, never the TLC model
+checker) beside TLAPlusSyntax. It requires the same accept or reject result,
+and for TLA+ the same grouping, on:
+
+- SANY's syntax corpus and pcal's parser corpus. Both run through Swift ports
+  of the tools' own Java test harnesses.
+- TLC's `ModelConfig` unit test and the 618 `.cfg` files of TLC's own tests.
+- The [TLA+ RFC syntax corpus](https://github.com/tlaplus/rfcs).
+- All 420 modules, 35 PlusCal algorithms and 235 `.cfg` files in
+  tlaplus/Examples.
+
+Known differences live in the `*.baseline` files next to each tool in
+[Tools](Tools), each with its reason. Against SANY master there is one. In
+`[A]_v(x)`, SANY's tree drops `(x)`. [TLA+ tools port](Documentation/TLATools.md)
+lists everything ported from the tools and each deliberate difference.
+
+## Contributing
+
+Read [AGENTS.md](AGENTS.md) first. In short:
+
+- This is a port. When swift-syntax or the TLA+ tools already do something,
+  do what they do.
+- [swift-syntax port](Documentation/SwiftSyntax.md) records every file taken
+  from swift-syntax and how it was adapted.
+- [References](Documentation/References.md) pins every upstream source.
+- After changing the node schema in [CodeGeneration](CodeGeneration), run
+  `CodeGeneration/generate.sh`.
 
 ```sh
 swift test --parallel
@@ -120,16 +241,6 @@ Tools/SANYComparison/check.sh MASTER_JAR master [EXAMPLES_DIR]
 Tools/PlusCalComparison/check.sh MASTER_JAR [EXAMPLES_DIR]
 Tools/TLCConfigComparison/check.sh MASTER_JAR [EXAMPLES_DIR]
 ```
-
-Known differences live in the `*.baseline` files next to each tool, each with
-its reason. Against SANY master the only one is `[A]_v(x)`, where SANY's tree
-drops `(x)`.
-
-## Contributing
-
-Read [AGENTS.md](AGENTS.md) first. [swift-syntax port](Documentation/SwiftSyntax.md)
-records the files taken from swift-syntax and how each was adapted, and
-[references](Documentation/References.md) pins every upstream source.
 
 ## License
 
