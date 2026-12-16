@@ -218,9 +218,15 @@ extension Parser {
     var label: RawLabelExprSyntax.Label
     if case .expression(let top)? = stack.elements.last {
       stack.elements.removeLast()
-      if let name = top.as(RawGeneralIdentifierExprSyntax.self) {
+      // SANY's isLabel checks the prefix of a bare name, or the
+      // arguments (not the callee) of an operator application.
+      if let name = top.as(RawGeneralIdentifierExprSyntax.self), name.prefixElements.elements.isEmpty {
         label = .name(name)
-      } else if let application = top.as(RawOperatorApplicationExprSyntax.self) {
+      } else if let application = top.as(RawOperatorApplicationExprSyntax.self),
+        application.arguments.arguments.elements.allSatisfy({
+          $0.value.as(RawGeneralIdentifierExprSyntax.self)?.prefixElements.elements.isEmpty == true
+        })
+      {
         label = .application(application)
       } else {
         // SANY: "`::' does not follow a label".
@@ -369,7 +375,16 @@ extension Parser {
       return self.parseNumber()
     }
     let head: RawTokenSyntax
-    if self.at(.identifier) || self.currentToken.isExpressionStepToken || self.currentToken.isInfixOpToken
+    if self.currentToken.isExpressionStepToken {
+      let token = self.consumeAnyToken()
+      if self.proofLevelStack.count <= 1 && (self.proofLevelStack.last ?? -1) < 0 {
+        head = self.withDiagnostic(.stepOutsideProof, on: token)
+      } else if token.tokenText[1] == UInt8(ascii: "+") {
+        head = self.withDiagnostic(.plusStepInExpression, on: token)
+      } else {
+        head = token
+      }
+    } else if self.at(.identifier) || self.currentToken.isInfixOpToken
       || self.currentToken.isPostfixOpToken
     {
       head = self.consumeAnyToken()
@@ -1440,28 +1455,34 @@ extension Parser {
     }
   }
 
+  /// SANY's FairnessHook can come from the last NoOpExtension in a
+  /// chain of action subscripts, as in WF_[A]_v(B). Only follow that
+  /// chain, never calls inside the action body or a parenthesized term.
+  private func takeFairnessHook(from expr: inout RawExprSyntax) -> RawArgumentClauseSyntax? {
+    if let application = expr.as(RawOperatorApplicationExprSyntax.self) {
+      expr = RawExprSyntax(application.callee)
+      return application.arguments
+    }
+    guard let action = expr.as(RawActionExprSyntax.self) else { return nil }
+    var frame = action.subscript
+    guard let hook = takeFairnessHook(from: &frame) else { return nil }
+    expr = RawExprSyntax(
+      RawActionExprSyntax(
+        leftDelimiter: action.leftDelimiter,
+        actions: action.actions,
+        rightDelimiter: action.rightDelimiter,
+        subscript: frame,
+        arena: self.arena
+      )
+    )
+    return hook
+  }
+
   /// SANY's `FairnessExpr()`: `(WF_ | SF_) ReducedExpression [( Expression )]`.
-  /// Without the explicit parentheses, the reduced expression's last
-  /// arguments, which must be one expression, are the action.
   mutating func parseFairnessExpression() -> RawFairnessExprSyntax {
     let fairnessSpecifier = self.consumeAnyToken()
-    var subscriptExpr: RawExprSyntax
-    var hook: RawArgumentClauseSyntax? = nil
-    if self.at(.identifier) {
-      let (generalIdentifier, arguments) = self.parseNoOpExtension()
-      subscriptExpr = RawExprSyntax(generalIdentifier)
-      hook = arguments
-    } else {
-      subscriptExpr = self.parseReducedExpression()
-    }
-
+    var subscriptExpr = self.parseReducedExpression()
     if self.at(.leftParen) {
-      // `LOOKAHEAD(2) ( Expression )`: the hook belongs to the subscript.
-      if let hook, let generalIdentifier = subscriptExpr.as(RawGeneralIdentifierExprSyntax.self) {
-        subscriptExpr = RawExprSyntax(
-          RawOperatorApplicationExprSyntax(callee: generalIdentifier, arguments: hook, arena: self.arena)
-        )
-      }
       let leftParen = self.consumeAnyToken()
       let action = self.parseExpression()
       let (unexpectedBeforeRightParen, rightParen) = self.expect(.rightParen)
@@ -1476,7 +1497,7 @@ extension Parser {
       )
     }
 
-    // The hook `(A)` is the action.
+    let hook = self.takeFairnessHook(from: &subscriptExpr)
     if let hook, let argument = hook.arguments.elements.first, hook.arguments.elements.count == 1,
       let action = argument.value.as(RawExprSyntax.self)
     {

@@ -436,6 +436,7 @@ public let DECL_NODES: [Node] = [
     base: .syntax,
     nameForDiagnostics: "parameter",
     documentation: "An operator parameter.",
+    parserFunction: "parseParameter",
     traits: ["WithTrailingComma"],
     children: [
       Child(

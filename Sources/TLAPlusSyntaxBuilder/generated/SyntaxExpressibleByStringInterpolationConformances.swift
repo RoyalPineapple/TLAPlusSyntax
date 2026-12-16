@@ -69,6 +69,26 @@ extension ExprSyntax: Swift.ExpressibleByStringLiteral, Swift.ExpressibleByExten
 {}
 #endif
 
+extension ParameterSyntax: SyntaxExpressibleByStringInterpolation {}
+
+#if compiler(>=6)
+extension ParameterSyntax: Swift.ExpressibleByStringInterpolation {}
+// Work around https://github.com/swiftlang/swift/issues/85153 by restating the implicit conformances.
+extension ParameterSyntax: Swift.ExpressibleByStringLiteral, Swift.ExpressibleByExtendedGraphemeClusterLiteral, Swift
+    .ExpressibleByUnicodeScalarLiteral
+{}
+#endif
+
+extension ProcedureParameterSyntax: SyntaxExpressibleByStringInterpolation {}
+
+#if compiler(>=6)
+extension ProcedureParameterSyntax: Swift.ExpressibleByStringInterpolation {}
+// Work around https://github.com/swiftlang/swift/issues/85153 by restating the implicit conformances.
+extension ProcedureParameterSyntax: Swift.ExpressibleByStringLiteral, Swift.ExpressibleByExtendedGraphemeClusterLiteral,
+  Swift.ExpressibleByUnicodeScalarLiteral
+{}
+#endif
+
 extension ProofSyntax: SyntaxExpressibleByStringInterpolation {}
 
 #if compiler(>=6)

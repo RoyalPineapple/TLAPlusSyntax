@@ -124,7 +124,7 @@ extension Lexer.Lexeme {
   }
 
   /// SANY's `levelOfProofStepLexeme`: -1 for `<*>`, -2 for `<+>`, else the
-  /// number.
+  /// number, or -3 if the number exceeds Java Integer.MAX_VALUE.
   var proofStepLevel: Int {
     let text = self.tokenText
     guard text.count > 2 else {
@@ -137,7 +137,11 @@ extension Lexer.Lexeme {
       var level = 0
       var index = 1
       while index < text.count, (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(text[index]) {
-        level = level &* 10 &+ Int(text[index] - UInt8(ascii: "0"))
+        // SANY uses Integer.parseInt. Keep overflow distinct from the
+        // implicit levels and from every representable step number.
+        let digit = Int(text[index] - UInt8(ascii: "0"))
+        guard level <= (Int(Int32.max) - digit) / 10 else { return -3 }
+        level = level * 10 + digit
         index += 1
       }
       return level

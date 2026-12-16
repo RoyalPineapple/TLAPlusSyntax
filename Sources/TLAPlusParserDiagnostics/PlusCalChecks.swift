@@ -49,8 +49,10 @@ private struct PlusCalStep {
   var location: Syntax
   /// For a `call`, the `return` or `goto` that follows it.
   var callContinuation: StmtSyntax?
-  /// The assignment variables a macro expansion substituted, by the
-  /// variable token they replace.
+  /// Expanded statement sequences in source order. An if always has a
+  /// then and an else sequence, even if the else is empty.
+  var branches: [[PlusCalStep]] = []
+  /// The assignment variables a macro expansion substituted, by token.
   var substitutions: [SyntaxIdentifier: String] = [:]
 }
 
@@ -75,7 +77,7 @@ private struct PlusCalChecker {
   var inProcedureBody = false
   /// The variables of all procedures: parameters and local variables.
   let procedureVariables: [String]
-  let macros: [String: MacroDeclSyntax]
+  var macros: [String: (parameters: NameListSyntax, body: [PlusCalStep])] = [:]
 
   init(algorithm: AlgorithmSyntax, options: PlusCalOptions) {
     self.algorithm = algorithm
@@ -86,11 +88,6 @@ private struct PlusCalChecker {
       procedureVariables += procedure.variables?.variables.map(\.name.text) ?? []
     }
     self.procedureVariables = procedureVariables
-    var macros: [String: MacroDeclSyntax] = [:]
-    for macro in algorithm.macros where macros[macro.name.text] == nil {
-      macros[macro.name.text] = macro
-    }
-    self.macros = macros
   }
 
   mutating func error(_ node: some SyntaxProtocol, _ message: String) {
@@ -101,7 +98,7 @@ private struct PlusCalChecker {
 
   mutating func check() {
     checkLabelNames()
-    checkForDuplicateMacros()
+    getMacros()
     let isMultiprocess = !algorithm.processes.isEmpty
     if isMultiprocess {
       // Processes come first, while `currentProcedure` is still unset.
@@ -137,7 +134,7 @@ private struct PlusCalChecker {
   /// `ExpandMacrosInStmtSeq`, `AddLabelsToStmtSeq` and `MakeLabeledStmtSeq`
   /// for one process, procedure or uniprocess body.
   mutating func checkBody(_ statements: StmtListSyntax) {
-    let steps = expand(statements, inMacro: nil, depth: 0)
+    let steps = expand(statements)
     var outAssigned: Set<String> = []
     _ = innerAddLabels(steps, firstLabeled: true, inWith: false, inAssigned: [], outAssigned: &outAssigned)
     classify(steps)
@@ -167,11 +164,16 @@ private struct PlusCalChecker {
     }
   }
 
-  /// `CheckForDuplicateMacros`.
-  mutating func checkForDuplicateMacros() {
-    var seen: Set<String> = []
-    for macro in algorithm.macros where !seen.insert(macro.name.text).inserted {
-      error(macro.name, "Multiple definitions of macro name `\(macro.name.text)'")
+  /// `GetMacro` expands each body against only the preceding declarations,
+  /// including calls in nested sequences and macros that are never used.
+  mutating func getMacros() {
+    for macro in algorithm.macros {
+      let body = expand(macro.statements)
+      if macros[macro.name.text] != nil {
+        error(macro.name, "Multiple definitions of macro name `\(macro.name.text)'")
+      } else {
+        macros[macro.name.text] = (macro.parameters, body)
+      }
     }
   }
 
@@ -181,11 +183,7 @@ private struct PlusCalChecker {
   /// them, checking the statement-sequence rules of `GetStmtSeq`,
   /// `GetCStmtSeq`, `GetEither`, `GetWhile`, `GetWith` and `ExpandMacroCall`
   /// on the way.
-  mutating func expand(
-    _ list: StmtListSyntax,
-    inMacro substitution: [String: ExprSyntax]?,
-    depth: Int
-  ) -> [PlusCalStep] {
+  mutating func expand(_ list: StmtListSyntax) -> [PlusCalStep] {
     var steps: [PlusCalStep] = []
     var elements = Array(list)[...]
     while let element = elements.popFirst() {
@@ -198,7 +196,7 @@ private struct PlusCalChecker {
       if let block = statement.as(BlockStmtSyntax.self) {
         // `GetCStmtSeq`: the sequence is spliced in, the label goes to its
         // first statement.
-        var inner = expand(block.statements, inMacro: substitution, depth: depth)
+        var inner = expand(block.statements)
         if inner.isEmpty {
           error(block, "Empty statement list")
         } else if let label {
@@ -212,7 +210,7 @@ private struct PlusCalChecker {
         continue
       }
       if let call = statement.as(MacroCallStmtSyntax.self) {
-        var expansion = expandMacroCall(call, outer: substitution, depth: depth)
+        var expansion = expandMacroCall(call)
         if !expansion.isEmpty, let label {
           expansion[0].label = label
         }
@@ -228,23 +226,10 @@ private struct PlusCalChecker {
         step.callContinuation = next
         elements = elements.dropFirst()
       }
-      if let substitution, let assignment = statement.as(AssignmentStmtSyntax.self) {
-        for single in assignment.assignments {
-          guard let argument = substitution[single.variable.text] else { continue }
-          // `SubstituteInSingleAssign`: the variable becomes the first
-          // token of the argument, which must be an identifier.
-          guard let first = argument.firstToken(viewMode: .sourceAccurate), case .identifier = first.tokenKind
-          else {
-            let text = argument.firstToken(viewMode: .sourceAccurate)?.text ?? ""
-            error(single.variable, "Macro expansion substitutes `\(text)' for assignment variable")
-            continue
-          }
-          step.substitutions[single.variable.id] = first.text
-        }
-      }
+      step.branches = expandBranches(statement)
       steps.append(step)
     }
-    if substitution == nil, steps.isEmpty, algorithm.leftBrace != nil, list.parent?.is(BlockStmtSyntax.self) != true {
+    if list.isEmpty, algorithm.leftBrace != nil, list.parent?.is(BlockStmtSyntax.self) != true {
       // `GetStmtSeq` in the c-syntax.
       if let parent = list.parent, !parent.is(IfStmtSyntax.self), !parent.is(ElseClauseSyntax.self) {
         error(parent, "Empty statement list")
@@ -257,7 +242,9 @@ private struct PlusCalChecker {
   /// `GetWhile` and `GetWith`.
   mutating func checkNestedSequences(_ statement: StmtSyntax) {
     if let either = statement.as(EitherStmtSyntax.self) {
-      if either.orClauses.isEmpty {
+      if either.statements.isEmpty {
+        error(either.eitherKeyword, "`either' statement with empty `or' clause")
+      } else if either.orClauses.isEmpty {
         error(either.eitherKeyword, "`either' statement has no `or'")
       }
       for clause in either.orClauses where clause.statements.isEmpty {
@@ -270,12 +257,30 @@ private struct PlusCalChecker {
     }
   }
 
+  /// `ExpandMacrosInStmtSeq` descends into every statement sequence.
+  mutating func expandBranches(_ statement: StmtSyntax) -> [[PlusCalStep]] {
+    if let conditional = statement.as(IfStmtSyntax.self) {
+      let thenSteps = expand(conditional.statements)
+      switch conditional.elseBody {
+      case .else(let clause)?:
+        return [thenSteps, expand(clause.statements)]
+      case .elsif(let elsif)?:
+        let nested = StmtSyntax(elsif)
+        return [thenSteps, [PlusCalStep(statement: nested, location: Syntax(elsif), branches: expandBranches(nested))]]
+      case nil:
+        return [thenSteps, []]
+      }
+    }
+    if let either = statement.as(EitherStmtSyntax.self) {
+      return ([either.statements] + either.orClauses.map(\.statements)).map { expand($0) }
+    }
+    if let loop = statement.as(WhileStmtSyntax.self) { return [expand(loop.statements)] }
+    if let with = statement.as(WithStmtSyntax.self) { return [expand(with.statements)] }
+    return []
+  }
+
   /// `ExpandMacroCall`.
-  mutating func expandMacroCall(
-    _ call: MacroCallStmtSyntax,
-    outer: [String: ExprSyntax]?,
-    depth: Int
-  ) -> [PlusCalStep] {
+  mutating func expandMacroCall(_ call: MacroCallStmtSyntax) -> [PlusCalStep] {
     guard let macro = macros[call.macro.text] else {
       error(call, "Macro \(call.macro.text) undefined")
       return []
@@ -284,31 +289,36 @@ private struct PlusCalChecker {
       error(call, "Macro \(call.macro.text) called with wrong number of arguments")
       return []
     }
-    // A macro that calls itself would expand forever; pcal overflows its
-    // stack, which it reports as an unknown error.
-    guard depth < 100 else {
-      error(call, "Unknown error at or before")
-      return []
-    }
     var substitution: [String: ExprSyntax] = [:]
     for (parameter, argument) in zip(macro.parameters, call.arguments) {
       substitution[parameter.name.text] = argument.expression
     }
-    var steps = expand(macro.statements, inMacro: substitution, depth: depth + 1)
-    if let outer {
-      // An expansion inside another expansion substitutes again.
-      for index in steps.indices {
-        for (id, name) in steps[index].substitutions {
-          if let argument = outer[name], let first = argument.firstToken(viewMode: .sourceAccurate) {
-            steps[index].substitutions[id] = first.text
-          }
-        }
-      }
-    }
+    var steps = macro.body
+    substitute(in: &steps, arguments: substitution, call: call)
+    return steps
+  }
+
+  /// `SubstituteInSingleAssign` replaces an assignment target with the first
+  /// token of the argument. An inner macro may already have renamed it.
+  mutating func substitute(in steps: inout [PlusCalStep], arguments: [String: ExprSyntax], call: MacroCallStmtSyntax) {
     for index in steps.indices {
       steps[index].location = Syntax(call)
+      for branch in steps[index].branches.indices {
+        substitute(in: &steps[index].branches[branch], arguments: arguments, call: call)
+      }
+      guard let assignment = steps[index].statement.as(AssignmentStmtSyntax.self) else { continue }
+      for single in assignment.assignments {
+        let variable = single.variable
+        let name = steps[index].substitutions[variable.id] ?? variable.text
+        guard let argument = arguments[name] else { continue }
+        guard let first = argument.firstToken(viewMode: .sourceAccurate), case .identifier = first.tokenKind else {
+          let text = argument.firstToken(viewMode: .sourceAccurate)?.text ?? ""
+          error(variable, "Macro expansion substitutes `\(text)' for assignment variable")
+          continue
+        }
+        steps[index].substitutions[variable.id] = first.text
+      }
     }
-    return steps
   }
 
   // MARK: InnerAddLabels
@@ -360,11 +370,11 @@ private struct PlusCalChecker {
         outAssigned = []
       }
       let statement = step.statement
-      if let ifStmt = statement.as(IfStmtSyntax.self) {
+      if statement.is(IfStmtSyntax.self) {
         var thenAssigned: Set<String> = []
         var elseAssigned: Set<String> = []
         nextStepNeedsLabel = innerAddLabels(
-          expand(ifStmt.statements, inMacro: nil, depth: 0),
+          step.branches[0],
           firstLabeled: false,
           inWith: inWith,
           inAssigned: outAssigned,
@@ -372,20 +382,20 @@ private struct PlusCalChecker {
         )
         nextStepNeedsLabel =
           innerAddLabels(
-            elseSteps(ifStmt),
+            step.branches[1],
             firstLabeled: false,
             inWith: inWith,
             inAssigned: outAssigned,
             outAssigned: &elseAssigned
           ) || nextStepNeedsLabel
         outAssigned = thenAssigned.union(elseAssigned)
-      } else if let either = statement.as(EitherStmtSyntax.self) {
+      } else if statement.is(EitherStmtSyntax.self) {
         var newOutAssigned: Set<String> = []
-        for clause in [either.statements] + either.orClauses.map(\.statements) {
+        for clause in step.branches {
           var orAssigned: Set<String> = []
           nextStepNeedsLabel =
             innerAddLabels(
-              expand(clause, inMacro: nil, depth: 0),
+              clause,
               firstLabeled: false,
               inWith: inWith,
               inAssigned: outAssigned,
@@ -394,7 +404,7 @@ private struct PlusCalChecker {
           newOutAssigned.formUnion(orAssigned)
         }
         outAssigned = newOutAssigned
-      } else if let loop = statement.as(WhileStmtSyntax.self) {
+      } else if statement.is(WhileStmtSyntax.self) {
         if inWith {
           error(step.location, "`while' inside a `with' statement")
         } else {
@@ -404,17 +414,17 @@ private struct PlusCalChecker {
         outAssigned = []
         var newOutAssigned: Set<String> = []
         _ = innerAddLabels(
-          expand(loop.statements, inMacro: nil, depth: 0),
+          step.branches[0],
           firstLabeled: false,
           inWith: false,
           inAssigned: outAssigned,
           outAssigned: &newOutAssigned
         )
         nextStepNeedsLabel = false
-      } else if let with = statement.as(WithStmtSyntax.self) {
+      } else if statement.is(WithStmtSyntax.self) {
         var newOutAssigned: Set<String> = []
         nextStepNeedsLabel = innerAddLabels(
-          expand(with.statements, inMacro: nil, depth: 0),
+          step.branches[0],
           firstLabeled: false,
           inWith: true,
           inAssigned: inWith ? inAssigned : [],
@@ -432,7 +442,7 @@ private struct PlusCalChecker {
           } else if let variable = previouslyAssigned.intersection(outAssigned).sorted().first {
             // The translator (PcalTLAGen) then finds the variable assigned
             // twice in one step.
-            let assignment = expand(with.statements, inMacro: nil, depth: 0).first {
+            let assignment = step.branches[0].first {
               assignedVariables($0).contains(variable)
             }
             error(assignment?.location ?? step.location, "Multiple assignment to \(variable)")
@@ -491,19 +501,6 @@ private struct PlusCalChecker {
     return hadOrAddedLabel || nextStepNeedsLabel
   }
 
-  /// The `else` part of an `if`: the `else` body, or the `elsif` as one
-  /// nested `if` statement.
-  mutating func elseSteps(_ ifStmt: IfStmtSyntax) -> [PlusCalStep] {
-    switch ifStmt.elseBody {
-    case .else(let clause)?:
-      return expand(clause.statements, inMacro: nil, depth: 0)
-    case .elsif(let elsif)?:
-      return [PlusCalStep(statement: StmtSyntax(elsif), location: Syntax(elsif))]
-    case nil:
-      return []
-    }
-  }
-
   // MARK: ClassifyStmtSeq
 
   /// `ClassifyStmtSeq`: a `return` outside a procedure.
@@ -517,18 +514,8 @@ private struct PlusCalChecker {
           // PcalTranslate's check, for a uniprocess body after procedures.
           error(step.location, "`return' statement not in procedure")
         }
-      } else if let ifStmt = statement.as(IfStmtSyntax.self) {
-        classify(expand(ifStmt.statements, inMacro: nil, depth: 0))
-        classify(elseSteps(ifStmt))
-      } else if let either = statement.as(EitherStmtSyntax.self) {
-        for clause in [either.statements] + either.orClauses.map(\.statements) {
-          classify(expand(clause, inMacro: nil, depth: 0))
-        }
-      } else if let loop = statement.as(WhileStmtSyntax.self) {
-        classify(expand(loop.statements, inMacro: nil, depth: 0))
-      } else if let with = statement.as(WithStmtSyntax.self) {
-        classify(expand(with.statements, inMacro: nil, depth: 0))
       }
+      for branch in step.branches { classify(branch) }
     }
   }
 }
@@ -545,8 +532,7 @@ extension ParseDiagnosticsGenerator {
     var seen: Set<PlusCalIssue> = []
     var result: [Diagnostic] = []
     for issue in checker.diagnostics {
-      // Statements inside if, either, while and with are expanded more than
-      // once; report each problem once.
+      // Multiple invocations can report the same error in a macro body.
       guard seen.insert(issue).inserted else { continue }
       let notes = issue.call.map { [Note(node: $0, message: MacroCallNote())] } ?? []
       result.append(Diagnostic(node: issue.location, message: PlusCalError(issue.message), notes: notes))

@@ -493,25 +493,36 @@ extension Parser {
     )
   }
 
+  mutating func parseParameter() -> RawParameterSyntax {
+    let declarator: RawParameterSyntax.Declarator
+    switch self.parseDeclarator() {
+    case .identifier(let node): declarator = .identifier(node)
+    case .prefixOperator(let node): declarator = .prefixOperator(node)
+    case .infixOperator(let node): declarator = .infixOperator(node)
+    case .postfixOperator(let node): declarator = .postfixOperator(node)
+    }
+    return RawParameterSyntax(declarator: declarator, trailingComma: self.consume(if: .comma), arena: self.arena)
+  }
+
   /// SANY's `IdentLHS()`: `Identifier [( (IdentDecl | SomeFixDecl) (, ...)* )]`.
   mutating func parseIdentifierLHS() -> RawIdentifierLHSSyntax {
-    let (unexpectedBeforeName, name) = self.expectName()
+    let unexpectedBeforeName: RawUnexpectedNodesSyntax?
+    let name: RawTokenSyntax
+    if let step = self.consume(if: .proofStepLabel) {
+      // belchDEF can mark a step number as a definition head. Ordinary
+      // name recovery stops before a step to preserve the next proof.
+      unexpectedBeforeName = RawUnexpectedNodesSyntax([step], arena: self.arena)
+      name = self.missingToken(.identifier)
+    } else {
+      (unexpectedBeforeName, name) = self.expectName()
+    }
     var parameterClause: RawParameterClauseSyntax? = nil
     if let leftParen = self.consume(if: .leftParen) {
       var elements: [RawParameterSyntax] = []
-      var keepGoing: RawTokenSyntax? = nil
       var loopProgress = LoopProgressCondition()
       repeat {
-        let declarator: RawParameterSyntax.Declarator
-        switch self.parseDeclarator() {
-        case .identifier(let node): declarator = .identifier(node)
-        case .prefixOperator(let node): declarator = .prefixOperator(node)
-        case .infixOperator(let node): declarator = .infixOperator(node)
-        case .postfixOperator(let node): declarator = .postfixOperator(node)
-        }
-        keepGoing = self.consume(if: .comma)
-        elements.append(RawParameterSyntax(declarator: declarator, trailingComma: keepGoing, arena: self.arena))
-      } while keepGoing != nil && self.hasProgressed(&loopProgress)
+        elements.append(self.parseParameter())
+      } while elements.last?.trailingComma != nil && self.hasProgressed(&loopProgress)
       let (unexpectedBeforeRightParen, rightParen) = self.expect(.rightParen)
       parameterClause = RawParameterClauseSyntax(
         leftParen: leftParen,

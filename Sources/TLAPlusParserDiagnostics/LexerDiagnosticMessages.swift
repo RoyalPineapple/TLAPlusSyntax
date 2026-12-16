@@ -74,6 +74,8 @@ public enum StaticTokenError: String, DiagnosticMessage {
   case invalidCharacter = "invalid character in source file"
   case invalidEscapeSequenceInStringLiteral = "invalid escape sequence in string literal"
   case invalidStepLevel = "step number has bad level"
+  case plusStepInExpression = "<+> step number used in an expression"
+  case stepOutsideProof = "step number used outside proof"
   case invalidUtf8 = "invalid UTF-8 found in source file"
   case nonBreakingSpace = "non-breaking space (U+00A0) used instead of regular space"
   case nulCharacter = "nul character embedded in middle of file"
@@ -123,6 +125,8 @@ extension TLAPlusSyntax.TokenDiagnostic {
       return isCurlyQuotedString(token) ? StaticTokenError.unicodeCurlyQuote : StaticTokenError.invalidCharacter
     case .invalidEscapeSequenceInStringLiteral: return StaticTokenError.invalidEscapeSequenceInStringLiteral
     case .invalidStepLevel: return StaticTokenError.invalidStepLevel
+    case .plusStepInExpression: return StaticTokenError.plusStepInExpression
+    case .stepOutsideProof: return StaticTokenError.stepOutsideProof
     case .invalidUtf8: return StaticTokenError.invalidUtf8
     case .nonBreakingSpace: return StaticTokenError.nonBreakingSpace
     case .nulCharacter: return StaticTokenError.nulCharacter
