@@ -401,6 +401,7 @@ public let PLUSCAL_NODES: [Node] = [
     base: .syntax,
     nameForDiagnostics: "parameter",
     documentation: "A procedure parameter and its optional initial value. pcal: GetPVarDecl; AST.PVarDecl.",
+    parserFunction: "parseProcedureParameter",
     traits: ["WithTrailingComma"],
     children: [
       Child(

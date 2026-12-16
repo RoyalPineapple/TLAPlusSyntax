@@ -371,35 +371,38 @@ extension Parser {
     )
   }
 
+  /// One parameter from pcal's `GetProcedure`.
+  mutating func parseProcedureParameter() -> RawProcedureParameterSyntax {
+    let (unexpectedBeforeParameter, parameterName) = self.expectIdentifier()
+    var equals: RawTokenSyntax? = nil
+    var initialValue: RawExprSyntax? = nil
+    if self.atOperator("=") {
+      equals = self.consumeAnyToken()
+      initialValue = self.parseExpression()
+    }
+    return RawProcedureParameterSyntax(
+      unexpectedBeforeParameter,
+      name: parameterName,
+      equal: equals,
+      initialValue: initialValue,
+      trailingComma: self.consume(if: .comma),
+      arena: self.arena
+    )
+  }
+
   /// pcal's `GetProcedure`.
   mutating func parseProcedureDeclaration() -> RawProcedureDeclSyntax {
     let procedureKeyword = self.consumeAnyToken()
     let (unexpectedBeforeName, name) = self.expectIdentifier()
     let (unexpectedBeforeLeftParen, leftParen) = self.expect(.leftParen)
     var parameters: [RawProcedureParameterSyntax] = []
-    var loopProgress = LoopProgressCondition()
-    while !self.at(.rightParen), !self.at(.endOfFile), self.hasProgressed(&loopProgress) {
-      let (unexpectedBeforeParameter, parameterName) = self.expectIdentifier()
-      var equals: RawTokenSyntax? = nil
-      var initialValue: RawExprSyntax? = nil
-      if self.atOperator("=") {
-        equals = self.consumeAnyToken()
-        initialValue = self.parseExpression()
-      }
-      let trailingComma = self.consume(if: .comma)
-      parameters.append(
-        RawProcedureParameterSyntax(
-          unexpectedBeforeParameter,
-          name: parameterName,
-          equal: equals,
-          initialValue: initialValue,
-          trailingComma: trailingComma,
-          arena: self.arena
-        )
-      )
-      if trailingComma == nil {
-        break
-      }
+    if !self.at(.rightParen) {
+      var loopProgress = LoopProgressCondition()
+      repeat {
+        let parameter = self.parseProcedureParameter()
+        parameters.append(parameter)
+        if parameter.trailingComma == nil { break }
+      } while self.hasProgressed(&loopProgress)
     }
     let (unexpectedBeforeRightParen, rightParen) = self.expect(.rightParen)
     let variables = self.atPlusCalVariables ? self.parseAlgorithmVariables(stoppingAtProcedureBody: true) : nil
@@ -841,17 +844,7 @@ extension Parser {
 
   /// The arguments of a call or macro call, up to `)`.
   mutating func parseCallArguments() -> RawExprListSyntax {
-    var elements: [RawExpressionElementSyntax] = []
-    var loopProgress = LoopProgressCondition()
-    while !self.at(.rightParen), !self.at(.endOfFile), self.hasProgressed(&loopProgress) {
-      let expression = self.parseExpression()
-      let trailingComma = self.consume(if: .comma)
-      elements.append(RawExpressionElementSyntax(expression: expression, trailingComma: trailingComma, arena: self.arena))
-      if trailingComma == nil {
-        break
-      }
-    }
-    return RawExprListSyntax(elements: elements, arena: self.arena)
+    return self.at(.rightParen) ? RawExprListSyntax(elements: [], arena: self.arena) : self.parseExpressionList()
   }
 
   /// pcal's `GetCall`.

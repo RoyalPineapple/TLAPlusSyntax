@@ -53,6 +53,10 @@ public struct TokenDiagnostic: Hashable, Sendable {
     /// SANY's `QEDStep()` and `Step()`: "step's number has bad level", on
     /// the step number.
     case invalidStepLevel
+    /// SANY's PrimitiveExp rejects step references outside a numbered proof
+    /// and the level-increasing marker in any expression.
+    case plusStepInExpression
+    case stepOutsideProof
     /// SANY's `checkIndentation`: "Item at ... is not properly indented
     /// inside conjunction or disjunction list item at ...", on the first
     /// token of a junction item that does not lie right of the item's
@@ -84,7 +88,7 @@ public struct TokenDiagnostic: Hashable, Sendable {
       case .boundOnDeclaratorWithArguments: return .error
       case .invalidCharacter: return .error
       case .invalidEscapeSequenceInStringLiteral: return .error
-      case .invalidStepLevel: return .error
+      case .invalidStepLevel, .plusStepInExpression, .stepOutsideProof: return .error
       case .junctionItemIndentation: return .error
       case .invalidUtf8: return .error
       case .labelChangesParse: return .error

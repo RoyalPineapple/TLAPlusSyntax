@@ -51,7 +51,7 @@ extension Parser {
         switch token.proofStepLevel {
         case -1:
           return self.proofLevelStack.isEmpty
-        case -2:
+        case -2, -3:
           return true
         case let level:
           guard let current = self.proofLevelStack.last else {
@@ -90,6 +90,7 @@ extension Parser {
       }
       return false
     case let level:
+      guard level >= 0 else { return false }
       if current < 0 {
         self.proofLevelStack[depth] = level
         return level > lastLevel

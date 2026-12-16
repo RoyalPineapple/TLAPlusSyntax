@@ -651,7 +651,7 @@ open class BasicFormat: SyntaxRewriter {
   }
 }
 
-fileprivate extension Trivia {
+extension Trivia {
   /// SANY counts tabs to the next eight-column stop.
   var indentationColumn: Int {
     var column = 0
@@ -664,7 +664,9 @@ fileprivate extension Trivia {
     }
     return column
   }
+}
 
+fileprivate extension Trivia {
   /// The spaces and tabs at the end of this trivia, which indent the token
   /// that follows it when the trivia ends a line.
   var indentationBeforeToken: Trivia {

@@ -34,10 +34,25 @@ extension SyntaxProtocol {
 private class Indenter: SyntaxRewriter {
   private let indentation: Trivia
   private var shouldIndent: Bool
+  private let expandTabs: Bool
+  private var originalColumn = 0
 
   init(indentation: Trivia, indentFirstLine: Bool) {
     self.indentation = indentation
     self.shouldIndent = indentFirstLine
+    // Moving by a whole number of tab stops preserves the width of every tab.
+    self.expandTabs = !indentation.indentationColumn.isMultiple(of: 8)
+  }
+
+  private func advanceColumn(over text: String) {
+    guard expandTabs else { return }
+    for unit in text.utf16 {
+      switch unit {
+      case 10, 13: originalColumn = 0
+      case 9: originalColumn = (originalColumn / 8 + 1) * 8
+      default: originalColumn += 1
+      }
+    }
   }
 
   private func indentationIfNeeded() -> [TriviaPiece] {
@@ -65,12 +80,24 @@ private class Indenter: SyntaxRewriter {
       result.append(contentsOf: indentationIfNeeded())
       switch piece {
       case .newlines, .carriageReturns, .carriageReturnLineFeeds:
+        originalColumn = 0
         shouldIndent = true
         // style decision: don’t indent totally blank lines
         result.append(piece)
+      case .tabs(let count) where expandTabs && count > 0:
+        // A tab may also separate two bullets on the same line. Preserve its
+        // width at the old column so nested junctions move with their parent.
+        let end = (originalColumn / 8 + count) * 8
+        result.append(.spaces(end - originalColumn))
+        originalColumn = end
+      case .spaces(let count):
+        originalColumn += count
+        result.append(piece)
       case .blockComment(let content):
+        advanceColumn(over: content)
         result.append(.blockComment(indentAfterNewlines(content)))
       case .unexpectedText(let content):
+        advanceColumn(over: content)
         result.append(.unexpectedText(indentAfterNewlines(content)))
       default:
         result.append(piece)
@@ -82,6 +109,9 @@ private class Indenter: SyntaxRewriter {
 
   override func visit(_ token: TokenSyntax) -> TokenSyntax {
     let indentedLeadingTrivia = indent(token.leadingTrivia, skipEmpty: false)
+    if expandTabs, token.presence == .present {
+      advanceColumn(over: token.text)
+    }
 
     return
       token

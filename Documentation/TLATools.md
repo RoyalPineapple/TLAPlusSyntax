@@ -23,6 +23,17 @@ sources and methods it ports in its header.
 | TLC `ModelConfig.java` | `Config.swift` | `parse` and `parseValue`. |
 | TLC value checks | `ConfigChecks.swift` in TLAPlusParserDiagnostics | 32-bit integers, no string escapes, no negative literals. |
 
+The parser follows SANY's `isLabel` check for unqualified names and
+label arguments. During recovery it reduces pending postfix operators
+before inserting a missing infix operator. Proof step references follow
+`PrimitiveExp`, with numeric levels limited to Java's signed 32-bit range.
+
+In a fairness expression such as `WF_[A]_v(B)`, SANY's `FairnessHook`
+takes the last argument clause from the action's subscript. The Swift
+parser follows the chain of action subscripts to recover that clause.
+An explicit second clause leaves the first attached to the subscript
+so all tokens remain in the tree.
+
 For placement, pcal reads physical lines and removes the contents of an
 existing translation before looking for the algorithm. The Swift port
 recognizes LF, CRLF and CR and skips those translation lines in place.
@@ -87,7 +98,11 @@ chooses the dialect when parsing a whole algorithm.
 and adds labels. The Swift checker follows `ExpandMacrosInStmtSeq`,
 `ExpandMacroCall` and `InnerAddLabels` locally. It needs the macro's arity
 and substituted variables to check whether two assignments require
-separate labels. A missing label inside a macro points at its statement
+separate labels. As in `GetMacro`, a macro body expands against earlier
+declarations only. Substitution reaches assignments inside nested
+statement sequences before label checks run. `GetEither` checks the
+first arm as well as each subsequent arm. A comma in a call or procedure
+parameter list requires another argument or parameter. A missing label inside a macro points at its statement
 with a note at the call. Resolving a procedure declaration is downstream
 work, as recorded for `bug-05-12-10` in the PlusCal comparison.
 

@@ -74,6 +74,18 @@ extension ExprSyntax: SyntaxParseable {
   }
 }
 
+extension ParameterSyntax: SyntaxParseable {
+  public static func parse(from parser: inout Parser) -> Self {
+    parse(from: &parser) { $0.parseParameter() }
+  }
+}
+
+extension ProcedureParameterSyntax: SyntaxParseable {
+  public static func parse(from parser: inout Parser) -> Self {
+    parse(from: &parser) { $0.parseProcedureParameter() }
+  }
+}
+
 extension ProofSyntax: SyntaxParseable {
   public static func parse(from parser: inout Parser) -> Self {
     parse(from: &parser) { $0.parseProof() }

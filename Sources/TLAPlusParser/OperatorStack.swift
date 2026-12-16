@@ -158,13 +158,15 @@ extension Parser {
     stack.elements[n - 2] = .expression(RawExprSyntax(expr))
   }
 
-  /// SANY's `reducePostfix`: `operand op` below the top become one operand.
-  private mutating func reducePostfix(_ stack: inout OperatorStack) {
-    let n = stack.elements.count - 1
-    guard n >= 2 else { return }
-    let operand = expression(stack.elements[n - 2])
+  /// SANY's `reducePostfix`: `operand op` at the given operator index become one operand.
+  private mutating func reducePostfix(_ stack: inout OperatorStack, at index: Int) {
+    guard index > 0 else {
+      stack.elements.insert(missingOperand(), at: 0)
+      return
+    }
+    let operand = expression(stack.elements[index - 1])
     let reduced: RawExprSyntax
-    switch stack.elements[n - 1] {
+    switch stack.elements[index] {
     case .operator(_, .functionApplication(let leftSquare, let arguments, let unexpectedBeforeRightSquare, let rightSquare)):
       reduced = RawExprSyntax(
         RawFunctionApplicationExprSyntax(
@@ -181,8 +183,8 @@ extension Parser {
     case .expression, .operator(_, .void):
       preconditionFailure("Expected a postfix operator on the operator stack")
     }
-    stack.elements.remove(at: n - 1)
-    stack.elements[n - 2] = .expression(reduced)
+    stack.elements.remove(at: index)
+    stack.elements[index - 1] = .expression(reduced)
   }
 
   /// SANY's `reduceStack`: reduces the stack as far as the operator on top
@@ -193,6 +195,15 @@ extension Parser {
       n = stack.elements.count - 1
       guard case .operator(let oR, _) = stack.elements[n] else {
         break reduction
+      }
+      // Recovery can place an operand immediately after a postfix
+      // operator (for example, x'::y). Reduce that operator before
+      // inserting a missing infix between the adjacent operands.
+      if n >= 2, case .expression = stack.elements[n - 1],
+        case .operator(let op, _) = stack.elements[n - 2], op.isPostfix
+      {
+        reducePostfix(&stack, at: n - 2)
+        continue reduction
       }
       if oR.isPostfix {
         if n == 0 {
@@ -207,7 +218,7 @@ extension Parser {
             stack.elements.insert(missingOperand(), at: n)
             continue reduction
           }
-          reducePostfix(&stack)
+          reducePostfix(&stack, at: n - 1)
         case .expression:
           guard n > 1 else {
             break reduction
@@ -280,7 +291,7 @@ extension Parser {
             }
             break reduction
           }
-          reducePostfix(&stack)
+          reducePostfix(&stack, at: n - 1)
         case .expression:
           guard n > 1 else {
             break reduction
@@ -335,10 +346,7 @@ extension Parser {
   mutating func reduceRecord(period: RawTokenSyntax, field: RawTokenSyntax, unexpectedBeforeField: RawUnexpectedNodesSyntax?, on stack: inout OperatorStack) {
     if case .operator(let op, _)? = stack.elements.last {
       if op.isPostfix, stack.elements.count >= 2, !stack.elements[stack.elements.count - 2].isOperator {
-        // Humour reducePostfix, as SANY does.
-        stack.elements.append(.expression(RawExprSyntax(RawMissingExprSyntax(placeholder: self.missingToken(.identifier), arena: self.arena))))
-        reducePostfix(&stack)
-        stack.elements.removeLast()
+        reducePostfix(&stack, at: stack.elements.count - 1)
       } else {
         // SANY: "`.' follows operator" or "has no left hand side".
         stack.elements.append(missingOperand())

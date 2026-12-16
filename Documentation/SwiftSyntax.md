@@ -69,7 +69,7 @@ swift-syntax.
 | Parser, TokenConsumer | Entry points include `parse(source:)`, `parseAlgorithm(source:)`, `parseAlgorithm(in:)` and `parseConfigFile(source:)` |
 | IsValidIdentifier | `String.isValidTLAPlusIdentifier(for:)` uses the TLA+ variable and field-selector productions. |
 | StringLiteralRepresentedLiteralValue | A TLA+ string has one token. Decode its six escapes and return nil for malformed literals. |
-| CollectionNodes+Parsable, generated/LayoutNodes+Parsable | The PlusCal counterparts of code blocks and statement lists are `BlockStmtSyntax` and `StmtListSyntax`. |
+| CollectionNodes+Parsable, generated/LayoutNodes+Parsable | The PlusCal counterparts of code blocks and statement lists are `BlockStmtSyntax` and `StmtListSyntax`. `ParameterSyntax` and `ProcedureParameterSyntax` use the same productions as operator and PlusCal procedure declarations, including the trailing comma. |
 | Expressions (precedence) | No `SequenceExpr` folding pass: the parser reduces operators with SANY's `OperatorStack` while parsing |
 | TokenDiagnostic | Kinds are TLA+ lexer errors plus the errors SANY's parser throws (precedence conflict, step levels, `@` misuse, ...), attached to the token SANY reports |
 
@@ -136,6 +136,9 @@ result builders, `ValidatingSyntaxNodes` and convenience initializers, with
 TLA+ literals. Interpolation in the middle of a line keeps the line's column,
 so an interpolated junction stays aligned. `Syntax+StringInterpolation.swift`
 counts the entire line when earlier substitutions precede whitespace.
+When a shift changes the tab stops, `Indenter.swift` expands tab trivia
+to its width at the original UTF-16 column. This includes tabs between
+nested bullets. Shifts by a multiple of eight columns preserve tabs.
 `ResultBuilderExtensions.swift` lifts concrete PlusCal statements and
 sequences into `StmtListBuilder`. The generator emits statement closures
 and preserves the original parameters-only macro builder. Both statement
