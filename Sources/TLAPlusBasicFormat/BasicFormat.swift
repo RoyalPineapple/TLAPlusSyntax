@@ -230,8 +230,6 @@ open class BasicFormat: SyntaxRewriter {
       return false
     }
     switch keyPath {
-    case \CaseExprSyntax.arms:
-      return true
     case \ConjunctionExprSyntax.items:
       return true
     case \ConjunctionItemSyntax.expression:
@@ -241,8 +239,6 @@ open class BasicFormat: SyntaxRewriter {
     case \DisjunctionExprSyntax.items:
       return true
     case \DisjunctionItemSyntax.expression:
-      return true
-    case \LetExprSyntax.definitions:
       return true
     case \ProofStepSyntax.proof:
       return true
@@ -292,8 +288,7 @@ open class BasicFormat: SyntaxRewriter {
     }
 
     switch (first?.tokenKind, second?.tokenKind) {
-    case (_, .moduleEnd),
-      (_, .keyword(.IN)) where second?.keyPathInParent == \LetExprSyntax.inKeyword:
+    case (_, .moduleEnd):
       return true
     default:
       return false
@@ -333,6 +328,12 @@ open class BasicFormat: SyntaxRewriter {
       if second?.keyPathInParent == \IdPrefixElementSyntax.bang {
         return false
       }
+    case (.prefixOperator("[]"), .prefixOperator("<>")), (.prefixOperator("<>"), .prefixOperator("[]")):
+      // `[]<>P` and `<>[]P`, as TLA+ writes them.
+      return false
+    case (.infixOperator(".."), _), (_, .infixOperator("..")):
+      // `1..N`, as TLA+ writes ranges.
+      return false
     case (.prefixOperator(let text), _):
       // `~x`, `[]P`, `-x`; but `ENABLED A`, `SUBSET S`, and `- -x`, where
       // `--x` would lex as another operator.
