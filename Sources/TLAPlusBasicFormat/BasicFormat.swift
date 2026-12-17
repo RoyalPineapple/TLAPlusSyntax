@@ -153,15 +153,11 @@ open class BasicFormat: SyntaxRewriter {
 
   private func childrenSeparatedByNewline(_ node: Syntax) -> Bool {
     switch node.kind {
-    case .caseArmList:
-      return true
     case .conjunctionItemList:
       return true
     case .definitionList:
       return true
     case .disjunctionItemList:
-      return true
-    case .letDefinitionList:
       return true
     case .proofStepList:
       return true
@@ -230,6 +226,8 @@ open class BasicFormat: SyntaxRewriter {
       return false
     }
     switch keyPath {
+    case \CaseExprSyntax.arms:
+      return true
     case \ConjunctionExprSyntax.items:
       return true
     case \ConjunctionItemSyntax.expression:
@@ -239,6 +237,8 @@ open class BasicFormat: SyntaxRewriter {
     case \DisjunctionExprSyntax.items:
       return true
     case \DisjunctionItemSyntax.expression:
+      return true
+    case \LetExprSyntax.definitions:
       return true
     case \ProofStepSyntax.proof:
       return true

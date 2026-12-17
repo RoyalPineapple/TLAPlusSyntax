@@ -129,6 +129,14 @@ again. An operator following a finished list must stay at or to the left
 of the list's bullet column to preserve grouping. The PlusCal introducers
 `--algorithm` and `--fair` stay contiguous for pcal's marker search.
 
+SwiftBasicFormat forces a newline only where Swift's grammar needs a
+separator between items. TLA+ needs none between `LET` definitions, before
+`IN` or between `CASE` arms (SANY finds a definition by its `==` and an arm by
+its `[]`), so those keep the author's lines; when they are broken, the items
+are still indented. Module units, proof steps and junction items keep their
+forced newlines. Ranges are written `1..N` and paired temporal operators
+`[]<>P` and `<>[]P`, without spaces, as TLA+ specifications write them.
+
 ## Builder (SwiftSyntaxBuilder)
 
 `TLAPlusSyntaxBuilder` is SwiftSyntaxBuilder renamed: string interpolation,
