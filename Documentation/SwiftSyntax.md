@@ -133,8 +133,14 @@ SwiftBasicFormat forces a newline only where Swift's grammar needs a
 separator between items. TLA+ needs none between `LET` definitions, before
 `IN` or between `CASE` arms (SANY finds a definition by its `==` and an arm by
 its `[]`), so those keep the author's lines; when they are broken, the items
-are still indented. Module units, proof steps and junction items keep their
-forced newlines. Ranges are written `1..N` and paired temporal operators
+are still indented. Module units, proof steps and later junction items keep
+their forced newlines. A list's first bullet may stay after the token before
+it, as in `Init == /\ x = 0` or `ELSE /\ a`; the later bullets then line up
+under it, at its column counted as SANY counts (UTF-16 units, tabs to the next
+eight-column stop). Lines the author indented under such a bullet keep their
+columns, so when formatting would move the bullet (for example by adding a
+space before it), `formatted()` formats again with that bullet on a line of
+its own. Ranges are written `1..N` and paired temporal operators
 `[]<>P` and `<>[]P`, without spaces, as TLA+ specifications write them.
 
 ## Builder (SwiftSyntaxBuilder)
