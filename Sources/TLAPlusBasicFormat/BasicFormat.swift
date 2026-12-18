@@ -69,6 +69,17 @@ open class BasicFormat: SyntaxRewriter {
   /// takes this column for its bullets.
   private var outputColumn = 0
 
+  /// The same column in the text being formatted.
+  private var inputColumn = 0
+
+  /// First bullets that stayed on their line but changed column in the last
+  /// pass, and first bullets that go on a new line because of that. Lines the
+  /// author indented under such a bullet keep their columns, so a bullet that
+  /// moves would regroup them; `formatted()` formats again with the bullet on
+  /// its own line.
+  var movedInlineBullets: Set<SyntaxIdentifier> = []
+  var bulletsOnNewLine: Set<SyntaxIdentifier> = []
+
   /// The previously visited token. This is faster than accessing
   /// `token.previousToken` inside `visit(_:TokenSyntax)`. `nil` if no token has
   /// been visited yet.
@@ -95,6 +106,8 @@ open class BasicFormat: SyntaxRewriter {
     anchorPoints = [:]
     junctionBulletIndentation = [:]
     outputColumn = 0
+    inputColumn = 0
+    movedInlineBullets = []
     previousToken = nil
   }
 
@@ -160,7 +173,7 @@ open class BasicFormat: SyntaxRewriter {
   /// Whether `token` is the first bullet of a junction list written on the
   /// line of the token before it.
   private func staysOnLine(firstBullet token: TokenSyntax, after previous: TokenSyntax) -> Bool {
-    guard isJunctionBullet(token), let item = token.parent, let list = item.parent,
+    guard isJunctionBullet(token), !bulletsOnNewLine.contains(token.id), let item = token.parent, let list = item.parent,
       list.children(viewMode: viewMode).first?.id == item.id
     else {
       return false
@@ -646,6 +659,11 @@ open class BasicFormat: SyntaxRewriter {
           // `\/ /\ a` or `ELSE /\ a`: the later bullets line up under this
           // one, and the items' own lines nest below its column.
           let column = Trivia.spaces(Self.column(after: leadingTrivia.description, from: outputColumn))
+          if column.indentationColumn != Self.column(after: token.leadingTrivia.description, from: inputColumn),
+            let previousToken, !isJunctionBullet(previousToken), staysOnLine(firstBullet: token, after: previousToken)
+          {
+            movedInlineBullets.insert(token.id)
+          }
           junctionBulletIndentation[list.id] = column
           if requiresIndent(list) {
             indentationStack[indentationStack.count - 1] = (indentation: column, isUserDefined: true)
@@ -671,6 +689,7 @@ open class BasicFormat: SyntaxRewriter {
       result = result.with(\.presence, transformedTokenPresence)
     }
     outputColumn = Self.column(after: result.description, from: outputColumn)
+    inputColumn = Self.column(after: token.description, from: inputColumn)
     return result
   }
 }

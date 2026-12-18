@@ -137,7 +137,10 @@ are still indented. Module units, proof steps and later junction items keep
 their forced newlines. A list's first bullet may stay after the token before
 it, as in `Init == /\ x = 0` or `ELSE /\ a`; the later bullets then line up
 under it, at its column counted as SANY counts (UTF-16 units, tabs to the next
-eight-column stop). Ranges are written `1..N` and paired temporal operators
+eight-column stop). Lines the author indented under such a bullet keep their
+columns, so when formatting would move the bullet (for example by adding a
+space before it), `formatted()` formats again with that bullet on a line of
+its own. Ranges are written `1..N` and paired temporal operators
 `[]<>P` and `<>[]P`, without spaces, as TLA+ specifications write them.
 
 ## Builder (SwiftSyntaxBuilder)

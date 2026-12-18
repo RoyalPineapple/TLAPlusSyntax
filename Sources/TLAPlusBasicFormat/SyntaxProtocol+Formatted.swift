@@ -21,7 +21,15 @@ import TLAPlusSyntax
 extension SyntaxProtocol {
   /// Build a syntax node from this `Buildable` and format it with the given format.
   public func formatted(using format: BasicFormat = BasicFormat()) -> Syntax {
-    format.reset()
-    return format.rewrite(self)
+    format.bulletsOnNewLine = []
+    while true {
+      format.reset()
+      let result = format.rewrite(self)
+      if format.movedInlineBullets.isEmpty {
+        return result
+      }
+      // A first bullet that would change column goes on its own line instead.
+      format.bulletsOnNewLine.formUnion(format.movedInlineBullets)
+    }
   }
 }
