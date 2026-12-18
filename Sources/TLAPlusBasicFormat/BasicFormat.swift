@@ -64,6 +64,11 @@ open class BasicFormat: SyntaxRewriter {
   /// for other tokens, would change the meaning when the first bullet moves.
   private var junctionBulletIndentation: [SyntaxIdentifier: Trivia] = [:]
 
+  /// The column, in SANY's measure, where the next formatted token's leading
+  /// trivia starts. A list whose first bullet stays after the token before it
+  /// takes this column for its bullets.
+  private var outputColumn = 0
+
   /// The previously visited token. This is faster than accessing
   /// `token.previousToken` inside `visit(_:TokenSyntax)`. `nil` if no token has
   /// been visited yet.
@@ -89,6 +94,7 @@ open class BasicFormat: SyntaxRewriter {
     indentationStack = [indentationStack.first!]
     anchorPoints = [:]
     junctionBulletIndentation = [:]
+    outputColumn = 0
     previousToken = nil
   }
 
@@ -149,6 +155,17 @@ open class BasicFormat: SyntaxRewriter {
     default:
       return false
     }
+  }
+
+  /// Whether `token` is the first bullet of a junction list written on the
+  /// line of the token before it.
+  private func staysOnLine(firstBullet token: TokenSyntax, after previous: TokenSyntax) -> Bool {
+    guard isJunctionBullet(token), let item = token.parent, let list = item.parent,
+      list.children(viewMode: viewMode).first?.id == item.id
+    else {
+      return false
+    }
+    return !token.leadingTrivia.contains(where: \.isNewline) && !previous.trailingTrivia.contains(where: \.isNewline)
   }
 
   private func childrenSeparatedByNewline(_ node: Syntax) -> Bool {
@@ -250,6 +267,11 @@ open class BasicFormat: SyntaxRewriter {
   }
 
   open func requiresNewline(between first: TokenSyntax?, and second: TokenSyntax?) -> Bool {
+    if let first, let second, !isJunctionBullet(first), staysOnLine(firstBullet: second, after: first) {
+      // `Init == /\ x = 0`: a list may start after the token before it, and
+      // its later bullets then line up under this one.
+      return false
+    }
     if let first, let second, isJunctionBullet(first), isJunctionBullet(second),
       let junction = second.parent?.parent?.parent, junction.parent?.id == first.parent?.id
     {
@@ -620,14 +642,14 @@ open class BasicFormat: SyntaxRewriter {
           let indentation = isInitialToken ? indentationStack.first!.indentation : currentIndentationLevel
           leadingTrivia = leadingTrivia.replacingIndentation(with: indentation)
           junctionBulletIndentation[list.id] = indentation
-        } else if let previousToken, isJunctionBullet(previousToken),
-          let outerList = previousToken.parent?.parent,
-          let outerIndentation = junctionBulletIndentation[outerList.id]
-        {
-          // `\/ /\ a`: the inner bullets line up after the outer bullet.
-          let gap = previousToken.trailingTrivia.isEmpty ? 1 : previousToken.trailingTrivia.sourceLength.utf8Length
-          junctionBulletIndentation[list.id] =
-            outerIndentation + .spaces(previousToken.text.utf16.count + gap)
+        } else {
+          // `\/ /\ a` or `ELSE /\ a`: the later bullets line up under this
+          // one, and the items' own lines nest below its column.
+          let column = Trivia.spaces(Self.column(after: leadingTrivia.description, from: outputColumn))
+          junctionBulletIndentation[list.id] = column
+          if requiresIndent(list) {
+            indentationStack[indentationStack.count - 1] = (indentation: column, isUserDefined: true)
+          }
         }
       } else if startsLine, let indentation = junctionBulletIndentation[list.id] {
         leadingTrivia = leadingTrivia.replacingIndentation(with: indentation)
@@ -648,7 +670,26 @@ open class BasicFormat: SyntaxRewriter {
     if let transformedTokenPresence {
       result = result.with(\.presence, transformedTokenPresence)
     }
+    outputColumn = Self.column(after: result.description, from: outputColumn)
     return result
+  }
+}
+
+extension BasicFormat {
+  /// The column after `text` when it starts at `column`. SANY counts UTF-16
+  /// units and tabs to the next eight-column stop.
+  static func column(after text: String, from column: Int) -> Int {
+    var column = column
+    for character in text {
+      if character.isNewline {
+        column = 0
+      } else if character == "\t" {
+        column = (column / 8 + 1) * 8
+      } else {
+        column += character.utf16.count
+      }
+    }
+    return column
   }
 }
 
